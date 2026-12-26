@@ -35,9 +35,21 @@ export const RICKSHAW = {
 };
 
 export const CAMERA = {
-  distance: 6.5,
-  height: 3.2,
-  lookAhead: 3,
+  distance: 6.9,
+  minDistance: 4,
+  maxDistance: 14,
+  pitch: 0.33,
+  minPitch: 0.05,
+  maxPitch: 1.4,
+  lookAhead: 3.2,
   lookHeight: 1,
-  followRate: 5
+  followRate: 5,
+
+  // Radians per pixel dragged, and zoom per pixel scrolled.
+  dragSensitivity: 0.006,
+  zoomSensitivity: 0.001,
+
+  returnDelay: 1.5,
+  returnRate: 3,
+  returnMinSpeed: 1
 };

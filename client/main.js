@@ -1,5 +1,6 @@
 import { PHYSICS } from '../shared/config.js';
 import { createFixedTimestep } from './fixedTimestep.js';
+import { createCameraDrag } from './input/cameraDrag.js';
 import { createKeyboard } from './input/keyboard.js';
 import { createDriving } from './rickshaw/driving.js';
 import { interpolateState } from './rickshaw/interpolateState.js';
@@ -13,6 +14,7 @@ async function startGame(container) {
   const { scene, camera, renderer } = createScene(container);
   const world = await createPhysicsWorld();
   const keyboard = createKeyboard();
+  const cameraDrag = createCameraDrag(renderer.domElement);
   const driving = createDriving(world);
   const rickshaw = createRickshawModel();
   const chaseCamera = createChaseCamera(camera);
@@ -41,7 +43,7 @@ async function startGame(container) {
     const progress = advancePhysics(frameTime);
     const visibleState = interpolateState(previousState, currentState, progress);
     rickshaw.update(visibleState, frameTime);
-    chaseCamera.update(visibleState, frameTime);
+    chaseCamera.update(visibleState, cameraDrag.read(), frameTime);
     renderer.render(scene, camera);
   });
 }
