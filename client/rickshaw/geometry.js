@@ -1,11 +1,16 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lerp } from '../../shared/math.js';
+import { clamp, lerp } from '../../shared/math.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
 export function box(width, height, depth, x, y, z) {
   return new THREE.BoxGeometry(width, height, depth).translate(x, y, z);
+}
+
+export function cushion(width, height, depth, x, y, z) {
+  return new RoundedBoxGeometry(width, height, depth, 3, 0.05).translate(x, y, z);
 }
 
 export function sphere(radius, x, y, z) {
@@ -74,15 +79,45 @@ export function wrap(levels, roundness) {
   );
 }
 
-// Shape drawn in (z, y), extruded into a panel centred on x.
-export function sidePanel(shape, thickness, x) {
-  return new THREE.ExtrudeGeometry(shape, {
-    depth: thickness,
-    bevelEnabled: false,
-    curveSegments: 12
-  })
-    .rotateY(-Math.PI / 2)
-    .translate(x + thickness / 2, 0, 0);
+// Flat end panel joined to both sides by round corners. Uses the same levels as `wrap`.
+export function roundedEnd(levels, cornerSegments = 8) {
+  const angles = Array.from(
+    { length: cornerSegments + 1 },
+    (_, i) => (i / cornerSegments) * (Math.PI / 2)
+  );
+  return loft(
+    levels.map(({ y, halfWidth, sideZ, endZ }) => {
+      const radius = endZ - sideZ;
+      const corner = angles.map((angle) => ({
+        x: halfWidth - radius + radius * Math.cos(angle),
+        z: sideZ + radius * Math.sin(angle)
+      }));
+      return [
+        ...corner.map(({ x, z }) => [-x, y, z]),
+        ...corner.reverse().map(({ x, z }) => [x, y, z])
+      ];
+    })
+  );
+}
+
+// Height of a quarter circle, rising from 0 at the edge to 1 at one radius in.
+export function quarterCircle(distance, radius) {
+  const remaining = 1 - clamp(distance / radius, 0, 1);
+  return Math.sqrt(1 - remaining ** 2);
+}
+
+// Side bodywork as a smooth grid. `pointAt(along, up)` takes values from 0 to 1 and returns
+// { x, y, z }. Points bunch up near the edges, where the surface curves most.
+export function curvedPanel(pointAt, columns, rows) {
+  const spread = (i, count) => (1 - Math.cos((i / count) * Math.PI)) / 2;
+  return loft(
+    Array.from({ length: columns + 1 }, (_, column) =>
+      Array.from({ length: rows + 1 }, (_, row) => {
+        const { x, y, z } = pointAt(spread(column, columns), spread(row, rows));
+        return [x, y, z];
+      })
+    )
+  );
 }
 
 // Merging needs every geometry to have the same layout.
