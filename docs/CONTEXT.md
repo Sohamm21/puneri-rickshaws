@@ -1,0 +1,120 @@
+# Project context
+
+Handover from the planning chat on 26 December 2026. It replaces the chat history.
+**[Soham]** = the owner asked for it; do not change without asking. **[Suggested]** = proposed during planning and not objected to; tune freely.
+
+## 1. The idea
+- [Soham] A Pune-themed rickshaw web game for mobile and PC browsers. Somewhat realistic, but light enough for the web.
+- [Soham] Themes: arrogant rickshaw drivers, rash driving, traffic, potholes, people's civic sense, and memes in the spirit of Delivery Kalesh.
+- [Soham] Multiplayer and timed. The rickshawala with the most money wins, by doing more trips or getting better fares.
+- [Suggested] What sets it apart from Delivery Kalesh is fare haggling and passenger stealing, not just the Pune map.
+
+## 2. Match
+- [Soham] Real players only. No bots.
+- [Soham] No rain.
+- [Suggested] 5 minutes, 2-6 players, private rooms joined by code.
+- [Suggested] Trips of 30-45 seconds, about 5-6 per player.
+- [Suggested] Final minute is rush hour: fares 1.5x and cops leave for chai, so last place can still win.
+- [Suggested] A passenger still on board at zero pays nothing. Part payment is the alternative; not confirmed.
+
+## 3. Fares and haggling
+- [Soham] The recommended fare is distance x rate. Passengers may reject a fare that is too high.
+- [Suggested] fare = (base + km * rate) * demand. Base 30, rate 20/km. Example: 2 km = 70; at 1.3x demand = 91. Game values, not official Pune fares.
+- [Suggested] 4 seconds to quote. After a rejection, one lower offer, then the passenger leaves.
+- [Suggested] The driver can also refuse a passenger and drive off.
+- [Suggested] A smooth, fast trip earns a tip. A rough one cuts the payment.
+- [Suggested] If two rickshaws reach one passenger, both quote secretly and the lower quote is considered first.
+
+| Chance of accepting | 1x | 1.25x | 1.5x | 2x |
+| --- | --- | --- | --- | --- |
+| Puneri kaku | 95% | 40% | 10% | 0% |
+| Late IT employee | 95% | 90% | 75% | 45% |
+| Tourist | 95% | 90% | 85% | 65% |
+
+Mood drops with potholes, crashes and delays. It affects the tip, the payment and how easily the passenger can be stolen.
+
+## 4. Crashing and stealing
+- [Soham] Players can crash into each other and take rivals' passengers by quoting a lower amount.
+- [Suggested] Crash effect depends on speed and angle. A hard side hit flips the rickshaw: 3 seconds lost, large mood drop, then brief protection.
+- [Suggested] A light bump only annoys the passenger. Head-on hits hurt both rickshaws.
+- [Suggested] Players can also block rivals or use the horn to push traffic into their path.
+- [Suggested] Steal: drive alongside for 2 seconds, quote lower, rival has 2 seconds to match. If unmatched, the passenger decides on saving and mood.
+- [Suggested] Payment split by share of trip driven. A 200 passenger switching to a 150 offer at 40% progress pays the first driver 80 and the thief 90.
+- [Suggested] No stealing in the last 20% of a trip, 10-second cooldown on a stolen passenger, one attempt per rival per passenger.
+
+## 5. Cops
+- [Soham] Cops stand at signals and other places. Two warnings = a 10-second punishment.
+- [Suggested] Offences count only inside a cop's visible zone: jumping a signal, wrong side, footpath, crashing into someone (attacker only).
+- [Suggested] Warnings reset after a punishment and fade after 60 clean seconds. Red lights last about 5 seconds.
+- [Suggested] The clock runs during punishment and the passenger can be stolen. A good excuse saves 2-3 seconds; a bad one adds 2.
+
+## 6. Dynamic city
+- [Soham] Cops, passengers, distances and amounts are fully dynamic.
+- [Suggested] The road map stays fixed. Everything on it is generated each match and is the same for all players. Cops move every 60-90 seconds, with a whistle first.
+- [Suggested] Fair start: everyone begins a similar distance from a passenger. Cops never appear right on top of a player.
+- [Suggested] Hazards and events: potholes (some shallow, some tip the rickshaw), unmarked speed breakers, jams, metro barricades, cows, Ganpati processions, VIP convoys.
+- [Suggested] Demand rises where many passengers wait and few rickshaws are near. One or two jackpot trips per match are announced to all.
+- [Suggested] Generate the starting setup from a seed, for a daily challenge and reproducible bugs.
+
+## 7. Driving, look and humour
+- [Suggested] Two-wheel tilt on hard turns, a horn that moves traffic, and a "Maaj" boost filled by near misses and rash driving.
+- [Suggested] Controls. PC: WASD or arrows, H horn, Shift boost, 1-4 to quote. Mobile, landscape: steer buttons, auto-accelerate, brake, horn, boost, tap to quote.
+- [Suggested] Stylised low-poly 3D. Put the realism into handling, traffic, signs and sound.
+- [Suggested] Areas: FC Road and Deccan first, then the Peths, Swargate, Koregaon Park, Hinjewadi.
+- [Suggested] Later passengers: a student with 20 rupees, a family of seven, someone who gives wrong directions with full confidence.
+- [Suggested] Civic sense jokes: wrong-side scooters, pedestrians on phones, double parking, spitting from bus windows.
+- [Suggested] Later upgrades bought with earnings: LED lights, louder horns, seat covers, back-of-rickshaw slogans.
+- [Suggested] Lines: "Tikde nahi jaanar", "Sutte nahit", "Meter band aahe", "Saheb, pahilyandach zala!". Sarcastic Puneri patya on loading and result screens.
+- [Suggested] Shareable result card: "Refused 14 passengers, hit 32 potholes, Maaj level: Sadashiv Peth".
+- Jokes target everyone. Original voice lines and parody brands only; no film clips or real logos.
+
+## 8. Tech
+- [Soham] JavaScript, not TypeScript.
+- [Suggested] Three.js, Rapier, Vite, plain HTML/CSS for menus and HUD, Colyseus on Node.js. No React: few screens, and the game loop should not go through it.
+- [Suggested] No database until leaderboards or accounts exist. First load under 15 MB.
+
+```
+client/   main.js, world/, rickshaw/, input/, network/, ui/, audio/
+server/   index.js, MatchRoom.js, systems/ (passengers, fares, steal, cops, crashes)
+shared/   config.js (all numbers), rules.js (money rules), map.js
+tests/    rules.test.js
+```
+
+The browser runs the player's own driving and drawing. The server owns the clock, passengers, fares, steals, crash results, warnings and money, and checks every message.
+
+| Client sends | Server replies |
+| --- | --- |
+| move: position, speed, angle | rivals' positions |
+| quote: passenger, amount | accepted, rejected or outbid |
+| hit: who, how hard | damage, mood drop or flip |
+| stealOffer: rival, amount | alert to rival, 2 seconds to match |
+| matchPrice | passenger stays at the lower fare |
+| excuse: line chosen | punishment cut or extended |
+
+Send positions about 15-20 times a second and smooth rivals in between. Biggest risk: two rickshaws crashing over slow mobile data. Test it on two real phones as soon as rooms work.
+
+## 9. Build order
+1. Driving test. Done when driving feels good on phone and PC.
+2. Trips and fares. Done when a solo test run works from start to final score.
+3. Online rooms, 2 players then 6. Done when 6 people see the same result.
+4. Crashing, stealing, cops, rush hour.
+5. Voices, sounds, patya, result card, phone performance.
+6. Launch: domain, invite links, test with friends. Later: more areas, matchmaking, daily challenge, leaderboards.
+
+## 10. Hosting and cost (checked 26 December 2026)
+- [Soham] Wants it free where possible. All libraries are free.
+- Website: Cloudflare Pages free plan.
+- Game server for testing: Render free. It sleeps after 15 idle minutes and takes about a minute to wake.
+- Game server for launch: about $7 a month. Consider an Indian region such as DigitalOcean Bengaluru for lower delay; measure from real phones first.
+- Domain: a .in costs roughly 616 rupees a year plus GST. Check the renewal price.
+
+## 11. Reference: Delivery Kalesh
+- Free 3D Bengaluru scooter game by Nilesh Bhandari (nlsbhh), at deliverykalesh.in. 2-6 player rooms by code or invite link, or bots.
+- A fan site says it uses Three.js, Cannon.js and Colyseus. Not confirmed by the creator.
+- Take inspiration only. Do not copy its code, art, names or brands.
+
+## 12. Status and open questions
+- Nothing is built yet. Next: step 1.
+- Open: final name, first area, Marathi/Hindi/English mix, swearing or an optional unfiltered mode.
+- The folder is inside OneDrive. node_modules may slow syncing or lock files; moving it to something like C:\Projects would avoid that.
+- Soham is on Windows and uses Antigravity IDE. He prefers short answers, and wants fewer permission questions.

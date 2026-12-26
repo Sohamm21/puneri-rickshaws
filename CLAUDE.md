@@ -1,0 +1,53 @@
+# Puneri Rickshaws
+
+Multiplayer browser game set in Pune, for mobile and PC. Each player is a rickshawala. Highest earnings after 5 minutes wins.
+
+Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to the owner)
+
+## Status
+Planning is done. No game code exists yet. Next: step 1, the driving test.
+
+## Stack
+- JavaScript only. No TypeScript, no React.
+- Three.js for 3D, Rapier for physics, plain HTML/CSS for menus and HUD, Vite for dev and builds.
+- Colyseus on Node.js for online rooms (from step 3).
+- Low-poly models. First load under 15 MB, smooth on budget phones.
+
+## Fixed decisions
+- Real players only: no bot rivals. 2-6 players, private rooms joined by code. The game runs traffic, passengers and cops.
+- No rain.
+- The city map stays the same; passengers, distances, fares, cops and road hazards change every match.
+
+## Rules
+- Fare = (base + km * rate) * demand. Starting values: base 30, rate 20 per km.
+- Player has 4 seconds to quote. A passenger can reject a high fare; one lower counter-offer, then they leave.
+- Chance of accepting at 1x / 1.25x / 1.5x / 2x: kaku 95/40/10/0, late IT employee 95/90/75/45, tourist 95/90/85/65.
+- Final minute is rush hour: fares 1.5x, cops leave for chai.
+- Crashing: a hard side hit can flip a rickshaw (3 seconds lost, passenger mood drops). Brief protection after a flip.
+- Stealing: drive alongside for 2 seconds and quote lower. The rival has 2 seconds to match. If not matched, the passenger decides on saving and mood.
+- Each driver is paid their own fare for the share of the trip they drove. No stealing in the last 20% of a trip, a 10-second cooldown on a stolen passenger, and one attempt per rival per passenger.
+- Cops: 2 warnings = 10 seconds pulled over, then reset. A warning fades after 60 clean seconds. Offences count only inside a cop's visible zone. In a crash only the attacker is warned.
+- A passenger still on board when time ends pays nothing.
+
+## Architecture
+- `client/` draws and handles the player's own driving. `server/` decides clock, passengers, fares, steals, crashes and warnings. `shared/` holds config, rules and map data used by both.
+- Never trust money or results sent by a client.
+- Add tests for the money rules.
+
+## Build order
+1. Driving test: FC Road-style stretch, one rickshaw, two-wheel tilt, traffic, potholes, horn, keyboard and touch
+2. Trips and fares
+3. Online rooms
+4. Crashing, stealing, cops, rush hour
+5. Voices, sounds, result card, phone performance
+6. Launch
+
+## Tone
+Jokes target everyone: drivers, passengers, cops and roads. Original voice lines and parody brands only; no film clips or real logos.
+
+## Still open
+Final name, first area (FC Road and Deccan suggested), language mix, swearing.
+
+## Full context
+Read this before planning or coding:
+@docs/CONTEXT.md
