@@ -34,6 +34,16 @@ Planning is done. No game code exists yet. Next: step 1, the driving test.
 - Never trust money or results sent by a client.
 - Add tests for the money rules.
 
+## Code standards
+Production-grade, maintainable and easy to understand.
+- One clear job per file and function. Split a file when it starts doing a second job.
+- Full, descriptive names; no single-letter shorthands beyond x, y, z, i and dt.
+- Gameplay numbers go in `shared/config.js`. Model shape sizes stay beside the shape they describe.
+- Reuse `shared/math.js` and `client/rickshaw/geometry.js` instead of repeating maths or mesh code.
+- Comments explain why, not what.
+- Keep game logic free of rendering code so it can be tested. Add tests for new logic.
+- `npm run check` (lint, formatting, tests, build) must pass before every commit.
+
 ## Build order
 1. Driving test: FC Road-style stretch, one rickshaw, two-wheel tilt, traffic, potholes, horn, keyboard and touch
 2. Trips and fares

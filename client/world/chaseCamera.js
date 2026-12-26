@@ -1,28 +1,25 @@
-import * as THREE from 'three';
 import { CAMERA } from '../../shared/config.js';
+import { angleDifference, smoothingFactor } from '../../shared/math.js';
 
 export function createChaseCamera(camera) {
-  const target = new THREE.Vector3();
   let yaw = 0;
 
-  return {
-    update(state, dt) {
-      const turn = Math.atan2(Math.sin(state.yaw - yaw), Math.cos(state.yaw - yaw));
-      yaw += turn * (1 - Math.exp(-CAMERA.followRate * dt));
+  function update(target, dt) {
+    yaw += angleDifference(yaw, target.yaw) * smoothingFactor(CAMERA.followRate, dt);
+    const forwardX = -Math.sin(yaw);
+    const forwardZ = -Math.cos(yaw);
 
-      const forwardX = -Math.sin(yaw);
-      const forwardZ = -Math.cos(yaw);
-      camera.position.set(
-        state.x - forwardX * CAMERA.distance,
-        state.y + CAMERA.height,
-        state.z - forwardZ * CAMERA.distance
-      );
-      target.set(
-        state.x + forwardX * CAMERA.lookAhead,
-        state.y + 1,
-        state.z + forwardZ * CAMERA.lookAhead
-      );
-      camera.lookAt(target);
-    }
-  };
+    camera.position.set(
+      target.x - forwardX * CAMERA.distance,
+      target.y + CAMERA.height,
+      target.z - forwardZ * CAMERA.distance
+    );
+    camera.lookAt(
+      target.x + forwardX * CAMERA.lookAhead,
+      target.y + CAMERA.lookHeight,
+      target.z + forwardZ * CAMERA.lookAhead
+    );
+  }
+
+  return { update };
 }

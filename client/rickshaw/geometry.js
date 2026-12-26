@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { lerp } from '../../shared/math.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -63,12 +64,12 @@ export function arch(roundness, segments = 20) {
   });
 }
 
-// Bodywork wrapping around the front or back. Each level is [y, halfWidth, zSide, zEnd].
+// Bodywork that curves around the front or back, going from sideZ at the sides to endZ in the middle.
 export function wrap(levels, roundness) {
   const profile = arch(roundness);
   return loft(
-    levels.map(([y, halfWidth, zSide, zEnd]) =>
-      profile.map(([u, v]) => [u * halfWidth, y, zSide + (zEnd - zSide) * v])
+    levels.map(({ y, halfWidth, sideZ, endZ }) =>
+      profile.map(([across, out]) => [across * halfWidth, y, lerp(sideZ, endZ, out)])
     )
   );
 }
@@ -84,16 +85,22 @@ export function sidePanel(shape, thickness, x) {
     .translate(x + thickness / 2, 0, 0);
 }
 
+// Merging needs every geometry to have the same layout.
+function toMergeable(geometry) {
+  const mergeable = geometry.index ? geometry.toNonIndexed() : geometry;
+  mergeable.deleteAttribute('uv');
+  return mergeable;
+}
+
+// Each part lists its geometries by material name, such as { paint: [...], trim: [...] }.
 // One mesh per material keeps draw calls low on phones.
-export function mergeParts(parts) {
+export function mergeParts(materials, parts) {
   const group = new THREE.Group();
-  for (const [material, geometries] of parts) {
-    const plain = geometries.map((geometry) => {
-      const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-      flat.deleteAttribute('uv');
-      return flat;
-    });
-    group.add(new THREE.Mesh(mergeGeometries(plain), material));
+  for (const [name, material] of Object.entries(materials)) {
+    const geometries = parts.flatMap((part) => part[name] ?? []).map(toMergeable);
+    if (geometries.length > 0) {
+      group.add(new THREE.Mesh(mergeGeometries(geometries), material));
+    }
   }
   return group;
 }

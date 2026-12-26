@@ -1,15 +1,14 @@
 import * as THREE from 'three';
 import { box, limb, mergeParts, sphere } from './geometry.js';
-
-const matte = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
+import { createDriverMaterials } from './materials.js';
 
 export function createDriver() {
-  const khaki = [];
+  const shirt = [];
   const trousers = [];
   const skin = [];
   const dark = [];
 
-  khaki.push(
+  shirt.push(
     limb([0, 0.82, -0.18], [0, 1.1, -0.22], 0.15),
     limb([-0.14, 1.14, -0.22], [0.14, 1.14, -0.22], 0.075)
   );
@@ -26,7 +25,7 @@ export function createDriver() {
   );
 
   for (const side of [-1, 1]) {
-    khaki.push(limb([side * 0.2, 1.13, -0.22], [side * 0.28, 0.96, -0.32], 0.05));
+    shirt.push(limb([side * 0.2, 1.13, -0.22], [side * 0.28, 0.96, -0.32], 0.05));
     skin.push(
       limb([side * 0.28, 0.96, -0.32], [side * 0.26, 1.0, -0.56], 0.036),
       sphere(0.045, side * 0.26, 1.01, -0.6)
@@ -38,10 +37,5 @@ export function createDriver() {
     dark.push(box(0.09, 0.06, 0.22, side * 0.17, 0.4, -0.57));
   }
 
-  return mergeParts([
-    [matte(0xb08d57), khaki],
-    [matte(0x5f4c30), trousers],
-    [matte(0x8d5a3a), skin],
-    [matte(0x17120f), dark]
-  ]);
+  return mergeParts(createDriverMaterials(), [{ shirt, trousers, skin, dark }]);
 }

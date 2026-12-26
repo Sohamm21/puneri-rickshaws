@@ -1,58 +1,53 @@
 import { PHYSICS } from '../shared/config.js';
+import { createFixedTimestep } from './fixedTimestep.js';
 import { createKeyboard } from './input/keyboard.js';
 import { createDriving } from './rickshaw/driving.js';
+import { interpolateState } from './rickshaw/interpolateState.js';
 import { createRickshawModel } from './rickshaw/model.js';
+import { showStartupError } from './ui/startupError.js';
 import { createChaseCamera } from './world/chaseCamera.js';
 import { createPhysicsWorld } from './world/physics.js';
 import { createScene } from './world/scene.js';
 
-function interpolate(from, to, alpha) {
-  const mix = (a, b) => a + (b - a) * alpha;
-  const turn = Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw));
-  return {
-    x: mix(from.x, to.x),
-    y: mix(from.y, to.y),
-    z: mix(from.z, to.z),
-    yaw: from.yaw + turn * alpha,
-    speed: mix(from.speed, to.speed),
-    steer: mix(from.steer, to.steer),
-    tilt: mix(from.tilt, to.tilt)
-  };
-}
-
-async function main() {
-  const { scene, camera, renderer } = createScene(document.getElementById('app'));
+async function startGame(container) {
+  const { scene, camera, renderer } = createScene(container);
   const world = await createPhysicsWorld();
   const keyboard = createKeyboard();
   const driving = createDriving(world);
-  const model = createRickshawModel();
+  const rickshaw = createRickshawModel();
   const chaseCamera = createChaseCamera(camera);
-  scene.add(model.root);
+  scene.add(rickshaw.root);
 
-  let previous = driving.getState();
-  let current = previous;
-  let accumulator = 0;
+  let previousState = driving.getState();
+  let currentState = previousState;
+
+  const advancePhysics = createFixedTimestep({
+    timestep: PHYSICS.timestep,
+    maxFrameTime: PHYSICS.maxFrameTime,
+    step(dt) {
+      driving.update(keyboard.read(), dt);
+      world.step();
+      previousState = currentState;
+      currentState = driving.getState();
+    }
+  });
+
   let lastTime = performance.now();
-
   renderer.setAnimationLoop(() => {
     const now = performance.now();
-    const frameTime = Math.min((now - lastTime) / 1000, PHYSICS.maxFrameTime);
+    const frameTime = (now - lastTime) / 1000;
     lastTime = now;
-    accumulator += frameTime;
 
-    while (accumulator >= PHYSICS.timestep) {
-      driving.update(keyboard.read(), PHYSICS.timestep);
-      world.step();
-      previous = current;
-      current = driving.getState();
-      accumulator -= PHYSICS.timestep;
-    }
-
-    const state = interpolate(previous, current, accumulator / PHYSICS.timestep);
-    model.update(state, frameTime);
-    chaseCamera.update(state, frameTime);
+    const progress = advancePhysics(frameTime);
+    const visibleState = interpolateState(previousState, currentState, progress);
+    rickshaw.update(visibleState, frameTime);
+    chaseCamera.update(visibleState, frameTime);
     renderer.render(scene, camera);
   });
 }
 
-main();
+const container = document.getElementById('app');
+startGame(container).catch((error) => {
+  console.error('The game failed to start:', error);
+  showStartupError(container);
+});

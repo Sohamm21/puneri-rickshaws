@@ -38,5 +38,6 @@ export const CAMERA = {
   distance: 6.5,
   height: 3.2,
   lookAhead: 3,
+  lookHeight: 1,
   followRate: 5
 };

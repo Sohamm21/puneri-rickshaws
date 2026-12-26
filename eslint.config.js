@@ -1,0 +1,16 @@
+import js from '@eslint/js';
+import globals from 'globals';
+
+export default [
+  { ignores: ['dist/'] },
+  js.configs.recommended,
+  {
+    rules: {
+      eqeqeq: 'error',
+      'no-var': 'error',
+      'prefer-const': 'error'
+    }
+  },
+  { files: ['client/**/*.js'], languageOptions: { globals: globals.browser } },
+  { files: ['server/**/*.js', '*.config.js'], languageOptions: { globals: globals.node } }
+];
