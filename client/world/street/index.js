@@ -50,6 +50,7 @@ export function createStreet({ road, layout, buildings, sideStreets, crossings }
     ...placeOrdinaryShops(plans, road, layout.openings, famousShops)
   ]);
   const leafTexture = createLeafTexture();
+  const people = createPeople(road, plans);
 
   const street = new THREE.Group();
   const surfaces = createSurfaces({ road, layout, sideStreets, crossings });
@@ -63,7 +64,7 @@ export function createStreet({ road, layout, buildings, sideStreets, crossings }
     createLamps(layout.lamps),
     createSignals(layout.signals),
     createParkedVehicles(layout),
-    createPeople(road, plans, layout.openings),
+    people.group,
     createWires(road),
     createFurniture(road, layout),
     createSignPosts(streetSigns),
@@ -72,5 +73,5 @@ export function createStreet({ road, layout, buildings, sideStreets, crossings }
   enableShadows(street);
   enableShadows(surfaces, { cast: false });
   street.add(surfaces);
-  return street;
+  return { group: street, update: people.update };
 }

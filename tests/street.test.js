@@ -33,7 +33,9 @@ describe('street', () => {
   afterAll(() => vi.unstubAllGlobals());
 
   it('builds the whole street within the triangle budget for phones', () => {
-    const triangles = countTriangles(createStreet(map));
+    const street = createStreet(map);
+    street.update(map.road.at(400), 0.1);
+    const triangles = countTriangles(street.group);
     expect(triangles).toBeGreaterThan(10_000);
     expect(triangles).toBeLessThan(MAX_TRIANGLES);
   });

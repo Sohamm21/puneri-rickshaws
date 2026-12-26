@@ -1,0 +1,135 @@
+import { PEOPLE, STREET } from '../../../shared/config.js';
+import { BILLBOARDS, CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
+import { signedOffset } from '../../../shared/map/streetLayout.js';
+import { lerp, moveTowards } from '../../../shared/math.js';
+import { createRandom } from '../../../shared/random.js';
+import { findFrontage, SEARCH_START } from './frontages.js';
+
+const SEED = 88;
+const SIDES = ['west', 'east'];
+const MIN_PATH_LENGTH = 8;
+const BODY_ROOM = 0.6;
+const BILLBOARD_ROOM = 1.5;
+
+// How far out from the road it is clear, up to the first building.
+function getClearOffset(road, buildings, side, distance) {
+  const isCampus = CAMPUSES.some(
+    (campus) => campus.side === side && distance >= campus.from && distance <= campus.to
+  );
+  const isAtBillboard = BILLBOARDS.some(
+    (billboard) =>
+      billboard.side === side && Math.abs(billboard.distance - distance) < BILLBOARD_ROOM
+  );
+  if (isCampus || isAtBillboard) return 0;
+  const frontage = findFrontage(buildings, road, side, distance);
+  return frontage ? SEARCH_START + frontage.along : Infinity;
+}
+
+// Stretches between the bollards and the shops that are wide enough to walk along.
+export function findWalkingPaths(road, buildings) {
+  const paths = [];
+  for (const side of SIDES) {
+    let from = null;
+    for (
+      let distance = STREET.startDistance;
+      distance <= STREET.endDistance;
+      distance++
+    ) {
+      const clearOffset = getClearOffset(road, buildings, side, distance);
+      const isClear =
+        clearOffset > PEOPLE.southLane + BODY_ROOM && distance < STREET.endDistance;
+      if (isClear) {
+        from ??= distance;
+      } else if (from !== null) {
+        const to = distance - 1;
+        if (to - from >= MIN_PATH_LENGTH) paths.push({ side, from, to });
+        from = null;
+      }
+    }
+  }
+  return paths;
+}
+
+// `turn` is 0 when heading north and PI when heading south.
+function createPedestrian(path, distance, canStand, random) {
+  const isStanding = canStand && random() < PEOPLE.standingShare;
+  return {
+    path,
+    distance,
+    isStanding,
+    speed: lerp(PEOPLE.minWalkSpeed, PEOPLE.maxWalkSpeed, random()),
+    turn: isStanding ? random() * Math.PI * 2 : random() < 0.5 ? 0 : Math.PI,
+    isHeadingNorth: true,
+    travelled: random() * 10,
+    pace: 0,
+    look: random(),
+    shade: random(),
+    pattern: random(),
+    skinTone: random(),
+    height: 0.93 + random() * 0.12,
+    build: 0.92 + random() * 0.22,
+    isOnPhone: random() < PEOPLE.phoneShare
+  };
+}
+
+export function createPedestrians(road, buildings) {
+  const random = createRandom(SEED);
+  const pedestrians = findWalkingPaths(road, buildings).flatMap((path) => {
+    const group = [];
+    let distance = path.from + random() * PEOPLE.spacing;
+    while (distance < path.to) {
+      const clearOffset = getClearOffset(road, buildings, path.side, distance);
+      const canStand = clearOffset > PEOPLE.standingLane + BODY_ROOM;
+      const pedestrian = createPedestrian(path, distance, canStand, random);
+      pedestrian.isHeadingNorth = pedestrian.turn === 0;
+      group.push(pedestrian);
+      distance += PEOPLE.spacing * (0.3 + random() * 1.4);
+    }
+    return group;
+  });
+
+  // Nobody walks through the person in front; they slow down to match instead.
+  function getWalkingSpeed(pedestrian) {
+    const direction = pedestrian.isHeadingNorth ? 1 : -1;
+    let { speed } = pedestrian;
+    for (const other of pedestrians) {
+      if (other === pedestrian || other.path !== pedestrian.path || other.isStanding)
+        continue;
+      if (other.isHeadingNorth !== pedestrian.isHeadingNorth) continue;
+      const gap = (other.distance - pedestrian.distance) * direction;
+      if (gap > 0 && gap < PEOPLE.personalSpace)
+        speed = Math.min(speed, other.speed * 0.9);
+    }
+    return speed;
+  }
+
+  function walk(pedestrian, dt) {
+    const { path } = pedestrian;
+    if (pedestrian.distance >= path.to - 1) pedestrian.isHeadingNorth = false;
+    if (pedestrian.distance <= path.from + 1) pedestrian.isHeadingNorth = true;
+    const wantedTurn = pedestrian.isHeadingNorth ? 0 : Math.PI;
+    pedestrian.turn = moveTowards(pedestrian.turn, wantedTurn, PEOPLE.turnRate * dt);
+
+    const speed = getWalkingSpeed(pedestrian);
+    pedestrian.pace = speed / PEOPLE.maxWalkSpeed;
+    pedestrian.distance += speed * Math.cos(pedestrian.turn) * dt;
+    pedestrian.travelled += speed * dt;
+  }
+
+  function update(dt) {
+    for (const pedestrian of pedestrians) {
+      if (!pedestrian.isStanding) walk(pedestrian, dt);
+    }
+  }
+
+  function getPlacement({ path, distance, turn, isStanding }) {
+    const southward = (1 - Math.cos(turn)) / 2;
+    const lane = isStanding
+      ? PEOPLE.standingLane
+      : lerp(PEOPLE.northLane, PEOPLE.southLane, southward);
+    const { x, z, yaw } = road.at(distance, signedOffset(path.side, lane));
+    return { x, z, yaw: yaw + turn };
+  }
+
+  return { pedestrians, update, getPlacement };
+}

@@ -24,6 +24,22 @@ export const STREET = {
   overrun: 90
 };
 
+// Metres and seconds. The walking lanes lie behind the bollards, out of a rickshaw's reach.
+export const PEOPLE = {
+  spacing: 7,
+  standingShare: 0.3,
+  phoneShare: 0.25,
+  minWalkSpeed: 0.9,
+  maxWalkSpeed: 1.5,
+  turnRate: 2.5,
+  personalSpace: 0.9,
+  northLane: 9.6,
+  southLane: 10.1,
+  standingLane: 10.7,
+  detailDistance: 24,
+  viewDistance: 90
+};
+
 // Units: metres, seconds, radians.
 export const RICKSHAW = {
   halfWidth: 0.65,

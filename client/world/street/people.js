@@ -1,92 +1,102 @@
 import * as THREE from 'three';
-import { STREET } from '../../../shared/config.js';
-import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
-import { signedOffset } from '../../../shared/map/streetLayout.js';
-import { createRandom } from '../../../shared/random.js';
-import { createInstances, mergeColoured } from '../../geometry.js';
-import { findFrontage } from './frontages.js';
-import { pole } from './pole.js';
+import { PEOPLE } from '../../../shared/config.js';
+import { createPedestrians } from './pedestrians.js';
+import { createPersonModel, PERSON_KINDS } from './personModel.js';
 import { createVariants } from './variants.js';
+import { createWalkingShadowMaterial } from './walkCycle.js';
 
-const SEED = 88;
-const MIN_ROOM = 1.6;
-// People stand behind the bollards, where a rickshaw cannot reach them.
-const OFFSET = STREET.boundaryOffset + 0.6;
-const OUTFITS = [
-  { top: 0xb8433a, legs: 0x2c3548, isLong: false },
-  { top: 0xd9d6cc, legs: 0x3b3a38, isLong: false },
-  { top: 0x3c7a72, legs: 0x3c7a72, isLong: true },
-  { top: 0xc98a2a, legs: 0x9c2c4f, isLong: true },
-  { top: 0x4a5f8c, legs: 0x5a5048, isLong: false }
+const CLOTHES_COLOURS = [
+  0xb5483f, 0x35618a, 0xd8d3c6, 0x3f7d6d, 0xc58b36, 0x7a4a76, 0x55606b, 0xc77f8c, 0x6f8248
+].map((value) => new THREE.Color(value));
+const UP = new THREE.Vector3(0, 1, 0);
+// Radians of the walk cycle per metre, so feet do not slide.
+const STRIDE = 4.2;
+const DETAIL_LEVELS = [
+  { isDetailed: true, from: 0, to: PEOPLE.detailDistance },
+  { isDetailed: false, from: PEOPLE.detailDistance, to: PEOPLE.viewDistance }
 ];
 
-function createPerson({ top, legs, isLong }) {
-  const lower = isLong
-    ? [pole([0, 0.05, 0], [0, 0.95, 0], 0.22, 0.17)]
-    : [-0.09, 0.09].map((x) => pole([x, 0, 0], [x, 0.9, 0], 0.075, 0.09));
-  const head = new THREE.OctahedronGeometry(0.13, 1).translate(0, 1.58, 0);
-  const hair = new THREE.OctahedronGeometry(0.14, 0).translate(0, 1.62, -0.03);
-  const colours = {
-    legs,
-    top,
-    skin: 0x8d5f42,
-    hair: 0x1a1614
-  };
-  return mergeColoured(colours, [
-    {
-      legs: lower,
-      top: [
-        pole([0, 0.85, 0], [0, 1.4, 0], 0.17, 0.2),
-        pole([0, 1.4, 0], [0, 1.47, 0], 0.2, 0.05),
-        pole([-0.2, 1.38, 0], [-0.27, 1.1, 0.04], 0.055),
-        pole([0.2, 1.38, 0], [0.27, 1.1, 0.04], 0.055)
-      ],
-      skin: [
-        head,
-        pole([-0.27, 1.1, 0.04], [-0.2, 0.88, 0.16], 0.04),
-        pole([0.27, 1.1, 0.04], [0.2, 0.95, 0.2], 0.04)
-      ],
-      hair: [hair]
-    }
-  ]);
-}
-
-function placePeople(road, buildings, openings) {
-  const random = createRandom(SEED);
-  const people = [];
-  for (const side of ['west', 'east']) {
-    const blocked = [
-      ...openings[side],
-      ...CAMPUSES.filter((campus) => campus.side === side)
-    ];
-    for (
-      let distance = STREET.startDistance;
-      distance < STREET.endDistance;
-      distance += 1.8 + random() * 9
-    ) {
-      if (blocked.some(({ from, to }) => distance > from - 1 && distance < to + 1))
-        continue;
-      const frontage = findFrontage(buildings, road, side, distance);
-      if (frontage && frontage.along < MIN_ROOM) continue;
-      people.push({
-        ...road.at(distance, signedOffset(side, OFFSET)),
-        yaw: random() * Math.PI * 2,
-        scale: 0.94 + random() * 0.12,
-        variant: random()
-      });
-    }
-  }
-  return people;
-}
-
-export function createPeople(road, buildings, openings) {
-  const group = new THREE.Group();
-  group.add(
-    ...createVariants(
-      OUTFITS,
-      placePeople(road, buildings, openings),
-      (outfit, placements) => createInstances(createPerson(outfit), placements)
-    )
+function createInstanceAttribute(count, size) {
+  const attribute = new THREE.InstancedBufferAttribute(
+    new Float32Array(count * size),
+    size
   );
-  return group;
+  return attribute.setUsage(THREE.DynamicDrawUsage);
+}
+
+// One mesh for everybody who shares a model. Each frame it holds only the people whose distance
+// from the viewer is between `from` and `to`.
+function createCrowd(kind, members, getPlacement, { isDetailed, from, to }) {
+  const { geometry, material } = createPersonModel(kind, { isDetailed });
+  const gaits = createInstanceAttribute(members.length, 3);
+  const clothes = createInstanceAttribute(members.length, 3);
+  const looks = createInstanceAttribute(members.length, 2);
+  geometry.setAttribute('gait', gaits);
+  geometry.setAttribute('look', looks);
+  geometry.setAttribute('clothes', clothes);
+
+  const mesh = new THREE.InstancedMesh(geometry, material, members.length);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.customDepthMaterial = createWalkingShadowMaterial();
+  // They move, so a fixed bounding box would hide people who are on screen.
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+
+  const matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+
+  function update({ x: viewerX, z: viewerZ }) {
+    let count = 0;
+    for (const member of members) {
+      const { x, z, yaw } = getPlacement(member);
+      const away = Math.hypot(x - viewerX, z - viewerZ);
+      if (away < from || away >= to) continue;
+      position.set(x, 0, z);
+      rotation.setFromAxisAngle(UP, yaw);
+      scale.set(member.build, member.height, member.build);
+      mesh.setMatrixAt(count, matrix.compose(position, rotation, scale));
+      gaits.setXYZ(
+        count,
+        member.travelled * STRIDE,
+        member.pace,
+        member.isOnPhone ? 1 : 0
+      );
+      looks.setXY(count, member.pattern, member.skinTone);
+      const colour = Math.floor(member.shade * CLOTHES_COLOURS.length);
+      CLOTHES_COLOURS[colour].toArray(clothes.array, count * 3);
+      count++;
+    }
+    mesh.count = count;
+    mesh.instanceMatrix.needsUpdate = true;
+    gaits.needsUpdate = true;
+    clothes.needsUpdate = true;
+    looks.needsUpdate = true;
+  }
+
+  return { mesh, update };
+}
+
+export function createPeople(road, buildings) {
+  const { pedestrians, update: walk, getPlacement } = createPedestrians(road, buildings);
+  const crowds = createVariants(
+    PERSON_KINDS,
+    pedestrians.map((pedestrian) => ({ pedestrian, variant: pedestrian.look })),
+    (kind, chosen) => {
+      const members = chosen.map(({ pedestrian }) => pedestrian);
+      return DETAIL_LEVELS.map((level) =>
+        createCrowd(kind, members, getPlacement, level)
+      );
+    }
+  ).flat();
+  const group = new THREE.Group();
+  group.add(...crowds.map(({ mesh }) => mesh));
+
+  function update(viewer, dt) {
+    walk(dt);
+    for (const crowd of crowds) crowd.update(viewer);
+  }
+
+  return { group, update };
 }

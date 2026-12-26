@@ -4,7 +4,7 @@ import { invertRanges, signedOffset } from '../../../shared/map/streetLayout.js'
 import { clamp } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
 
-const SEARCH_START = 9;
+export const SEARCH_START = 9;
 const MAX_FRONTAGE_OFFSET = 24;
 const INFILL_OFFSET = 12.5;
 const INFILL_DEPTH = 10;

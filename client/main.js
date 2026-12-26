@@ -20,7 +20,8 @@ async function startGame(container) {
   const world = await createPhysicsWorld();
   const map = loadFcRoad();
   addStreetColliders(world, map);
-  scene.add(createStreet(map));
+  const street = createStreet(map);
+  scene.add(street.group);
 
   const spawn = map.road.at(STREET.spawnDistance);
   const keyboard = createKeyboard();
@@ -58,6 +59,7 @@ async function startGame(container) {
     // The camera ignores kerb bumps so the whole view does not bounce.
     chaseCamera.update(visibleState, cameraDrag.read(), frameTime);
     sun.follow(visibleState);
+    street.update(visibleState, frameTime);
     renderer.render(scene, camera);
   });
 }
