@@ -11,8 +11,6 @@ export function createScene(container) {
     0.1,
     1000
   );
-  camera.position.set(0, 6, 10);
-  camera.lookAt(0, 0, 0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -31,6 +29,11 @@ export function createScene(container) {
   const ground = new THREE.Mesh(groundGeometry, groundMaterial);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
+
+  // Placeholder until the road exists: without it there is no sense of speed.
+  const grid = new THREE.GridHelper(WORLD.groundSize, WORLD.groundSize / 5, 0x888888, 0x6a6a6a);
+  grid.position.y = 0.01;
+  scene.add(grid);
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;

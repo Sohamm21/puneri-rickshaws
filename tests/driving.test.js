@@ -1,0 +1,53 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createDriving } from '../client/rickshaw/driving.js';
+import { createPhysicsWorld } from '../client/world/physics.js';
+import { PHYSICS, RICKSHAW } from '../shared/config.js';
+
+describe('driving', () => {
+  let world;
+  let driving;
+
+  beforeEach(async () => {
+    world = await createPhysicsWorld();
+    driving = createDriving(world);
+  });
+
+  function drive(seconds, throttle, steer) {
+    for (let i = 0; i < Math.round(seconds / PHYSICS.timestep); i++) {
+      driving.update({ throttle, steer }, PHYSICS.timestep);
+      world.step();
+    }
+    return driving.getState();
+  }
+
+  it('drives straight ahead up to top speed', () => {
+    const state = drive(4, 1, 0);
+    expect(state.speed).toBeCloseTo(RICKSHAW.maxSpeed, 1);
+    expect(state.z).toBeLessThan(-20);
+    expect(state.x).toBeCloseTo(0, 2);
+    expect(state.y).toBeCloseTo(0, 1);
+  });
+
+  it('brakes to a stop, then reverses', () => {
+    drive(4, 1, 0);
+    expect(drive(3, -1, 0).speed).toBeCloseTo(-RICKSHAW.maxReverseSpeed, 1);
+  });
+
+  it('turns left and lifts onto two wheels, leaning right, at speed', () => {
+    drive(3, 1, 0);
+    const state = drive(0.8, 1, 1);
+    expect(state.yaw).toBeGreaterThan(0.3);
+    expect(state.tilt).toBeGreaterThan(0.2);
+  });
+
+  it('keeps three wheels down in a slow turn', () => {
+    drive(0.5, 1, 0);
+    expect(Math.abs(drive(0.3, 0, 1).tilt)).toBeLessThan(0.02);
+  });
+
+  it('settles level after the turn ends', () => {
+    drive(3, 1, 0);
+    drive(1, 1, -1);
+    expect(Math.abs(drive(2, 1, 0).tilt)).toBeLessThan(0.02);
+  });
+});
