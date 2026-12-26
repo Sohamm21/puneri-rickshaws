@@ -1,0 +1,179 @@
+import * as THREE from 'three';
+import { createRandom } from '../../../shared/random.js';
+import { groupByArea, mergeParts } from '../../geometry.js';
+import {
+  createDetailMaterials,
+  createParapet,
+  createRoofDetails,
+  createWallDetails
+} from './facadeDetails.js';
+import {
+  createFacadeMaterials,
+  GROUND_BAYS,
+  UPPER_BAYS,
+  UPPER_FLOORS
+} from './facadeTextures.js';
+
+const SEED = 1885;
+const DETAIL_SEED = 1886;
+const GROUND_FLOOR_HEIGHT = 3.9;
+const FLOOR_HEIGHT = 3.1;
+const BAY_WIDTH = 3.6;
+const SMALL_BUILDING_AREA = 90;
+const DETAILED_WALL_OFFSET = 32;
+const WALL_COLOURS = [
+  0xcbc4b4, 0xb9ae9c, 0xb4b5ae, 0xcabb98, 0xa9afb1, 0xb8a090, 0xdcd9d0, 0xa79c8e, 0xc6bfb1
+];
+const ROOF_COLOUR = new THREE.Color(0x8c8479);
+
+function signedArea(outline) {
+  return (
+    outline.reduce((sum, [x, z], i) => {
+      const [nextX, nextZ] = outline[(i + 1) % outline.length];
+      return sum + nextX * z - x * nextZ;
+    }, 0) / 2
+  );
+}
+
+function getWalls(corners) {
+  return corners.map((corner, i) => [corner, corners[(i + 1) % corners.length]]);
+}
+
+// Most buildings have no height in the map data, so those get a plausible one.
+function chooseLevels(levels, area, random) {
+  if (levels) return levels;
+  if (area < SMALL_BUILDING_AREA) return 1 + Math.floor(random() * 2);
+  return 2 + Math.floor(random() * 4);
+}
+
+function planBuilding({ outline, levels }, random) {
+  const area = signedArea(outline);
+  const upperLevels = chooseLevels(levels, Math.abs(area), random) - 1;
+  return {
+    outline,
+    // Walls face outwards only when the corners run anticlockwise.
+    corners: area > 0 ? outline : [...outline].reverse(),
+    area: Math.abs(area),
+    upperLevels,
+    top: GROUND_FLOOR_HEIGHT + upperLevels * FLOOR_HEIGHT,
+    colour: new THREE.Color(WALL_COLOURS[Math.floor(random() * WALL_COLOURS.length)]),
+    x: outline[0][0],
+    z: outline[0][1]
+  };
+}
+
+export function planBuildings(buildings) {
+  const random = createRandom(SEED);
+  return buildings.map((building) => planBuilding(building, random));
+}
+
+function createMeshData() {
+  return { positions: [], uvs: [], colours: [] };
+}
+
+function addPoint(data, x, y, z, u, v, colour) {
+  data.positions.push(x, y, z);
+  data.uvs.push(u, v);
+  data.colours.push(colour.r, colour.g, colour.b);
+}
+
+// `tileBays` and `tileFloors` are how much wall the texture shows in one repeat.
+function addWalls(data, corners, { bottom, top, floors, tileBays, tileFloors, colour }) {
+  getWalls(corners).forEach(([[ax, az], [bx, bz]], i) => {
+    const bays = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / BAY_WIDTH));
+    const uStart = i / tileBays;
+    const uEnd = uStart + bays / tileBays;
+    const vEnd = floors / tileFloors;
+    const points = [
+      [ax, bottom, az, uStart, 0],
+      [bx, bottom, bz, uEnd, 0],
+      [bx, top, bz, uEnd, vEnd],
+      [ax, top, az, uStart, vEnd]
+    ];
+    for (const index of [0, 1, 2, 0, 2, 3]) addPoint(data, ...points[index], colour);
+  });
+}
+
+function addRoof(data, corners, y) {
+  const points = corners.map(([x, z]) => new THREE.Vector2(x, -z));
+  for (const index of THREE.ShapeUtils.triangulateShape(points, []).flat()) {
+    const [x, z] = corners[index];
+    addPoint(data, x, y, z, 0, 0, ROOF_COLOUR);
+  }
+}
+
+function createMesh({ positions, uvs, colours }, material) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, material);
+}
+
+function createShells(buildings, materials) {
+  const ground = createMeshData();
+  const upper = createMeshData();
+  const roof = createMeshData();
+  for (const { corners, upperLevels, top, colour } of buildings) {
+    addWalls(ground, corners, {
+      bottom: 0,
+      top: GROUND_FLOOR_HEIGHT,
+      floors: 1,
+      tileBays: GROUND_BAYS,
+      tileFloors: 1,
+      colour
+    });
+    if (upperLevels > 0) {
+      addWalls(upper, corners, {
+        bottom: GROUND_FLOOR_HEIGHT,
+        top,
+        floors: upperLevels,
+        tileBays: UPPER_BAYS,
+        tileFloors: UPPER_FLOORS,
+        colour
+      });
+    }
+    addRoof(roof, corners, top);
+  }
+  return [
+    createMesh(ground, materials.ground),
+    createMesh(upper, materials.upper),
+    createMesh(roof, materials.roof)
+  ];
+}
+
+function createDetails({ corners, area, upperLevels, top }, road, random) {
+  const floors = Array.from({ length: upperLevels }, (_, i) => ({
+    floorY: GROUND_FLOOR_HEIGHT + i * FLOOR_HEIGHT,
+    ceilingY: GROUND_FLOOR_HEIGHT + (i + 1) * FLOOR_HEIGHT
+  }));
+  const details = [createRoofDetails(corners, area, top, random)];
+  for (const [start, end] of getWalls(corners)) {
+    const { offset } = road.nearest((start[0] + end[0]) / 2, (start[1] + end[1]) / 2);
+    details.push(createParapet(start, end, top));
+    // Walls hidden behind the street are left plain.
+    if (Math.abs(offset) < DETAILED_WALL_OFFSET) {
+      details.push(
+        createWallDetails(start, end, { floors, bayWidth: BAY_WIDTH, random })
+      );
+    }
+  }
+  return details;
+}
+
+export function createBuildings(plans, road) {
+  const random = createRandom(DETAIL_SEED);
+  const facadeMaterials = createFacadeMaterials();
+  const detailMaterials = createDetailMaterials();
+
+  const group = new THREE.Group();
+  for (const nearby of groupByArea(plans)) {
+    const details = nearby.flatMap((plan) => createDetails(plan, road, random));
+    group.add(
+      ...createShells(nearby, facadeMaterials),
+      mergeParts(detailMaterials, details)
+    );
+  }
+  return group;
+}

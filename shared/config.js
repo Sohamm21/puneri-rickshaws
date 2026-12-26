@@ -5,7 +5,23 @@ export const PHYSICS = {
 };
 
 export const WORLD = {
-  groundSize: 400
+  groundSize: 2600
+};
+
+// Metres. OpenStreetMap has no widths for FC Road, so these are estimates.
+export const STREET = {
+  // The outer strip of the road, past the white edge line, is taken up by parking.
+  roadHalfWidth: 6.4,
+  drivingHalfWidth: 4.4,
+  footpathWidth: 2.8,
+  footpathHeight: 0.1,
+  boundaryOffset: 9.2,
+  sideStreetWidth: 6,
+  startDistance: 12,
+  endDistance: 942,
+  spawnDistance: 24,
+  // Scenery carries on this far past each end, so the road does not stop at nothing.
+  overrun: 90
 };
 
 // Units: metres, seconds, radians.
@@ -35,15 +51,18 @@ export const RICKSHAW = {
 };
 
 export const CAMERA = {
-  distance: 6.9,
-  minDistance: 4,
-  maxDistance: 14,
-  pitch: 0.33,
+  // A wide view stretches the screen edges and causes motion sickness, so it is capped.
+  maxHorizontalFov: 72,
+  verticalFov: 48,
+  distance: 9,
+  minDistance: 5,
+  maxDistance: 18,
+  pitch: 0.21,
   minPitch: 0.05,
   maxPitch: 1.4,
-  lookAhead: 3.2,
-  lookHeight: 1,
-  followRate: 5,
+  lookAhead: 9,
+  lookHeight: 1.5,
+  followRate: 2.6,
 
   // Radians per pixel dragged, and zoom per pixel scrolled.
   dragSensitivity: 0.006,

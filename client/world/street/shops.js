@@ -1,0 +1,140 @@
+import * as THREE from 'three';
+import { UPSTAIRS_BOARDS } from '../../../shared/map/fcRoadPlaces.js';
+import { createRandom } from '../../../shared/random.js';
+import { box, groupByArea, mergeParts } from '../../geometry.js';
+import { SIGN_ASPECT } from './signs.js';
+
+const SEED = 77;
+const SIGN_BOTTOM = 2.75;
+// Thick enough to stand clear of the air conditioners on the wall behind.
+const SIGN_THICKNESS = 0.42;
+const UPSTAIRS_WIDTH = 3.8;
+const UPSTAIRS_Y = 5.6;
+const UPSTAIRS_CHANCE = 0.45;
+const MIN_UPSTAIRS_WALL_TOP = 6.9;
+const AWNINGS = ['awningBlue', 'awningGreen', 'awningCream', null];
+
+function getSignY(width) {
+  return SIGN_BOTTOM + width / SIGN_ASPECT / 2;
+}
+
+function createSignBox(width, y) {
+  const height = width / SIGN_ASPECT;
+  return box(width + 0.12, height + 0.12, SIGN_THICKNESS, 0, y, SIGN_THICKNESS / 2);
+}
+
+function turnPart(part, { x, z, yaw }) {
+  for (const geometry of Object.values(part).flat()) {
+    geometry.rotateY(yaw).translate(x, 0, z);
+  }
+  return part;
+}
+
+// Goods hung outside the door, as the clothes shops here do.
+function createHangingGoods(width) {
+  const goods = { goodsRed: [], goodsBlue: [], goodsPale: [] };
+  const names = Object.keys(goods);
+  const count = Math.floor(width / 0.5);
+  for (let i = 0; i < count; i++) {
+    // The middle stays open as the doorway.
+    if (Math.abs(i - (count - 1) / 2) < 2) continue;
+    const x = (i + 0.5) * (width / count) - width / 2;
+    goods[names[(i * 7) % 3]].push(box(0.36, 0.9, 0.08, x, 1.95, 0.3));
+  }
+  return goods;
+}
+
+// Built facing +z around the origin, then turned to face the road.
+function createShopfront(shop, index) {
+  const { width } = shop;
+  const front = {
+    frame: [
+      createSignBox(width, getSignY(width)),
+      box(width, 0.18, 0.4, 0, 0.09, 0.2),
+      ...[-1, 1].map((side) => box(0.14, 2.7, 0.2, (side * width) / 2, 1.4, 0.1))
+    ],
+    interior: [box(width, 2.6, 0.06, 0, 1.4, 0.05)],
+    light: [box(width - 0.8, 0.07, 0.05, 0, 2.58, 0.1)]
+  };
+  if (shop.hangsGoods) Object.assign(front, createHangingGoods(width));
+  const awning = AWNINGS[index % AWNINGS.length];
+  if (awning) {
+    front[awning] = [
+      new THREE.BoxGeometry(width, 0.05, 1.5).rotateX(0.3).translate(0, 2.5, 0.8)
+    ];
+  }
+  return turnPart(front, shop);
+}
+
+function createBoard(shop) {
+  const { width } = shop;
+  const posts = [-1, 1].map((side) =>
+    box(0.12, 3, 0.12, side * (width / 2 - 0.3), 1.5, 0)
+  );
+  return turnPart({ frame: [createSignBox(width, getSignY(width)), ...posts] }, shop);
+}
+
+function placeSign(shop, sign, width, y) {
+  const forward = SIGN_THICKNESS + 0.01;
+  return {
+    ...sign,
+    x: shop.x + Math.sin(shop.yaw) * forward,
+    y,
+    z: shop.z + Math.cos(shop.yaw) * forward,
+    yaw: shop.yaw,
+    width
+  };
+}
+
+// Classes, clinics and tailors above the shops, but never invented ones above a real place.
+function chooseUpstairsBoards(shops) {
+  const random = createRandom(SEED);
+  return shops
+    .filter(
+      ({ isFamous, wallTop }) =>
+        !isFamous && wallTop > MIN_UPSTAIRS_WALL_TOP && random() < UPSTAIRS_CHANCE
+    )
+    .map((shop) => ({
+      shop,
+      sign: UPSTAIRS_BOARDS[Math.floor(random() * UPSTAIRS_BOARDS.length)]
+    }));
+}
+
+function createMaterials() {
+  const surface = (color, options) =>
+    new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
+  return {
+    frame: surface(0x3d3a37),
+    interior: surface(0x4d3d2c, { emissive: 0x2e2110 }),
+    light: surface(0xffffff, { emissive: 0xffe2a8 }),
+    awningBlue: surface(0x35618c),
+    awningGreen: surface(0x3c6a4a),
+    awningCream: surface(0xc9b78e),
+    goodsRed: surface(0xa3302f),
+    goodsBlue: surface(0x31496f),
+    goodsPale: surface(0xd2c4ad)
+  };
+}
+
+// Returns the shopfronts and the list of signs to paint on them.
+export function createShops(shops) {
+  const materials = createMaterials();
+  const upstairs = chooseUpstairsBoards(shops);
+  const group = new THREE.Group();
+  for (const nearby of groupByArea(shops)) {
+    const parts = nearby.map((shop) =>
+      shop.isBoard ? createBoard(shop) : createShopfront(shop, Math.floor(shop.distance))
+    );
+    group.add(mergeParts(materials, parts));
+  }
+  const backs = upstairs.map(({ shop }) =>
+    turnPart({ frame: [createSignBox(UPSTAIRS_WIDTH, UPSTAIRS_Y)] }, shop)
+  );
+  group.add(mergeParts(materials, backs));
+
+  const signs = [
+    ...shops.map((shop) => placeSign(shop, shop, shop.width, getSignY(shop.width))),
+    ...upstairs.map(({ shop, sign }) => placeSign(shop, sign, UPSTAIRS_WIDTH, UPSTAIRS_Y))
+  ];
+  return { group, signs };
+}

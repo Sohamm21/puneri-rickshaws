@@ -12,5 +12,8 @@ export default [
     }
   },
   { files: ['client/**/*.js'], languageOptions: { globals: globals.browser } },
-  { files: ['server/**/*.js', '*.config.js'], languageOptions: { globals: globals.node } }
+  {
+    files: ['server/**/*.js', 'tools/**/*.js', '*.config.js'],
+    languageOptions: { globals: globals.node }
+  }
 ];

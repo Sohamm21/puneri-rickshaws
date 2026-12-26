@@ -14,7 +14,7 @@ import {
   sphere,
   tube,
   wrap
-} from './geometry.js';
+} from '../geometry.js';
 
 // All sizes are in metres. x is right, y is up and -z is the front.
 const SIDE_X = 0.62;

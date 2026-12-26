@@ -3,8 +3,8 @@ import { angleDifference, clamp, lerp, smoothingFactor } from '../../shared/math
 
 // Follows behind the rickshaw. Dragging orbits around it, and the view returns behind once
 // the player lets go and is driving, so they can always see the road.
-export function createChaseCamera(camera) {
-  let followYaw = 0;
+export function createChaseCamera(camera, initialYaw = 0) {
+  let followYaw = initialYaw;
   let orbitYaw = 0;
   let pitch = CAMERA.pitch;
   let distance = CAMERA.distance;

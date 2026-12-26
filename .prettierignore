@@ -1,3 +1,5 @@
 dist/
 package-lock.json
 *.md
+shared/map/fcRoad.json
+shared/map/fcRoadPlaces.js

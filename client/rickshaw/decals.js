@@ -1,14 +1,5 @@
 import * as THREE from 'three';
-
-function createCanvasTexture(width, height, draw) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  draw(canvas.getContext('2d'));
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
+import { createCanvasTexture } from '../canvasTexture.js';
 
 export function createNumberPlate(number) {
   const map = createCanvasTexture(256, 64, (context) => {
@@ -29,11 +20,11 @@ export function createNumberPlate(number) {
   return plate;
 }
 
-// A soft dark patch, far cheaper on phones than real-time shadows.
+// Soft contact shadow that grounds the rickshaw under its real sun shadow.
 export function createGroundShadow() {
   const map = createCanvasTexture(128, 128, (context) => {
     const gradient = context.createRadialGradient(64, 64, 20, 64, 64, 64);
-    gradient.addColorStop(0, 'rgba(0,0,0,0.6)');
+    gradient.addColorStop(0, 'rgba(0,0,0,0.35)');
     gradient.addColorStop(1, 'rgba(0,0,0,0)');
     context.fillStyle = gradient;
     context.fillRect(0, 0, 128, 128);

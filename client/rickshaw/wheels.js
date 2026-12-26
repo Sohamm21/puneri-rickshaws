@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RICKSHAW } from '../../shared/config.js';
-import { arch, box, loft, mergeParts } from './geometry.js';
+import { arch, box, loft, mergeParts } from '../geometry.js';
 
 const TYRE_THICKNESS = 0.05;
 const BOLT_COUNT = 4;

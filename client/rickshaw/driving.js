@@ -2,14 +2,18 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { RICKSHAW } from '../../shared/config.js';
 import { clamp, lerp, moveTowards, smoothingFactor } from '../../shared/math.js';
 
-const SPAWN_POSITION = { x: 0, y: RICKSHAW.halfHeight, z: 0 };
-const NO_ROTATION = { x: 0, y: 0, z: 0, w: 1 };
+const ORIGIN = { x: 0, z: 0, yaw: 0 };
 const FALL_LIMIT = -5;
 
-function createBody(world) {
+function rotationFromYaw(yaw) {
+  return { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
+}
+
+function createBody(world, spawn) {
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
-      .setTranslation(SPAWN_POSITION.x, SPAWN_POSITION.y, SPAWN_POSITION.z)
+      .setTranslation(spawn.x, RICKSHAW.halfHeight, spawn.z)
+      .setRotation(rotationFromYaw(spawn.yaw))
       .enabledRotations(false, true, false)
       .setCanSleep(false)
   );
@@ -52,8 +56,8 @@ function tiltFromCornering(corneringForce) {
 // The physics body only turns left and right. Tilt is a separate spring, which keeps
 // two-wheel driving controllable.
 // Forward is -Z at yaw 0. Positive steer is left; positive tilt leans right.
-export function createDriving(world) {
-  const body = createBody(world);
+export function createDriving(world, spawn = ORIGIN) {
+  const body = createBody(world, spawn);
   let steer = 0;
   let tilt = 0;
   let tiltVelocity = 0;
@@ -80,8 +84,8 @@ export function createDriving(world) {
 
   function respawnIfFallen() {
     if (body.translation().y >= FALL_LIMIT) return;
-    body.setTranslation(SPAWN_POSITION, true);
-    body.setRotation(NO_ROTATION, true);
+    body.setTranslation({ x: spawn.x, y: RICKSHAW.halfHeight, z: spawn.z }, true);
+    body.setRotation(rotationFromYaw(spawn.yaw), true);
     body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   }
 

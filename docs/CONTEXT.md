@@ -66,7 +66,7 @@ Mood drops with potholes, crashes and delays. It affects the tip, the payment an
 - [Suggested] Later upgrades bought with earnings: LED lights, louder horns, seat covers, back-of-rickshaw slogans.
 - [Suggested] Lines: "Tikde nahi jaanar", "Sutte nahit", "Meter band aahe", "Saheb, pahilyandach zala!". Sarcastic Puneri patya on loading and result screens.
 - [Suggested] Shareable result card: "Refused 14 passengers, hit 32 potholes, Maaj level: Sadashiv Peth".
-- Jokes target everyone. Original voice lines and parody brands only; no film clips or real logos.
+- Jokes target everyone. Original voice lines only; no film clips. [Soham, 27 December 2026] Only famous places (Vaishali, Roopali, Goodluck and the like) keep their real names, as plain text; other shops get generic signs. No real logos.
 
 ## 8. Tech
 - [Soham] JavaScript, not TypeScript.

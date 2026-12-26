@@ -39,7 +39,7 @@ Production-grade, maintainable and easy to understand.
 - One clear job per file and function. Split a file when it starts doing a second job.
 - Full, descriptive names; no single-letter shorthands beyond x, y, z, i and dt.
 - Gameplay numbers go in `shared/config.js`. Model shape sizes stay beside the shape they describe.
-- Reuse `shared/math.js` and `client/rickshaw/geometry.js` instead of repeating maths or mesh code.
+- Reuse `shared/math.js` and `client/geometry.js` instead of repeating maths or mesh code.
 - Comments explain why, not what.
 - Keep game logic free of rendering code so it can be tested. Add tests for new logic.
 - `npm run check` (lint, formatting, tests, build) must pass before every commit.
@@ -53,7 +53,7 @@ Production-grade, maintainable and easy to understand.
 6. Launch
 
 ## Tone
-Jokes target everyone: drivers, passengers, cops and roads. Original voice lines and parody brands only; no film clips or real logos.
+Jokes target everyone: drivers, passengers, cops and roads. Original voice lines only; no film clips. Only famous places (Vaishali, Roopali, Goodluck and the like) keep their real names, as plain text; every other shop gets a generic sign (Soham's decision, 27 December 2026); no real logos or copied sign designs. Never joke at a real shop's expense.
 
 ## Still open
 Final name, first area (FC Road and Deccan suggested), language mix, swearing.

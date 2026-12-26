@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { clamp, lerp } from '../../shared/math.js';
+import { clamp, lerp } from '../shared/math.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -120,6 +120,21 @@ export function curvedPanel(pointAt, columns, rows) {
   );
 }
 
+// Side outline given as [z, y] points, stretched to `width` across x.
+export function sideProfile(points, width, bevel = 0) {
+  const shape = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)));
+  const depth = width - bevel * 2;
+  return new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: bevel > 0,
+    bevelSize: bevel,
+    bevelThickness: bevel,
+    bevelSegments: 1
+  })
+    .rotateY(-Math.PI / 2)
+    .translate(depth / 2, 0, 0);
+}
+
 // Merging needs every geometry to have the same layout.
 function toMergeable(geometry) {
   const mergeable = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -138,4 +153,59 @@ export function mergeParts(materials, parts) {
     }
   }
   return group;
+}
+
+// Like `mergeParts`, but bakes plain colours into one mesh. Best for small things repeated many
+// times, because each one then costs a single draw call.
+export function mergeColoured(colours, parts, roughness = 0.85) {
+  const geometries = Object.entries(colours).flatMap(([name, value]) => {
+    const colour = new THREE.Color(value);
+    return parts
+      .flatMap((part) => part[name] ?? [])
+      .map((geometry) => {
+        const mergeable = toMergeable(geometry);
+        const { count } = mergeable.attributes.position;
+        const values = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) colour.toArray(values, i * 3);
+        return mergeable.setAttribute('color', new THREE.BufferAttribute(values, 3));
+      });
+  });
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(mergeGeometries(geometries), material));
+  return group;
+}
+
+const AREA_SIZE = 100;
+
+// Splits things into stretches of street, so stretches out of view are not drawn.
+export function groupByArea(placements) {
+  const areas = new Map();
+  for (const placement of placements) {
+    const area = Math.floor(placement.z / AREA_SIZE);
+    if (!areas.has(area)) areas.set(area, []);
+    areas.get(area).push(placement);
+  }
+  return [...areas.values()];
+}
+
+// Draws every mesh in `group` once per placement of { x, y, z, yaw, scale }.
+// Split by area so parts of the street that are out of view cost nothing.
+export function createInstances(group, placements) {
+  const instances = new THREE.Group();
+  const transform = new THREE.Object3D();
+  for (const areaPlacements of groupByArea(placements)) {
+    for (const { geometry, material } of group.children) {
+      const mesh = new THREE.InstancedMesh(geometry, material, areaPlacements.length);
+      areaPlacements.forEach(({ x, y = 0, z, yaw = 0, scale = 1 }, i) => {
+        transform.position.set(x, y, z);
+        transform.rotation.y = yaw;
+        transform.scale.setScalar(scale);
+        transform.updateMatrix();
+        mesh.setMatrixAt(i, transform.matrix);
+      });
+      instances.add(mesh);
+    }
+  }
+  return instances;
 }

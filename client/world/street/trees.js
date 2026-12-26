@@ -1,0 +1,121 @@
+import * as THREE from 'three';
+import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
+import { signedOffset } from '../../../shared/map/streetLayout.js';
+import { createRandom } from '../../../shared/random.js';
+import { createInstances, mergeColoured } from '../../geometry.js';
+import { createLeafCards, createLeafMaterial } from './foliage.js';
+import { pole } from './pole.js';
+
+const CAMPUS_TREE_SEED = 1931;
+const TRUNK_HEIGHT = 3.2;
+const CANOPY_CENTRE = { x: 0, y: 6, z: 0 };
+const TREE_KINDS = [
+  { seed: 12, tint: 0xa8ac96, cardsPerClump: 6 },
+  { seed: 40, tint: 0x8f9a80, cardsPerClump: 5 },
+  // Thinner and yellower, showing its branches.
+  { seed: 71, tint: 0xc2ae84, cardsPerClump: 3 }
+];
+
+function stepFrom([x, y, z], angle, outward, upward) {
+  return [x + Math.cos(angle) * outward, y + upward, z + Math.sin(angle) * outward];
+}
+
+// One big limb that bends outwards and forks. Returns its branches and the leafy ends.
+function growLimb(start, angle, random) {
+  const elbow = stepFrom(start, angle, 1.3 + random() * 0.6, 1.4 + random() * 0.6);
+  const fork = stepFrom(
+    elbow,
+    angle + (random() - 0.5) * 0.5,
+    1.8 + random() * 0.9,
+    1.1 + random() * 0.9
+  );
+  const ends = [-0.6, 0.6].map((spread) =>
+    stepFrom(fork, angle + spread, 1.4 + random() * 0.8, 0.4 + random() * 0.8)
+  );
+  return {
+    branches: [
+      pole(start, elbow, 0.17, 0.11),
+      pole(elbow, fork, 0.11, 0.06),
+      ...ends.map((end) => pole(fork, end, 0.055, 0.02))
+    ],
+    clumps: [fork, ...ends]
+  };
+}
+
+// An old spreading street tree with painted lower trunk. Its canopy arches over the road.
+function createTree({ seed, tint, cardsPerClump }, leafTexture) {
+  const random = createRandom(seed);
+  const trunkTop = [0.25, TRUNK_HEIGHT, 0.1];
+  const limbCount = 5;
+  const limbs = Array.from({ length: limbCount }, (_, i) =>
+    growLimb(trunkTop, ((i + random() * 0.5) / limbCount) * Math.PI * 2, random)
+  );
+  const clumps = [...limbs.flatMap((limb) => limb.clumps), [0, 7.6, 0], [0.8, 7, -0.8]];
+  const cards = clumps.flatMap(([x, y, z]) =>
+    Array.from({ length: cardsPerClump }, () => ({
+      x: x + (random() - 0.5) * 2,
+      y: y + (random() - 0.35) * 1.3,
+      z: z + (random() - 0.5) * 2,
+      size: 1.9 + random() * 0.9
+    }))
+  );
+
+  const tree = mergeColoured({ bark: 0x4a3f35, red: 0x8c3a30, white: 0xc9c3b6 }, [
+    {
+      bark: [
+        pole([0, 0, 0], trunkTop, 0.34, 0.24),
+        ...limbs.flatMap((limb) => limb.branches)
+      ],
+      red: [pole([0, 0, 0], [0.04, 0.55, 0.02], 0.37, 0.36)],
+      white: [pole([0.04, 0.55, 0.02], [0.09, 1.1, 0.03], 0.36, 0.34)]
+    }
+  ]);
+  tree.add(
+    new THREE.Mesh(
+      createLeafCards(cards, CANOPY_CENTRE, random),
+      createLeafMaterial(leafTexture, tint)
+    )
+  );
+  return tree;
+}
+
+function placeCampusTrees(road) {
+  const random = createRandom(CAMPUS_TREE_SEED);
+  const placements = [];
+  for (const { side, from, to } of CAMPUSES) {
+    for (let distance = from + 4; distance < to - 4; distance += 12 + random() * 6) {
+      for (const row of [14, 23]) {
+        const offset = signedOffset(side, row + random() * 5);
+        const { x, z } = road.at(distance, offset);
+        placements.push({
+          x,
+          z,
+          yaw: random() * Math.PI * 2,
+          scale: 1.1 + random() * 0.5,
+          variant: random()
+        });
+      }
+    }
+  }
+  return placements;
+}
+
+export function createTrees(road, trees, leafTexture) {
+  const streetTrees = trees.map(({ x, z, size, variant }) => ({
+    x,
+    z,
+    // Reuses the variant's lower digits, so the turn does not depend on the kind of tree.
+    yaw: ((variant * 100) % 1) * Math.PI * 2,
+    scale: 1 + size * 0.35,
+    variant
+  }));
+  const placements = [...streetTrees, ...placeCampusTrees(road)];
+  const group = new THREE.Group();
+  TREE_KINDS.forEach((kind, i) => {
+    const chosen = placements.filter(
+      ({ variant }) => Math.floor(variant * TREE_KINDS.length) === i
+    );
+    group.add(createInstances(createTree(kind, leafTexture), chosen));
+  });
+  return group;
+}

@@ -1,23 +1,35 @@
-import { PHYSICS } from '../shared/config.js';
+import { PHYSICS, STREET } from '../shared/config.js';
+import { loadFcRoad } from '../shared/map/fcRoad.js';
 import { createFixedTimestep } from './fixedTimestep.js';
 import { createCameraDrag } from './input/cameraDrag.js';
 import { createKeyboard } from './input/keyboard.js';
 import { createDriving } from './rickshaw/driving.js';
 import { interpolateState } from './rickshaw/interpolateState.js';
 import { createRickshawModel } from './rickshaw/model.js';
+import { createRideHeight } from './rickshaw/rideHeight.js';
 import { showStartupError } from './ui/startupError.js';
 import { createChaseCamera } from './world/chaseCamera.js';
 import { createPhysicsWorld } from './world/physics.js';
 import { createScene } from './world/scene.js';
+import { enableShadows } from './world/sun.js';
+import { createStreet } from './world/street/index.js';
+import { addStreetColliders } from './world/streetColliders.js';
 
 async function startGame(container) {
-  const { scene, camera, renderer } = createScene(container);
+  const { scene, camera, renderer, sun } = createScene(container);
   const world = await createPhysicsWorld();
+  const map = loadFcRoad();
+  addStreetColliders(world, map);
+  scene.add(createStreet(map));
+
+  const spawn = map.road.at(STREET.spawnDistance);
   const keyboard = createKeyboard();
   const cameraDrag = createCameraDrag(renderer.domElement);
-  const driving = createDriving(world);
+  const driving = createDriving(world, spawn);
   const rickshaw = createRickshawModel();
-  const chaseCamera = createChaseCamera(camera);
+  const chaseCamera = createChaseCamera(camera, spawn.yaw);
+  const applyRideHeight = createRideHeight(map.surfaceHeightAt);
+  enableShadows(rickshaw.root);
   scene.add(rickshaw.root);
 
   let previousState = driving.getState();
@@ -34,16 +46,18 @@ async function startGame(container) {
     }
   });
 
-  let lastTime = performance.now();
-  renderer.setAnimationLoop(() => {
-    const now = performance.now();
-    const frameTime = (now - lastTime) / 1000;
+  let lastTime = null;
+  // The browser's own frame time is steadier than reading the clock, which avoids judder.
+  renderer.setAnimationLoop((now) => {
+    const frameTime = lastTime === null ? 0 : (now - lastTime) / 1000;
     lastTime = now;
 
     const progress = advancePhysics(frameTime);
     const visibleState = interpolateState(previousState, currentState, progress);
-    rickshaw.update(visibleState, frameTime);
+    rickshaw.update(applyRideHeight(visibleState, frameTime), frameTime);
+    // The camera ignores kerb bumps so the whole view does not bounce.
     chaseCamera.update(visibleState, cameraDrag.read(), frameTime);
+    sun.follow(visibleState);
     renderer.render(scene, camera);
   });
 }

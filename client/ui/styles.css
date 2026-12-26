@@ -27,3 +27,15 @@ canvas:active {
     sans-serif;
   text-align: center;
 }
+
+.map-credit {
+  position: fixed;
+  right: 0.5rem;
+  bottom: 0.35rem;
+  color: #fff;
+  font:
+    0.6875rem system-ui,
+    sans-serif;
+  text-decoration: none;
+  text-shadow: 0 0 3px #000;
+}

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, limb, mergeParts, sphere } from './geometry.js';
+import { box, limb, mergeParts, sphere } from '../geometry.js';
 import { createDriverMaterials } from './materials.js';
 
 export function createDriver() {
