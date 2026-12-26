@@ -1,4 +1,4 @@
-import { PHYSICS, STREET } from '../shared/config.js';
+import { PHYSICS, RICKSHAW, STREET } from '../shared/config.js';
 import { loadFcRoad } from '../shared/map/fcRoad.js';
 import { createFixedTimestep } from './fixedTimestep.js';
 import { createCameraDrag } from './input/cameraDrag.js';
@@ -20,7 +20,9 @@ async function startGame(container) {
   const world = await createPhysicsWorld();
   const map = loadFcRoad();
   addStreetColliders(world, map);
-  const street = createStreet(map);
+  const street = createStreet(map, {
+    onKnockdown: () => driving.loseSpeed(RICKSHAW.speedAfterHit)
+  });
   scene.add(street.group);
 
   const spawn = map.road.at(STREET.spawnDistance);

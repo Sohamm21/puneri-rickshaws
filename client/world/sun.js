@@ -3,6 +3,9 @@ import * as THREE from 'three';
 const DIRECTION = new THREE.Vector3(-0.62, 0.72, 0.42).normalize();
 const DISTANCE = 90;
 const SHADOW_RANGE = 48;
+// Shadow edges are three of these pixels wide. More pixels would make leaf shadows sharper,
+// and sharp ones flash while driving.
+const MAP_SIZE = 1024;
 const UP = new THREE.Vector3(0, 1, 0);
 
 export function enableShadows(group, { cast = true } = {}) {
@@ -15,14 +18,11 @@ export function enableShadows(group, { cast = true } = {}) {
 
 // Afternoon sun whose shadows cover the area around the player.
 export function createSun(scene) {
-  const isPhone = window.matchMedia('(pointer: coarse)').matches;
-  const mapSize = isPhone ? 1024 : 2048;
   const light = new THREE.DirectionalLight(0xffe9c8, 4.2);
   light.castShadow = true;
-  light.shadow.mapSize.set(mapSize, mapSize);
+  light.shadow.mapSize.set(MAP_SIZE, MAP_SIZE);
   light.shadow.bias = -0.0012;
   light.shadow.normalBias = 0.14;
-  light.shadow.radius = 2.5;
   Object.assign(light.shadow.camera, {
     left: -SHADOW_RANGE,
     right: SHADOW_RANGE,
@@ -35,7 +35,7 @@ export function createSun(scene) {
 
   const right = new THREE.Vector3().crossVectors(UP, DIRECTION).normalize();
   const upward = new THREE.Vector3().crossVectors(DIRECTION, right);
-  const pixelSize = (SHADOW_RANGE * 2) / mapSize;
+  const pixelSize = (SHADOW_RANGE * 2) / MAP_SIZE;
   const centre = new THREE.Vector3();
 
   function follow({ x, z }) {

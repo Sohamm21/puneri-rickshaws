@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PEOPLE } from '../../../shared/config.js';
 import { createPedestrians } from './pedestrians.js';
+import { createRoadCrossers } from './roadCrossers.js';
 import { createPersonModel, PERSON_KINDS } from './personModel.js';
 import { createVariants } from './variants.js';
 import { createWalkingShadowMaterial } from './walkCycle.js';
@@ -9,6 +10,9 @@ const CLOTHES_COLOURS = [
   0xb5483f, 0x35618a, 0xd8d3c6, 0x3f7d6d, 0xc58b36, 0x7a4a76, 0x55606b, 0xc77f8c, 0x6f8248
 ].map((value) => new THREE.Color(value));
 const UP = new THREE.Vector3(0, 1, 0);
+const SIDEWAYS = new THREE.Vector3(1, 0, 0);
+// Half a body's thickness, so someone lying down is on the road and not in it.
+const LYING_HEIGHT = 0.14;
 // Radians of the walk cycle per metre, so feet do not slide.
 const STRIDE = 4.2;
 const DETAIL_LEVELS = [
@@ -26,7 +30,7 @@ function createInstanceAttribute(count, size) {
 
 // One mesh for everybody who shares a model. Each frame it holds only the people whose distance
 // from the viewer is between `from` and `to`.
-function createCrowd(kind, members, getPlacement, { isDetailed, from, to }) {
+function createCrowd(kind, members, { isDetailed, from, to }) {
   const { geometry, material } = createPersonModel(kind, { isDetailed });
   const gaits = createInstanceAttribute(members.length, 3);
   const clothes = createInstanceAttribute(members.length, 3);
@@ -45,16 +49,20 @@ function createCrowd(kind, members, getPlacement, { isDetailed, from, to }) {
   const matrix = new THREE.Matrix4();
   const position = new THREE.Vector3();
   const rotation = new THREE.Quaternion();
+  const fall = new THREE.Quaternion();
   const scale = new THREE.Vector3();
 
   function update({ x: viewerX, z: viewerZ }) {
     let count = 0;
-    for (const member of members) {
-      const { x, z, yaw } = getPlacement(member);
+    for (const { person: member, getPlacement } of members) {
+      const { x, y = 0, z, yaw, lean = 0 } = getPlacement(member);
       const away = Math.hypot(x - viewerX, z - viewerZ);
       if (away < from || away >= to) continue;
-      position.set(x, 0, z);
+      position.set(x, y + lean * LYING_HEIGHT, z);
       rotation.setFromAxisAngle(UP, yaw);
+      if (lean > 0) {
+        rotation.multiply(fall.setFromAxisAngle(SIDEWAYS, (lean * Math.PI) / 2));
+      }
       scale.set(member.build, member.height, member.build);
       mesh.setMatrixAt(count, matrix.compose(position, rotation, scale));
       gaits.setXYZ(
@@ -78,28 +86,37 @@ function createCrowd(kind, members, getPlacement, { isDetailed, from, to }) {
   return { mesh, update };
 }
 
-export function createPeople(road, buildings, openings) {
-  const {
-    pedestrians,
-    update: walk,
-    getPlacement
-  } = createPedestrians(road, buildings, openings);
-  const crowds = createVariants(
-    PERSON_KINDS,
-    pedestrians.map((pedestrian) => ({ pedestrian, variant: pedestrian.look })),
-    (kind, chosen) => {
-      const members = chosen.map(({ pedestrian }) => pedestrian);
-      return DETAIL_LEVELS.map((level) =>
-        createCrowd(kind, members, getPlacement, level)
-      );
-    }
+export function createPeople(map, buildings, onKnockdown) {
+  const { road, layout, crossings, surfaceHeightAt } = map;
+  const walkers = createPedestrians(road, buildings, layout.openings);
+  const roadCrossers = createRoadCrossers(road, layout, crossings, onKnockdown);
+
+  // Crossers step up onto the footpath. Everyone else stays on level ground.
+  function getCrosserPlacement(crosser) {
+    const place = roadCrossers.getPlacement(crosser);
+    return { ...place, y: surfaceHeightAt(place.x, place.z) };
+  }
+
+  const everyone = [
+    ...walkers.pedestrians.map((person) => ({
+      person,
+      getPlacement: walkers.getPlacement
+    })),
+    ...roadCrossers.crossers.map((person) => ({
+      person,
+      getPlacement: getCrosserPlacement
+    }))
+  ].map((member) => ({ ...member, variant: member.person.look }));
+  const crowds = createVariants(PERSON_KINDS, everyone, (kind, members) =>
+    DETAIL_LEVELS.map((level) => createCrowd(kind, members, level))
   ).flat();
   const group = new THREE.Group();
   group.add(...crowds.map(({ mesh }) => mesh));
 
-  function update(viewer, dt) {
-    walk(dt);
-    for (const crowd of crowds) crowd.update(viewer);
+  function update(rickshaw, dt) {
+    walkers.update(dt);
+    roadCrossers.update(rickshaw, dt);
+    for (const crowd of crowds) crowd.update(rickshaw);
   }
 
   return { group, update };

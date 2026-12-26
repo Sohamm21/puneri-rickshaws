@@ -4,6 +4,7 @@ import { signedOffset } from '../../../shared/map/streetLayout.js';
 import { lerp, moveTowards } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
 import { findFrontage, SEARCH_START } from './frontages.js';
+import { createLook } from './personLook.js';
 
 const SEED = 88;
 const SIDES = ['west', 'east'];
@@ -65,13 +66,7 @@ function createPedestrian(path, distance, canStand, random) {
     isHeadingNorth: true,
     travelled: random() * 10,
     pace: 0,
-    look: random(),
-    shade: random(),
-    pattern: random(),
-    skinTone: random(),
-    height: 0.93 + random() * 0.12,
-    build: 0.92 + random() * 0.22,
-    isOnPhone: random() < PEOPLE.phoneShare
+    ...createLook(random)
   };
 }
 

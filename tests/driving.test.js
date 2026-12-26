@@ -28,6 +28,12 @@ describe('driving', () => {
     expect(state.y).toBeCloseTo(0, 1);
   });
 
+  it('slows down but keeps going after hitting someone', () => {
+    const { speed } = drive(4, 1, 0);
+    driving.loseSpeed(0.5);
+    expect(driving.getState().speed).toBeCloseTo(speed / 2, 1);
+  });
+
   it('brakes to a stop, then reverses', () => {
     drive(4, 1, 0);
     expect(drive(3, -1, 0).speed).toBeCloseTo(-RICKSHAW.maxReverseSpeed, 1);

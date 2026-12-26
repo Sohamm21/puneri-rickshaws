@@ -57,7 +57,8 @@ function markHomes(buildings, road) {
   });
 }
 
-export function createStreet({ road, lanes, layout, buildings, crossings }) {
+export function createStreet(map, { onKnockdown } = {}) {
+  const { road, lanes, layout, buildings, crossings } = map;
   const frontBuildings = [
     ...markHomes(buildings, road),
     ...createInfillBuildings(buildings, road, layout.openings, lanes)
@@ -73,7 +74,7 @@ export function createStreet({ road, lanes, layout, buildings, crossings }) {
     ...placeOrdinaryShops(plans, road, layout.openings, famousShops)
   ]);
   const leafTexture = createLeafTexture();
-  const people = createPeople(road, plans, layout.openings);
+  const people = createPeople(map, plans, onKnockdown);
 
   const street = new THREE.Group();
   const surfaces = weatherGroup(

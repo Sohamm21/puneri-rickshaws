@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CAMERA, WORLD } from '../../shared/config.js';
 import { applyGroundUvs, createDirtTexture } from './groundTextures.js';
+import { enableSmoothShadows } from './smoothShadows.js';
 import { createSky } from './sky.js';
 import { createSun } from './sun.js';
 import { weatherMaterial } from './weathering.js';
@@ -20,6 +21,7 @@ function createRenderer(container) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
+  enableSmoothShadows();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);

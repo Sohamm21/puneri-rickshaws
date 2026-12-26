@@ -36,7 +36,40 @@ export const PEOPLE = {
   southLane: 10.1,
   standingLane: 10.7,
   detailDistance: 24,
-  viewDistance: 90
+  viewDistance: 90,
+
+  crossing: {
+    minPerZebra: 2,
+    extraPerZebra: 3,
+    jaywalkerSpacing: 45,
+    waitOffset: 7.3,
+    minWait: 3,
+    maxWait: 11,
+    minSpeed: 1.1,
+    maxSpeed: 1.7,
+    hurrySpeed: 2.9,
+    maxPace: 1.5,
+    turnRate: 6,
+
+    // How many seconds ahead they look before stepping out, and while on the road.
+    carefulNotice: 4,
+    boldNotice: 1.8,
+    reactionTime: 1.5,
+    // Some people never look up, and notice far too late.
+    distractedShare: 0.45,
+    distractedReactionTime: 0.08,
+    // Room they keep from the middle of a rickshaw's path.
+    safeGap: 1.4,
+    // Below this speed a rickshaw is walked around, not waited for.
+    slowSpeed: 1,
+
+    // Anyone hit faster than this falls over, lies there, then gets up again.
+    knockdownSpeed: 3,
+    fallTime: 0.35,
+    lyingTime: 2.2,
+    getUpTime: 0.9,
+    throwShare: 0.35
+  }
 };
 
 // Units: metres, seconds, radians.
@@ -62,7 +95,10 @@ export const RICKSHAW = {
   tiltGain: 0.09,
   maxTilt: 0.5,
   tiltStiffness: 40,
-  tiltDamping: 9
+  tiltDamping: 9,
+
+  // Share of its speed left after hitting a person.
+  speedAfterHit: 0.45
 };
 
 export const CAMERA = {

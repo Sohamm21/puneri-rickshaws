@@ -117,6 +117,12 @@ export function createDriving(world, spawn = ORIGIN) {
     updateTilt(speed * yawRate, dt);
   }
 
+  // Hitting something soft, such as a person, slows it down without stopping it dead.
+  function loseSpeed(shareLeft) {
+    const { x, y, z } = body.linvel();
+    body.setLinvel({ x: x * shareLeft, y, z: z * shareLeft }, true);
+  }
+
   function getState() {
     const { x, y, z } = body.translation();
     return {
@@ -130,5 +136,5 @@ export function createDriving(world, spawn = ORIGIN) {
     };
   }
 
-  return { update, getState };
+  return { update, loseSpeed, getState };
 }
