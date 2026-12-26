@@ -78,6 +78,7 @@ function placeSign(shop, sign, width, y) {
   const forward = SIGN_THICKNESS + 0.01;
   return {
     ...sign,
+    isEnglishFirst: true,
     x: shop.x + Math.sin(shop.yaw) * forward,
     y,
     z: shop.z + Math.cos(shop.yaw) * forward,
