@@ -18,16 +18,19 @@ function drawCloud(context, x, y, size, random) {
 }
 
 // Hazy sky that fades into `horizonColour`, which must match the fog.
-export function createSky(horizonColour) {
+export function createSky(
+  horizonColour,
+  groundColour = horizonColour,
+  zenithColour = '#3f7fb8'
+) {
   const random = createRandom(CLOUD_SEED);
   const texture = createCanvasTexture(2048, 1024, (context) => {
     const gradient = context.createLinearGradient(0, 0, 0, 512);
-    gradient.addColorStop(0, '#3f7fb8');
-    gradient.addColorStop(0.6, '#86b4d3');
+    gradient.addColorStop(0, zenithColour);
     gradient.addColorStop(1, horizonColour);
     context.fillStyle = gradient;
     context.fillRect(0, 0, 2048, 512);
-    context.fillStyle = horizonColour;
+    context.fillStyle = groundColour;
     context.fillRect(0, 511, 2048, 513);
     for (let i = 0; i < 22; i++) {
       drawCloud(

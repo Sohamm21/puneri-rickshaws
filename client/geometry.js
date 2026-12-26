@@ -179,11 +179,11 @@ export function mergeColoured(colours, parts, roughness = 0.85) {
 const AREA_SIZE = 100;
 
 // Splits things into stretches of street, so stretches out of view are not drawn.
-export function groupByArea(placements) {
+export function groupByArea(placements, areaSize = AREA_SIZE) {
   const areas = new Map();
   for (const placement of placements) {
-    const column = Math.floor(placement.x / AREA_SIZE);
-    const row = Math.floor(placement.z / AREA_SIZE);
+    const column = Math.floor(placement.x / areaSize);
+    const row = Math.floor(placement.z / areaSize);
     const area = `${column},${row}`;
     if (!areas.has(area)) areas.set(area, []);
     areas.get(area).push(placement);
@@ -191,23 +191,56 @@ export function groupByArea(placements) {
   return [...areas.values()];
 }
 
+// One instanced copy of a mesh for all placements, positioned relative to `origin`.
+function createInstancedMesh(
+  { geometry, material },
+  placements,
+  origin = { x: 0, z: 0 }
+) {
+  const mesh = new THREE.InstancedMesh(geometry, material, placements.length);
+  const transform = new THREE.Object3D();
+  placements.forEach(({ x, y = 0, z, yaw = 0, scale = 1 }, i) => {
+    transform.position.set(x - origin.x, y, z - origin.z);
+    transform.rotation.y = yaw;
+    transform.scale.setScalar(scale);
+    transform.updateMatrix();
+    mesh.setMatrixAt(i, transform.matrix);
+  });
+  return mesh;
+}
+
 // Draws every mesh in `group` once per placement of { x, y, z, yaw, scale }.
 // Split by area so parts of the street that are out of view cost nothing.
 export function createInstances(group, placements) {
   const instances = new THREE.Group();
-  const transform = new THREE.Object3D();
   for (const areaPlacements of groupByArea(placements)) {
-    for (const { geometry, material } of group.children) {
-      const mesh = new THREE.InstancedMesh(geometry, material, areaPlacements.length);
-      areaPlacements.forEach(({ x, y = 0, z, yaw = 0, scale = 1 }, i) => {
-        transform.position.set(x, y, z);
-        transform.rotation.y = yaw;
-        transform.scale.setScalar(scale);
-        transform.updateMatrix();
-        mesh.setMatrixAt(i, transform.matrix);
-      });
-      instances.add(mesh);
+    for (const mesh of group.children) {
+      instances.add(createInstancedMesh(mesh, areaPlacements));
     }
+  }
+  return instances;
+}
+
+const DETAIL_AREA_SIZE = 40;
+const DETAIL_DISTANCE = 60;
+
+// Like `createInstances`, but swaps to the simpler `far` model away from the viewer.
+export function createDetailedInstances({ near, far }, placements) {
+  const instances = new THREE.Group();
+  for (const areaPlacements of groupByArea(placements, DETAIL_AREA_SIZE)) {
+    const [origin] = areaPlacements;
+    const createLevel = (model) => {
+      const level = new THREE.Group();
+      for (const mesh of model.children) {
+        level.add(createInstancedMesh(mesh, areaPlacements, origin));
+      }
+      return level;
+    };
+    const area = new THREE.LOD();
+    area.position.set(origin.x, 0, origin.z);
+    area.addLevel(createLevel(near), 0);
+    area.addLevel(createLevel(far), DETAIL_DISTANCE);
+    instances.add(area);
   }
   return instances;
 }

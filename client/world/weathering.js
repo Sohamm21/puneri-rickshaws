@@ -1,0 +1,173 @@
+import * as THREE from 'three';
+import { createRandom } from '../../shared/random.js';
+import { lerp } from '../../shared/math.js';
+
+const NOISE_SIZE = 256;
+const NOISE_SEED = 77;
+// Each colour channel holds its own pattern: broad blotches, medium stains and fine grain.
+const CHANNEL_CELLS = [
+  [4, 8, 16],
+  [8, 16, 32, 64],
+  [32, 64, 128]
+];
+
+const smooth = (share) => share * share * (3 - 2 * share);
+
+// Smooth random values on a grid that repeats at the edges, so the pattern tiles.
+function createNoiseLayer(cells, random) {
+  const grid = Array.from({ length: cells * cells }, random);
+  const valueAt = (column, row) => grid[(row % cells) * cells + (column % cells)];
+  return (x, y) => {
+    const column = Math.floor(x * cells);
+    const row = Math.floor(y * cells);
+    const across = smooth(x * cells - column);
+    return lerp(
+      lerp(valueAt(column, row), valueAt(column + 1, row), across),
+      lerp(valueAt(column, row + 1), valueAt(column + 1, row + 1), across),
+      smooth(y * cells - row)
+    );
+  };
+}
+
+function createNoiseTexture() {
+  const random = createRandom(NOISE_SEED);
+  const data = new Uint8Array(NOISE_SIZE * NOISE_SIZE * 4).fill(255);
+  CHANNEL_CELLS.forEach((cellCounts, channel) => {
+    const layers = cellCounts.map((cells) => createNoiseLayer(cells, random));
+    const weights = layers.map((_, i) => 0.6 ** i);
+    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+    for (let i = 0; i < NOISE_SIZE * NOISE_SIZE; i++) {
+      const x = (i % NOISE_SIZE) / NOISE_SIZE;
+      const y = Math.floor(i / NOISE_SIZE) / NOISE_SIZE;
+      const value =
+        layers.reduce((sum, layer, l) => sum + layer(x, y) * weights[l], 0) / totalWeight;
+      // Blended noise bunches around the middle, so it is stretched back out.
+      data[i * 4 + channel] = 255 * Math.min(1, Math.max(0, (value - 0.5) * 1.8 + 0.5));
+    }
+  });
+  const texture = new THREE.DataTexture(data, NOISE_SIZE, NOISE_SIZE);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const VERTEX_POSITION = /* glsl */ `
+#include <project_vertex>
+vec4 weatherPosition = vec4(transformed, 1.0);
+#ifndef WEATHER_MOVES
+  #ifdef USE_INSTANCING
+    weatherPosition = instanceMatrix * weatherPosition;
+  #endif
+  weatherPosition = modelMatrix * weatherPosition;
+#endif
+vWeatherPosition = weatherPosition.xyz;
+`;
+
+const FRAGMENT_SETUP = /* glsl */ `
+#include <common>
+varying vec3 vWeatherPosition;
+uniform sampler2D weatherNoise;
+uniform float weatherGrime;
+uniform float weatherSplash;
+uniform float weatherBump;
+
+float weatherHeight(vec2 spot) {
+  return texture2D(weatherNoise, spot * 0.45).g * 0.55
+    + texture2D(weatherNoise, spot * 1.3).b * 0.45;
+}
+`;
+
+const FRAGMENT_COLOUR = /* glsl */ `
+#include <color_fragment>
+vec3 weatherFacing = abs(normalize(cross(dFdx(vWeatherPosition), dFdy(vWeatherPosition))));
+bool isFlat = weatherFacing.y > 0.7;
+vec2 weatherSpot = isFlat ? vWeatherPosition.xz
+  : weatherFacing.x > weatherFacing.z ? vWeatherPosition.zy : vWeatherPosition.xy;
+float weatherBroad = texture2D(weatherNoise, weatherSpot * 0.045).r - 0.5;
+float weatherStain = texture2D(weatherNoise, weatherSpot * 0.23).g - 0.5;
+float weatherGrain = texture2D(weatherNoise, weatherSpot * 1.3).b - 0.5;
+float weatherDirt = weatherBroad * 0.8 + weatherStain * 0.7 + weatherGrain * 0.45;
+if (!isFlat) {
+  // Rain leaves long streaks down walls, and passing wheels throw mud at the bottom.
+  float streak = texture2D(weatherNoise, weatherSpot * vec2(0.7, 0.035)).g - 0.5;
+  weatherDirt += streak * 0.4;
+  float splash = exp(-max(vWeatherPosition.y, 0.0) * 2.2) * (0.75 + weatherStain);
+  diffuseColor.rgb = mix(
+    diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.35, 0.28), splash * weatherSplash);
+}
+diffuseColor.rgb *= 1.0 + weatherDirt * weatherGrime;
+// Dark dirt is brownish, not a plain shade of the paint below.
+diffuseColor.rgb = mix(
+  diffuseColor.rgb, vec3(0.2, 0.165, 0.125), clamp(-weatherDirt * weatherGrime, 0.0, 0.5) * 0.5);
+`;
+
+const FRAGMENT_ROUGHNESS = /* glsl */ `
+#include <roughnessmap_fragment>
+roughnessFactor = clamp(roughnessFactor - weatherDirt * weatherGrime * 0.25, 0.05, 1.0);
+`;
+
+const FRAGMENT_NORMAL = /* glsl */ `
+#include <normal_fragment_maps>
+{
+  // Glass and polished paint stay smooth.
+  float unevenness = weatherBump * smoothstep(0.2, 0.6, roughnessFactor);
+  float here = weatherHeight(weatherSpot);
+  vec2 slope = vec2(
+    weatherHeight(weatherSpot + dFdx(weatherSpot)) - here,
+    weatherHeight(weatherSpot + dFdy(weatherSpot)) - here) * unevenness;
+  vec3 stepX = dFdx(-vViewPosition);
+  vec3 stepY = dFdy(-vViewPosition);
+  vec3 acrossX = cross(stepY, normal);
+  vec3 acrossY = cross(normal, stepX);
+  float area = dot(stepX, acrossX) * faceDirection;
+  vec3 tilt = sign(area) * (slope.x * acrossX + slope.y * acrossY);
+  normal = normalize(abs(area) * normal - tilt);
+}
+`;
+
+let noiseTexture = null;
+
+// Adds stains, streaks, grain and small bumps to a material, so plain colours stop looking like
+// plastic. `movesWithObject` fixes the pattern to the model, for things that drive around.
+export function weatherMaterial(
+  material,
+  { grime = 0.6, splash = 0.5, bump = 0.012, movesWithObject = false } = {}
+) {
+  noiseTexture ??= createNoiseTexture();
+  const uniforms = {
+    weatherNoise: { value: noiseTexture },
+    weatherGrime: { value: grime },
+    weatherSplash: { value: splash },
+    weatherBump: { value: bump }
+  };
+  if (movesWithObject) material.defines.WEATHER_MOVES = '';
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWeatherPosition;')
+      .replace('#include <project_vertex>', VERTEX_POSITION);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', FRAGMENT_SETUP)
+      .replace('#include <color_fragment>', FRAGMENT_COLOUR)
+      .replace('#include <roughnessmap_fragment>', FRAGMENT_ROUGHNESS)
+      .replace('#include <normal_fragment_maps>', FRAGMENT_NORMAL);
+  };
+  return material;
+}
+
+// Weathers every solid material in a group. Leaves and glass are left alone.
+export function weatherGroup(group, options) {
+  const materials = new Set();
+  group.traverse(({ material }) => {
+    if (material?.isMeshStandardMaterial) materials.add(material);
+  });
+  for (const material of materials) {
+    if (!material.transparent && !material.alphaTest) weatherMaterial(material, options);
+  }
+  return group;
+}

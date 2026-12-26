@@ -1,0 +1,131 @@
+import * as THREE from 'three';
+import { STREET } from '../../../shared/config.js';
+import { createRandom } from '../../../shared/random.js';
+import { createCanvasTexture } from '../../canvasTexture.js';
+import { createInstances } from '../../geometry.js';
+import { createVariants } from './variants.js';
+
+const SEED = 4711;
+const SIZE = 256;
+const MIDDLE = SIZE / 2;
+const HEIGHT = 0.041;
+const SPACING = 7;
+
+// One crack, thinning out as it goes, with smaller ones splitting off.
+function drawCrack(context, start, steps, width, random) {
+  let { x, y, angle } = start;
+  for (let i = 0; i < steps; i++) {
+    const nextX = x + Math.cos(angle) * 8;
+    const nextY = y + Math.sin(angle) * 8;
+    context.lineWidth = width * (1 - i / steps) + 0.4;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(nextX, nextY);
+    context.stroke();
+    if (width > 1 && random() < 0.22) {
+      const turn = random() < 0.5 ? 0.9 : -0.9;
+      const branch = { x: nextX, y: nextY, angle: angle + turn };
+      drawCrack(context, branch, 7, width * 0.5, random);
+    }
+    x = nextX;
+    y = nextY;
+    angle = start.angle + (random() - 0.5) * 1.5;
+  }
+}
+
+function drawCracks(context, random) {
+  context.lineCap = 'round';
+  context.strokeStyle = 'rgba(24,22,20,0.5)';
+  drawCrack(context, { x: 110, y: 18, angle: Math.PI / 2 }, 27, 2.2, random);
+  drawCrack(context, { x: 40, y: 150, angle: -0.2 }, 21, 1.6, random);
+}
+
+// A repair with ragged edges, sealed with darker tar around the rim.
+function drawPatch(context, random) {
+  const corners = Array.from({ length: 22 }, (_, i) => {
+    const angle = (i / 22) * Math.PI * 2;
+    const squareness = 1 / Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle)));
+    const reach = Math.min(118, (82 + random() * 14) * squareness ** 0.8);
+    return [MIDDLE + Math.cos(angle) * reach, MIDDLE + Math.sin(angle) * reach];
+  });
+  context.beginPath();
+  corners.forEach(([x, y]) => context.lineTo(x, y));
+  context.closePath();
+  context.fillStyle = 'rgba(38,36,34,0.5)';
+  context.fill();
+  context.strokeStyle = 'rgba(18,17,16,0.5)';
+  context.lineWidth = 5;
+  context.stroke();
+}
+
+function drawOil(context, random) {
+  for (let i = 0; i < 9; i++) {
+    const x = MIDDLE + (random() - 0.5) * 90;
+    const y = MIDDLE + (random() - 0.5) * 90;
+    const radius = 14 + random() * 42;
+    const stain = context.createRadialGradient(x, y, 0, x, y, radius);
+    stain.addColorStop(0, 'rgba(16,14,12,0.32)');
+    stain.addColorStop(1, 'rgba(16,14,12,0)');
+    context.fillStyle = stain;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+}
+
+const KINDS = [
+  { draw: drawCracks, width: 3.2, length: 3.6 },
+  { draw: drawOil, width: 2, length: 2.6 },
+  { draw: drawCracks, width: 2.2, length: 4.4 },
+  { draw: drawPatch, width: 1.7, length: 2.5 },
+  { draw: drawOil, width: 2.8, length: 3.4 }
+];
+
+function createDecal({ draw, width, length }, random) {
+  const map = createCanvasTexture(SIZE, SIZE, (context) => draw(context, random));
+  map.anisotropy = 8;
+  const decal = new THREE.Group();
+  decal.add(
+    new THREE.Mesh(
+      new THREE.PlaneGeometry(width, length).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({
+        map,
+        transparent: true,
+        depthWrite: false,
+        roughness: 0.75
+      })
+    )
+  );
+  return decal;
+}
+
+function placeAlong(path, from, to, halfWidth, random) {
+  const places = [];
+  for (let along = from; along < to; along += SPACING * (0.5 + random())) {
+    const place = path.at(along, (random() * 2 - 1) * halfWidth);
+    places.push({
+      ...place,
+      y: HEIGHT,
+      yaw: place.yaw + (random() - 0.5) * 0.5,
+      scale: 0.7 + random() * 0.7,
+      variant: random()
+    });
+  }
+  return places;
+}
+
+// Cracks, tar patches and oil stains, because no Pune road is one smooth colour.
+export function createRoadWear(road, lanes) {
+  const random = createRandom(SEED);
+  const places = [
+    ...placeAlong(road, 0, road.length, STREET.roadHalfWidth - 2, random),
+    ...lanes.flatMap(({ path, halfWidth }) =>
+      placeAlong(path, 12, path.length - 2, halfWidth - 2, random)
+    )
+  ];
+  const group = new THREE.Group();
+  group.add(
+    ...createVariants(KINDS, places, (kind, placements) =>
+      createInstances(createDecal(kind, random), placements)
+    )
+  );
+  return group;
+}

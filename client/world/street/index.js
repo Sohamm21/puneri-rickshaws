@@ -4,6 +4,7 @@ import { STREET_NAMES } from '../../../shared/map/fcRoadPlaces.js';
 import { createClearDistance } from '../../../shared/map/outlines.js';
 import { signedOffset } from '../../../shared/map/streetLayout.js';
 import { enableShadows } from '../sun.js';
+import { weatherGroup } from '../weathering.js';
 import { createBillboards } from './billboards.js';
 import { createBuildings, planBuildings } from './buildings.js';
 import { createCampuses, createCampusSigns } from './campuses.js';
@@ -20,6 +21,7 @@ import { createLaneWalls } from './laneWalls.js';
 import { createLamps } from './lamps.js';
 import { createParkedVehicles } from './parked.js';
 import { createPeople } from './people.js';
+import { createRoadWear } from './roadWear.js';
 import { createShops } from './shops.js';
 import { createSignals } from './signals.js';
 import { createSigns } from './signs.js';
@@ -29,6 +31,10 @@ import { createWires } from './wires.js';
 
 const STREET_SIGN_COLOUR = '#0b5a34';
 const SHOP_BUILDING_OFFSET = 25;
+const GROUND_WEAR = { grime: 0.6, bump: 0.008 };
+const WALL_WEAR = { grime: 0.5, splash: 0.5, bump: 0.01 };
+const BARK_WEAR = { grime: 0.9, splash: 0.2, bump: 0.05 };
+const VEHICLE_WEAR = { grime: 0.16, splash: 0.4, bump: 0 };
 
 // Name boards at side streets, facing drivers coming up the one-way road.
 function createStreetSigns(road, lanes, openings) {
@@ -70,28 +76,35 @@ export function createStreet({ road, lanes, layout, buildings, crossings }) {
   const people = createPeople(road, plans, layout.openings);
 
   const street = new THREE.Group();
-  const surfaces = createSurfaces({ road, layout, lanes, crossings });
-  street.add(
+  const surfaces = weatherGroup(
+    createSurfaces({ road, layout, lanes, crossings }),
+    GROUND_WEAR
+  );
+  const structures = new THREE.Group();
+  structures.add(
     createBuildings(plans, road, lanes),
     shops.group,
-    createBillboards(road),
     createCampuses(road, layout.openings),
-    createTrees(road, layout.trees, lanes, leafTexture),
-    createHedges(road, layout.hedges, lanes, leafTexture),
     createLaneWalls(lanes),
+    createFurniture(road, layout, lanes)
+  );
+  street.add(
+    weatherGroup(structures, WALL_WEAR),
+    createBillboards(road),
+    weatherGroup(createTrees(road, layout.trees, lanes, leafTexture), BARK_WEAR),
+    createHedges(road, layout.hedges, lanes, leafTexture),
     createLanePoles(lanes),
     createLamps(layout.lamps),
     createSignals(layout.signals),
-    createParkedVehicles(layout),
+    weatherGroup(createParkedVehicles(layout), VEHICLE_WEAR),
     people.group,
     createWires(road),
-    createFurniture(road, layout, lanes),
     createSignPosts(streetSigns),
     createSigns([...shops.signs, ...createCampusSigns(road), ...streetSigns])
   );
   enableShadows(street);
   enableShadows(surfaces, { cast: false });
-  street.add(surfaces);
+  street.add(surfaces, createRoadWear(road, lanes));
   return {
     group: street,
     update: people.update,

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RICKSHAW } from '../../shared/config.js';
 import { createBody } from './body.js';
-import { createGroundShadow, createNumberPlate } from './decals.js';
+import { createContactShadow } from '../world/contactShadow.js';
+import { weatherGroup } from '../world/weathering.js';
+import { createNumberPlate } from './decals.js';
 import { createDriver } from './driver.js';
 import { createRickshawMaterials } from './materials.js';
 import { createMudguard, createWheel } from './wheels.js';
@@ -10,6 +12,8 @@ const FRONT_WHEEL_Z = -RICKSHAW.wheelbase / 2;
 const REAR_WHEEL_Z = RICKSHAW.wheelbase / 2;
 const REAR_WHEEL_X = 0.55;
 const FRONT_WHEEL_TURN = 0.5;
+// Lightly used: dusty, but the owner is proud of it.
+const RICKSHAW_WEAR = { grime: 0.22, splash: 0.35, bump: 0.004, movesWithObject: true };
 const FRONT_CONTACT = new THREE.Vector3(0, 0, FRONT_WHEEL_Z);
 
 function createWheelMount(materials, x, z) {
@@ -30,7 +34,7 @@ export function createRickshawModel() {
 
   const chassis = new THREE.Group();
   chassis.add(
-    createBody(materials),
+    weatherGroup(createBody(materials), RICKSHAW_WEAR),
     createDriver(),
     createNumberPlate('MH 12 PR 0000'),
     ...wheels.map(({ mount }) => mount)
@@ -38,7 +42,7 @@ export function createRickshawModel() {
 
   // The shadow sits outside the chassis so it stays flat on the road during a tilt.
   const root = new THREE.Group();
-  root.add(createGroundShadow(), chassis);
+  root.add(createContactShadow(2.1, 3.5, { strength: 0.6 }), chassis);
 
   const tiltAxis = new THREE.Vector3();
 

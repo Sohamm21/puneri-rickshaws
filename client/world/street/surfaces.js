@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
 import { invertRanges, signedOffset } from '../../../shared/map/streetLayout.js';
-import { box, loft, mergeParts } from '../../geometry.js';
+import { loft, mergeParts } from '../../geometry.js';
 import {
   applyGroundUvs,
   createAsphaltTexture,
@@ -159,7 +159,6 @@ export function createSurfaces({ road, layout, lanes, crossings }) {
   const asphalt = createAsphaltTexture();
   const materials = {
     asphalt: surface(0x8f8c88, asphalt),
-    patch: surface(0x767370, asphalt),
     parking: surface(0xa0958a, asphalt),
     footpath: surface(0x9d9488, createPavingTexture()),
     kerbDark: surface(0x3a3936, asphalt),
@@ -177,19 +176,8 @@ export function createSurfaces({ road, layout, lanes, crossings }) {
     { asphalt: createJunctionAprons(road, layout.openings) },
     { marking: createMarkings(road, crossings, layout.openings) },
     ...createFootpaths(road, 'west', layout.openings.west),
-    ...createFootpaths(road, 'east', layout.openings.east),
-    createPotholePatches(road)
+    ...createFootpaths(road, 'east', layout.openings.east)
   ]);
   surfaces.children.forEach(({ geometry }) => applyGroundUvs(geometry, TILE_SIZE));
   return surfaces;
-}
-
-// Darker repair patches, because no Pune road is one smooth colour.
-function createPotholePatches(road) {
-  const patches = [];
-  for (let distance = 30; distance < road.length; distance += 37) {
-    const { x, z } = road.at(distance, ((distance * 7) % 6) - 3);
-    patches.push(box(1.6, 0.004, 2.4, x, HEIGHTS.road + 0.004, z));
-  }
-  return { patch: patches };
 }

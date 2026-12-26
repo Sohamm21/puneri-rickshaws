@@ -62,7 +62,7 @@ function createTree({ seed, tint, cardsPerClump }, leafTexture) {
     }))
   );
 
-  const tree = mergeColoured({ bark: 0x4a3f35, red: 0x8c3a30, white: 0xc9c3b6 }, [
+  const tree = mergeColoured({ bark: 0x5f5447, red: 0x8c3a30, white: 0xc9c3b6 }, [
     {
       bark: [
         pole([0, 0, 0], trunkTop, 0.34, 0.24),

@@ -17,11 +17,11 @@ export function enableShadows(group, { cast = true } = {}) {
 export function createSun(scene) {
   const isPhone = window.matchMedia('(pointer: coarse)').matches;
   const mapSize = isPhone ? 1024 : 2048;
-  const light = new THREE.DirectionalLight(0xfff0d2, 3);
+  const light = new THREE.DirectionalLight(0xffe9c8, 4.2);
   light.castShadow = true;
   light.shadow.mapSize.set(mapSize, mapSize);
-  light.shadow.bias = -0.0004;
-  light.shadow.normalBias = 0.11;
+  light.shadow.bias = -0.0012;
+  light.shadow.normalBias = 0.14;
   light.shadow.radius = 2.5;
   Object.assign(light.shadow.camera, {
     left: -SHADOW_RANGE,

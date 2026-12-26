@@ -31,7 +31,10 @@ function countTrianglesInView(group, { x, z, yaw }) {
     new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
   );
   let triangles = 0;
-  group.traverse((object) => {
+  group.updateMatrixWorld();
+  // Distant things swap to simpler models, which the renderer would normally do.
+  group.traverse((object) => object.isLOD && object.update(camera));
+  group.traverseVisible((object) => {
     const { isMesh, geometry, count = 1, frustumCulled } = object;
     if (!isMesh || (frustumCulled && !view.intersectsObject(object))) return;
     const corners = geometry.index?.count ?? geometry.attributes.position.count;
