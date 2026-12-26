@@ -1,13 +1,18 @@
+import { Frustum, Matrix4, PerspectiveCamera } from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createStreet } from '../client/world/street/index.js';
 import {
+  createInfillBuildings,
   findFrontage,
   placeFamousShops,
   placeOrdinaryShops
 } from '../client/world/street/frontages.js';
+import { createLaneBuildings } from '../client/world/street/laneScenery.js';
+import { isInsideOutline } from '../shared/map/outlines.js';
 import { loadFcRoad } from '../shared/map/fcRoad.js';
 
-const MAX_TRIANGLES = 400_000;
+const MAX_TRIANGLES_IN_VIEW = 400_000;
+const VIEW_DISTANCE = 320;
 
 // Node has no canvas, so drawing calls on textures are ignored.
 function createFakeCanvas() {
@@ -16,10 +21,19 @@ function createFakeCanvas() {
   return { getContext: () => context };
 }
 
-function countTriangles(group) {
+// Counts only what the camera would draw, because each stretch of street is its own mesh.
+function countTrianglesInView(group, { x, z, yaw }) {
+  const camera = new PerspectiveCamera(48, 2, 0.3, VIEW_DISTANCE);
+  camera.position.set(x, 3.4, z);
+  camera.rotation.y = yaw;
+  camera.updateMatrixWorld();
+  const view = new Frustum().setFromProjectionMatrix(
+    new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  );
   let triangles = 0;
-  group.traverse(({ isMesh, geometry, count = 1 }) => {
-    if (!isMesh) return;
+  group.traverse((object) => {
+    const { isMesh, geometry, count = 1, frustumCulled } = object;
+    if (!isMesh || (frustumCulled && !view.intersectsObject(object))) return;
     const corners = geometry.index?.count ?? geometry.attributes.position.count;
     triangles += (corners / 3) * count;
   });
@@ -32,12 +46,15 @@ describe('street', () => {
   beforeAll(() => vi.stubGlobal('document', { createElement: createFakeCanvas }));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('builds the whole street within the triangle budget for phones', () => {
+  it('stays within the triangle budget for phones all along the road', () => {
     const street = createStreet(map);
-    street.update(map.road.at(400), 0.1);
-    const triangles = countTriangles(street.group);
-    expect(triangles).toBeGreaterThan(10_000);
-    expect(triangles).toBeLessThan(MAX_TRIANGLES);
+    for (let distance = 30; distance < map.road.length; distance += 100) {
+      const viewer = map.road.at(distance);
+      street.update(viewer, 0.1);
+      const triangles = countTrianglesInView(street.group, viewer);
+      expect(triangles).toBeGreaterThan(10_000);
+      expect(triangles).toBeLessThan(MAX_TRIANGLES_IN_VIEW);
+    }
   });
 
   it('turns every shop to face the road, outside the drivable area', () => {
@@ -54,6 +71,25 @@ describe('street', () => {
       const facing = Math.sin(yaw) * (centre.x - x) + Math.cos(yaw) * (centre.z - z);
       expect(facing).toBeGreaterThan(0);
       expect(Math.abs(map.road.nearest(x, z).offset)).toBeGreaterThan(9);
+    }
+  });
+
+  it('keeps every building off the open lanes', () => {
+    const front = [
+      ...map.buildings,
+      ...createInfillBuildings(map.buildings, map.road, map.layout.openings, map.lanes)
+    ];
+    const buildings = [...front, ...createLaneBuildings(map.lanes, front)];
+    for (const { path, end, halfWidth } of map.lanes) {
+      for (let along = 0; along < (end ?? path.length); along += 2) {
+        for (const offset of [-halfWidth, 0, halfWidth].map((edge) => edge * 0.98)) {
+          const { x, z } = path.at(along, offset);
+          const isBlocked = buildings.some(({ outline }) =>
+            isInsideOutline(outline, x, z)
+          );
+          expect(isBlocked).toBe(false);
+        }
+      }
     }
   });
 

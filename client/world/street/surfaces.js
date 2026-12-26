@@ -11,6 +11,7 @@ import {
 const SAMPLE_LENGTH = 3;
 const TILE_SIZE = 4;
 const KERB_BLOCK_LENGTH = 2.4;
+const LANE_VERGE = 0.45;
 const FOOTPATH_EDGE = STREET.roadHalfWidth + STREET.footpathWidth;
 
 // Small height steps stop flat layers from flickering against each other.
@@ -118,24 +119,29 @@ function createFootpaths(road, side, openings) {
   });
 }
 
-function createSideStreet({ path }) {
-  const halfWidth = STREET.sideStreetWidth / 2;
-  return loft(
-    path.map(([x, z], i) => {
-      const [fromX, fromZ] = path[Math.max(0, i - 1)];
-      const [toX, toZ] = path[Math.min(path.length - 1, i + 1)];
-      const length = Math.hypot(toX - fromX, toZ - fromZ);
-      const sideX = (-(toZ - fromZ) / length) * halfWidth;
-      const sideZ = ((toX - fromX) / length) * halfWidth;
-      return [
-        [x - sideX, HEIGHTS.sideStreet, z - sideZ],
-        [x + sideX, HEIGHTS.sideStreet, z + sideZ]
-      ];
-    })
-  );
+function createLaneSurface({ path, halfWidth }) {
+  const edge = halfWidth - LANE_VERGE;
+  return stripAlong(path, 0, path.length, [
+    [-edge, HEIGHTS.sideStreet],
+    [edge, HEIGHTS.sideStreet]
+  ]);
 }
 
-// Tarmac where a side street crosses the footpath, up to the barricades.
+function createLaneMarkings({ path, end }) {
+  const markings = [];
+  if (end === null) return markings;
+  for (let along = 16; along < path.length - 3; along += 8) {
+    markings.push(
+      stripAlong(path, along, along + 2.5, [
+        [-0.05, HEIGHTS.sideStreet + 0.008],
+        [0.05, HEIGHTS.sideStreet + 0.008]
+      ])
+    );
+  }
+  return markings;
+}
+
+// Tarmac where a side street crosses the footpath, up to the wall line.
 function createJunctionAprons(road, openings) {
   return Object.entries(openings).flatMap(([side, ranges]) =>
     ranges.map(({ from, to }) =>
@@ -147,7 +153,7 @@ function createJunctionAprons(road, openings) {
   );
 }
 
-export function createSurfaces({ road, layout, sideStreets, crossings }) {
+export function createSurfaces({ road, layout, lanes, crossings }) {
   const surface = (color, map = null) =>
     new THREE.MeshStandardMaterial({ color, map, side: THREE.DoubleSide, roughness: 1 });
   const asphalt = createAsphaltTexture();
@@ -165,8 +171,9 @@ export function createSurfaces({ road, layout, sideStreets, crossings }) {
     [STREET.roadHalfWidth, HEIGHTS.road]
   ]);
   const surfaces = mergeParts(materials, [
-    { asphalt: [carriageway, ...sideStreets.map(createSideStreet)] },
+    { asphalt: [carriageway, ...lanes.map(createLaneSurface)] },
     { parking: createParkingStrips(road) },
+    { marking: lanes.flatMap(createLaneMarkings) },
     { asphalt: createJunctionAprons(road, layout.openings) },
     { marking: createMarkings(road, crossings, layout.openings) },
     ...createFootpaths(road, 'west', layout.openings.west),

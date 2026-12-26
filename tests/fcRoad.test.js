@@ -49,7 +49,7 @@ describe('FC Road', () => {
 
   it('keeps the middle of the road free of obstacles', () => {
     const obstacles = Object.entries(map.layout)
-      .filter(([name]) => name !== 'openings')
+      .filter(([name]) => !['openings', 'mouths'].includes(name))
       .flatMap(([, items]) => items);
     for (const { x, z } of obstacles) {
       expect(Math.abs(map.road.nearest(x, z).offset)).toBeGreaterThan(4);
@@ -86,5 +86,13 @@ describe('ranges', () => {
       { from: 0, to: 2 },
       { from: 4, to: 6 }
     ]);
+  });
+
+  it('ignores ranges beyond the end', () => {
+    const ranges = [
+      { from: 9, to: 14 },
+      { from: 20, to: 25 }
+    ];
+    expect(invertRanges(ranges, 0, 10)).toEqual([{ from: 0, to: 9 }]);
   });
 });

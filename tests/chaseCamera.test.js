@@ -31,6 +31,15 @@ describe('chase camera', () => {
     expect(camera.position.x).toBeCloseTo(0);
   });
 
+  it('moves in when a building is close behind', () => {
+    const wallDistance = 5;
+    for (let i = 0; i < 60; i++) {
+      chaseCamera.update(PARKED, NO_INPUT, 1 / 60, () => wallDistance);
+    }
+    expect(camera.position.z).toBeGreaterThan(2);
+    expect(camera.position.z).toBeLessThan(wallDistance);
+  });
+
   it('orbits to the front and stays there while parked', () => {
     drag(PARKED, { dragX: HALF_TURN });
     run(PARKED, 10);

@@ -79,17 +79,14 @@ function placeInRow(road, side, { from, to }, spacing) {
   });
 }
 
-function placeEdges(road, openings) {
+function placeEdges(road, mouths, lanes) {
   const bollards = [];
   const barricades = [];
   for (const side of ['west', 'east']) {
     const walls = CAMPUSES.filter((campus) => campus.side === side);
-    const taken = [...openings[side], ...walls].sort((a, b) => a.from - b.from);
+    const taken = [...mouths[side], ...walls].sort((a, b) => a.from - b.from);
     for (const range of invertRanges(taken, STREET.startDistance, STREET.endDistance)) {
       bollards.push(...placeInRow(road, side, range, BOLLARD_SPACING));
-    }
-    for (const range of openings[side]) {
-      barricades.push(...placeInRow(road, side, range, BARRICADE_SPACING));
     }
   }
   for (const distance of [STREET.startDistance, STREET.endDistance]) {
@@ -97,11 +94,18 @@ function placeEdges(road, openings) {
       barricades.push(road.at(distance, offset));
     }
   }
+  for (const { path, end, halfWidth } of lanes) {
+    if (end === null) continue;
+    const count = Math.round((halfWidth * 2) / BARRICADE_SPACING);
+    for (let i = 0; i < count; i++) {
+      barricades.push(path.at(end, (i - (count - 1) / 2) * BARRICADE_SPACING));
+    }
+  }
   return { bollards, barricades };
 }
 
-export function createFurniture(road, { openings, stalls }) {
-  const { bollards, barricades } = placeEdges(road, openings);
+export function createFurniture(road, { mouths, stalls }, lanes) {
+  const { bollards, barricades } = placeEdges(road, mouths, lanes);
   const stallPlacements = stalls.map((stall) => ({
     ...stall,
     y: STREET.footpathHeight,

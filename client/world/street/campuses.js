@@ -9,6 +9,7 @@ import { stripAlong } from './surfaces.js';
 const WALL_HEIGHT = 0.7;
 const WALL_OFFSET = STREET.boundaryOffset + 0.05;
 const GATE_HALF_WIDTH = 4;
+const HOARDING_SAMPLE_LENGTH = 4;
 
 function getGateRange({ gate }) {
   return { from: gate - GATE_HALF_WIDTH, to: gate + GATE_HALF_WIDTH };
@@ -90,7 +91,13 @@ export function createCampuses(road, openings) {
   const hoardingMaterial = createHoardingMaterial();
   for (const { side, range } of walls) {
     const offset = signedOffset(side, WALL_OFFSET + 0.15);
-    const strip = createHoardingStrip(road, range, offset, WALL_HEIGHT);
+    const count = Math.ceil((range.to - range.from) / HOARDING_SAMPLE_LENGTH);
+    const points = Array.from({ length: count + 1 }, (_, i) => {
+      const along = range.from + ((range.to - range.from) * i) / count;
+      const { x, z } = road.at(along, offset);
+      return [x, z];
+    });
+    const strip = createHoardingStrip(points, WALL_HEIGHT);
     group.add(new THREE.Mesh(strip, hoardingMaterial));
   }
   return group;

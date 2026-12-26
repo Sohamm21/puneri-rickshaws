@@ -9,13 +9,15 @@ const MAIN_ROAD_ID = 281308015;
 const MAIN_ROAD_NAME = 'Gopal Krushna Gokhale Path';
 const BUILDING_RANGE = 45;
 const MIN_BUILDING_OFFSET = 9.5;
-const SIDE_STREET_LENGTH = 60;
+const SIDE_STREET_LENGTH = 110;
+const SIDE_STREET_BUILDING_RANGE = 22;
+const MIN_CONTINUATION_SCORE = 0.6;
 const SIDE_STREET_TYPES = ['primary', 'secondary', 'tertiary', 'residential'];
 
 const QUERY = `[out:json][timeout:50];
 way(${MAIN_ROAD_ID})->.road;
 .road out tags geom;
-(way(around.road:60)["building"];way(around.road:5)["highway"];);
+(way(around.road:140)["building"];way(around.road:140)["highway"];);
 out tags geom;
 node(around.road:12)["highway"="crossing"];
 out;`;
@@ -41,7 +43,12 @@ function createProjection(origin) {
   ];
 }
 
-function importBuildings(ways, project, road) {
+// Keeps buildings beside FC Road or beside one of its side streets.
+function importBuildings(ways, project, road, sideStreets) {
+  const sidePaths = sideStreets.map(({ path }) => createRoadPath(path));
+  const getGap = (path, outline) =>
+    Math.min(...outline.map(([x, z]) => Math.abs(path.nearest(x, z).offset)));
+
   return ways
     .filter((way) => way.tags.building)
     .map((way) => ({
@@ -49,12 +56,15 @@ function importBuildings(ways, project, road) {
       levels: Number(way.tags['building:levels']) || null
     }))
     .filter(({ outline }) => {
-      const spots = outline.map(([x, z]) => road.nearest(x, z));
-      const closest = Math.min(...spots.map(({ offset }) => Math.abs(offset)));
-      const isAlongside = spots.some(
-        ({ distance }) => distance > 0 && distance < road.length
+      const isAlongside = outline
+        .map(([x, z]) => road.nearest(x, z))
+        .some(({ distance }) => distance > 0 && distance < road.length);
+      const mainGap = getGap(road, outline);
+      if (!isAlongside || mainGap <= MIN_BUILDING_OFFSET) return false;
+      const sideGaps = sidePaths.map((path) => getGap(path, outline));
+      return (
+        mainGap < BUILDING_RANGE || Math.min(...sideGaps) < SIDE_STREET_BUILDING_RANGE
       );
-      return isAlongside && closest > MIN_BUILDING_OFFSET && closest < BUILDING_RANGE;
     });
 }
 
@@ -71,13 +81,64 @@ function trimPath(points, maxLength) {
   return path;
 }
 
+const nodeKey = ({ lat, lon }) => `${lat},${lon}`;
+
+// Maps split one street into several ways, so this carries on along the way that continues in
+// the most similar direction, preferring one with the same name.
+function extendBranch(nodes, name, ways, project) {
+  const extended = [...nodes];
+  const used = new Set();
+  const getLength = () => createRoadPath(extended.map(project).filter(isNewPoint)).length;
+
+  while (getLength() < SIDE_STREET_LENGTH) {
+    const end = extended.at(-1);
+    const heading = getHeading(project(extended.at(-2)), project(end));
+    const next = ways
+      .filter((way) => !used.has(way.id) && way.tags.name !== MAIN_ROAD_NAME)
+      .flatMap((way) => {
+        const joint = way.geometry.findIndex((node) => nodeKey(node) === nodeKey(end));
+        if (joint < 0) return [];
+        return [way.geometry.slice(joint), way.geometry.slice(0, joint + 1).reverse()]
+          .filter((branch) => branch.length > 1)
+          .filter((branch) => nodeKey(branch[1]) !== nodeKey(extended.at(-2)))
+          .map((branch) => {
+            const direction = getHeading(project(branch[0]), project(branch[1]));
+            const straightness = Math.cos(direction - heading);
+            const isSameStreet = Boolean(name) && way.tags.name === name;
+            return { way, branch, score: straightness + (isSameStreet ? 0.5 : 0) };
+          });
+      })
+      .filter(({ score }) => score > MIN_CONTINUATION_SCORE)
+      .sort((a, b) => b.score - a.score)[0];
+    if (!next) break;
+    used.add(next.way.id);
+    extended.push(...next.branch.slice(1));
+  }
+  return extended;
+}
+
+function getHeading([fromX, fromZ], [toX, toZ]) {
+  return Math.atan2(toZ - fromZ, toX - fromX);
+}
+
+function isNewPoint([x, z], i, points) {
+  return i === 0 || x !== points[i - 1][0] || z !== points[i - 1][1];
+}
+
+// Cuts the last stretch short so every street is at most `maxLength`.
+function cutPath(points, maxLength) {
+  const path = createRoadPath(points);
+  if (path.length <= maxLength) return points;
+  const end = path.at(maxLength);
+  return [...trimPath(points, maxLength).slice(0, -1), [round(end.x), round(end.z)]];
+}
+
 // A street can end at the main road or cross it, giving one or two branches.
 function importSideStreets(ways, mainRoad, project, road) {
-  const nodeKey = ({ lat, lon }) => `${lat},${lon}`;
   const mainNodes = new Set(mainRoad.geometry.map(nodeKey));
 
-  return ways
-    .filter((way) => SIDE_STREET_TYPES.includes(way.tags.highway))
+  const streets = ways.filter((way) => SIDE_STREET_TYPES.includes(way.tags.highway));
+  return streets
     .filter((way) => way.tags.name !== MAIN_ROAD_NAME)
     .flatMap((way) => {
       const joint = way.geometry.findIndex((node) => mainNodes.has(nodeKey(node)));
@@ -89,7 +150,8 @@ function importSideStreets(ways, mainRoad, project, road) {
       return branches
         .filter((branch) => branch.length > 1)
         .map((branch) => {
-          const path = trimPath(branch.map(project), SIDE_STREET_LENGTH);
+          const nodes = extendBranch(branch, way.tags.name, streets, project);
+          const path = cutPath(nodes.map(project).filter(isNewPoint), SIDE_STREET_LENGTH);
           const end = road.nearest(...path.at(-1));
           return {
             name: way.tags.name ?? null,
@@ -119,11 +181,12 @@ const project = createProjection(mainRoad.geometry[0]);
 const centreline = mainRoad.geometry.map(project);
 const road = createRoadPath(centreline);
 
+const sideStreets = importSideStreets(ways, mainRoad, project, road);
 const map = {
   attribution: 'Map data © OpenStreetMap contributors, ODbL 1.0',
   centreline,
-  buildings: importBuildings(ways, project, road),
-  sideStreets: importSideStreets(ways, mainRoad, project, road),
+  buildings: importBuildings(ways, project, road, sideStreets),
+  sideStreets,
   crossings: importCrossings(
     elements.filter(({ type }) => type === 'node'),
     project,

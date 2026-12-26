@@ -3,54 +3,95 @@ import { createDriving } from '../client/rickshaw/driving.js';
 import { createPhysicsWorld } from '../client/world/physics.js';
 import { addStreetColliders } from '../client/world/streetColliders.js';
 import { PHYSICS, STREET } from '../shared/config.js';
+import { angleDifference, clamp } from '../shared/math.js';
 import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { isNearLane } from '../shared/map/lanes.js';
+
+const MIN_LANE_LENGTH = 40;
 
 describe('street edges', () => {
   const map = loadFcRoad();
 
   // All the rickshaws share one world, because building the street is the slow part.
-  async function driveFullSpeed(starts, seconds) {
+  async function driveFullSpeed(spawns, seconds) {
     const world = await createPhysicsWorld();
     addStreetColliders(world, map);
-    const rickshaws = starts.map(({ distance, turn }) => {
-      const spawn = map.road.at(distance);
-      return createDriving(world, { ...spawn, yaw: spawn.yaw + turn });
-    });
+    const rickshaws = spawns.map((spawn) => createDriving(world, spawn));
     for (let i = 0; i < seconds / PHYSICS.timestep; i++) {
       for (const rickshaw of rickshaws) {
         rickshaw.update({ throttle: 1, steer: 0 }, PHYSICS.timestep);
       }
       world.step();
     }
-    const places = rickshaws.map((rickshaw) => {
-      const { x, z } = rickshaw.getState();
-      return map.road.nearest(x, z);
-    });
+    const places = rickshaws.map((rickshaw) => rickshaw.getState());
     world.free();
     return places;
   }
 
-  it('keeps rickshaws on the street, including at side streets and bends', async () => {
-    const starts = [];
-    for (let distance = 20; distance < STREET.endDistance; distance += 12) {
-      starts.push({ distance, turn: starts.length % 2 === 0 ? 1.4 : -1.4 });
-    }
-    const places = await driveFullSpeed(starts, 4);
+  function spawnOn(path, distance, turn = 0) {
+    const place = path.at(distance);
+    return { ...place, yaw: place.yaw + turn };
+  }
 
-    const offsets = places.map(({ offset }) => Math.abs(offset));
+  it('keeps rickshaws on the street or in an open lane', async () => {
+    const spawns = [];
+    for (let distance = 20; distance < STREET.endDistance; distance += 12) {
+      spawns.push(spawnOn(map.road, distance, spawns.length % 2 === 0 ? 1.4 : -1.4));
+    }
+    const places = await driveFullSpeed(spawns, 4);
+
+    const offsets = places
+      .filter(({ x, z }) => !isNearLane(map.lanes, x, z, 1))
+      .map(({ x, z }) => Math.abs(map.road.nearest(x, z).offset));
     expect(Math.max(...offsets)).toBeLessThan(STREET.boundaryOffset + 0.2);
     // Proves they really drove to the edge instead of stopping early.
     expect(Math.max(...offsets)).toBeGreaterThan(STREET.boundaryOffset - 1.5);
   });
 
+  // Steers towards a point a little way ahead on the lane, as a player would.
+  function steerAlong(path, { x, z, yaw }) {
+    const { distance } = path.nearest(x, z);
+    const target = path.at(distance + 7);
+    const wantedYaw = Math.atan2(x - target.x, z - target.z);
+    return clamp(angleDifference(yaw, wantedYaw) * 3, -1, 1);
+  }
+
+  it('has no side street blocked: every lane can be driven to its end', async () => {
+    const world = await createPhysicsWorld();
+    addStreetColliders(world, map);
+    const drivers = map.lanes.map(({ path }) => ({
+      path,
+      rickshaw: createDriving(world, path.at(2)),
+      farthest: 0
+    }));
+    for (let time = 0; time < 16; time += PHYSICS.timestep) {
+      for (const driver of drivers) {
+        const { path, rickshaw } = driver;
+        const state = rickshaw.getState();
+        const { distance } = path.nearest(state.x, state.z);
+        driver.farthest = Math.max(driver.farthest, distance);
+        const throttle = state.speed < 8 ? 1 : 0;
+        rickshaw.update({ throttle, steer: steerAlong(path, state) }, PHYSICS.timestep);
+      }
+      world.step();
+    }
+    world.free();
+    const reached = drivers.map(({ farthest }) => farthest);
+    map.lanes.forEach(({ path, end }, i) => {
+      // A barricade close to FC Road would look like a blocked lane.
+      if (end !== null) expect(end).toBeGreaterThan(MIN_LANE_LENGTH);
+      expect(reached[i]).toBeGreaterThan((end ?? path.length) - 6);
+      if (end !== null) expect(reached[i]).toBeLessThan(end);
+    });
+    expect(map.lanes).toHaveLength(14);
+  });
+
   it('stops rickshaws at both ends', async () => {
-    const [north, south] = await driveFullSpeed(
-      [
-        { distance: 900, turn: 0 },
-        { distance: 50, turn: Math.PI }
-      ],
+    const places = await driveFullSpeed(
+      [spawnOn(map.road, 900), spawnOn(map.road, 50, Math.PI)],
       6
     );
+    const [north, south] = places.map(({ x, z }) => map.road.nearest(x, z));
     expect(north.distance).toBeLessThan(STREET.endDistance);
     expect(north.distance).toBeGreaterThan(STREET.endDistance - 5);
     expect(south.distance).toBeGreaterThan(STREET.startDistance);

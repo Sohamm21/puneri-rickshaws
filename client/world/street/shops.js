@@ -8,6 +8,7 @@ const SEED = 77;
 const SIGN_BOTTOM = 2.75;
 // Thick enough to stand clear of the air conditioners on the wall behind.
 const SIGN_THICKNESS = 0.42;
+const PROJECTING = { width: 3.6, reach: 2.1, y: 5.5 };
 const UPSTAIRS_WIDTH = 3.8;
 const UPSTAIRS_Y = 5.6;
 const UPSTAIRS_CHANCE = 0.45;
@@ -87,6 +88,38 @@ function placeSign(shop, sign, width, y) {
   };
 }
 
+// Boards sticking out from the wall, so drivers can read the famous names from down the road.
+function createProjectingFrame(shop) {
+  const height = PROJECTING.width / SIGN_ASPECT;
+  const { reach, y, width } = PROJECTING;
+  return turnPart(
+    {
+      frame: [
+        box(0.1, height + 0.1, width + 0.1, 0, y, reach),
+        ...[-1, 1].map((side) =>
+          box(0.06, 0.06, reach, 0, y + (side * height) / 2, reach / 2)
+        )
+      ]
+    },
+    shop
+  );
+}
+
+function placeProjectingSign(shop) {
+  // Drivers come from the south, so it faces them on both sides of the road.
+  const yaw = shop.yaw + (shop.side === 'east' ? Math.PI / 2 : -Math.PI / 2);
+  const { reach, y, width } = PROJECTING;
+  return {
+    ...shop,
+    isEnglishFirst: true,
+    x: shop.x + Math.sin(shop.yaw) * reach + Math.sin(yaw) * 0.07,
+    y,
+    z: shop.z + Math.cos(shop.yaw) * reach + Math.cos(yaw) * 0.07,
+    yaw,
+    width
+  };
+}
+
 // Classes, clinics and tailors above the shops, but never invented ones above a real place.
 function chooseUpstairsBoards(shops) {
   const random = createRandom(SEED);
@@ -133,7 +166,11 @@ export function createShops(shops) {
   );
   group.add(mergeParts(materials, backs));
 
+  const projecting = shops.filter(({ isFamous, isBoard }) => isFamous && !isBoard);
+  group.add(mergeParts(materials, projecting.map(createProjectingFrame)));
+
   const signs = [
+    ...projecting.map(placeProjectingSign),
     ...shops.map((shop) => placeSign(shop, shop, shop.width, getSignY(shop.width))),
     ...upstairs.map(({ shop, sign }) => placeSign(shop, sign, UPSTAIRS_WIDTH, UPSTAIRS_Y))
   ];

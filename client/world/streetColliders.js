@@ -1,10 +1,15 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { STREET } from '../../shared/config.js';
-import { HEDGE_LENGTH, signedOffset } from '../../shared/map/streetLayout.js';
+import {
+  HEDGE_LENGTH,
+  invertRanges,
+  signedOffset
+} from '../../shared/map/streetLayout.js';
 
 const WALL_SECTION_LENGTH = 6;
 const WALL_HALF_HEIGHT = 2;
 const WALL_HALF_THICKNESS = 0.5;
+const LANE_WALL_HALF_THICKNESS = 0.2;
 
 function addBox(world, { x, z, yaw }, halfWidth, halfHeight, halfLength) {
   world.createCollider(
@@ -14,23 +19,50 @@ function addBox(world, { x, z, yaw }, halfWidth, halfHeight, halfLength) {
   );
 }
 
-// One continuous wall per side. On screen it is bollards, barricades or a campus wall.
-function addEdges(world, road) {
+// A wall along each side, open only where a side lane can be driven into. On screen it is
+// bollards, barricades or a campus wall.
+function addEdges(world, road, mouths) {
   const offset = STREET.boundaryOffset + WALL_HALF_THICKNESS;
   for (const side of ['west', 'east']) {
-    const from = STREET.startDistance - WALL_SECTION_LENGTH;
-    const to = STREET.endDistance + WALL_SECTION_LENGTH;
-    for (let distance = from; distance < to; distance += WALL_SECTION_LENGTH) {
-      // Sections overlap so there are no gaps on the outside of bends.
-      addBox(
-        world,
-        road.at(distance + WALL_SECTION_LENGTH / 2, signedOffset(side, offset)),
-        WALL_HALF_THICKNESS,
-        WALL_HALF_HEIGHT,
-        WALL_SECTION_LENGTH * 0.55
-      );
+    const walls = invertRanges(
+      mouths[side],
+      STREET.startDistance - WALL_SECTION_LENGTH,
+      STREET.endDistance + WALL_SECTION_LENGTH
+    );
+    for (const { from, to } of walls) {
+      const count = Math.ceil((to - from) / WALL_SECTION_LENGTH);
+      const length = (to - from) / count;
+      for (let i = 0; i < count; i++) {
+        // Sections overlap so there are no gaps on the outside of bends.
+        addBox(
+          world,
+          road.at(from + (i + 0.5) * length, signedOffset(side, offset)),
+          WALL_HALF_THICKNESS,
+          WALL_HALF_HEIGHT,
+          length * 0.55
+        );
+      }
     }
   }
+}
+
+function addLane(world, { edges, path, end, halfWidth }) {
+  for (const points of edges) {
+    // Every second point is enough, but the last one must stay so there is no gap.
+    const edge = points.filter((_, i) => i % 2 === 0 || i === points.length - 1);
+    edge.slice(1).forEach(([x, z], i) => {
+      const [fromX, fromZ] = edge[i];
+      const place = {
+        x: (x + fromX) / 2,
+        z: (z + fromZ) / 2,
+        yaw: Math.atan2(x - fromX, z - fromZ)
+      };
+      const length = Math.hypot(x - fromX, z - fromZ);
+      addBox(world, place, LANE_WALL_HALF_THICKNESS, WALL_HALF_HEIGHT, length * 0.55);
+    });
+  }
+  if (end === null) return;
+  addBox(world, path.at(end), halfWidth + 0.5, WALL_HALF_HEIGHT, WALL_HALF_THICKNESS);
 }
 
 function addRoadEnds(world, road) {
@@ -44,8 +76,9 @@ function addRoadEnds(world, road) {
   }
 }
 
-export function addStreetColliders(world, { road, layout }) {
-  addEdges(world, road);
+export function addStreetColliders(world, { road, layout, lanes }) {
+  addEdges(world, road, layout.mouths);
+  lanes.forEach((lane) => addLane(world, lane));
   addRoadEnds(world, road);
   layout.trees.forEach((tree) => addBox(world, tree, 0.3, 2, 0.3));
   layout.lamps.forEach((lamp) => addBox(world, lamp, 0.08, 2, 0.08));

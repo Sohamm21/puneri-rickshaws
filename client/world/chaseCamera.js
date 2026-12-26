@@ -8,6 +8,8 @@ export function createChaseCamera(camera, initialYaw = 0) {
   let orbitYaw = 0;
   let pitch = CAMERA.pitch;
   let distance = CAMERA.distance;
+  // How much closer than usual a building is forcing the camera.
+  let wallPull = 0;
   let timeSinceDrag = Infinity;
 
   function applyInput(input, dt) {
@@ -33,7 +35,17 @@ export function createChaseCamera(camera, initialYaw = 0) {
     pitch = lerp(pitch, CAMERA.pitch, amount);
   }
 
-  function update(target, input, dt) {
+  function avoidBuildings(clearDistance, dt) {
+    const clear = (clearDistance - CAMERA.wallGap) / Math.cos(pitch);
+    const wanted = Math.min(distance, Math.max(CAMERA.closestToWall, clear));
+    const wantedPull = distance - wanted;
+    const rate = wantedPull > wallPull ? CAMERA.moveInRate : CAMERA.moveOutRate;
+    wallPull = lerp(wallPull, wantedPull, smoothingFactor(rate, dt));
+    return distance - wallPull;
+  }
+
+  // `getClearDistance(x, z, dx, dz)` tells how far it is to the first building that way.
+  function update(target, input, dt, getClearDistance = () => Infinity) {
     applyInput(input, dt);
     returnBehind(target.speed, dt);
     followYaw +=
@@ -42,13 +54,17 @@ export function createChaseCamera(camera, initialYaw = 0) {
     const yaw = followYaw + orbitYaw;
     const forwardX = -Math.sin(yaw);
     const forwardZ = -Math.cos(yaw);
-    const flatDistance = distance * Math.cos(pitch);
+    const visibleDistance = avoidBuildings(
+      getClearDistance(target.x, target.z, -forwardX, -forwardZ),
+      dt
+    );
+    const flatDistance = visibleDistance * Math.cos(pitch);
     const lookAhead = CAMERA.lookAhead * Math.cos(pitch);
     const lookY = target.y + CAMERA.lookHeight;
 
     camera.position.set(
       target.x - forwardX * flatDistance,
-      lookY + distance * Math.sin(pitch),
+      lookY + visibleDistance * Math.sin(pitch),
       target.z - forwardZ * flatDistance
     );
     camera.lookAt(

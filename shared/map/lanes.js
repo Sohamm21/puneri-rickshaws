@@ -1,0 +1,142 @@
+import { STREET } from '../config.js';
+import { clamp } from '../math.js';
+import { LANE_JOINS } from './fcRoadPlaces.js';
+import { isInsideOutline } from './outlines.js';
+import { createRoadPath } from './roadPath.js';
+
+const SIDES = ['west', 'east'];
+const MAX_HALF_WIDTH = 4.5;
+const MIN_WIDTH = 5.6;
+// How far to look for free space, so a lane can move over when one side is tight.
+const MAX_ROOM = 7;
+const WIDTH_STEP = 0.25;
+const EDGE_STEP = 1;
+// The lane is drawn this far beyond the barricade that closes it.
+const CLOSED_LENGTH = 14;
+const ROOM_BESIDE_BUILDING = 0.3;
+
+// Clear width on one side of the lane at one spot, up to the first building.
+function measureRoom(path, along, direction, buildings) {
+  let room = 0;
+  while (room < MAX_ROOM) {
+    const { x, z } = path.at(along, direction * (room + WIDTH_STEP));
+    if (buildings.some(({ outline }) => isInsideOutline(outline, x, z))) {
+      return room - ROOM_BESIDE_BUILDING;
+    }
+    room += WIDTH_STEP;
+  }
+  return room;
+}
+
+// Fits the lane between the buildings: moved sideways if one stands too close to the mapped
+// centreline, and cut short if there is no room at all.
+function fitBetweenBuildings(path, road, buildings) {
+  let left = MAX_ROOM;
+  let right = MAX_ROOM;
+  let length = path.length;
+  for (let along = 0; along < path.length; along += 2) {
+    const { x, z } = path.at(along);
+    if (Math.abs(road.nearest(x, z).offset) < STREET.boundaryOffset) continue;
+    const newLeft = Math.min(left, measureRoom(path, along, -1, buildings));
+    const newRight = Math.min(right, measureRoom(path, along, 1, buildings));
+    if (newLeft + newRight < MIN_WIDTH) {
+      length = along - 2;
+      break;
+    }
+    left = newLeft;
+    right = newRight;
+  }
+  const halfWidth = Math.min(MAX_HALF_WIDTH, (left + right) / 2);
+  return { length, halfWidth, shift: clamp(0, halfWidth - left, right - halfWidth) };
+}
+
+function resample(path, length, shift) {
+  const count = Math.ceil(length / 5);
+  return createRoadPath(
+    Array.from({ length: count + 1 }, (_, i) => {
+      const { x, z } = path.at((i / count) * length, shift);
+      return [x, z];
+    })
+  );
+}
+
+function isInsideLane({ path, halfWidth }, x, z) {
+  return Math.abs(path.nearest(x, z).offset) < halfWidth - 0.05;
+}
+
+// Walls along both sides, as lists of [x, z] points. They break where another road joins.
+function traceEdges(lane, lanes, road) {
+  const runs = [];
+  for (const offset of [-lane.halfWidth, lane.halfWidth]) {
+    let run = [];
+    for (let along = 0; along <= lane.path.length; along += EDGE_STEP) {
+      const { x, z } = lane.path.at(along, offset);
+      const isOpen =
+        Math.abs(road.nearest(x, z).offset) < STREET.boundaryOffset ||
+        lanes.some((other) => other !== lane && isInsideLane(other, x, z));
+      if (!isOpen) {
+        run.push([x, z]);
+      } else if (run.length > 0) {
+        runs.push(run);
+        run = [];
+      }
+    }
+    runs.push(run);
+  }
+  return runs.filter((run) => run.length > 1);
+}
+
+// Stretches of FC Road's edge that lie on a lane, checked at each of the given offsets.
+function findGaps(lanes, road, side, offsets) {
+  const step = 0.25;
+  const gaps = [];
+  for (let distance = 0; distance < road.length; distance += step) {
+    const isOpen = offsets.some((offset) => {
+      const { x, z } = road.at(distance, side === 'east' ? offset : -offset);
+      return lanes.some((lane) => lane.side === side && isInsideLane(lane, x, z));
+    });
+    if (!isOpen) continue;
+    const previous = gaps.at(-1);
+    if (previous && distance - previous.to < step * 1.5) previous.to = distance;
+    else gaps.push({ from: distance, to: distance });
+  }
+  return gaps;
+}
+
+// Every side street, ready to drive into. `end` is how far along it is closed off, or null
+// where it runs into another lane.
+export function createLanes(sideStreets, road, buildings) {
+  const lanes = sideStreets.map(({ name, side, distance, path: points }) => {
+    const join = LANE_JOINS.find(
+      (candidate) =>
+        candidate.side === side && Math.abs(candidate.distance - distance) < 1
+    );
+    const mapped = createRoadPath(points);
+    const { length, halfWidth, shift } = fitBetweenBuildings(mapped, road, buildings);
+    const path = resample(mapped, join?.length ?? length, shift);
+    return {
+      name,
+      side,
+      distance,
+      halfWidth,
+      path,
+      end: join ? null : path.length - CLOSED_LENGTH
+    };
+  });
+  return lanes.map((lane) => ({ ...lane, edges: traceEdges(lane, lanes, road) }));
+}
+
+// `openings` are gaps in the footpath and kerb. `mouths` are gaps in the wall behind them.
+export function findLaneOpenings(lanes, road) {
+  const { roadHalfWidth, boundaryOffset } = STREET;
+  const footpath = [roadHalfWidth, (roadHalfWidth + boundaryOffset) / 2, boundaryOffset];
+  const forBothSides = (offsets) =>
+    Object.fromEntries(SIDES.map((side) => [side, findGaps(lanes, road, side, offsets)]));
+  return { openings: forBothSides(footpath), mouths: forBothSides([boundaryOffset]) };
+}
+
+export function isNearLane(lanes, x, z, margin) {
+  return lanes.some(
+    ({ path, halfWidth }) => Math.abs(path.nearest(x, z).offset) < halfWidth + margin
+  );
+}

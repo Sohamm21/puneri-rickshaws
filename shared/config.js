@@ -16,7 +16,6 @@ export const STREET = {
   footpathWidth: 2.8,
   footpathHeight: 0.1,
   boundaryOffset: 9.2,
-  sideStreetWidth: 6,
   startDistance: 12,
   endDistance: 942,
   spawnDistance: 24,
@@ -86,5 +85,11 @@ export const CAMERA = {
 
   returnDelay: 1.5,
   returnRate: 3,
-  returnMinSpeed: 1
+  returnMinSpeed: 1,
+
+  // The camera moves in when a building is behind it, quickly in and gently back out.
+  wallGap: 0.7,
+  closestToWall: 3,
+  moveInRate: 14,
+  moveOutRate: 1.8
 };

@@ -2,7 +2,9 @@ import { STREET } from '../../../shared/config.js';
 import { CAMPUSES, ORDINARY_SHOPS, SHOPS } from '../../../shared/map/fcRoadPlaces.js';
 import { invertRanges, signedOffset } from '../../../shared/map/streetLayout.js';
 import { clamp } from '../../../shared/math.js';
+import { isNearLane } from '../../../shared/map/lanes.js';
 import { createRandom } from '../../../shared/random.js';
+import { hitWall, samplePlot } from '../../../shared/map/outlines.js';
 
 export const SEARCH_START = 9;
 const MAX_FRONTAGE_OFFSET = 24;
@@ -14,18 +16,6 @@ const ORDINARY_SHOP_SEED = 1950;
 const FAMOUS_SHOP_WIDTH = 8;
 const ORDINARY_SHOP_WIDTH = 5.6;
 const MIN_FACING = 0.75;
-
-// Where a line from (x, z) in direction (dx, dz) crosses the wall from a to b, or null.
-function hitWall(x, z, dx, dz, a, b) {
-  const wallX = b[0] - a[0];
-  const wallZ = b[1] - a[1];
-  const cross = dx * wallZ - dz * wallX;
-  if (Math.abs(cross) < 1e-6) return null;
-  const along = ((a[0] - x) * wallZ - (a[1] - z) * wallX) / cross;
-  const position = ((a[0] - x) * dz - (a[1] - z) * dx) / cross;
-  if (along < 0 || position < 0 || position > 1) return null;
-  return { along, position, a, b };
-}
 
 // The first building wall seen when looking sideways from the road.
 export function findFrontage(buildings, road, side, distance) {
@@ -57,7 +47,7 @@ function splitEvenly({ from, to }) {
 }
 
 // OpenStreetMap is missing some buildings. Fills those gaps, except along campus walls.
-export function createInfillBuildings(buildings, road, openings) {
+export function createInfillBuildings(buildings, road, openings, lanes) {
   const infill = [];
   const from = -STREET.overrun;
   const to = road.length + STREET.overrun;
@@ -91,7 +81,10 @@ export function createInfillBuildings(buildings, road, openings) {
       });
     }
   }
-  return infill;
+  // Slanted lanes can cut across a plot behind the footpath.
+  return infill.filter(({ outline }) =>
+    samplePlot(outline).every(([x, z]) => !isNearLane(lanes, x, z, 1))
+  );
 }
 
 // Fixes a shopfront to the wall that was found, facing the road.
@@ -119,12 +112,16 @@ function placeOnWall({ a, b, position, building, towardsRoadX, towardsRoadZ }, w
   };
 }
 
-// The famous places. Those set far back get a board beside the footpath instead.
+// The famous places. Those set far back, or without a wide wall
+// facing the road, get a board beside the footpath instead.
 export function placeFamousShops(buildings, road) {
   return SHOPS.map((place) => {
     const shop = { ...place, isFamous: true };
     const frontage = findFrontage(buildings, road, shop.side, shop.distance);
-    if (frontage) return { ...shop, ...placeOnWall(frontage, FAMOUS_SHOP_WIDTH) };
+    const shopfront = frontage && placeOnWall(frontage, FAMOUS_SHOP_WIDTH);
+    if (shopfront?.wallLength >= FAMOUS_SHOP_WIDTH && shopfront.facing >= MIN_FACING) {
+      return { ...shop, ...shopfront };
+    }
 
     const offset = signedOffset(shop.side, STREET.boundaryOffset + 1);
     const { x, z } = road.at(shop.distance, offset);

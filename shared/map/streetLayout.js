@@ -1,5 +1,7 @@
 import { STREET } from '../config.js';
 import { createRandom } from '../random.js';
+import { createLaneParking } from './laneParking.js';
+import { findLaneOpenings } from './lanes.js';
 import {
   BILLBOARDS,
   CAMPUSES,
@@ -12,7 +14,6 @@ import {
 
 const SEED = 411004;
 const SIDES = ['west', 'east'];
-const SIDE_STREET_CLEARANCE = 1.5;
 const PARKING_OFFSET = 5.45;
 const KERB_OFFSET = STREET.roadHalfWidth + 0.55;
 export const HEDGE_LENGTH = 2;
@@ -25,38 +26,16 @@ function isInside(distance, { from, to }) {
   return distance >= from && distance <= to;
 }
 
-function mergeRanges(ranges) {
-  const merged = [];
-  for (const range of [...ranges].sort((a, b) => a.from - b.from)) {
-    const previous = merged.at(-1);
-    if (previous && range.from <= previous.to) {
-      previous.to = Math.max(previous.to, range.to);
-    } else {
-      merged.push({ ...range });
-    }
-  }
-  return merged;
-}
-
 export function invertRanges(ranges, from, to) {
   const gaps = [];
   let start = from;
   for (const range of ranges) {
-    if (range.from > start) gaps.push({ from: start, to: Math.min(range.from, to) });
+    const end = Math.min(range.from, to);
+    if (end > start) gaps.push({ from: start, to: end });
     start = Math.max(start, range.to);
   }
   if (start < to) gaps.push({ from: start, to });
   return gaps;
-}
-
-// Where side streets cut through the footpath.
-function createOpenings(sideStreets, side) {
-  const halfWidth = STREET.sideStreetWidth / 2 + SIDE_STREET_CLEARANCE;
-  return mergeRanges(
-    sideStreets
-      .filter((street) => street.side === side)
-      .map(({ distance }) => ({ from: distance - halfWidth, to: distance + halfWidth }))
-  );
 }
 
 // Puts items along both footpaths at uneven gaps, skipping spots that `isAllowed` rejects.
@@ -81,12 +60,10 @@ function scatter({ road, random, offset, minGap, maxGap, isAllowed }) {
 }
 
 // Decides where everything on the street stands. Used for both drawing and collisions.
-export function createStreetLayout(map, road) {
+export function createStreetLayout(map, road, lanes) {
   const random = createRandom(SEED);
-  const openings = {
-    west: createOpenings(map.sideStreets, 'west'),
-    east: createOpenings(map.sideStreets, 'east')
-  };
+  const { openings, mouths } = findLaneOpenings(lanes, road);
+  const laneParking = createLaneParking(lanes);
 
   function isClear(side, distance, margin) {
     const isNear = ({ from, to }) => distance > from - margin && distance < to + margin;
@@ -110,7 +87,7 @@ export function createStreetLayout(map, road) {
       distance > sign.distance - before &&
       distance < sign.distance + after;
     return (
-      SHOPS.some((shop) => isNear(shop, 5, 5)) ||
+      SHOPS.some((shop) => isNear(shop, 10, 5)) ||
       BILLBOARDS.some((billboard) => isNear(billboard, 20, 5))
     );
   }
@@ -189,11 +166,12 @@ export function createStreetLayout(map, road) {
 
   return {
     openings,
+    mouths,
     trees,
     lamps,
     stalls,
-    parkedScooters,
-    parkedCars,
+    parkedScooters: [...parkedScooters, ...laneParking.scooters],
+    parkedCars: [...parkedCars, ...laneParking.cars],
     hedges,
     signals
   };

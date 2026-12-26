@@ -12,7 +12,7 @@ const BODY_ROOM = 0.6;
 const BILLBOARD_ROOM = 1.5;
 
 // How far out from the road it is clear, up to the first building.
-function getClearOffset(road, buildings, side, distance) {
+function getClearOffset(road, buildings, openings, side, distance) {
   const isCampus = CAMPUSES.some(
     (campus) => campus.side === side && distance >= campus.from && distance <= campus.to
   );
@@ -20,13 +20,16 @@ function getClearOffset(road, buildings, side, distance) {
     (billboard) =>
       billboard.side === side && Math.abs(billboard.distance - distance) < BILLBOARD_ROOM
   );
-  if (isCampus || isAtBillboard) return 0;
+  const isAtLane = openings[side].some(
+    ({ from, to }) => distance > from - 1 && distance < to + 1
+  );
+  if (isCampus || isAtBillboard || isAtLane) return 0;
   const frontage = findFrontage(buildings, road, side, distance);
   return frontage ? SEARCH_START + frontage.along : Infinity;
 }
 
 // Stretches between the bollards and the shops that are wide enough to walk along.
-export function findWalkingPaths(road, buildings) {
+export function findWalkingPaths(road, buildings, openings) {
   const paths = [];
   for (const side of SIDES) {
     let from = null;
@@ -35,7 +38,7 @@ export function findWalkingPaths(road, buildings) {
       distance <= STREET.endDistance;
       distance++
     ) {
-      const clearOffset = getClearOffset(road, buildings, side, distance);
+      const clearOffset = getClearOffset(road, buildings, openings, side, distance);
       const isClear =
         clearOffset > PEOPLE.southLane + BODY_ROOM && distance < STREET.endDistance;
       if (isClear) {
@@ -72,13 +75,13 @@ function createPedestrian(path, distance, canStand, random) {
   };
 }
 
-export function createPedestrians(road, buildings) {
+export function createPedestrians(road, buildings, openings) {
   const random = createRandom(SEED);
-  const pedestrians = findWalkingPaths(road, buildings).flatMap((path) => {
+  const pedestrians = findWalkingPaths(road, buildings, openings).flatMap((path) => {
     const group = [];
     let distance = path.from + random() * PEOPLE.spacing;
     while (distance < path.to) {
-      const clearOffset = getClearOffset(road, buildings, path.side, distance);
+      const clearOffset = getClearOffset(road, buildings, openings, path.side, distance);
       const canStand = clearOffset > PEOPLE.standingLane + BODY_ROOM;
       const pedestrian = createPedestrian(path, distance, canStand, random);
       pedestrian.isHeadingNorth = pedestrian.turn === 0;

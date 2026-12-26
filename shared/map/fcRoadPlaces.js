@@ -1,12 +1,25 @@
-// Only the famous places on FC Road keep their real names, as plain text: never copy a logo
-// or a brand's sign design. `distance` is metres along the road, read from Google Maps and
-// OpenStreetMap in December 2026.
+// Only the well-known places on FC Road keep their real names, as plain text: never copy a
+// logo or a brand's sign design. `distance` is metres along the road, read from Google Maps,
+// Street View and OpenStreetMap in December 2026.
 export const SHOPS = [
   { distance: 146, side: 'west', name: 'Cafe Goodluck', marathi: 'कॅफे गुडलक', colour: '#7d1010' },
-  { distance: 400, side: 'west', name: 'Joshi Wadewale', marathi: 'जोशी वडेवाले', colour: '#a81c14' },
+  { distance: 244, side: 'west', name: 'Westside', marathi: 'वेस्टसाइड', colour: '#2a2a2a' },
+  { distance: 396, side: 'west', name: 'Joshi Wadewale', marathi: 'जोशी वडेवाले', colour: '#a81c14' },
+  { distance: 409, side: 'west', name: 'Cream California', marathi: 'क्रीम कॅलिफोर्निया', colour: '#b3202c' },
+  { distance: 24, side: 'east', name: 'Barbeque Nation', marathi: 'बार्बेक्यू नेशन', colour: '#4a1a14' },
+  { distance: 58, side: 'east', name: 'R Deccan Mall', marathi: 'आर डेक्कन मॉल', colour: '#23406b' },
   { distance: 300, side: 'east', name: 'Wadeshwar', marathi: 'वाडेश्वर', colour: '#b8480c' },
+  { distance: 326, side: 'east', name: 'Kesari Tours', marathi: 'केसरी टूर्स', colour: '#a3161d' },
   { distance: 384, side: 'east', name: 'Hotel Roopali', marathi: 'हॉटेल रुपाली', colour: '#0f5a4f' },
-  { distance: 536, side: 'east', name: 'Vaishali', marathi: 'वैशाली', colour: '#0f4d2a' }
+  { distance: 536, side: 'east', name: 'Vaishali', marathi: 'वैशाली', colour: '#0f4d2a' },
+  { distance: 588, side: 'east', name: "Haldiram's", marathi: 'हल्दीराम', colour: '#a3161d' },
+  { distance: 603, side: 'east', name: "Venky's Xprs", marathi: 'व्हेंकीज एक्स्प्रेस', colour: '#a32a10' },
+  { distance: 617, side: 'east', name: 'Subway', marathi: 'सबवे', colour: '#0c6138' },
+  { distance: 672, side: 'east', name: 'Pizza Hut', marathi: 'पिझ्झा हट', colour: '#9c1420' },
+  { distance: 685, side: 'east', name: 'Cafe Coffee Day', marathi: 'कॅफे कॉफी डे', colour: '#641a3c' },
+  { distance: 700, side: 'east', name: 'Reliance Digital', marathi: 'रिलायन्स डिजिटल', colour: '#173b7f' },
+  { distance: 721, side: 'east', name: 'Starbucks', marathi: 'स्टारबक्स', colour: '#0b5a3c' },
+  { distance: 867, side: 'east', name: 'Third Wave Coffee', marathi: 'थर्ड वेव्ह कॉफी', colour: '#3c342c' }
 ];
 
 // Every other shopfront gets one of these made-up, unbranded boards.
@@ -85,6 +98,12 @@ export const CAR_ZONES = [
 ];
 
 export const SIGNAL_DISTANCES = [148, 722];
+
+// Side streets that run into another one after `length` metres instead of having their own end.
+export const LANE_JOINS = [
+  { side: 'east', distance: 135.1, length: 38 },
+  { side: 'west', distance: 162.9, length: 15 }
+];
 
 // Name boards at junctions, keyed by the street's name in OpenStreetMap.
 export const STREET_NAMES = {

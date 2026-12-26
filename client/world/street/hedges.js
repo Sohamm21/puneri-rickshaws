@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
 import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
+import { isNearLane } from '../../../shared/map/lanes.js';
 import { HEDGE_LENGTH, signedOffset } from '../../../shared/map/streetLayout.js';
 import { createRandom } from '../../../shared/random.js';
 import { box, createInstances, mergeParts } from '../../geometry.js';
@@ -32,20 +33,22 @@ function createHedge(leafTexture) {
 }
 
 // Overgrown bushes behind the campus walls, tall enough to show over the top.
-function placeCampusBushes(road) {
+function placeCampusBushes(road, lanes) {
   const random = createRandom(BUSH_SEED);
   const bushes = [];
   for (const { side, from, to, gate } of CAMPUSES) {
     for (let distance = from + 9; distance < to - 9; distance += 5) {
       if (Math.abs(distance - gate) < 9) continue;
       const offset = signedOffset(side, STREET.boundaryOffset + 3.5 + random() * 2);
-      bushes.push({ ...road.at(distance, offset), scale: 3.6 + random() * 1.6 });
+      const place = road.at(distance, offset);
+      if (isNearLane(lanes, place.x, place.z, 3)) continue;
+      bushes.push({ ...place, scale: 3.6 + random() * 1.6 });
     }
   }
   return bushes;
 }
 
-export function createHedges(road, hedges, leafTexture) {
+export function createHedges(road, hedges, lanes, leafTexture) {
   const kerbHedges = hedges.map(({ x, z, yaw }) => ({
     x,
     z,
@@ -54,6 +57,6 @@ export function createHedges(road, hedges, leafTexture) {
   }));
   return createInstances(createHedge(leafTexture), [
     ...kerbHedges,
-    ...placeCampusBushes(road)
+    ...placeCampusBushes(road, lanes)
   ]);
 }

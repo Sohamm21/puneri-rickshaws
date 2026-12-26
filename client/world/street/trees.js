@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
+import { isNearLane } from '../../../shared/map/lanes.js';
 import { signedOffset } from '../../../shared/map/streetLayout.js';
 import { createRandom } from '../../../shared/random.js';
 import { createInstances, mergeColoured } from '../../geometry.js';
 import { createLeafCards, createLeafMaterial } from './foliage.js';
+import { placeLaneTrees } from './laneScenery.js';
 import { pole } from './pole.js';
 
 const CAMPUS_TREE_SEED = 1931;
@@ -79,7 +81,7 @@ function createTree({ seed, tint, cardsPerClump }, leafTexture) {
   return tree;
 }
 
-function placeCampusTrees(road) {
+function placeCampusTrees(road, lanes) {
   const random = createRandom(CAMPUS_TREE_SEED);
   const placements = [];
   for (const { side, from, to } of CAMPUSES) {
@@ -87,6 +89,7 @@ function placeCampusTrees(road) {
       for (const row of [14, 23]) {
         const offset = signedOffset(side, row + random() * 5);
         const { x, z } = road.at(distance, offset);
+        if (isNearLane(lanes, x, z, 2)) continue;
         placements.push({
           x,
           z,
@@ -100,7 +103,7 @@ function placeCampusTrees(road) {
   return placements;
 }
 
-export function createTrees(road, trees, leafTexture) {
+export function createTrees(road, trees, lanes, leafTexture) {
   const streetTrees = trees.map(({ x, z, size, variant }) => ({
     x,
     z,
@@ -109,7 +112,11 @@ export function createTrees(road, trees, leafTexture) {
     scale: 1 + size * 0.35,
     variant
   }));
-  const placements = [...streetTrees, ...placeCampusTrees(road)];
+  const placements = [
+    ...streetTrees,
+    ...placeCampusTrees(road, lanes),
+    ...placeLaneTrees(lanes, road)
+  ];
   const group = new THREE.Group();
   TREE_KINDS.forEach((kind, i) => {
     const chosen = placements.filter(

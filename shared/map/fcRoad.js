@@ -1,11 +1,13 @@
 import { STREET } from '../config.js';
 import map from './fcRoad.json' with { type: 'json' };
+import { createLanes } from './lanes.js';
 import { createRoadPath } from './roadPath.js';
 import { createStreetLayout } from './streetLayout.js';
 
 export function loadFcRoad() {
   const road = createRoadPath(map.centreline);
-  const layout = createStreetLayout(map, road);
+  const lanes = createLanes(map.sideStreets, road, map.buildings);
+  const layout = createStreetLayout(map, road, lanes);
 
   function surfaceHeightAt(x, z) {
     const { distance, offset } = road.nearest(x, z);
@@ -16,5 +18,5 @@ export function loadFcRoad() {
     return isOpening ? 0 : STREET.footpathHeight;
   }
 
-  return { ...map, road, layout, surfaceHeightAt };
+  return { ...map, road, lanes, layout, surfaceHeightAt };
 }

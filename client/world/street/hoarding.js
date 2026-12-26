@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
-import { stripAlong } from './surfaces.js';
+import { loft } from '../../geometry.js';
 
 const SHEET_HEIGHT = 1.9;
 const TILE_LENGTH = 12;
@@ -45,16 +45,19 @@ export function createHoardingMaterial() {
   return new THREE.MeshStandardMaterial({ map, roughness: 0.75, side: THREE.DoubleSide });
 }
 
-export function createHoardingStrip(road, { from, to }, offset, bottom) {
-  const strip = stripAlong(road, from, to, [
-    [offset, bottom],
-    [offset, bottom + SHEET_HEIGHT]
-  ]);
-  const rowCount = strip.attributes.position.count / 2;
-  const uvs = Array.from({ length: rowCount }, (_, row) => {
-    const along = ((to - from) * row) / (rowCount - 1) / TILE_LENGTH;
-    return [along, 0, along, 1];
+// Sheets standing on `bottom`, along a list of [x, z] points.
+export function createHoardingStrip(points, bottom) {
+  const strip = loft(
+    points.map(([x, z]) => [
+      [x, bottom, z],
+      [x, bottom + SHEET_HEIGHT, z]
+    ])
+  );
+  let length = 0;
+  const uvs = points.flatMap(([x, z], i) => {
+    if (i > 0) length += Math.hypot(x - points[i - 1][0], z - points[i - 1][1]);
+    return [length / TILE_LENGTH, 0, length / TILE_LENGTH, 1];
   });
-  strip.setAttribute('uv', new THREE.Float32BufferAttribute(uvs.flat(), 2));
+  strip.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   return strip;
 }

@@ -78,8 +78,12 @@ function createCrowd(kind, members, getPlacement, { isDetailed, from, to }) {
   return { mesh, update };
 }
 
-export function createPeople(road, buildings) {
-  const { pedestrians, update: walk, getPlacement } = createPedestrians(road, buildings);
+export function createPeople(road, buildings, openings) {
+  const {
+    pedestrians,
+    update: walk,
+    getPlacement
+  } = createPedestrians(road, buildings, openings);
   const crowds = createVariants(
     PERSON_KINDS,
     pedestrians.map((pedestrian) => ({ pedestrian, variant: pedestrian.look })),

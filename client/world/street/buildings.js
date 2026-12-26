@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isNearLane } from '../../../shared/map/lanes.js';
 import { createRandom } from '../../../shared/random.js';
 import { groupByArea, mergeParts } from '../../geometry.js';
 import {
@@ -20,9 +21,13 @@ const GROUND_FLOOR_HEIGHT = 3.9;
 const FLOOR_HEIGHT = 3.1;
 const BAY_WIDTH = 3.6;
 const SMALL_BUILDING_AREA = 90;
-const DETAILED_WALL_OFFSET = 32;
+const DETAILED_WALL_OFFSET = 26;
+const DETAILED_LANE_GAP = 7;
 const WALL_COLOURS = [
   0xcbc4b4, 0xb9ae9c, 0xb4b5ae, 0xcabb98, 0xa9afb1, 0xb8a090, 0xdcd9d0, 0xa79c8e, 0xc6bfb1
+];
+const HOME_COLOURS = [
+  0xd9c7a0, 0xc9a28c, 0xb9c4c0, 0xd8d2c0, 0xc7b27f, 0xa9b6bd, 0xcdb9a6, 0xb98f78
 ];
 const ROOF_COLOUR = new THREE.Color(0x8c8479);
 
@@ -46,17 +51,22 @@ function chooseLevels(levels, area, random) {
   return 2 + Math.floor(random() * 4);
 }
 
-function planBuilding({ outline, levels }, random) {
+function planBuilding({ outline, levels, isResidential = false }, random) {
   const area = signedArea(outline);
   const upperLevels = chooseLevels(levels, Math.abs(area), random) - 1;
+  // Homes have windows on the ground floor instead of tall shopfronts.
+  const groundHeight = isResidential ? FLOOR_HEIGHT : GROUND_FLOOR_HEIGHT;
+  const colours = isResidential ? HOME_COLOURS : WALL_COLOURS;
   return {
     outline,
     // Walls face outwards only when the corners run anticlockwise.
     corners: area > 0 ? outline : [...outline].reverse(),
     area: Math.abs(area),
     upperLevels,
-    top: GROUND_FLOOR_HEIGHT + upperLevels * FLOOR_HEIGHT,
-    colour: new THREE.Color(WALL_COLOURS[Math.floor(random() * WALL_COLOURS.length)]),
+    isResidential,
+    groundHeight,
+    top: groundHeight + upperLevels * FLOOR_HEIGHT,
+    colour: new THREE.Color(colours[Math.floor(random() * colours.length)]),
     x: outline[0][0],
     z: outline[0][1]
   };
@@ -115,10 +125,23 @@ function createShells(buildings, materials) {
   const ground = createMeshData();
   const upper = createMeshData();
   const roof = createMeshData();
-  for (const { corners, upperLevels, top, colour } of buildings) {
+  for (const building of buildings) {
+    const { corners, upperLevels, isResidential, groundHeight, top, colour } = building;
+    addRoof(roof, corners, top);
+    if (isResidential) {
+      addWalls(upper, corners, {
+        bottom: 0,
+        top,
+        floors: upperLevels + 1,
+        tileBays: UPPER_BAYS,
+        tileFloors: UPPER_FLOORS,
+        colour
+      });
+      continue;
+    }
     addWalls(ground, corners, {
       bottom: 0,
-      top: GROUND_FLOOR_HEIGHT,
+      top: groundHeight,
       floors: 1,
       tileBays: GROUND_BAYS,
       tileFloors: 1,
@@ -126,7 +149,7 @@ function createShells(buildings, materials) {
     });
     if (upperLevels > 0) {
       addWalls(upper, corners, {
-        bottom: GROUND_FLOOR_HEIGHT,
+        bottom: groundHeight,
         top,
         floors: upperLevels,
         tileBays: UPPER_BAYS,
@@ -134,7 +157,6 @@ function createShells(buildings, materials) {
         colour
       });
     }
-    addRoof(roof, corners, top);
   }
   return [
     createMesh(ground, materials.ground),
@@ -143,17 +165,17 @@ function createShells(buildings, materials) {
   ];
 }
 
-function createDetails({ corners, area, upperLevels, top }, road, random) {
+function createDetails(plan, isNearStreet, random) {
+  const { corners, area, upperLevels, groundHeight, top } = plan;
   const floors = Array.from({ length: upperLevels }, (_, i) => ({
-    floorY: GROUND_FLOOR_HEIGHT + i * FLOOR_HEIGHT,
-    ceilingY: GROUND_FLOOR_HEIGHT + (i + 1) * FLOOR_HEIGHT
+    floorY: groundHeight + i * FLOOR_HEIGHT,
+    ceilingY: groundHeight + (i + 1) * FLOOR_HEIGHT
   }));
   const details = [createRoofDetails(corners, area, top, random)];
   for (const [start, end] of getWalls(corners)) {
-    const { offset } = road.nearest((start[0] + end[0]) / 2, (start[1] + end[1]) / 2);
     details.push(createParapet(start, end, top));
     // Walls hidden behind the street are left plain.
-    if (Math.abs(offset) < DETAILED_WALL_OFFSET) {
+    if (isNearStreet((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)) {
       details.push(
         createWallDetails(start, end, { floors, bayWidth: BAY_WIDTH, random })
       );
@@ -162,14 +184,18 @@ function createDetails({ corners, area, upperLevels, top }, road, random) {
   return details;
 }
 
-export function createBuildings(plans, road) {
+export function createBuildings(plans, road, lanes) {
   const random = createRandom(DETAIL_SEED);
   const facadeMaterials = createFacadeMaterials();
   const detailMaterials = createDetailMaterials();
 
+  const isNearStreet = (x, z) =>
+    Math.abs(road.nearest(x, z).offset) < DETAILED_WALL_OFFSET ||
+    isNearLane(lanes, x, z, DETAILED_LANE_GAP);
+
   const group = new THREE.Group();
   for (const nearby of groupByArea(plans)) {
-    const details = nearby.flatMap((plan) => createDetails(plan, road, random));
+    const details = nearby.flatMap((plan) => createDetails(plan, isNearStreet, random));
     group.add(
       ...createShells(nearby, facadeMaterials),
       mergeParts(detailMaterials, details)

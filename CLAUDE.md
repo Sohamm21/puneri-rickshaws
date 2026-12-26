@@ -5,7 +5,7 @@ Multiplayer browser game set in Pune, for mobile and PC. Each player is a ricksh
 Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to the owner)
 
 ## Status
-Planning is done. No game code exists yet. Next: step 1, the driving test.
+Step 1, the driving test, is in progress. Done: driving, FC Road with its side lanes, walking people. Left: moving traffic, potholes, horn, touch controls, phone testing.
 
 ## Stack
 - JavaScript only. No TypeScript, no React.

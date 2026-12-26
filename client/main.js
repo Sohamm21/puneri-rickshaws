@@ -57,7 +57,12 @@ async function startGame(container) {
     const visibleState = interpolateState(previousState, currentState, progress);
     rickshaw.update(applyRideHeight(visibleState, frameTime), frameTime);
     // The camera ignores kerb bumps so the whole view does not bounce.
-    chaseCamera.update(visibleState, cameraDrag.read(), frameTime);
+    chaseCamera.update(
+      visibleState,
+      cameraDrag.read(),
+      frameTime,
+      street.getClearDistance
+    );
     sun.follow(visibleState);
     street.update(visibleState, frameTime);
     renderer.render(scene, camera);

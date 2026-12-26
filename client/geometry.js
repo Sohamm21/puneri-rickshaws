@@ -182,7 +182,9 @@ const AREA_SIZE = 100;
 export function groupByArea(placements) {
   const areas = new Map();
   for (const placement of placements) {
-    const area = Math.floor(placement.z / AREA_SIZE);
+    const column = Math.floor(placement.x / AREA_SIZE);
+    const row = Math.floor(placement.z / AREA_SIZE);
+    const area = `${column},${row}`;
     if (!areas.has(area)) areas.set(area, []);
     areas.get(area).push(placement);
   }

@@ -9,10 +9,14 @@ import { loadFcRoad } from '../shared/map/fcRoad.js';
 const FRAME = 1 / 30;
 
 describe('pedestrians', () => {
-  const { road, buildings } = loadFcRoad();
+  const { road, buildings, layout } = loadFcRoad();
 
   it('stay on their path, out of reach of rickshaws, for two minutes', () => {
-    const { pedestrians, update, getPlacement } = createPedestrians(road, buildings);
+    const { pedestrians, update, getPlacement } = createPedestrians(
+      road,
+      buildings,
+      layout.openings
+    );
     expect(pedestrians.length).toBeGreaterThan(50);
     for (let time = 0; time < 120; time += FRAME) update(FRAME);
     for (const pedestrian of pedestrians) {
@@ -25,7 +29,7 @@ describe('pedestrians', () => {
   });
 
   it('turn round at the end of their path', () => {
-    const { pedestrians, update } = createPedestrians(road, buildings);
+    const { pedestrians, update } = createPedestrians(road, buildings, layout.openings);
     const walker = pedestrians.find(({ isStanding }) => !isStanding);
     Object.assign(walker, {
       distance: walker.path.to - 1,
@@ -45,7 +49,10 @@ describe('pedestrians', () => {
       [9.5, -60]
     ];
     const straightRoad = { at: (distance, offset) => ({ x: offset, z: -distance }) };
-    const paths = findWalkingPaths(straightRoad, [{ outline: wall }]);
+    const paths = findWalkingPaths(straightRoad, [{ outline: wall }], {
+      west: [],
+      east: []
+    });
     const crossesWall = paths.some(
       ({ side, from, to }) => side === 'east' && from < 60 && to > 40
     );
