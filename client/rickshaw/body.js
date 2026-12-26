@@ -19,11 +19,15 @@ import {
 // All sizes are in metres. x is right, y is up and -z is the front.
 const SIDE_X = 0.62;
 const SIDES = [-1, 1];
+
+// The passenger doorway is the gap between the partition behind the driver and the side panel.
+const PARTITION_Z = 0.06;
+const SIDE_PANEL_FRONT_Z = 0.6;
 const ROOF = { front: -0.86, back: 1.285, edgeY: 1.47, crownY: 1.73, cornerRadius: 0.2 };
 
 // Lower side beside the passenger seat: rounded nose, wheel arch and edges that roll inwards.
 function createPassengerPanel(side) {
-  const front = 0.12;
+  const front = SIDE_PANEL_FRONT_Z;
   const back = 1.16;
   const floorY = 0.3;
   const topY = 0.84;
@@ -34,7 +38,7 @@ function createPassengerPanel(side) {
   const rearWheelZ = RICKSHAW.wheelbase / 2;
 
   function bottomAt(z) {
-    const nose = lerp(noseY, floorY, quarterCircle(z - front, 0.16));
+    const nose = lerp(noseY, floorY, quarterCircle(z - front, 0.1));
     const archHeight = Math.sqrt(Math.max(0, archRadius ** 2 - (z - rearWheelZ) ** 2));
     return Math.max(nose, archHeight > 0 ? RICKSHAW.wheelRadius + archHeight : 0);
   }
@@ -43,7 +47,7 @@ function createPassengerPanel(side) {
     (along, up) => {
       const z = lerp(front, back, along);
       const bottom = bottomAt(z);
-      const top = lerp(noseY, topY, quarterCircle(z - front, 0.38));
+      const top = lerp(noseY, topY, quarterCircle(z - front, 0.24));
       const y = lerp(bottom, top, up);
       const edgeDistance = Math.min(y - bottom, top - y, z - front);
       const inset = edgeRadius * (1 - quarterCircle(edgeDistance, edgeRadius));
@@ -195,9 +199,11 @@ function createCabin() {
   const handlebar = limb([-0.3, 1.0, -0.6], [0.3, 1.0, -0.6], 0.018);
   const steeringColumn = limb([0, 0.4, -0.85], [0, 1.0, -0.61], 0.03);
   const fareMeter = box(0.16, 0.13, 0.1, 0.36, 1.08, -0.74);
-  const partitionRail = limb([-0.59, 0.98, 0.43], [0.59, 0.98, 0.43], 0.02);
+  const partitionRails = [0.7, 0.98].map((y) =>
+    limb([-0.59, y, PARTITION_Z], [0.59, y, PARTITION_Z], 0.018)
+  );
   const driverSeatBase = box(0.4, 0.24, 0.26, 0, 0.45, -0.16);
-  const passengerSeatBase = box(1.06, 0.22, 0.42, 0, 0.43, 0.74);
+  const passengerSeatBase = box(0.94, 0.22, 0.38, 0, 0.43, 0.87);
 
   return {
     paint: [floor, ...SIDES.map(createPassengerPanel), ...SIDES.map(createSill)],
@@ -205,17 +211,17 @@ function createCabin() {
       handlebar,
       steeringColumn,
       fareMeter,
-      partitionRail,
+      ...partitionRails,
       driverSeatBase,
       passengerSeatBase,
       ...SIDES.map((side) =>
-        limb([side * 0.59, 0.84, 0.44], [side * 0.59, 1.5, 0.4], 0.018)
+        limb([side * 0.59, 0.33, PARTITION_Z], [side * 0.59, 1.5, PARTITION_Z], 0.02)
       )
     ],
     seat: [
       cushion(0.5, 0.12, 0.34, 0, 0.62, -0.16),
-      cushion(1.08, 0.14, 0.5, 0, 0.6, 0.72),
-      cushion(1.08, 0.5, 0.12, 0, 0.92, 1.02)
+      cushion(1.08, 0.14, 0.46, 0, 0.6, 0.86),
+      cushion(1.08, 0.5, 0.12, 0, 0.92, 1.12)
     ]
   };
 }
@@ -228,7 +234,7 @@ function createHood() {
   ]);
   const rearWindow = box(0.52, 0.2, 0.02, 0, 1.2, 1.285);
   const bodyStripes = SIDES.map((side) =>
-    limb([side * 0.622, 0.75, 0.46], [side * 0.622, 0.75, 1.13], 0.014)
+    limb([side * 0.622, 0.75, 0.82], [side * 0.622, 0.75, 1.13], 0.014)
   );
 
   return {
