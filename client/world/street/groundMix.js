@@ -160,20 +160,22 @@ export function paintGroundMix({ road, layout, crossings, potholes, speedBreaker
     paint('wear', repair, (wear) => wear * 0.3);
     paint('dust', repair, (dust) => dust * 0.7);
   }
-  for (const { distance, offset, halfLength, halfWidth } of potholes) {
-    const reach = 2.1;
-    const area = {
+  for (const { distance, offset, halfLength, halfWidth, form } of potholes) {
+    const areaAround = (reach) => ({
       from: distance - halfLength * reach,
       to: distance + halfLength * reach,
       left: offset - halfWidth * reach,
       right: offset + halfWidth * reach
-    };
-    paint('dust', area, (dust, atDistance, atOffset) => {
+    });
+    // A bad repair, which broke open again in the middle.
+    if (form.kind === 'patched') paint('freshTar', areaAround(1.35), () => 1);
+    const reach = 2.1;
+    paint('dust', areaAround(reach), (dust, atDistance, atOffset) => {
       const away = Math.hypot(
         (atDistance - distance) / halfLength,
         (atOffset - offset) / halfWidth
       );
-      return Math.max(dust, 0.62 * easeBetween(reach, 1, away));
+      return Math.max(dust, 0.4 * easeBetween(reach, 1, away));
     });
   }
   return { data, width, height };

@@ -26,7 +26,7 @@ const FINISHES = {
   plate: [0.45, 0],
   lamp: [0.1, 0, 3],
   tailLamp: [0.14, 0, 2.5],
-  streetLight: [0.3, 0, 4],
+  streetLight: [0.3, 0, 3],
   bulb: [0.3, 0, 3],
   indicator: [0.14, 0],
   unlit: [0.12, 0],

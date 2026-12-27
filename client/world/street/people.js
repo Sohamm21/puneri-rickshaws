@@ -203,6 +203,13 @@ export function createPeople(map, buildings, onKnockdown) {
     viewer = rickshaw;
   }
 
+  // Everyone within `reach` metres of a place, also those who fell, as { person, place }.
+  function getPlacesNear({ x, z }, reach) {
+    return everyone
+      .map(({ person, getPlacement }) => ({ person, place: getPlacement(person) }))
+      .filter(({ place }) => Math.hypot(place.x - x, place.z - z) < reach);
+  }
+
   // Everyone on their feet within `reach` metres of a place, and how high their head is.
   function getPeopleNear({ x, z }, reach) {
     const near = [];
@@ -221,5 +228,13 @@ export function createPeople(map, buildings, onKnockdown) {
   }
 
   const { honk, getPeopleOnRoad, getPeopleInTraffic } = roadCrossers;
-  return { group, update, honk, getPeopleNear, getPeopleOnRoad, getPeopleInTraffic };
+  return {
+    group,
+    update,
+    honk,
+    getPlacesNear,
+    getPeopleNear,
+    getPeopleOnRoad,
+    getPeopleInTraffic
+  };
 }

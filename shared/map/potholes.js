@@ -1,6 +1,7 @@
 import { POTHOLES, STREET } from '../config.js';
-import { clamp, lerp } from '../math.js';
+import { lerp } from '../math.js';
 import { createRandom } from '../random.js';
+import { createPotholeShape, getShapeDepth } from './potholeShape.js';
 
 function pickBetween([least, most], random) {
   return lerp(least, most, random());
@@ -8,16 +9,17 @@ function pickBetween([least, most], random) {
 
 function createPothole(road, distance, random) {
   const offset = (random() * 2 - 1) * POTHOLES.maxOffset;
-  return {
+  const pothole = {
     distance,
     offset,
     ...road.at(distance, offset),
     halfWidth: pickBetween(POTHOLES.halfWidth, random),
     halfLength: pickBetween(POTHOLES.halfLength, random),
     depth: pickBetween(POTHOLES.depth, random),
-    // Picks its ragged outline.
+    // Picks its kind and its ragged outline.
     shape: random()
   };
+  return { ...pothole, form: createPotholeShape(pothole) };
 }
 
 function overlaps(first, second) {
@@ -62,10 +64,9 @@ export function getPotholeDepth(potholes, x, z) {
     }
     const cos = Math.cos(pothole.yaw);
     const sin = Math.sin(pothole.yaw);
-    const across = (dx * cos - dz * sin) / pothole.halfWidth;
-    const along = (dx * sin + dz * cos) / pothole.halfLength;
-    const inward = (1 - Math.hypot(across, along)) / POTHOLES.wallShare;
-    deepest = Math.max(deepest, pothole.depth * clamp(inward, 0, 1));
+    const right = dx * cos - dz * sin;
+    const back = dx * sin + dz * cos;
+    deepest = Math.max(deepest, getShapeDepth(pothole, right, back));
   }
   return deepest;
 }

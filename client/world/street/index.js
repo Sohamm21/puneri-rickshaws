@@ -151,7 +151,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   const roadWear = createRoadWear(road, lanes, potholes, speedBreakers);
   // Stains in the shade of a tree would glow without this.
   enableShadows(roadWear, { cast: false });
-  street.add(surfaces, roadWear, lamps.pools.group);
+  street.add(surfaces, roadWear);
   if (scans) {
     applyScans(street, scans);
     applySplats(surfaces, createGroundMix(map), scans);
@@ -160,12 +160,14 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
     group: street,
     update: people.update,
     honk: people.honk,
+    lampHeads: lamps.heads,
     getPeopleNear: people.getPeopleNear,
+    getPlacesNear: people.getPlacesNear,
     getPeopleOnRoad: people.getPeopleOnRoad,
     getPeopleInTraffic: people.getPeopleInTraffic,
     moveScooter: parked.moveScooter,
     showSignals: signals.show,
-    setNightfall: lamps.pools.setNightfall,
+    setNightfall: lamps.setNightfall,
     getClearDistance: createClearDistance(plans)
   };
 }

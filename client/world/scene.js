@@ -3,6 +3,7 @@ import { CAMERA, WORLD } from '../../shared/config.js';
 import { enableAerialPerspective, setHaze } from './aerialPerspective.js';
 import { DAYLIGHT } from './daylight.js';
 import { applyGroundUvs, createDirtTexture } from './groundTextures.js';
+import { enableLampLight } from './lampLight.js';
 import { setNightfall } from './nightfall.js';
 import { enableSmoothShadows } from './smoothShadows.js';
 import { createScatteredSky, createSky } from './sky.js';
@@ -23,13 +24,13 @@ const SURROUNDINGS = {
 };
 
 function createRenderer(container) {
-  // The stencil is for potholes.
-  const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
   enableSmoothShadows();
   enableAerialPerspective();
+  enableLampLight();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);

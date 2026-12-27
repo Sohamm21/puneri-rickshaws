@@ -32,10 +32,6 @@ const FRAGMENT = /* glsl */ `
   int hazeStep = min(${HORIZON_STEPS - 1}, int(hazePlace));
   vec3 hazeColour = mix(
     hazeColours[hazeStep], hazeColours[hazeStep + 1], hazePlace - float(hazeStep));
-  #ifdef IS_ADDED_LIGHT
-    // Light on top of the picture only gets weaker, as the haze is in the picture already.
-    hazeColour = vec3(0.0);
-  #endif
   // The square keeps the air close by clear.
   vec3 hazeAmount = 1.0 - exp(-vec3(${THICKNESS.map((value) => value.toFixed(2)).join(', ')})
     * hazeShare * hazeShare);

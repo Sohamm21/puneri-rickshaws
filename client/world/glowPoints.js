@@ -4,16 +4,18 @@ import * as THREE from 'three';
 const NEARER = 0.15;
 const TEXTURE_SIZE = 32;
 
-let glowTexture = null;
+// How far the bright middle reaches, as a share of the glow. A halo has none.
+const CORE = 0.32;
+const glowTextures = new Map();
 
-// White dot with a soft glow around it.
-function createGlowTexture() {
+// White dot, as large as `core`, with a soft glow around it.
+function createGlowTexture(core) {
   const pixels = new Uint8Array(TEXTURE_SIZE * TEXTURE_SIZE * 4).fill(255);
   for (let i = 0; i < TEXTURE_SIZE * TEXTURE_SIZE; i++) {
     const x = ((i % TEXTURE_SIZE) + 0.5) / TEXTURE_SIZE - 0.5;
     const y = (Math.floor(i / TEXTURE_SIZE) + 0.5) / TEXTURE_SIZE - 0.5;
     const away = Math.min(1, Math.hypot(x, y) * 2);
-    const glow = away < 0.32 ? 1 : 0.6 * (1 - (away - 0.32) / 0.68) ** 2;
+    const glow = away < core ? 1 : 0.6 * (1 - (away - core) / (1 - core)) ** 2;
     pixels[i * 4 + 3] = Math.round(glow * 255);
   }
   const texture = new THREE.DataTexture(pixels, TEXTURE_SIZE, TEXTURE_SIZE);
@@ -36,16 +38,21 @@ gl_Position.z = nearer.z / nearer.w * gl_Position.w;
   );
 }
 
-// The glow around up to `count` lamps of one colour, in one draw call. `size` is in metres.
-export function createGlowPoints({ count, colour, size }) {
+function getGlowTexture(core) {
+  if (!glowTextures.has(core)) glowTextures.set(core, createGlowTexture(core));
+  return glowTextures.get(core);
+}
+
+// The glow around up to `count` lamps of one colour, in one draw call. `size` is in metres. With
+// `isHalo` it is only the soft shine in the air, without a bright middle.
+export function createGlowPoints({ count, colour, size, isHalo = false }) {
   const places = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
   places.setUsage(THREE.DynamicDrawUsage);
   const geometry = new THREE.BufferGeometry().setAttribute('position', places);
-  glowTexture ??= createGlowTexture();
   const material = new THREE.PointsMaterial({
     color: colour,
     size,
-    map: glowTexture,
+    map: getGlowTexture(isHalo ? 0 : CORE),
     transparent: true,
     depthWrite: false,
     toneMapped: false

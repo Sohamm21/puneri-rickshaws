@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
 import { box, createInstances, mergeColoured } from '../../geometry.js';
-import { createLampPools } from './lampPools.js';
+import { createGlowPoints } from '../glowPoints.js';
+import { LAMP_HEIGHT, placeLampLight, setLampLight } from '../lampLight.js';
 import { pole } from './pole.js';
 import { drawText } from './signAtlas.js';
 import { createVariants } from './variants.js';
@@ -10,6 +11,12 @@ import { createVariants } from './variants.js';
 const BANNER_COLOURS = ['#d9601a', '#4b2a7c'];
 // How far the head of a lamp stands out from its post.
 const HEAD_REACH = 2.1;
+// Height of the head above the footpath. It hangs below the crowns of the trees.
+const HEAD_Y = LAMP_HEIGHT - STREET.footpathHeight;
+const GLOWS = [
+  { colour: 0xffc070, size: 1.3, opacity: 1 },
+  { colour: 0xff9a3c, size: 9, opacity: 0.9, isHalo: true }
+];
 const BANNER = { width: 0.8, height: 2.1, y: 4.5 };
 
 function createBanner(colour) {
@@ -32,15 +39,15 @@ function createLamp(bannerColour) {
   const colours = {
     silver: 0xaab0b4,
     blue: 0x2468a8,
-    streetLight: 0xffdcaa
+    streetLight: 0xffb05a
   };
   const lamp = mergeColoured(colours, [
     {
-      silver: [pole([0, 1.5, 0], [0, 7.6, 0], 0.08, 0.06)],
+      silver: [pole([0, 1.5, 0], [0, HEAD_Y - 0.8, 0], 0.08, 0.06)],
       blue: [
         pole([0, 0, 0], [0, 1.5, 0], 0.11),
-        pole([0, 7.5, 0], [0.7, 8.2, 0], 0.045),
-        pole([0.7, 8.2, 0], [1.9, 8.4, 0], 0.045),
+        pole([0, HEAD_Y - 0.9, 0], [0.7, HEAD_Y - 0.2, 0], 0.045),
+        pole([0.7, HEAD_Y - 0.2, 0], [1.9, HEAD_Y, 0], 0.045),
         ...[-1, 1].map((side) =>
           pole(
             [0.05, BANNER.y + (side * BANNER.height) / 2, 0],
@@ -49,14 +56,24 @@ function createLamp(bannerColour) {
           )
         )
       ],
-      streetLight: [box(0.7, 0.1, 0.24, HEAD_REACH, 8.4, 0)]
+      streetLight: [box(0.7, 0.1, 0.24, HEAD_REACH, HEAD_Y, 0)]
     }
   ]);
   lamp.add(createBanner(bannerColour));
   return lamp;
 }
 
-// All street lamps, with the light they throw on the road at night.
+// Where the head of a lamp is in the world.
+function findHead({ x, z, yaw }) {
+  return {
+    x: x + Math.cos(yaw) * HEAD_REACH,
+    y: LAMP_HEIGHT - 0.1,
+    z: z - Math.sin(yaw) * HEAD_REACH
+  };
+}
+
+// All street lamps, with the light they give when it is dark. `heads` are the places that it comes
+// from.
 export function createLamps(lamps) {
   const placements = lamps.map(({ x, z, yaw, side, variant }) => ({
     x,
@@ -71,6 +88,26 @@ export function createLamps(lamps) {
       createInstances(createLamp(colour), chosen)
     )
   );
-  const pools = createLampPools(placements, HEAD_REACH);
-  return { group, pools };
+  const heads = placements.map(findHead);
+  placeLampLight(heads);
+  const glows = GLOWS.map(({ opacity, ...look }) => {
+    const { points, show, setStrength } = createGlowPoints({
+      count: heads.length,
+      ...look
+    });
+    show(heads);
+    group.add(points);
+    return { points, setStrength, opacity };
+  });
+
+  function setNightfall(amount) {
+    const level = setLampLight(amount);
+    for (const { points, setStrength, opacity } of glows) {
+      points.visible = level > 0;
+      setStrength(level * opacity);
+    }
+  }
+
+  setNightfall(0);
+  return { group, heads, setNightfall };
 }

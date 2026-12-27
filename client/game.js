@@ -20,6 +20,8 @@ import { createSpitView } from './rickshaw/spitView.js';
 import { createSuspension } from './rickshaw/suspension.js';
 import { createChaseCamera } from './world/chaseCamera.js';
 import { DAYLIGHT } from './world/daylight.js';
+import { createLampCasters } from './world/lampCasters.js';
+import { createLampShadows } from './world/lampShadows.js';
 import { createMenuCamera } from './world/menuCamera.js';
 import { createParkedScooters } from './world/parkedScooters.js';
 import { createPhysicsWorld } from './world/physics.js';
@@ -131,6 +133,9 @@ export async function createGame(
   const smokeView = createSmokeView(smoke.puffs);
   scene.add(rickshaw.root, smokeView.mesh, spitView.group);
 
+  const lampCasters = createLampCasters(map, traffic, accidents, street.getPlacesNear);
+  const lampShadows = createLampShadows(street.lampHeads, lampCasters.fixed);
+
   let shownTime = null;
 
   // Changes the light and what is lit. The picture stops for a moment, so not while driving.
@@ -234,7 +239,13 @@ export async function createGame(
     trafficView.update(progress, frameTime);
     accidents.updateRiders(frameTime);
     accidentView.update(progress, visibleState);
-    parkedScooters.getMoved(progress).forEach(street.moveScooter);
+    for (const scooter of parkedScooters.getMoved(progress)) {
+      street.moveScooter(scooter);
+      lampCasters.moveScooter(scooter);
+    }
+    lampShadows.update(renderer, camera, (place, reach) =>
+      lampCasters.getMovingNear(place, reach, visibleState, progress)
+    );
     renderer.render(scene, camera);
   });
 

@@ -46,10 +46,23 @@ export const POTHOLES = {
   halfWidth: [0.6, 1.3],
   halfLength: [0.45, 1],
   depth: [0.06, 0.15],
-  // Share of the way to the middle that the sloping sides take up.
-  wallShare: 0.35,
+  // The tar breaks off steeply, within `lipLength` metres. Below it the sides slope down to the
+  // floor, over this share of the smaller half of the hole.
+  lipLength: 0.03,
+  wallShare: 0.3,
+  // How much higher the floor is at its shallow side, as a share of the depth.
+  floorRise: 0.25,
+  // Wide holes that are not deep only miss the top layer of tar, and other wide ones have grown
+  // together. `patchedShare` of the rest are repairs that broke open again. `layerShare` is how
+  // much of the depth is tar.
+  kinds: {
+    shallow: { mostDepth: 0.09, leastHalfWidth: 0.85, layerShare: 0.7 },
+    joined: { leastHalfWidth: 1 },
+    patchedShare: 0.35,
+    layerShare: 0.35
+  },
   // No part of a pothole is further than this from its middle.
-  furthestReach: 1.35,
+  furthestReach: 1.4,
   crossingGap: 5,
   spawnGap: 9
 };

@@ -41,7 +41,7 @@ export const DAYLIGHT = {
     sky: { sun: pointAt(-4, 31), exposure: 40, glow: [0.0026, 0.0042, 0.008] },
     clouds: [128, 138, 176],
     light: { from: pointAt(50, 31), strength: 0.35, colour: [0.62, 0.78, 1] },
-    surroundings: { tint: '#93abdd', strength: 0.95 },
+    surroundings: { tint: '#93abdd', strength: 0.75 },
     nightfall: 1
   }
 };

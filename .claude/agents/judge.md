@@ -46,7 +46,7 @@ Pictures are not enough for physics, so also measure.
 A verdict in one sentence and the scores, then the problems, worst first, in groups for each agent so that they can be passed on as they are. For each:
 - **Wrong**: what you saw, where, and at which time of day.
 - **Right**: what it should look or feel like.
-- **Who**: buildings, vehicles, roads, physics, people, or the main session for anything else.
+- **Who**: buildings, vehicles, roads, physics, people, lighting, or the main session for anything else.
 - **How bad**: must fix, should fix, or small.
 - **Check**: how you will see that it is fixed.
 

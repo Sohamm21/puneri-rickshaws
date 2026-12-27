@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { POTHOLES, STREET } from '../shared/config.js';
 import { loadFcRoad } from '../shared/map/fcRoad.js';
 import { createPotholes, getPotholeDepth } from '../shared/map/potholes.js';
+import { getEdgeDistance } from '../shared/map/potholeShape.js';
 import { getCrossfall, getTarHeight } from '../shared/map/roadSurface.js';
 
 const { road, crossings, potholes, surfaceHeightAt } = loadFcRoad();
@@ -23,18 +24,32 @@ describe('potholes', () => {
     expect(createPotholes(road, crossings, 7)).not.toEqual(potholes);
   });
 
-  it('are deepest in the middle and end at their edge', () => {
-    const [pothole] = potholes;
-    const depthAt = (along, across) => {
-      const { x, z } = road.at(pothole.distance + along, pothole.offset + across);
-      return getPotholeDepth([pothole], x, z);
-    };
-    expect(depthAt(0, 0)).toBe(pothole.depth);
-    expect(depthAt(pothole.halfLength * 0.9, 0)).toBeGreaterThan(0);
-    expect(depthAt(pothole.halfLength * 0.9, 0)).toBeLessThan(pothole.depth);
-    expect(depthAt(pothole.halfLength * 1.1, 0)).toBe(0);
-    expect(depthAt(0, pothole.halfWidth * 1.1)).toBe(0);
-    expect(POTHOLES.halfLength[1]).toBeLessThan(POTHOLES.furthestReach);
+  it('keep their depth, break off steeply and end at their edge', () => {
+    for (const pothole of potholes) {
+      const cos = Math.cos(pothole.yaw);
+      const sin = Math.sin(pothole.yaw);
+      let deepest = 0;
+      for (let right = -1.8; right <= 1.8; right += 0.05) {
+        for (let back = -1.8; back <= 1.8; back += 0.05) {
+          const edge = getEdgeDistance(pothole.form, right, back);
+          const x = pothole.x + right * cos + back * sin;
+          const z = pothole.z - right * sin + back * cos;
+          const depth = getPotholeDepth([pothole], x, z);
+          deepest = Math.max(deepest, depth);
+          if (edge <= 0) expect(depth).toBe(0);
+          if (edge > POTHOLES.lipLength) {
+            expect(depth).toBeGreaterThanOrEqual(pothole.form.layer - 1e-9);
+          }
+        }
+      }
+      expect(deepest).toBeLessThanOrEqual(pothole.depth);
+      expect(deepest).toBeGreaterThan(pothole.depth * 0.9);
+    }
+  });
+
+  it('are not all alike', () => {
+    const kinds = new Set(potholes.map(({ form }) => form.kind));
+    expect([...kinds].sort()).toEqual(['joined', 'patched', 'shallow', 'single']);
   });
 });
 
