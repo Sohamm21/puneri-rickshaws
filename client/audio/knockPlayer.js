@@ -1,6 +1,6 @@
 import { lerp } from '../../shared/math.js';
 import { createRandom } from '../../shared/random.js';
-import { getAudioContext } from './audioContext.js';
+import { getAudioContext, getAudioOutput } from './audioContext.js';
 
 const VARIANTS = 4;
 // Half the usual rate is enough for these pitches, and takes half the time to make.
@@ -40,7 +40,7 @@ export function createKnockPlayer({ createSamples, seed, volume }) {
     source.playbackRate.value = lerp(1.02, 0.8, strength) * (0.92 + Math.random() * 0.16);
     const loudness = context.createGain();
     loudness.gain.value = lerp(volume.least, volume.most, strength);
-    source.connect(loudness).connect(context.destination);
+    source.connect(loudness).connect(getAudioOutput());
     source.start(now);
   }
 

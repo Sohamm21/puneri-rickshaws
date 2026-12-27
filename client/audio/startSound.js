@@ -1,4 +1,4 @@
-import { getAudioContext } from './audioContext.js';
+import { getAudioContext, getAudioOutput } from './audioContext.js';
 
 // "City Rickshaw Ignition" from Pixabay:
 // https://pixabay.com/sound-effects/city-rickshaw-ignition-84548/
@@ -16,7 +16,7 @@ export function createStartSound() {
   function connectBooster(context) {
     const booster = context.createGain();
     booster.gain.value = BOOST;
-    context.createMediaElementSource(audio).connect(booster).connect(context.destination);
+    context.createMediaElementSource(audio).connect(booster).connect(getAudioOutput());
     isBoosted = true;
   }
 

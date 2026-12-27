@@ -1,4 +1,4 @@
-import { getAudioContext } from './audioContext.js';
+import { getAudioContext, getAudioOutput } from './audioContext.js';
 
 const LENGTH = 0.2;
 const VOLUME = 0.5;
@@ -23,6 +23,6 @@ export function playSpitSound() {
   loudness.gain.setValueAtTime(0, now);
   loudness.gain.linearRampToValueAtTime(VOLUME, now + 0.015);
   loudness.gain.exponentialRampToValueAtTime(0.001, now + LENGTH);
-  source.connect(mouth).connect(loudness).connect(context.destination);
+  source.connect(mouth).connect(loudness).connect(getAudioOutput());
   source.start(now);
 }

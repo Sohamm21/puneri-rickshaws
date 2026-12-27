@@ -1,4 +1,4 @@
-import { getAudioContext } from './audioContext.js';
+import { getAudioContext, getAudioOutput } from './audioContext.js';
 
 const FADE = 0.03;
 
@@ -30,7 +30,7 @@ export function createRecordings(folder, parts) {
     // The cut may fall in the middle of a sound, which would click.
     loudness.gain.setValueAtTime(volume, end - FADE);
     loudness.gain.linearRampToValueAtTime(0, end);
-    loudness.connect(context.destination);
+    loudness.connect(getAudioOutput());
     const source = context.createBufferSource();
     source.buffer = recording;
     source.connect(loudness);

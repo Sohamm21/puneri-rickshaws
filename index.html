@@ -14,6 +14,7 @@
     <title>Puneri Rickshaws</title>
     <link rel="stylesheet" href="/client/ui/styles.css" />
     <link rel="stylesheet" href="/client/ui/menu.css" />
+    <link rel="stylesheet" href="/client/ui/volume.css" />
   </head>
   <body>
     <div id="app"></div>
@@ -120,7 +121,37 @@
           <kbd>Q</kbd>
           <span>Spit</span>
         </div>
+        <div class="key-group">
+          <kbd>M</kbd>
+          <span>Mute</span>
+        </div>
       </div>
+    </div>
+
+    <div class="volume" role="group" aria-label="Sound">
+      <input
+        id="volume"
+        class="volume-slider"
+        type="range"
+        min="0"
+        max="100"
+        step="5"
+        aria-label="Volume"
+      />
+      <button
+        id="mute"
+        class="mute"
+        type="button"
+        aria-label="Mute"
+        aria-pressed="false"
+        title="Mute (M)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="speaker" d="M3 9v6h4l5 4.5v-15L7 9z" />
+          <path class="sound-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 5.5a9 9 0 0 1 0 13" />
+          <path class="sound-off" d="m16 9 6 6m0-6-6 6" />
+        </svg>
+      </button>
     </div>
 
     <a

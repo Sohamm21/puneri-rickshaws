@@ -1,6 +1,6 @@
 import { ENGINE } from '../../shared/config.js';
 import { clamp, lerp } from '../../shared/math.js';
-import { getAudioContext } from './audioContext.js';
+import { getAudioContext, getAudioOutput } from './audioContext.js';
 import { START_SOUND } from './startSound.js';
 
 // Middle of single engine beats in the ignition recording, in seconds. The engine fires on every
@@ -133,7 +133,7 @@ export function createEngineSound() {
     fade = context.createGain();
     fade.gain.setValueAtTime(0, context.currentTime);
     fade.gain.linearRampToValueAtTime(1, context.currentTime + FADE_IN);
-    fade.connect(context.destination);
+    fade.connect(getAudioOutput());
     voice = createEngineVoice(context, fade, recording);
   }
 

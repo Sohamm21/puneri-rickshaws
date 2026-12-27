@@ -1,0 +1,112 @@
+/* The speaker button and its slider, in the top right corner of every screen. */
+.volume {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  border: 2px solid var(--chalk);
+  border-radius: 0.4rem;
+  background: rgb(22 20 15 / 75%);
+}
+
+.mute {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--chalk);
+  cursor: pointer;
+}
+
+.mute:hover {
+  color: var(--hood);
+}
+
+.mute svg {
+  width: 1.6rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.mute .speaker {
+  fill: currentcolor;
+}
+
+.mute[aria-pressed='true'] .sound-on,
+.mute[aria-pressed='false'] .sound-off {
+  display: none;
+}
+
+.volume-slider {
+  width: 7rem;
+  height: 2.75rem;
+  margin: 0 0 0 0.85rem;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+.volume-slider::-webkit-slider-runnable-track {
+  height: 0.35rem;
+  border-radius: 1rem;
+  background: linear-gradient(
+    to right,
+    var(--hood) var(--filled, 0%),
+    var(--line) var(--filled, 0%)
+  );
+}
+
+.volume-slider::-webkit-slider-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: -0.375rem;
+  border-radius: 50%;
+  appearance: none;
+  background: var(--chalk);
+}
+
+.volume-slider::-moz-range-track {
+  height: 0.35rem;
+  border-radius: 1rem;
+  background: var(--line);
+}
+
+.volume-slider::-moz-range-progress {
+  height: 0.35rem;
+  border-radius: 1rem;
+  background: var(--hood);
+}
+
+.volume-slider::-moz-range-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chalk);
+}
+
+.volume :focus-visible {
+  outline: 2px solid var(--hood);
+  outline-offset: 2px;
+}
+
+/* Phones have their own volume buttons, so muting is enough and the road stays clear. */
+@media (hover: none) and (pointer: coarse) {
+  .volume-slider {
+    display: none;
+  }
+}
+
+/* The map credit is in the same corner here. */
+@media (orientation: portrait) and (width <= 40rem) {
+  .volume {
+    top: max(1.6rem, env(safe-area-inset-top));
+  }
+}

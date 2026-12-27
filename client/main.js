@@ -1,4 +1,5 @@
 import { PHASES } from '../shared/room.js';
+import { setLoudness } from './audio/audioContext.js';
 import { createCrashSound } from './audio/crashSound.js';
 import { createEngineSound } from './audio/engineSound.js';
 import { createHornSound } from './audio/hornSound.js';
@@ -9,9 +10,11 @@ import { createVictimSound } from './audio/victimSound.js';
 import { createGame } from './game.js';
 import { describeError, joinRoom, openRoom } from './network/roomConnection.js';
 import { loadPlayer, savePlayer } from './playerSettings.js';
+import { getLoudness, loadSound, saveSound } from './soundSettings.js';
 import { createHomeScreen } from './ui/homeScreen.js';
 import { createLobbyScreen } from './ui/lobbyScreen.js';
 import { showStartupError } from './ui/startupError.js';
+import { createVolumeControl } from './ui/volumeControl.js';
 
 const container = document.getElementById('app');
 const drivingBar = document.getElementById('driving-bar');
@@ -23,6 +26,7 @@ const engineSound = createEngineSound();
 const victimSound = createVictimSound();
 const crashSound = createCrashSound();
 const potholeSound = createPotholeSound();
+const sound = loadSound();
 let player = loadPlayer();
 let room = null;
 // Set once the street is built, which takes a moment.
@@ -43,6 +47,14 @@ const home = createHomeScreen({
 });
 const lobby = createLobbyScreen({ onStart: () => room.start(), onLeave: goHome });
 document.getElementById('leave-street').addEventListener('click', goHome);
+setLoudness(getLoudness(sound));
+createVolumeControl({
+  sound,
+  onChange(changed) {
+    setLoudness(getLoudness(changed));
+    saveSound(changed);
+  }
+});
 
 // Shows one of 'home', 'lobby' or 'driving'.
 function showScreen(name) {
