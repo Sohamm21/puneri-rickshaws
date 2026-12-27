@@ -17,7 +17,6 @@ float getShadow(sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity,
   // Shadows fade in near the edge of the shadowed area instead of popping up along a line.
   vec2 toEdge = 1.0 - smoothstep(0.38, 0.49, abs(spot.xy - 0.5));
   float strength = toEdge.x * toEdge.y * step(spot.z, 1.0);
-  if (strength <= 0.0) return 1.0;
 
   vec2 grid = spot.xy * shadowMapSize - 0.5;
   vec2 corner = floor(grid);
