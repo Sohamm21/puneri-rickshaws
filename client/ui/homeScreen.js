@@ -1,30 +1,43 @@
 import { ROOM } from '../../shared/config.js';
 import { HORNS } from '../../shared/horns.js';
 import { cleanCode, cleanName } from '../../shared/room.js';
+import { RANDOM_TIME } from '../timeSettings.js';
+
+const TIME_CHOICES = [
+  { id: RANDOM_TIME, name: 'Random' },
+  { id: 'day', name: 'Day' },
+  { id: 'golden', name: 'Golden' },
+  { id: 'blue', name: 'Blue' }
+];
 
 const find = (id) => document.getElementById(id);
 
-// One horn to choose, as a radio button that looks like a push button.
-function createHornChoice({ id, name, marathi }, chosen) {
+// One of a `group` to choose from, as a radio button that looks like a push button.
+function createChoice(group, { id, name }, chosen) {
   const label = document.createElement('label');
-  label.className = 'horn';
+  label.className = 'choice';
   const input = document.createElement('input');
   input.type = 'radio';
-  input.name = 'horn';
+  input.name = group;
   input.value = id;
   input.checked = id === chosen;
-  const english = document.createElement('span');
-  english.textContent = name;
-  const second = document.createElement('span');
-  second.lang = 'mr';
-  second.textContent = marathi;
-  label.append(input, english, second);
+  label.append(input, name);
   return label;
 }
 
 // The landing page: name, horn, and ways to start. `player` fills in the last visit's choices.
-// The actions get { name, horn }, and `onJoin` also gets the room code first.
-export function createHomeScreen({ player, invitedTo, onOpen, onJoin, onAlone, onHorn }) {
+// The actions get { name, horn }, and `onJoin` also gets the room code first. `timeChoice` is one of
+// TIME_CHOICES, and `onTimeChoice` gets each new one at once, so the street behind can show it.
+export function createHomeScreen({
+  player,
+  timeChoice,
+  invitedTo,
+  onOpen,
+  onJoin,
+  onAlone,
+  onHorn,
+  onTimeChoice
+}) {
   const screen = find('home');
   const nameInput = find('player-name');
   const codeInput = find('room-code');
@@ -35,7 +48,10 @@ export function createHomeScreen({ player, invitedTo, onOpen, onJoin, onAlone, o
   nameInput.value = player.name;
   nameInput.maxLength = ROOM.maxNameLength;
   codeInput.value = cleanCode(invitedTo);
-  find('horns').append(...HORNS.map((horn) => createHornChoice(horn, player.horn)));
+  find('horns').append(...HORNS.map((horn) => createChoice('horn', horn, player.horn)));
+  find('times').append(
+    ...TIME_CHOICES.map((time) => createChoice('time', time, timeChoice))
+  );
 
   const getHorn = () => screen.querySelector('input[name="horn"]:checked').value;
 
@@ -63,6 +79,10 @@ export function createHomeScreen({ player, invitedTo, onOpen, onJoin, onAlone, o
   // Reacts to a click, a tap or the arrow keys, also on the horn that is already chosen.
   find('horns').addEventListener('click', ({ target }) => {
     if (target.matches('input')) onHorn(target.value);
+  });
+  // Also when random is pressed again, which picks another one.
+  find('times').addEventListener('click', ({ target }) => {
+    if (target.matches('input')) onTimeChoice(target.value);
   });
   codeInput.addEventListener('input', () => {
     codeInput.value = cleanCode(codeInput.value);

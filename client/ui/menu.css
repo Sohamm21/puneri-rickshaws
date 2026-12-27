@@ -116,25 +116,33 @@
   text-shadow: none;
 }
 
-.horn-set {
+.choice-set {
   min-width: 0;
-  margin: 1rem 0 0;
+  margin: 0;
   padding: 0;
   border: 0;
 }
 
-.horns {
+.choices {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.4rem;
 }
 
-.horn {
+.horn-set {
+  margin-top: 1rem;
+}
+
+.time-set .choices {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.choice {
   position: relative;
   display: grid;
   align-content: center;
   justify-items: center;
-  min-height: 3rem;
+  min-height: 2.75rem;
   border: 2px solid var(--line);
   border-radius: 0.4rem;
   background: var(--body-raised);
@@ -144,13 +152,7 @@
   text-align: center;
 }
 
-.horn [lang='mr'] {
-  color: var(--chalk-dim);
-  font-size: 0.8125rem;
-  font-weight: 400;
-}
-
-.horn input {
+.choice input {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -158,21 +160,17 @@
   opacity: 0;
 }
 
-.horn:hover {
+.choice:hover {
   border-color: var(--chalk-dim);
 }
 
-.horn:has(:checked) {
+.choice:has(:checked) {
   border-color: var(--hood);
   background: var(--hood);
   color: var(--body);
 }
 
-.horn:has(:checked) [lang='mr'] {
-  color: var(--body);
-}
-
-.horn:active {
+.choice:active {
   transform: translateY(2px);
 }
 
@@ -228,7 +226,7 @@
 
 .board :focus-visible,
 .driving-bar :focus-visible,
-.horn:has(:focus-visible) {
+.choice:has(:focus-visible) {
   outline: 2px solid var(--chalk);
   outline-offset: 2px;
 }
@@ -418,6 +416,28 @@
   }
 }
 
+/* Laptops: the name of the game fits on one line, so nothing needs scrolling. */
+@media (height <= 52rem) {
+  .board-top {
+    padding-block: 0.7rem 0.6rem;
+  }
+
+  .board-top h1,
+  .board-top h2 {
+    font-size: 2.4rem;
+  }
+
+  .board-body {
+    gap: 0.9rem;
+    padding-block: 0.9rem 0.8rem;
+  }
+
+  .horn-set,
+  .join {
+    margin-top: 0.8rem;
+  }
+}
+
 /* Phones held upright: the board sits at the bottom with the rickshaw above it. */
 @media (orientation: portrait) and (width <= 40rem) {
   .board {
@@ -485,7 +505,7 @@
     padding: 0.75rem 1.25rem 0.9rem;
   }
 
-  .horn {
+  .choice {
     min-height: 2.2rem;
     line-height: 1.15;
   }
@@ -493,6 +513,14 @@
   .horn-set,
   .join {
     margin-top: 0.6rem;
+  }
+
+  .home-body {
+    grid-template-rows: auto 1fr;
+  }
+
+  .driver {
+    grid-row: span 2;
   }
 
   .lobby-body {
@@ -527,7 +555,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .horn:active {
+  .choice:active {
     transform: none;
   }
 }

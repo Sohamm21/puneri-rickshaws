@@ -64,7 +64,7 @@ function wrapRoom(room, { onChange, onClosed }) {
   };
 }
 
-// Opens a new room with this player as its host. `player` is { name, horn }.
+// Opens a new room with this player as its host. `player` is { name, horn, timeOfDay }.
 export async function openRoom(player, handlers) {
   const client = await connect();
   return wrapRoom(await client.create(ROOM_TYPE, player), handlers);

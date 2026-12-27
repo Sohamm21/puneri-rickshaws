@@ -9,9 +9,9 @@ import { createStartSound } from './audio/startSound.js';
 import { createVictimSound } from './audio/victimSound.js';
 import { createGame } from './game.js';
 import { describeError, joinRoom, openRoom } from './network/roomConnection.js';
-import { pickNextTimeOfDay } from './lastTimeOfDay.js';
 import { loadPlayer, savePlayer } from './playerSettings.js';
 import { getLoudness, loadSound, saveSound } from './soundSettings.js';
+import { getNextTime, loadTimes, saveTimes } from './timeSettings.js';
 import { createHomeScreen } from './ui/homeScreen.js';
 import { createLobbyScreen } from './ui/lobbyScreen.js';
 import { showStartupError } from './ui/startupError.js';
@@ -30,16 +30,24 @@ const potholeSound = createPotholeSound();
 const sound = loadSound();
 let player = loadPlayer();
 let room = null;
-let timeOfDay = pickNextTimeOfDay();
+let times = loadTimes();
+let timeOfDay = null;
 // Set once the street is built, which takes a moment.
 let game = null;
 let currentScreen = 'home';
 
 const home = createHomeScreen({
   player,
+  timeChoice: times.choice,
   invitedTo: new URLSearchParams(window.location.search).get('room'),
   onHorn: (horn) => hornSound.play(horn, { isInterrupting: true }),
-  onOpen: (chosen) => enterRoom(chosen, (handlers) => openRoom(chosen, handlers)),
+  onTimeChoice(choice) {
+    times = { ...times, choice };
+    showNextTime();
+  },
+  // The room gets the time of day that its host sees.
+  onOpen: (chosen) =>
+    enterRoom(chosen, (handlers) => openRoom({ ...chosen, timeOfDay }, handlers)),
   onJoin: (code, chosen) =>
     enterRoom(chosen, (handlers) => joinRoom(code, chosen, handlers), code),
   onAlone(chosen) {
@@ -97,11 +105,19 @@ function setTimeOfDay(name) {
   game?.setTimeOfDay(name);
 }
 
+// Shows the time of day that the player chose, or another random one.
+function showNextTime() {
+  const next = getNextTime(times);
+  times = { ...times, last: next };
+  saveTimes(times);
+  setTimeOfDay(next);
+}
+
 function goHome() {
   room?.leave();
   room = null;
   showScreen('home');
-  setTimeOfDay(pickNextTimeOfDay());
+  showNextTime();
 }
 
 function handleRoomChange(state) {
@@ -130,6 +146,7 @@ async function enterRoom(chosen, getRoom, code) {
   }
 }
 
+showNextTime();
 createGame(container, timeOfDay, {
   onHorn: () => hornSound.play(player.horn),
   onSpit: playSpitSound,

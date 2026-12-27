@@ -2,7 +2,7 @@ import { matchMaker, Room } from '@colyseus/core';
 import { ROOM } from '../shared/config.js';
 import { cleanHorn } from '../shared/horns.js';
 import { canStart, cleanName, createCode, PHASES } from '../shared/room.js';
-import { pickTimeOfDay } from '../shared/timeOfDay.js';
+import { cleanTimeOfDay } from '../shared/timeOfDay.js';
 import { PlayerState, RoomState } from './roomState.js';
 
 const DEFAULT_NAME = 'Rickshawala';
@@ -21,12 +21,12 @@ export class MatchRoom extends Room {
   maxClients = ROOM.maxPlayers;
   maxMessagesPerSecond = MAX_MESSAGES_PER_SECOND;
 
-  async onCreate() {
+  async onCreate(options) {
     this.roomId = await findFreeCode();
     this.state = new RoomState();
     this.state.phase = PHASES.lobby;
     this.state.hostId = '';
-    this.state.timeOfDay = pickTimeOfDay();
+    this.state.timeOfDay = cleanTimeOfDay(options?.timeOfDay);
     await this.setPrivate(true);
     this.onMessage('start', (client) => this.startMatch(client));
   }
