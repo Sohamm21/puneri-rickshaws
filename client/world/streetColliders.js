@@ -5,6 +5,7 @@ import {
   invertRanges,
   signedOffset
 } from '../../shared/map/streetLayout.js';
+import { CAR_FOOTPRINT } from '../../shared/map/carParking.js';
 import { SCOOTER_FOOTPRINT } from '../../shared/map/scooterParking.js';
 
 const WALL_SECTION_LENGTH = 6;
@@ -86,9 +87,10 @@ export function addStreetColliders(world, { road, layout, lanes }) {
   layout.stalls.forEach((stall) => addBox(world, stall, 0.6, 1.2, 1.05));
   layout.signals.forEach((signal) => addBox(world, signal, 0.1, 2, 0.1));
   layout.hedges.forEach((hedge) => addBox(world, hedge, 0.35, 0.4, HEDGE_LENGTH / 2));
-  layout.parkedCars.forEach((car) => addBox(world, car, 0.8, 0.75, 1.9));
-  const { halfWidth, halfLength } = SCOOTER_FOOTPRINT;
+  layout.parkedCars.forEach((car) =>
+    addBox(world, car, CAR_FOOTPRINT.halfWidth, 0.75, CAR_FOOTPRINT.halfLength)
+  );
   layout.parkedScooters.forEach((scooter) =>
-    addBox(world, scooter, halfWidth, 0.5, halfLength)
+    addBox(world, scooter, SCOOTER_FOOTPRINT.halfWidth, 0.5, SCOOTER_FOOTPRINT.halfLength)
   );
 }

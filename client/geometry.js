@@ -198,22 +198,24 @@ export function groupByArea(placements, areaSize = AREA_SIZE) {
   return [...areas.values()];
 }
 
-// One instanced copy of a mesh for all placements, positioned relative to `origin`.
-function createInstancedMesh(
-  { geometry, material },
-  placements,
-  origin = { x: 0, z: 0 }
-) {
+const transform = new THREE.Object3D();
+transform.rotation.order = 'YXZ';
+
+// Position, turn, tilt and size of one copy. The result is reused by the next call.
+export function getPlacementMatrix({ x, y = 0, z, yaw = 0, roll = 0, scale = 1 }) {
+  transform.position.set(x, y, z);
+  transform.rotation.set(0, yaw, roll);
+  transform.scale.setScalar(scale);
+  transform.updateMatrix();
+  return transform.matrix;
+}
+
+// One instanced copy of a mesh for all placements.
+function createInstancedMesh({ geometry, material }, placements) {
   const mesh = new THREE.InstancedMesh(geometry, material, placements.length);
-  const transform = new THREE.Object3D();
-  transform.rotation.order = 'YXZ';
-  placements.forEach(({ x, y = 0, z, yaw = 0, roll = 0, scale = 1 }, i) => {
-    transform.position.set(x - origin.x, y, z - origin.z);
-    transform.rotation.set(0, yaw, roll);
-    transform.scale.setScalar(scale);
-    transform.updateMatrix();
-    mesh.setMatrixAt(i, transform.matrix);
-  });
+  placements.forEach((placement, i) =>
+    mesh.setMatrixAt(i, getPlacementMatrix(placement))
+  );
   return mesh;
 }
 
@@ -225,35 +227,6 @@ export function createInstances(group, placements) {
     for (const mesh of group.children) {
       instances.add(createInstancedMesh(mesh, areaPlacements));
     }
-  }
-  return instances;
-}
-
-const DETAIL_AREA_SIZE = 40;
-const DETAIL_DISTANCE = 60;
-
-// Like `createInstances`, but swaps to the simpler `far` model beyond `detailDistance` metres.
-// A whole area swaps at once, so a smaller `areaSize` keeps fewer of them detailed.
-export function createDetailedInstances(
-  { near, far },
-  placements,
-  { detailDistance = DETAIL_DISTANCE, areaSize = DETAIL_AREA_SIZE } = {}
-) {
-  const instances = new THREE.Group();
-  for (const areaPlacements of groupByArea(placements, areaSize)) {
-    const [origin] = areaPlacements;
-    const createLevel = (model) => {
-      const level = new THREE.Group();
-      for (const mesh of model.children) {
-        level.add(createInstancedMesh(mesh, areaPlacements, origin));
-      }
-      return level;
-    };
-    const area = new THREE.LOD();
-    area.position.set(origin.x, 0, origin.z);
-    area.addLevel(createLevel(near), 0);
-    area.addLevel(createLevel(far), detailDistance);
-    instances.add(area);
   }
   return instances;
 }

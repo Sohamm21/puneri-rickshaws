@@ -62,87 +62,109 @@ function createUprightPanel(slices, segments = 6) {
   );
 }
 
+// Flat spokes on both faces of a wheel, for scooters a little further away.
+function createFlatSpokes(place) {
+  return SIDES.flatMap((side) =>
+    [0, 1, 2].map((i) =>
+      place(
+        new THREE.PlaneGeometry(0.05, 0.29)
+          .rotateZ((i * Math.PI) / 3)
+          .rotateY((side * Math.PI) / 2)
+          .translate(side * 0.016, 0, 0)
+      )
+    )
+  );
+}
+
 // Tyre with rounded shoulders, a dark drum and three crossed bars that read as six spokes.
-function createWheel({ y, z }) {
+function createWheel({ y, z }, isNear) {
   const place = (geometry) => geometry.translate(0, y, z);
+  const drum = (radius, width, sides) =>
+    place(new THREE.CylinderGeometry(radius, radius, width, sides).rotateZ(Math.PI / 2));
+  const shoulder = isNear ? [0.205, 0.045] : null;
+  const half = [[TYRE_RADIUS, 0.018], shoulder, [0.145, 0.04]].filter(Boolean);
   const tread = [
-    [0.145, -0.04],
-    [0.205, -0.045],
-    [TYRE_RADIUS, -0.018],
-    [TYRE_RADIUS, 0.018],
-    [0.205, 0.045],
-    [0.145, 0.04]
+    ...half.map(([radius, across]) => [radius, -across]).reverse(),
+    ...half
   ].map(([radius, across]) => new THREE.Vector2(radius, across));
   return {
-    tyre: [place(new THREE.LatheGeometry(tread, 14).rotateZ(Math.PI / 2))],
-    engine: [
-      place(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 12).rotateZ(Math.PI / 2)),
-      place(new THREE.CylinderGeometry(0.055, 0.055, 0.1, 8).rotateZ(Math.PI / 2))
-    ],
-    metal: [0, 1, 2].map((i) =>
-      place(box(0.05, 0.29, 0.032, 0, 0, 0).rotateX((i * Math.PI) / 3))
-    )
+    tyre: [place(new THREE.LatheGeometry(tread, isNear ? 14 : 11).rotateZ(Math.PI / 2))],
+    engine: isNear ? [drum(0.15, 0.03, 12), drum(0.055, 0.1, 8)] : [drum(0.15, 0.03, 8)],
+    metal: isNear
+      ? [0, 1, 2].map((i) =>
+          place(box(0.05, 0.29, 0.032, 0, 0, 0).rotateX((i * Math.PI) / 3))
+        )
+      : createFlatSpokes(place)
   };
 }
 
 // Mudguard that follows the top of the front wheel.
-function createMudguard() {
+function createMudguard(isNear) {
   const radius = TYRE_RADIUS + 0.03;
   return loft(
-    [-0.25, 0.25, 0.8, 1.35, 1.9, 2.35].map((angle, i, { length }) => {
-      const isEnd = i === 0 || i === length - 1;
-      const halfWidth = isEnd ? 0.045 : 0.065;
-      // Runs from the front of the wheel, over the top, to behind it.
-      const at = (across, out) => [
-        across,
-        FRONT_AXLE.y + Math.sin(angle) * (radius + out),
-        FRONT_AXLE.z - Math.cos(angle) * (radius + out)
-      ];
-      return [
-        at(-halfWidth, -0.04),
-        at(-halfWidth * 0.8, 0.012),
-        at(0, 0.03),
-        at(halfWidth * 0.8, 0.012),
-        at(halfWidth, -0.04)
-      ];
-    })
+    (isNear ? [-0.25, 0.25, 0.8, 1.35, 1.9, 2.35] : [-0.25, 0.6, 1.5, 2.35]).map(
+      (angle, i, { length }) => {
+        const isEnd = i === 0 || i === length - 1;
+        const halfWidth = isEnd ? 0.045 : 0.065;
+        // Runs from the front of the wheel, over the top, to behind it.
+        const at = (across, out) => [
+          across,
+          FRONT_AXLE.y + Math.sin(angle) * (radius + out),
+          FRONT_AXLE.z - Math.cos(angle) * (radius + out)
+        ];
+        return [
+          at(-halfWidth, -0.04),
+          at(-halfWidth * 0.8, 0.012),
+          at(0, 0.03),
+          at(halfWidth * 0.8, 0.012),
+          at(halfWidth, -0.04)
+        ];
+      }
+    )
   );
 }
 
 // Everything that turns with the handlebars.
-function createSteering() {
-  const wheel = createWheel(FRONT_AXLE);
+function createSteering(isNear) {
+  const wheel = createWheel(FRONT_AXLE, isNear);
+  const segments = isNear ? 6 : 4;
   return {
     ...wheel,
     body: [
-      createMudguard(),
-      createUprightPanel([
-        [0.95, 0.09, -0.46, -0.53],
-        [1.0, 0.15, -0.45, -0.58],
-        [1.08, 0.14, -0.43, -0.55],
-        [1.13, 0.07, -0.42, -0.48]
-      ])
+      createMudguard(isNear),
+      createUprightPanel(
+        [
+          [0.95, 0.09, -0.46, -0.53],
+          [1.0, 0.15, -0.45, -0.58],
+          [1.08, 0.14, -0.43, -0.55],
+          [1.13, 0.07, -0.42, -0.48]
+        ],
+        segments
+      )
     ],
     black: [
       // Back of the handlebar cover, with the speedometer.
-      createUprightPanel([
-        [0.95, -0.09, -0.46, -0.42],
-        [1.0, -0.15, -0.45, -0.37],
-        [1.08, -0.14, -0.43, -0.37],
-        [1.13, -0.07, -0.42, -0.42]
-      ]),
+      createUprightPanel(
+        [
+          [0.95, -0.09, -0.46, -0.42],
+          [1.0, -0.15, -0.45, -0.37],
+          [1.08, -0.14, -0.43, -0.37],
+          [1.13, -0.07, -0.42, -0.42]
+        ],
+        segments
+      ),
       ...SIDES.flatMap((side) => [
         pole([side * 0.2, 1.03, -0.45], [side * 0.34, 1.04, -0.39], 0.019),
         pole([side * 0.16, 1.07, -0.46], [side * 0.27, 1.25, -0.45], 0.007),
         // Mirrors are wider than they are tall, and tilt down a little.
-        new THREE.CylinderGeometry(0.052, 0.044, 0.028, 8)
+        new THREE.CylinderGeometry(0.052, 0.044, 0.028, isNear ? 8 : 5)
           .rotateX(Math.PI / 2 - 0.12)
           .scale(1.3, 0.85, 1)
           .translate(side * 0.285, 1.275, -0.45)
       ])
     ],
     lamp: [
-      new THREE.CylinderGeometry(0.06, 0.07, 0.03, 10)
+      new THREE.CylinderGeometry(0.06, 0.07, 0.03, isNear ? 10 : 6)
         .rotateX(-Math.PI / 2 - 0.1)
         .scale(1.35, 0.8, 1)
         .translate(0, 1.035, -0.572)
@@ -156,7 +178,9 @@ function createSteering() {
           0.017
         ),
         // Brake levers.
-        pole([side * 0.19, 1.03, -0.5], [side * 0.32, 1.025, -0.455], 0.006)
+        ...(isNear
+          ? [pole([side * 0.19, 1.03, -0.5], [side * 0.32, 1.025, -0.455], 0.006)]
+          : [])
       ])
     ]
   };
@@ -194,39 +218,44 @@ const SEAT = [
 ];
 
 // Panels, floor, seat and engine, which stay straight whichever way the handlebars point.
-function createChassis() {
+function createChassis(isNear) {
   const [front] = TAIL;
   const flat = { ...front, hem: 0.01, waist: 0.01, crown: 0.01 };
   const rear = TAIL.at(-1);
-  const wheel = createWheel(REAR_AXLE);
+  const segments = isNear ? 6 : 4;
+  const wheel = createWheel(REAR_AXLE, isNear);
   return {
     ...wheel,
     body: [
       createBodywork(TAIL),
-      createUprightPanel(APRON),
+      createUprightPanel(APRON, segments),
       // Painted edges of the floor.
       ...SIDES.map((side) => box(0.05, 0.09, 0.46, side * 0.145, 0.29, -0.11))
     ],
     black: [
       // Inside of the apron, the panel below the seat and the rubber mat.
       createUprightPanel(
-        APRON.map(([y, width, sideZ]) => [y, -width, sideZ, sideZ + 0.03])
+        APRON.map(([y, width, sideZ]) => [y, -width, sideZ, sideZ + 0.03]),
+        segments
       ),
       createBodywork([flat, front]),
       box(0.26, 0.07, 0.48, 0, 0.285, -0.11),
       // Flap behind the back wheel.
       box(0.12, 0.24, 0.015, 0, 0.47, 0.86)
     ],
-    seat: [createShell(SEAT)],
+    seat: [createShell(SEAT, segments)],
     engine: [
       ...wheel.engine,
       // Gear case along the left of the back wheel.
-      createShell([
-        [0.16, 0.05, 0.2, 0.32],
-        [0.3, 0.06, 0.16, 0.36],
-        [0.6, 0.055, 0.15, 0.33],
-        [0.7, 0.03, 0.19, 0.28]
-      ]).translate(-0.12, 0, 0)
+      createShell(
+        [
+          [0.16, 0.05, 0.2, 0.32],
+          [0.3, 0.06, 0.16, 0.36],
+          [0.6, 0.055, 0.15, 0.33],
+          [0.7, 0.03, 0.19, 0.28]
+        ],
+        segments
+      ).translate(-0.12, 0, 0)
     ],
     metal: [
       ...wheel.metal,
@@ -265,48 +294,64 @@ function splitByFinish(parts) {
   };
 }
 
-// Scooter facing -z, with its handlebars turned left by `steering` radians.
-export function createScooter({ colour, steering }) {
-  const parts = [createChassis(), steer(createSteering(), steering)].map(splitByFinish);
+// Merges parts into a shiny mesh and a dull one. Every level of detail uses this, so a scooter
+// keeps its look when it swaps.
+function assembleScooter(parts, colour) {
+  const finishes = parts.map(splitByFinish);
   const colours = { ...COLOURS, body: colour };
+  const merge = (name, roughness) =>
+    mergeColoured(
+      colours,
+      finishes.map((finish) => finish[name]),
+      roughness
+    ).children;
   const scooter = new THREE.Group();
-  scooter.add(
-    ...mergeColoured(
-      colours,
-      parts.map(({ shiny }) => shiny),
-      0.3
-    ).children,
-    ...mergeColoured(
-      colours,
-      parts.map(({ dull }) => dull),
-      0.7
-    ).children
-  );
+  scooter.add(...merge('shiny', 0.3), ...merge('dull', 0.7));
   return scooter;
+}
+
+// Scooter facing -z, with its handlebars turned left by `steering` radians. The 'middle' detail
+// has the same parts with fewer sides.
+export function createScooter({ colour, steering }, detail = 'near') {
+  const isNear = detail === 'near';
+  return assembleScooter(
+    [createChassis(isNear), steer(createSteering(isNear), steering)],
+    colour
+  );
 }
 
 // The same outline with far fewer triangles, for scooters down the street.
 export function createDistantScooter({ colour, steering }) {
   const tyre = ({ y, z }) =>
-    new THREE.CylinderGeometry(TYRE_RADIUS, TYRE_RADIUS, 0.08, 7)
+    new THREE.CylinderGeometry(TYRE_RADIUS, TYRE_RADIUS, 0.08, 8)
       .rotateZ(Math.PI / 2)
       .translate(0, y, z);
   const front = steer(
     {
       body: [
-        box(0.26, 0.15, 0.12, 0, 1.04, -0.49),
+        box(0.26, 0.15, 0.07, 0, 1.04, -0.525),
         box(0.12, 0.05, 0.36, 0, 0.47, -0.64)
       ],
-      black: [box(0.66, 0.035, 0.035, 0, 1.04, -0.42)],
+      black: [
+        box(0.26, 0.15, 0.08, 0, 1.04, -0.44),
+        box(0.66, 0.035, 0.035, 0, 1.04, -0.42)
+      ],
       tyre: [tyre(FRONT_AXLE)]
     },
     steering
   );
   const chassis = {
     body: [createBodywork([TAIL[0], TAIL[2], TAIL.at(-1)]), createUprightPanel(APRON, 2)],
-    black: [box(0.3, 0.09, 0.48, 0, 0.29, -0.11)],
+    black: [
+      box(0.3, 0.09, 0.48, 0, 0.29, -0.11),
+      createUprightPanel(
+        APRON.map(([y, width, sideZ]) => [y, -width, sideZ, sideZ + 0.03]),
+        2
+      )
+    ],
     seat: [box(0.27, 0.09, 0.76, 0, 0.82, 0.46)],
+    tailLamp: [box(0.2, 0.07, 0.04, 0, 0.75, 0.86)],
     tyre: [tyre(REAR_AXLE)]
   };
-  return mergeColoured({ ...COLOURS, body: colour }, [chassis, front], 0.5);
+  return assembleScooter([chassis, front], colour);
 }

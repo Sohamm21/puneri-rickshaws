@@ -1,5 +1,6 @@
 import { STREET } from '../config.js';
 import { createRandom } from '../random.js';
+import { parkCars } from './carParking.js';
 import { createLaneParking } from './laneParking.js';
 import { findLaneOpenings } from './lanes.js';
 import {
@@ -15,6 +16,7 @@ import { parkScooters } from './scooterParking.js';
 
 const SEED = 411004;
 const SCOOTER_SEED = 1212;
+const CAR_SEED = 3434;
 const SIDES = ['west', 'east'];
 const PARKING_OFFSET = 5.45;
 const KERB_OFFSET = STREET.roadHalfWidth + 0.55;
@@ -144,15 +146,19 @@ export function createStreetLayout(map, road, lanes) {
         canPark(side, distance)
     })
   );
-  const parkedCars = scatter({
-    road,
-    random,
-    offset: PARKING_OFFSET,
-    minGap: 5,
-    maxGap: 8,
-    isAllowed: (side, distance) =>
-      isInZone(CAR_ZONES, side, distance) && canPark(side, distance)
-  });
+  const carRandom = createRandom(CAR_SEED);
+  const parkedCars = SIDES.flatMap((side) =>
+    parkCars({
+      placeAt: road.at,
+      from: STREET.startDistance,
+      to: STREET.endDistance,
+      offset: signedOffset(side, PARKING_OFFSET),
+      random: carRandom,
+      allowsKerbClimbing: true,
+      isFree: (place, distance) =>
+        isInZone(CAR_ZONES, side, distance) && canPark(side, distance)
+    })
+  );
   const hedges = scatter({
     road,
     random,

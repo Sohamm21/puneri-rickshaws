@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { STREET } from '../../../shared/config.js';
 import { lerp } from '../../../shared/math.js';
-import { createDetailedInstances } from '../../geometry.js';
+import { createDetailedInstances } from '../../detailedInstances.js';
 import { createCar, createDistantCar } from './carModel.js';
 import { createDistantScooter, createScooter } from './scooterModel.js';
 import { createVariants } from './variants.js';
@@ -16,16 +17,38 @@ const SCOOTERS = [
   { colour: 0xe3e1da, steering: -0.2 },
   { colour: 0x2f6470, steering: 0.55 }
 ];
-const SCOOTER_DETAIL = { detailDistance: 22, areaSize: 20 };
+// Metres from the camera at which each model gives way to the next simpler one.
+const SCOOTER_DETAIL = { near: 24, middle: 70 };
 // Upright on the main stand, or leaning left on the side stand.
 const SIDE_STAND_SHARE = 0.7;
 const SIDE_STAND_LEAN = { least: 0.1, most: 0.2 };
-const CAR_COLOURS = [0xcfcfca, 0xd6d5cf, 0x9a9da0, 0x33363a, 0x6d1f20, 0x2a3f5e];
+// Mostly white and silver, as on any Indian street.
+const CARS = [
+  { shape: 'hatchback', colour: 0xdddcd6, steering: 0 },
+  { shape: 'suv', colour: 0xe2e1dc, steering: 0.35 },
+  { shape: 'sedan', colour: 0x9ba0a4, steering: 0 },
+  { shape: 'hatchback', colour: 0x74191c, steering: -0.4 },
+  { shape: 'sedan', colour: 0xd8d7d0, steering: 0.2 },
+  { shape: 'suv', colour: 0x2b2f34, steering: 0 },
+  { shape: 'hatchback', colour: 0x2f5377, steering: 0.4 },
+  { shape: 'hatchback', colour: 0x83888c, steering: 0 }
+];
+const CAR_DETAIL_DISTANCE = 60;
+// Distance between the left and right wheels.
+const CAR_TRACK = 1.4;
 
 // How far over a scooter leans, from its number between 0 and 1.
 function getLean(lean) {
   if (lean > SIDE_STAND_SHARE) return 0;
   return lerp(SIDE_STAND_LEAN.least, SIDE_STAND_LEAN.most, lean / SIDE_STAND_SHARE);
+}
+
+// Height and tilt of a car with the wheels on one side up on the footpath.
+function climbKerb({ kerbSide }) {
+  return {
+    y: (Math.abs(kerbSide) * STREET.footpathHeight) / 2,
+    roll: kerbSide * Math.atan(STREET.footpathHeight / CAR_TRACK)
+  };
 }
 
 // Every parked scooter and car on the street and its lanes.
@@ -34,22 +57,25 @@ export function createParkedVehicles({ parkedScooters, parkedCars }) {
     ...scooter,
     roll: getLean(scooter.lean)
   }));
-  const cars = parkedCars.map((car) => ({
-    ...car,
-    yaw: car.yaw + (car.size - 0.5) * 0.08
-  }));
+  const cars = parkedCars.map((car) => ({ ...car, ...climbKerb(car) }));
   const group = new THREE.Group();
   group.add(
     ...createVariants(SCOOTERS, scooters, (look, placements) =>
       createDetailedInstances(
-        { near: createScooter(look), far: createDistantScooter(look) },
-        placements,
-        SCOOTER_DETAIL
+        [
+          { model: createScooter(look), upTo: SCOOTER_DETAIL.near },
+          { model: createScooter(look, 'middle'), upTo: SCOOTER_DETAIL.middle },
+          { model: createDistantScooter(look) }
+        ],
+        placements
       )
     ),
-    ...createVariants(CAR_COLOURS, cars, (colour, placements) =>
+    ...createVariants(CARS, cars, (look, placements) =>
       createDetailedInstances(
-        { near: createCar(colour), far: createDistantCar(colour) },
+        [
+          { model: createCar(look), upTo: CAR_DETAIL_DISTANCE },
+          { model: createDistantCar(look) }
+        ],
         placements
       )
     )

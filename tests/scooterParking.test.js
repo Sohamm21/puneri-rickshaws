@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STREET } from '../shared/config.js';
-import { areScootersTouching, parkScooters } from '../shared/map/scooterParking.js';
+import { areTouching } from '../shared/map/footprint.js';
+import { parkScooters, SCOOTER_FOOTPRINT } from '../shared/map/scooterParking.js';
 import { createRandom } from '../shared/random.js';
 
 // A straight road heading north, with the row along its right-hand side.
@@ -23,7 +24,9 @@ describe('parked scooters', () => {
   it('never stand inside each other', () => {
     scooters.forEach((scooter, i) => {
       const others = scooters.slice(i + 1);
-      expect(others.some((other) => areScootersTouching(scooter, other))).toBe(false);
+      expect(others.some((other) => areTouching(scooter, other, SCOOTER_FOOTPRINT))).toBe(
+        false
+      );
     });
   });
 
@@ -45,14 +48,5 @@ describe('parked scooters', () => {
     const row = parkRow({ isFree: (place, along) => along < 50 || along > 90 });
     expect(row.length).toBeGreaterThan(50);
     expect(row.some(({ distance }) => distance >= 50 && distance <= 90)).toBe(false);
-  });
-});
-
-describe('areScootersTouching', () => {
-  it('knows side by side from overlapping', () => {
-    const at = (x, yaw = 0) => ({ x, z: 0, yaw });
-    expect(areScootersTouching(at(0), at(0.7))).toBe(false);
-    expect(areScootersTouching(at(0), at(0.4))).toBe(true);
-    expect(areScootersTouching(at(0), at(0.7, Math.PI / 2))).toBe(true);
   });
 });

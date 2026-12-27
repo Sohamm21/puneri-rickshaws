@@ -1,4 +1,5 @@
 import { clamp } from '../math.js';
+import { areTouching } from './footprint.js';
 
 // Half a scooter's width and length in metres. Handlebars may reach into a neighbour's space.
 export const SCOOTER_FOOTPRINT = { halfWidth: 0.27, halfLength: 0.88 };
@@ -17,31 +18,6 @@ const ALONG_KERB_CHANCE = 0.06;
 const DOUBLE_PARKED_CHANCE = 0.14;
 const DOUBLE_PARKED_STEP = 1.2;
 const RETRY_STEP = 0.15;
-
-// Directions of a scooter's nose and right-hand side.
-function getAxes({ yaw }) {
-  return [
-    { x: -Math.sin(yaw), z: -Math.cos(yaw) },
-    { x: Math.cos(yaw), z: -Math.sin(yaw) }
-  ];
-}
-
-// Whether two parked scooters would stand inside each other.
-export function areScootersTouching(first, second) {
-  const { halfWidth, halfLength } = SCOOTER_FOOTPRINT;
-  const reachAlong = (scooter, axis) => {
-    const [nose, right] = getAxes(scooter);
-    return (
-      halfLength * Math.abs(nose.x * axis.x + nose.z * axis.z) +
-      halfWidth * Math.abs(right.x * axis.x + right.z * axis.z)
-    );
-  };
-  // Two rectangles are apart if there is a gap between them along any of their sides.
-  return [...getAxes(first), ...getAxes(second)].every((axis) => {
-    const apart = Math.abs((first.x - second.x) * axis.x + (first.z - second.z) * axis.z);
-    return apart < reachAlong(first, axis) + reachAlong(second, axis);
-  });
-}
 
 // Angle from the road's direction to a scooter's nose, before choosing the side of the road.
 function chooseTurn(slant, random) {
@@ -75,7 +51,7 @@ export function parkScooters({
     const scooter = { ...place, side, distance, yaw: place.yaw - direction * turn };
     const isBlocked = scooters
       .slice(-6)
-      .some((other) => areScootersTouching(scooter, other));
+      .some((other) => areTouching(scooter, other, SCOOTER_FOOTPRINT));
     if (isBlocked || !isFree(place, distance)) return false;
     scooters.push({ ...scooter, variant: random(), lean: random() });
     return true;

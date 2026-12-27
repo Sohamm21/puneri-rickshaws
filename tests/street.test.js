@@ -32,7 +32,7 @@ function countTrianglesInView(group, { x, z, yaw }) {
   );
   let triangles = 0;
   group.updateMatrixWorld();
-  // Distant things swap to simpler models, which the renderer would normally do.
+  // Picks what is in view and how detailed it is, which the renderer would normally do.
   group.traverse((object) => object.isLOD && object.update(camera));
   group.traverseVisible((object) => {
     const { isMesh, geometry, count = 1, frustumCulled } = object;

@@ -3,13 +3,16 @@ import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
 import { isNearLane } from '../../../shared/map/lanes.js';
 import { signedOffset } from '../../../shared/map/streetLayout.js';
 import { createRandom } from '../../../shared/random.js';
-import { createInstances, mergeColoured } from '../../geometry.js';
+import { createDetailedInstances } from '../../detailedInstances.js';
+import { mergeColoured } from '../../geometry.js';
 import { createLeafCards, createLeafMaterial } from './foliage.js';
 import { placeLaneTrees } from './laneScenery.js';
 import { pole } from './pole.js';
 
 const CAMPUS_TREE_SEED = 1931;
 const TRUNK_HEIGHT = 3.2;
+// Tall trees throw their shadows a long way across the road.
+const TREE_REACH = 18;
 const CANOPY_CENTRE = { x: 0, y: 6, z: 0 };
 const TREE_KINDS = [
   { seed: 12, tint: 0xa8ac96, cardsPerClump: 6 },
@@ -122,7 +125,8 @@ export function createTrees(road, trees, lanes, leafTexture) {
     const chosen = placements.filter(
       ({ variant }) => Math.floor(variant * TREE_KINDS.length) === i
     );
-    group.add(createInstances(createTree(kind, leafTexture), chosen));
+    const model = createTree(kind, leafTexture);
+    group.add(createDetailedInstances([{ model }], chosen, { reach: TREE_REACH }));
   });
   return group;
 }

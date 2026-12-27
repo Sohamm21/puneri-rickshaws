@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
 import { lerp } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
-import { box, createDetailedInstances, loft, mergeColoured } from '../../geometry.js';
+import { createDetailedInstances } from '../../detailedInstances.js';
+import { box, loft, mergeColoured } from '../../geometry.js';
 import { hangGarments, mergeCloth, mergeGarments, stackGarments } from './garments.js';
 import { pole } from './pole.js';
 import { createVariants } from './variants.js';
@@ -17,8 +18,7 @@ const CANOPY = {
   flap: 0.2
 };
 const CANOPY_DETAIL = { near: { across: 6, along: 10 }, far: { across: 1, along: 2 } };
-// Stalls stand close together, so they turn simple sooner than most things.
-const DETAIL_DISTANCE = 15;
+const DETAIL_DISTANCE = 36;
 const POST_X = 0.6;
 const RAIL = { x: -POST_X, y: 2.12 };
 const TABLE_TOP = 0.7;
@@ -108,9 +108,11 @@ export function createStalls(stalls) {
   group.add(
     ...createVariants(CANOPY_COLOURS, placements, (colour, sameColour) =>
       createDetailedInstances(
-        { near: createStall(colour, 'near'), far: createStall(colour, 'far') },
-        sameColour,
-        { detailDistance: DETAIL_DISTANCE }
+        [
+          { model: createStall(colour, 'near'), upTo: DETAIL_DISTANCE },
+          { model: createStall(colour, 'far') }
+        ],
+        sameColour
       )
     )
   );
