@@ -300,6 +300,25 @@ export const EXHAUST = {
   airDrag: 1.6
 };
 
+// The engine as it sounds. Revs are turns a minute, and speeds are metres a second.
+export const ENGINE = {
+  idleRevs: 1450,
+  // Pulling away from standing still.
+  clutchRevs: 2300,
+  topRevs: 5000,
+  // Speed at which each gear reaches its top revs.
+  gearTopSpeeds: [3.8, 7.2, 11, 15],
+  // Shares of a gear's top speed: when to change up, and when to go back down to it.
+  changeUpAt: 0.9,
+  changeDownAt: 0.65,
+  shiftTime: 0.14,
+  // How hard it pulls to hold top speed, where 1 is accelerating.
+  cruiseLoad: 0.55,
+  loadResponse: 14,
+  revUpResponse: 14,
+  revDownResponse: 9
+};
+
 // Starting the engine before driving off, in seconds.
 export const IGNITION = {
   // Matches the recording, which only fades out after this.

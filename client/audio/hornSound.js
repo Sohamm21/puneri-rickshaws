@@ -1,4 +1,5 @@
 import { cleanHorn } from '../../shared/horns.js';
+import { getAudioContext } from './audioContext.js';
 
 // How each horn sounds: notes with a start and length in seconds, and a pitch in hertz that can
 // slide to another. All of it is made up here, so there are no sound files to load.
@@ -53,13 +54,12 @@ function getLength({ notes }) {
   return Math.max(...notes.map(({ at, length }) => at + length)) + RELEASE;
 }
 
-// Plays the horns. Browsers only allow sound after a click or a key press, so everything is
-// created at the first one.
+// Plays the horns.
 export function createHornSound() {
-  let context = null;
   let busyUntil = 0;
 
   function playNote({ at, length, pitches, slideTo }, { wave, volume }, output, now) {
+    const { context } = output;
     const start = now + at;
     const end = start + length;
     const loudness = context.createGain();
@@ -81,8 +81,7 @@ export function createHornSound() {
 
   // `isInterrupting` cuts in on a horn that is still sounding.
   function play(hornId, { isInterrupting = false } = {}) {
-    context ??= new AudioContext();
-    if (context.state === 'suspended') context.resume();
+    const context = getAudioContext();
     const now = context.currentTime;
     if (!isInterrupting && now < busyUntil) return;
     const voice = VOICES[cleanHorn(hornId)];

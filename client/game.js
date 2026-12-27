@@ -5,6 +5,7 @@ import { createFixedTimestep } from './fixedTimestep.js';
 import { createCameraDrag } from './input/cameraDrag.js';
 import { createKeyboard } from './input/keyboard.js';
 import { createDriving } from './rickshaw/driving.js';
+import { createEngine } from './rickshaw/engine.js';
 import { createExhaustSmoke } from './rickshaw/exhaustSmoke.js';
 import { createIgnition } from './rickshaw/ignition.js';
 import { interpolateState } from './rickshaw/interpolateState.js';
@@ -26,8 +27,9 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 
 // Builds the street and keeps it running. Until somebody drives, it is the moving picture behind
 // the menus. `onHorn` is called each time the driver presses the horn, and
-// `onEngineStarted` when the engine runs and the rickshaw can move.
-export async function createGame(container, { onHorn, onEngineStarted }) {
+// `onEngineStarted` when the engine runs and the rickshaw can move. From then on `onEngineTurn`
+// gets the engine's { revs, load } every frame.
+export async function createGame(container, { onHorn, onEngineStarted, onEngineTurn }) {
   let isDriving = false;
   const { scene, camera, renderer, sun } = createScene(container);
   const world = await createPhysicsWorld();
@@ -53,6 +55,7 @@ export async function createGame(container, { onHorn, onEngineStarted }) {
     driving.loseSpeed(RICKSHAW.bump.speedAfterWheel)
   );
   enableShadows(rickshaw.root);
+  const engine = createEngine();
   const ignition = createIgnition(onEngineStarted);
   const smoke = createExhaustSmoke();
   const smokeView = createSmokeView(smoke.puffs);
@@ -91,6 +94,9 @@ export async function createGame(container, { onHorn, onEngineStarted }) {
     rickshaw.update(drawnState, bump, frameTime);
     smoke.update(drawnState, frameTime, ignition.getSmoke());
     smokeView.update();
+    if (isDriving && !ignition.isCranking()) {
+      onEngineTurn(engine.update(visibleState.speed, keyboard.read(), frameTime));
+    }
     // The camera ignores kerbs and most of each bump, so the whole view does not bounce.
     const cameraY = visibleState.y + bump.lift * RICKSHAW.bump.cameraShare;
     const drag = cameraDrag.read();
@@ -116,6 +122,7 @@ export async function createGame(container, { onHorn, onEngineStarted }) {
     isDriving = isOn;
     keyboard.setEnabled(isOn);
     if (isOn) {
+      engine.reset();
       ignition.start();
       return;
     }

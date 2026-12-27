@@ -1,4 +1,5 @@
 import { PHASES } from '../shared/room.js';
+import { createEngineSound } from './audio/engineSound.js';
 import { createHornSound } from './audio/hornSound.js';
 import { createStartSound } from './audio/startSound.js';
 import { createGame } from './game.js';
@@ -14,6 +15,7 @@ const ignitionNote = document.getElementById('ignition');
 const loadingNote = document.getElementById('loading');
 const hornSound = createHornSound();
 const startSound = createStartSound();
+const engineSound = createEngineSound();
 let player = loadPlayer();
 let room = null;
 // Set once the street is built, which takes a moment.
@@ -52,6 +54,7 @@ function updateGame() {
   if (!game) return;
   const isDriving = currentScreen === 'driving';
   ignitionNote.hidden = !isDriving;
+  engineSound.stop();
   if (isDriving) startSound.play();
   else startSound.stop();
   game.setDriving(isDriving);
@@ -94,7 +97,8 @@ async function enterRoom(chosen, getRoom, code) {
 
 createGame(container, {
   onHorn: () => hornSound.play(player.horn),
-  onEngineStarted: () => (ignitionNote.hidden = true)
+  onEngineStarted: () => (ignitionNote.hidden = true),
+  onEngineTurn: engineSound.update
 })
   .then((created) => {
     game = created;
