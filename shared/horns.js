@@ -1,10 +1,11 @@
-// Horns a driver can choose from. Their sounds are in client/audio/hornSound.js.
+// Horns a driver can choose from. Their sounds are in client/audio.
 export const HORNS = [
-  { id: 'bhopu', name: 'Bhopu', marathi: 'भोपू' },
-  { id: 'beep', name: 'Beep', marathi: 'बीप' },
-  { id: 'peepee', name: 'Pee Pee', marathi: 'पी पी' },
-  { id: 'musical', name: 'Musical', marathi: 'संगीत' },
-  { id: 'truck', name: 'Truck', marathi: 'ट्रक' }
+  { id: 'trumpet', name: 'Trumpet', marathi: 'ट्रंपेट' },
+  { id: 'truck', name: 'Truck', marathi: 'ट्रक' },
+  { id: 'funny', name: 'Funny', marathi: 'मजेदार' },
+  { id: 'meme', name: 'Meme', marathi: 'मीम' },
+  { id: 'hato', name: 'Hato!', marathi: 'हटा!' },
+  { id: 'chal', name: 'Chal na!', marathi: 'चल ना!' }
 ];
 
 export const DEFAULT_HORN = HORNS[0].id;

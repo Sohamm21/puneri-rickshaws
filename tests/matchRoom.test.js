@@ -4,6 +4,7 @@ import { describeError } from '../client/network/roomConnection.js';
 import { createGameServer } from '../server/createGameServer.js';
 import { ROOM } from '../shared/config.js';
 import { PHASES } from '../shared/room.js';
+import { DEFAULT_HORN } from '../shared/horns.js';
 
 // Away from the usual port, so a running game does not get in the way.
 const PORT = 2599;
@@ -70,7 +71,7 @@ describe('match room', () => {
   it('never trusts what a page sends', async () => {
     const host = await client.create('match', { name: '  ', horn: { bad: true } });
     await vi.waitFor(() => expect(getNames(host)).toEqual(['Rickshawala']));
-    expect(host.state.players.get(host.sessionId).horn).toBe('bhopu');
+    expect(host.state.players.get(host.sessionId).horn).toBe(DEFAULT_HORN);
     await host.leave();
   });
 });

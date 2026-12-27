@@ -55,8 +55,10 @@ function updateGame() {
   const isDriving = currentScreen === 'driving';
   ignitionNote.hidden = !isDriving;
   engineSound.stop();
-  if (isDriving) startSound.play();
-  else startSound.stop();
+  if (isDriving) {
+    startSound.play();
+    hornSound.prepare(player.horn);
+  } else startSound.stop();
   game.setDriving(isDriving);
 }
 

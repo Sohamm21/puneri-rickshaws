@@ -2,3 +2,6 @@ node_modules/
 dist/
 .DS_Store
 *.log
+
+# Horn clips without a known licence. They stay on this computer until they are replaced.
+public/sounds/horns/
