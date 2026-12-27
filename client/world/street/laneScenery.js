@@ -87,7 +87,7 @@ export function placeLaneTrees(lanes, road) {
             x,
             z,
             yaw: random() * Math.PI * 2,
-            scale: 0.8 + random() * 0.35,
+            scale: 0.6 + random() * 0.25,
             variant: random()
           });
         }

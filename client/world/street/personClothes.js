@@ -9,6 +9,8 @@ import {
   getTorsoZ,
   JOINTS
 } from './bodyShape.js';
+import { addKurtiPanels } from './kurti.js';
+import { still } from './personMesh.js';
 import { sculpt } from './roundedShape.js';
 
 const SIDES = [-1, 1];
@@ -106,7 +108,7 @@ function addPlacket({ add, isClose }, colour, kind, bottom) {
 
 // Shirts and kurtas are the same garment, cut at a different height.
 export function addTop(shape, { colour, hemY, drape, hasCollar, hasPocket }) {
-  const { add, isDetailed } = shape;
+  const { add, isDetailed, hasSlits } = shape;
   const flare = (HIP_Y - hemY) * 0.1;
   const halfDepth = 0.132 + flare;
   const [halfWidth, hipDepth] = shape.isWoman ? [0.176, 0.126] : [0.171, 0.129];
@@ -116,23 +118,24 @@ export function addTop(shape, { colour, hemY, drape, hasCollar, hasPocket }) {
   ];
   // The hem is turned in, so nobody sees a paper-thin edge.
   if (isDetailed) skirt.unshift([hemY + 0.012, skirt[0][1] * 0.9, halfDepth * 0.88]);
+  if (hasSlits) addKurtiPanels(shape, colour, drape(halfDepth));
   const sides = getSideCount(shape);
   add(
     colour,
     sculpt(
       [
-        ...createSkirtRows(skirt, sides),
+        ...(hasSlits ? [] : createSkirtRows(skirt, sides)),
         ...getTorsoRows(shape, sides, isDetailed, hasCollar ? 0 : NECK_DIP)
       ],
       {
         getTint: getTorsoTint
       }
     ),
-    drape(halfDepth)
+    hasSlits ? still : drape(halfDepth)
   );
   if (!isDetailed) return;
   if (!hasCollar) {
-    add(colour, createNeckline(shape));
+    if (!shape.isNeckCovered) add(colour, createNeckline(shape));
     return;
   }
   add('skin', createThroat(shape, 1.392, 0.03));

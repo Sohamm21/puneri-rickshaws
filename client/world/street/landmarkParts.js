@@ -120,6 +120,6 @@ export function createPotPlants(clumps, leafTexture, seed) {
   const { z } = clumps[0];
   return new THREE.Mesh(
     createLeafCards(cards, { x: 0, y: 0.6, z }, random),
-    createLeafMaterial(leafTexture, 0xb4c08c)
+    createLeafMaterial(leafTexture, 0xf4fad8)
   );
 }

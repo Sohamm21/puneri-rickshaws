@@ -16,7 +16,6 @@ import {
   placeFamousShops,
   placeOrdinaryShops
 } from './frontages.js';
-import { createLeafTexture } from './foliage.js';
 import { createFurniture, createSignPosts } from './furniture.js';
 import { createGroundMix } from './groundMix.js';
 import { createHedges } from './hedges.js';
@@ -24,6 +23,7 @@ import { createLaneBuildings, createLanePoles } from './laneScenery.js';
 import { createLaneWalls } from './laneWalls.js';
 import { createLamps } from './lamps.js';
 import { createLandmarks } from './landmarks.js';
+import { createLeafTexture } from './leafTextures.js';
 import { createParkedVehicles } from './parked.js';
 import { createPeople } from './people.js';
 import { createPotholeView } from './potholes.js';

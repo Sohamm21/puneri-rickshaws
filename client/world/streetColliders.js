@@ -3,7 +3,8 @@ import { STREET } from '../../shared/config.js';
 import {
   HEDGE_LENGTH,
   invertRanges,
-  signedOffset
+  signedOffset,
+  TREE_TRUNK_RADIUS
 } from '../../shared/map/streetLayout.js';
 import { CAR_FOOTPRINT } from '../../shared/map/carParking.js';
 
@@ -11,6 +12,8 @@ const WALL_SECTION_LENGTH = 6;
 const WALL_HALF_HEIGHT = 2;
 const WALL_HALF_THICKNESS = 0.5;
 const LANE_WALL_HALF_THICKNESS = 0.2;
+// A box as wide as a round trunk would stick out at its corners.
+const TRUNK_BOX_SHARE = 0.9;
 
 function addBox(world, { x, z, yaw }, halfWidth, halfHeight, halfLength) {
   world.createCollider(
@@ -82,7 +85,10 @@ export function addStreetColliders(world, { road, layout, lanes }) {
   addEdges(world, road, layout.mouths);
   lanes.forEach((lane) => addLane(world, lane));
   addRoadEnds(world, road);
-  layout.trees.forEach((tree) => addBox(world, tree, 0.3, 2, 0.3));
+  layout.trees.forEach((tree) => {
+    const halfWidth = TREE_TRUNK_RADIUS * TRUNK_BOX_SHARE * tree.scale;
+    addBox(world, tree, halfWidth, 2, halfWidth);
+  });
   layout.lamps.forEach((lamp) => addBox(world, lamp, 0.08, 2, 0.08));
   layout.stalls.forEach((stall) => addBox(world, stall, 0.6, 1.2, 1.05));
   layout.signals.forEach((signal) => addBox(world, signal, 0.1, 2, 0.1));

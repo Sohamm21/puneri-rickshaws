@@ -4,11 +4,11 @@ import { isNearLane } from '../../../shared/map/lanes.js';
 import { signedOffset } from '../../../shared/map/streetLayout.js';
 import { createRandom } from '../../../shared/random.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
-import { mergeColoured } from '../../geometry.js';
-import { chooseScan } from '../scans.js';
-import { createLeafCards, createLeafMaterial } from './foliage.js';
+import { createLeafMaterial } from './foliage.js';
+import { createFeatherTexture } from './leafTextures.js';
 import { placeLaneTrees } from './laneScenery.js';
-import { pole } from './pole.js';
+import { TREE_KINDS } from './treeKinds.js';
+import { createTreeModel } from './treeModel.js';
 
 const CAMPUS_TREE_SEED = 1931;
 // Trees stay out of the drive behind a campus gate, and those near the wall out of its arch.
@@ -17,89 +17,20 @@ const GATE_ROOM = 10;
 const CAMPUS_ROWS = [14, 23];
 // Big old trees beside and over the drive of an arch gate, as [metres along, offset, scale, variant].
 const DRIVE_TREES = [
-  [-7.5, 19, 1.7, 0.1],
-  [7, 21, 1.8, 0.45],
-  [-5.5, 32, 1.9, 0.5],
-  [6, 35, 1.9, 0.2],
-  [0, 47, 2, 0.4]
+  [-7.5, 19, 1, 0.1],
+  [7, 21, 1.05, 0.35],
+  [-5.5, 32, 1.1, 0.5],
+  [6, 35, 1.1, 0.2],
+  [0, 47, 1.2, 0.6]
 ];
-const TRUNK_HEIGHT = 3.2;
 // Tall trees throw their shadows a long way across the road.
-const TREE_REACH = 18;
-// Past this many metres trees have fewer, larger sprigs and plainer branches.
+const TREE_REACH = 21;
+// Past this many metres trees have fewer, larger sprigs and plainer branches. That is
+// well past where shadows are drawn, or those would change shape while driving.
 const FAR_AWAY = 85;
-const CANOPY_CENTRE = { x: 0, y: 6, z: 0 };
-const TREE_KINDS = [
-  { seed: 12, tint: 0xa8ac96, cardsPerClump: 6 },
-  { seed: 40, tint: 0x8f9a80, cardsPerClump: 5 },
-  // Thinner and yellower, showing its branches.
-  { seed: 71, tint: 0xc2ae84, cardsPerClump: 3 }
-];
-
-function stepFrom([x, y, z], angle, outward, upward) {
-  return [x + Math.cos(angle) * outward, y + upward, z + Math.sin(angle) * outward];
-}
-
-// One big limb that bends outwards and forks. Returns its branches and the leafy ends.
-function growLimb(start, angle, random) {
-  const elbow = stepFrom(start, angle, 1.3 + random() * 0.6, 1.4 + random() * 0.6);
-  const fork = stepFrom(
-    elbow,
-    angle + (random() - 0.5) * 0.5,
-    1.8 + random() * 0.9,
-    1.1 + random() * 0.9
-  );
-  const ends = [-0.6, 0.6].map((spread) =>
-    stepFrom(fork, angle + spread, 1.4 + random() * 0.8, 0.4 + random() * 0.8)
-  );
-  return {
-    branches: [
-      pole(start, elbow, 0.17, 0.11),
-      pole(elbow, fork, 0.11, 0.06),
-      ...ends.map((end) => pole(fork, end, 0.055, 0.02))
-    ],
-    clumps: [fork, ...ends]
-  };
-}
-
-// An old spreading street tree with painted lower trunk. Its canopy arches over the road.
-function createTree({ seed, tint, cardsPerClump }, leafTexture, isNear = true) {
-  const random = createRandom(seed);
-  const trunkTop = [0.25, TRUNK_HEIGHT, 0.1];
-  const limbCount = 5;
-  const limbs = Array.from({ length: limbCount }, (_, i) =>
-    growLimb(trunkTop, ((i + random() * 0.5) / limbCount) * Math.PI * 2, random)
-  );
-  const clumps = [...limbs.flatMap((limb) => limb.clumps), [0, 7.6, 0], [0.8, 7, -0.8]];
-  const cards = clumps.flatMap(([x, y, z]) =>
-    Array.from({ length: cardsPerClump }, () => ({
-      x: x + (random() - 0.5) * 2,
-      y: y + (random() - 0.35) * 1.3,
-      z: z + (random() - 0.5) * 2,
-      size: 1.9 + random() * 0.9
-    }))
-  );
-
-  const tree = mergeColoured({ bark: 0x5f5447, red: 0x8c3a30, white: 0xc9c3b6 }, [
-    {
-      bark: [
-        pole([0, 0, 0], trunkTop, 0.34, 0.24),
-        // The thin ends are lost among the leaves from far away.
-        ...limbs.flatMap(({ branches }) => (isNear ? branches : branches.slice(0, 2)))
-      ],
-      red: [pole([0, 0, 0], [0.04, 0.55, 0.02], 0.37, 0.36)],
-      white: [pole([0.04, 0.55, 0.02], [0.09, 1.1, 0.03], 0.36, 0.34)]
-    }
-  ]);
-  tree.children.forEach(({ material }) => chooseScan(material, 'bark'));
-  tree.add(
-    new THREE.Mesh(
-      createLeafCards(cards, CANOPY_CENTRE, random, isNear ? 1 : 2),
-      createLeafMaterial(leafTexture, tint)
-    )
-  );
-  return tree;
-}
+// Street trees lean over the road, each a little differently, in radians.
+const STREET_TURN = 1.1;
+const STREET_TILT = 0.09;
 
 // Whether a campus tree would stand in the drive or hide the gate.
 function isInGateway(distance, gate, row) {
@@ -130,7 +61,7 @@ function placeCampusTrees(road, lanes) {
           x,
           z,
           yaw: random() * Math.PI * 2,
-          scale: 1.1 + random() * 0.5,
+          scale: 0.75 + random() * 0.4,
           variant: random()
         };
         // Left out afterwards, so that all the other trees stay as they are.
@@ -141,30 +72,54 @@ function placeCampusTrees(road, lanes) {
   return placements;
 }
 
-export function createTrees(road, trees, lanes, leafTexture) {
-  const streetTrees = trees.map(({ x, z, size, variant }) => ({
-    x,
-    z,
+// Turns the crowns of the footpath trees over the road.
+function placeStreetTrees(trees) {
+  return trees.map(({ x, z, yaw, side, scale, variant }) => {
     // Reuses the variant's lower digits, so the turn does not depend on the kind of tree.
-    yaw: ((variant * 100) % 1) * Math.PI * 2,
-    scale: 1 + size * 0.35,
-    variant
-  }));
+    const turn = ((variant * 100) % 1) - 0.5;
+    return {
+      x,
+      z,
+      yaw: yaw + (side === 'east' ? Math.PI : 0) + turn * STREET_TURN,
+      pitch: (((variant * 1000) % 1) - 0.5) * STREET_TILT,
+      scale,
+      variant
+    };
+  });
+}
+
+// Shares the trees out between the kinds, never the same one twice in a row.
+export function chooseKinds(placements) {
+  const choices = TREE_KINDS.flatMap(({ share }, kind) => Array(share).fill(kind));
+  let previous = null;
+  return placements.map(({ variant }) => {
+    let kind = choices[Math.floor(variant * choices.length)];
+    if (kind === previous) kind = (kind + 1) % TREE_KINDS.length;
+    previous = kind;
+    return kind;
+  });
+}
+
+// All the trees on the street, in the lanes and on the campuses. `leafTexture` is the picture of
+// oval leaves that the hedges use too.
+export function createTrees(road, trees, lanes, leafTexture) {
   const placements = [
-    ...streetTrees,
+    ...placeStreetTrees(trees),
     ...placeCampusTrees(road, lanes),
     ...placeDriveTrees(road),
     ...placeLaneTrees(lanes, road)
   ];
+  const kinds = chooseKinds(placements);
+  const pictures = { leaf: leafTexture, feather: createFeatherTexture() };
   const group = new THREE.Group();
   TREE_KINDS.forEach((kind, i) => {
-    const chosen = placements.filter(
-      ({ variant }) => Math.floor(variant * TREE_KINDS.length) === i
-    );
+    const { picture, tint } = kind.leaves;
+    const leafMaterial = createLeafMaterial(pictures[picture], tint);
     const levels = [
-      { model: createTree(kind, leafTexture), upTo: FAR_AWAY },
-      { model: createTree(kind, leafTexture, false) }
+      { model: createTreeModel(kind, leafMaterial, true), upTo: FAR_AWAY },
+      { model: createTreeModel(kind, leafMaterial, false) }
     ];
+    const chosen = placements.filter((_, index) => kinds[index] === i);
     group.add(createDetailedInstances(levels, chosen, { reach: TREE_REACH }));
   });
   return group;

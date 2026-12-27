@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createSpitTargets } from '../client/world/spitTargets.js';
+import { SCOOTERS } from '../client/world/traffic/scooterLooks.js';
 
 const HERE = { x: 0, z: 0 };
 
@@ -15,10 +16,10 @@ function createTargets(
 
 describe('who gutka can land on', () => {
   it('knows which scooters a woman rides, also behind a man', () => {
-    const riders = [0, 1, 2, 3, 4, 5].map(
-      (i) => createTargets({ look: (i + 0.5) / 6 })[0].isWoman
+    const riders = SCOOTERS.map(
+      (_, i) => createTargets({ look: (i + 0.5) / SCOOTERS.length })[0].isWoman
     );
-    expect(riders).toEqual([false, true, false, false, true, true]);
+    expect(riders).toEqual([false, true, false, false, true, true, true]);
   });
 
   it('takes closed vehicles for men', () => {

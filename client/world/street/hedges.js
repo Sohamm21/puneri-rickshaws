@@ -28,7 +28,7 @@ function createHedge(leafTexture) {
   hedge.add(
     new THREE.Mesh(
       createLeafCards(cards, { x: 0, y: 0.2, z: 0 }, random),
-      createLeafMaterial(leafTexture, 0xa3aa8c)
+      createLeafMaterial(leafTexture, 0xf2f6e0)
     )
   );
   return hedge;

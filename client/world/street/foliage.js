@@ -1,63 +1,71 @@
 import * as THREE from 'three';
 import { lerp } from '../../../shared/math.js';
-import { createRandom } from '../../../shared/random.js';
-import { createCanvasTexture } from '../../canvasTexture.js';
+import { changeShader } from '../../shaderChanges.js';
 
-const TEXTURE_SIZE = 512;
-const TWIG_COUNT = 62;
-const LEAVES_PER_TWIG = 24;
-const TEXTURE_SEED = 5;
+const ALPHA_TEST = 0.4;
 
-// Leaves in pairs along one thin twig. Later twigs lie on top, so they are lighter.
-function drawTwig(context, order, random) {
-  const middle = TEXTURE_SIZE / 2;
-  const startAngle = random() * Math.PI * 2;
-  const start = random() * TEXTURE_SIZE * 0.24;
-  const length = TEXTURE_SIZE * (0.1 + random() * 0.14);
-  const bend = (random() - 0.5) * 1.6;
-  const hue = 66 + random() * 28;
-  for (let i = 0; i < LEAVES_PER_TWIG; i++) {
-    const along = i / LEAVES_PER_TWIG;
-    const angle = startAngle + bend * along;
-    const reach = start + length * along;
-    const side = i % 2 === 0 ? 1 : -1;
-    const x = middle + Math.cos(angle) * reach + Math.cos(angle + side * 1.3) * 9;
-    const y = middle + Math.sin(angle) * reach + Math.sin(angle + side * 1.3) * 9;
-    const lightness = 15 + order * 20 + random() * 12;
-    context.fillStyle = `hsl(${hue}, ${24 + random() * 14}%, ${lightness}%)`;
-    context.beginPath();
-    context.ellipse(
-      x,
-      y,
-      8 + random() * 6,
-      3.5 + random() * 2,
-      angle + side * 0.8,
-      0,
-      Math.PI * 2
-    );
-    context.fill();
-  }
+// A slightly different green for every tree, from where it stands.
+const VERTEX_COLOUR = /* glsl */ `
+#include <color_vertex>
+#ifdef USE_INSTANCING
+  float treeHue = fract(sin(dot(floor(instanceMatrix[3].xz), vec2(12.9898, 78.233))) * 437.585);
+  vColor.rgb *= mix(vec3(0.82, 0.92, 0.86), vec3(1.14, 1.06, 0.88), treeHue);
+#endif
+`;
+
+// Small copies of the picture mix leaves with the black of the gaps and lose their thin parts.
+// This gives the leaves their own colour back, and keeps a distant tree as full as a near one.
+const FRAGMENT_MAP = /* glsl */ `
+#include <map_fragment>
+{
+  float share = max(diffuseColor.a, 0.15);
+  diffuseColor.rgb /= share;
+  vec2 texels = vec2(textureSize(map, 0));
+  float shrink = max(length(dFdx(vMapUv) * texels), length(dFdy(vMapUv) * texels));
+  diffuseColor.a *= 1.0 + clamp(log2(max(shrink, 1.0)), 0.0, 4.0) * 0.13;
 }
+`;
 
-// A loose sprig of small dusty leaves with see-through gaps.
-export function createLeafTexture() {
-  const random = createRandom(TEXTURE_SEED);
-  const texture = createCanvasTexture(TEXTURE_SIZE, TEXTURE_SIZE, (context) => {
-    for (let twig = 0; twig < TWIG_COUNT; twig++) {
-      drawTwig(context, twig / TWIG_COUNT, random);
-    }
-  });
-  texture.anisotropy = 4;
-  return texture;
+// A card is lit the same from both sides.
+const FRAGMENT_NORMAL = /* glsl */ `
+#include <normal_fragment_begin>
+normal = normalize(vNormal);
+`;
+
+// Sunlight that comes through the leaves, strongest when looking towards the sun. Leaves hardly
+// shine, or a low sun would turn them white.
+const FRAGMENT_LIGHT = /* glsl */ `
+#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+{
+  reflectedLight.directSpecular *= 0.15;
+  float against = max(dot(-geometryViewDir, directLight.direction), 0.0);
+  reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(0.75, 1.1, 0.4)
+    * RECIPROCAL_PI * (0.25 + 0.5 * against * against);
 }
+#endif
+`;
 
+// Leaves with soft edges that let some light through. Drawn without blending, which phones find slow.
 export function createLeafMaterial(texture, tint) {
-  return new THREE.MeshStandardMaterial({
+  const material = new THREE.MeshStandardMaterial({
     map: texture,
     color: tint,
     vertexColors: true,
-    alphaTest: 0.4,
+    alphaTest: ALPHA_TEST,
+    alphaToCoverage: true,
+    side: THREE.DoubleSide,
     roughness: 1
+  });
+  return changeShader(material, 'leaves', (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <color_vertex>',
+      VERTEX_COLOUR
+    );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <map_fragment>', FRAGMENT_MAP)
+      .replace('#include <normal_fragment_begin>', FRAGMENT_NORMAL)
+      .replace('#include <lights_fragment_end>', FRAGMENT_LIGHT);
   });
 }
 
@@ -67,8 +75,7 @@ const CARD_CORNERS = [
   [0.5, 0.5],
   [-0.5, 0.5]
 ];
-// Both windings, so a card is lit the same from either side.
-const CARD_TRIANGLES = [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2];
+const CARD_TRIANGLES = [0, 1, 2, 0, 2, 3];
 
 // Flat leaf cards at { x, y, z, size }, turned at random. Their light comes from the direction
 // away from `centre`, which makes the whole clump look round. `thinBy` keeps one card in that many
@@ -90,8 +97,8 @@ export function createLeafCards(cards, centre, random, thinBy = 1) {
     normal.set(x - centre.x, y - centre.y + size * 0.6, z - centre.z).normalize();
     const outwards = Math.hypot(x - centre.x, y - centre.y, z - centre.z) / furthest;
     // Little light reaches the middle of a clump, and some sprigs are drier than others.
-    const light = lerp(0.45, 1.15, outwards) * (0.85 + random() * 0.3);
-    const dryness = random() * 0.14;
+    const light = lerp(0.4, 1.15, outwards) * (0.75 + random() * 0.5);
+    const dryness = random() * 0.08;
     // Skipped only now, so the cards that stay are turned the same way at every distance.
     if (i % thinBy !== 0) return;
     for (const index of CARD_TRIANGLES) {

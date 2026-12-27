@@ -1,8 +1,21 @@
 import { changeShader } from '../../shaderChanges.js';
+import { SCARF_FRAGMENT } from './scarfShader.js';
 
 // What a vertex of a person is made of, stored in `surface.x`. Clothes are dyed in each person's
-// own colour, and cloth already has its colour.
-export const SURFACES = { plain: 0, clothes: 1, skin: 2, phone: 3, hair: 4, cloth: 5 };
+// own colour, and cloth already has its colour. Scarves have one number for each print.
+export const SURFACES = {
+  plain: 0,
+  clothes: 1,
+  skin: 2,
+  phone: 3,
+  hair: 4,
+  cloth: 5,
+  plainScarf: 6,
+  flowerScarf: 7,
+  dottedScarf: 8,
+  stripedScarf: 9,
+  glossy: 10
+};
 
 // Each vertex needs `limb` and `surface` as in walkCycle.js. `REST` is where it is on somebody who
 // stands straight, so folds and patterns stay where they are while the cloth moves.
@@ -38,11 +51,12 @@ float crease(float angle) {
   float wave = 0.5 + 0.5 * sin(angle);
   return wave * wave;
 }
-
+${SCARF_FRAGMENT}
 // How far folds stand out from the cloth, in metres. They gather where the body bends.
 float getFolds() {
   vec3 spot = vRest;
   float uneven = sin(spot.y * 17.0 + spot.x * 23.0) + sin(spot.z * 31.0 - spot.y * 11.0);
+  if (isScarf()) return getScarfFolds(spot, uneven);
   if (vDress.y > 1.5) {
     float side = abs(spot.x) - 0.09;
     float knee = exp(-pow((spot.y - 0.5) / 0.1, 2.0));
@@ -74,7 +88,8 @@ float getFolds() {
 
 const DRESS_COLOUR = /* glsl */ `
 #include <color_fragment>
-bool isCloth = isMadeOf(CLOTHES) || isMadeOf(CLOTH);
+bool isCloth = isMadeOf(CLOTHES) || isMadeOf(CLOTH) || isScarf();
+if (isScarf()) diffuseColor.rgb = printScarf(diffuseColor.rgb);
 #ifdef HAS_FOLDS
 float folds = isCloth ? getFolds() : 0.0;
 #endif
@@ -122,6 +137,7 @@ const DRESS_ROUGHNESS = /* glsl */ `
 if (isMadeOf(SKIN)) roughnessFactor = 0.62;
 else if (isMadeOf(HAIR)) roughnessFactor = 0.78;
 else if (isCloth) roughnessFactor = 0.95;
+else if (isMadeOf(GLOSSY)) roughnessFactor = 0.22;
 `;
 
 // Tilts the light on the folds.
@@ -155,7 +171,12 @@ export function dressMaterial(material, { isDetailed, hasOwnLimbs = false }) {
     CLOTHES: SURFACES.clothes.toFixed(1),
     CLOTH: SURFACES.cloth.toFixed(1),
     SKIN: SURFACES.skin.toFixed(1),
-    HAIR: SURFACES.hair.toFixed(1)
+    HAIR: SURFACES.hair.toFixed(1),
+    PLAIN_SCARF: SURFACES.plainScarf.toFixed(1),
+    FLOWER_SCARF: SURFACES.flowerScarf.toFixed(1),
+    DOTTED_SCARF: SURFACES.dottedScarf.toFixed(1),
+    STRIPED_SCARF: SURFACES.stripedScarf.toFixed(1),
+    GLOSSY: SURFACES.glossy.toFixed(1)
   };
   if (isDetailed) material.defines.HAS_FOLDS = '';
   if (hasOwnLimbs) material.defines.HAS_OWN_LIMBS = '';

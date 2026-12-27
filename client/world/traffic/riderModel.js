@@ -1,21 +1,41 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { dressMaterial } from '../street/clothShader.js';
 import { createPersonParts } from '../street/personModel.js';
-import { PERSON_COLOURS } from '../street/personMesh.js';
+import { mergePerson, PERSON_COLOURS } from '../street/personMesh.js';
 import { createSeatedPose } from '../street/personPose.js';
-import { addHead } from '../street/personHead.js';
-import { addHelmet, addScarf, DARK } from './headwear.js';
+import { addHead, addPlait, addPonytail } from '../street/personHead.js';
+import { addHelmet } from './headwear.js';
+import { addScarf } from './scarf.js';
 
-// Shirts of riders end above the elbow, at this height of somebody who stands.
+// Shirts of riders end above the elbow, and jackets at the wrist, at this height of somebody who
+// stands.
 const SLEEVE_END = 1.17;
-// How the driver and the person behind sit, as in personPose.js.
+const JACKET_SLEEVE_END = 0.88;
+// Where hair comes out below a scarf.
+const NAPE = 1.49;
+// The middle of each grip of the handlebar.
+export const GRIP_PLACE = [0.285, 1.037, -0.413];
+const LENS_COLOUR = 0x15171a;
+// How they sit, as in personPose.js.
 const POSES = {
-  driver: createSeatedPose({
+  man: createSeatedPose({
     hip: { y: 0.85, z: 0.25 },
     lean: 0.16,
     knee: [0.16, 0.8, -0.16],
     foot: [0.11, 0.33, -0.08],
     elbow: [0.4, 0.95, 0.05],
-    hand: [0.29, 1.045, -0.4]
+    hand: GRIP_PLACE
+  }),
+  // Upright and close to the handlebar, with her knees together.
+  woman: createSeatedPose({
+    hip: { y: 0.86, z: 0.19 },
+    lean: 0.09,
+    knee: [0.086, 0.81, -0.21],
+    foot: [0.085, 0.33, -0.08],
+    elbow: [0.31, 0.9, 0.02],
+    hand: GRIP_PLACE,
+    lap: { seatHeight: 0.81 }
   }),
   pillion: createSeatedPose({
     hip: { y: 0.9, z: 0.6 },
@@ -23,73 +43,74 @@ const POSES = {
     knee: [0.25, 0.79, 0.21],
     foot: [0.23, 0.33, 0.3],
     elbow: [0.4, 1.0, 0.65],
-    hand: [0.19, 1.0, 0.24]
+    hand: [0.19, 1.0, 0.24],
+    lap: { seatHeight: 0.875, nearest: 0.4 }
   })
 };
 
-// A rider as one of the PERSON_KINDS of personModel.js, who can also stand or fall. `wearing` is
-// 'helmet', 'scarf' or 'nothing' on their head, and `cloth` is the colour of the helmet or scarf.
-export function describeRider({ trousers, wearing, cloth, isWoman }) {
+// Only the colours that a look has, so that the others stay as in personMesh.js.
+function pickColours({ helmet, scarf, gloves, jacket }) {
+  const colours = { lenses: LENS_COLOUR, helmet, gloves, jacket };
+  if (scarf) colours[scarf.print] = scarf.colour;
+  return Object.fromEntries(Object.entries(colours).filter(([, value]) => value));
+}
+
+// A rider as one of the PERSON_KINDS of personModel.js, who can also stand or fall. `look` is one
+// of the riders of scooterLooks.js.
+export function describeRider(look) {
+  const { trousers, isWoman, helmet, scarf, gloves, jacket, hairBelow } = look;
   const kind = {
     isRider: true,
     isWoman,
     hair: isWoman ? 'long' : 'short',
     trousers,
-    shoes: 'shoes',
-    sleeveEnd: SLEEVE_END,
-    hasCollar: !isWoman
+    shoes: isWoman ? 'sandals' : 'shoes',
+    sleeveEnd: jacket ? JACKET_SLEEVE_END : SLEEVE_END,
+    hasSlits: isWoman,
+    hasCollar: !isWoman,
+    hasGloves: Boolean(gloves),
+    hasJacket: Boolean(jacket),
+    hasSunglasses: look.hasSunglasses,
+    isNeckCovered: Boolean(scarf),
+    colours: pickColours(look)
   };
-  if (wearing === 'nothing') return kind;
+  if (!helmet && !scarf) return kind;
   return {
     ...kind,
-    colours: { [DARK]: DARK, [cloth]: cloth },
     addHeadwear(shape) {
-      const { add, rounded, isDetailed } = shape;
-      if (wearing === 'scarf') {
-        addScarf(add, cloth, rounded);
-        return;
-      }
-      addHead(shape);
-      addHelmet(add, cloth, isDetailed);
+      if (scarf) addScarf(shape, scarf.print);
+      else addHead(shape);
+      if (hairBelow === 'plait') addPlait(shape, NAPE);
+      if (hairBelow === 'ponytail') addPonytail(shape, NAPE);
+      if (helmet) addHelmet(shape, Boolean(scarf));
     }
   };
 }
 
-// Vehicles are painted in plain colours that can only be darker or lighter from point to point.
-function simplifyTint(geometry) {
-  const { tint } = geometry.attributes;
-  if (!tint) return;
-  const shades = new Float32Array(tint.count);
-  for (let i = 0; i < tint.count; i++) {
-    shades[i] = tint.getX(i) * 0.3 + tint.getY(i) * 0.6 + tint.getZ(i) * 0.1;
-  }
-  geometry.setAttribute('shade', new THREE.BufferAttribute(shades, 1));
-  geometry.deleteAttribute('tint');
-}
-
-// Someone sitting on a scooter, as geometries listed by colour number. `look` is one of the riders
-// of scooterLooks.js.
+// Someone sitting on a scooter, as one shape.
 function createRider(look, pose, isNear) {
   const kind = { ...describeRider(look), isGripping: true };
   const parts = createPersonParts(kind, isNear ? 'near' : 'far');
   delete parts.phone;
   const colours = { ...PERSON_COLOURS, ...kind.colours, dyed: look.shirt };
-  const rider = {};
-  for (const [name, geometries] of Object.entries(parts)) {
-    for (const geometry of geometries) {
-      pose.bend(geometry);
-      simplifyTint(geometry);
-      geometry.deleteAttribute('limb');
-      geometry.deleteAttribute('surface');
-      (rider[colours[name]] ??= []).push(geometry);
-    }
-  }
-  return rider;
+  const geometry = mergePerson(parts, colours);
+  geometry.setAttribute('rest', geometry.attributes.position.clone());
+  return pose.bend(geometry);
 }
 
-// One or two people on a scooter, the driver first.
+// One mesh with the one or two people on a scooter, the driver first.
 export function createRiders(people, isNear) {
-  return people.map((person, i) =>
-    createRider(person, i === 0 ? POSES.driver : POSES.pillion, isNear)
+  const riders = people.map((person, i) => {
+    const pose = i > 0 ? 'pillion' : person.isWoman ? 'woman' : 'man';
+    return createRider(person, POSES[pose], isNear);
+  });
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.9,
+    side: THREE.DoubleSide
+  });
+  return new THREE.Mesh(
+    mergeGeometries(riders),
+    dressMaterial(material, { isDetailed: isNear, hasOwnLimbs: true })
   );
 }

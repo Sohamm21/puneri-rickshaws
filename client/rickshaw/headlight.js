@@ -1,16 +1,22 @@
 import * as THREE from 'three';
 import { createGlowPoints } from '../world/glowPoints.js';
+import { HEADLIGHT } from './front.js';
 
-const LAMP = { x: 0, y: 0.74, z: -1.3 };
+const LAMPS = [-1, 1].map((side) => ({
+  x: side * HEADLIGHT.x,
+  y: HEADLIGHT.y,
+  z: HEADLIGHT.z
+}));
 // The beam starts higher than the lamp, because from so low it would hardly light the road.
 const BEAM_HEIGHT = 1.5;
 const COLOUR = 0xffe2ac;
 const BEAM = { strength: 110, reach: 42, angle: 0.5, softness: 0.9, decay: 1.4 };
 // Metres ahead at which the middle of the beam meets the road.
 const AIM = 11;
-const GLOW_SIZE = 1.5;
+const GLOW_SIZE = 1.1;
 
-// The rickshaw's one headlight, for when it gets dark. Add `group` to the rickshaw.
+// Glow of both headlights for when it gets dark. One beam lights the road for the two of them,
+// because every extra light slows down the whole picture. Add `group` to the rickshaw.
 export function createHeadlight() {
   const beam = new THREE.SpotLight(
     COLOUR,
@@ -20,10 +26,10 @@ export function createHeadlight() {
     BEAM.softness,
     BEAM.decay
   );
-  beam.position.set(LAMP.x, BEAM_HEIGHT, LAMP.z);
+  beam.position.set(0, BEAM_HEIGHT, HEADLIGHT.z);
   beam.target.position.set(0, 0, -AIM);
-  const glow = createGlowPoints({ count: 1, colour: COLOUR, size: GLOW_SIZE });
-  glow.show([LAMP]);
+  const glow = createGlowPoints({ count: LAMPS.length, colour: COLOUR, size: GLOW_SIZE });
+  glow.show(LAMPS);
   const group = new THREE.Group();
   group.add(beam, beam.target, glow.points);
 

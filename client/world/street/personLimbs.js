@@ -17,7 +17,7 @@ const GRIP_RADIUS = 0.0255;
 const darken = (shade) => [shade, shade * 0.95, shade * 0.93];
 
 // Fingers hanging down, bent a little towards the thigh.
-function addRelaxedFingers(add, side, swing, sides) {
+function addRelaxedFingers(add, colour, side, swing, sides) {
   const top = JOINTS.wrist.y - 0.078;
   const x = side * (JOINTS.wrist.x + 0.002);
   for (const [z, length] of FINGERS) {
@@ -30,7 +30,7 @@ function addRelaxedFingers(add, side, swing, sides) {
       ].map(([px, ...rest], i) => [px - side * [0.02, 0.018, 0.005, 0][i], ...rest]),
       { sides }
     );
-    add('skin', finger, swing);
+    add(colour, finger, swing);
   }
   const thumb = [
     [side * 0.203, top - 0.012, -0.062, 0.0045],
@@ -38,11 +38,11 @@ function addRelaxedFingers(add, side, swing, sides) {
     [side * 0.211, top + 0.03, -0.049, 0.0095],
     [side * 0.217, top + 0.064, -0.026, 0.013]
   ];
-  add('skin', sculptAlong(thumb, { sides }), swing);
+  add(colour, sculptAlong(thumb, { sides }), swing);
 }
 
 // Fingers closed round a bar that goes across behind the palm.
-function addGrippingFingers(add, side, swing, sides) {
+function addGrippingFingers(add, colour, side, swing, sides) {
   const middle = { y: JOINTS.wrist.y - GRIP.down, z: JOINTS.wrist.z + GRIP.back };
   // Angles start behind the bar, and the fingers go down the front and round below it.
   const curl = (x, angles, radius, thickness) =>
@@ -55,7 +55,7 @@ function addGrippingFingers(add, side, swing, sides) {
   for (const [across] of FINGERS) {
     const x = side * JOINTS.wrist.x + across;
     const path = curl(x, [-3.9, -3.1, -2.1, -1.0, 0.25], GRIP_RADIUS, 0.0088);
-    add('skin', sculptAlong(path, { sides }), swing);
+    add(colour, sculptAlong(path, { sides }), swing);
   }
   const inner = side * (JOINTS.wrist.x - 0.036);
   const thumb = [
@@ -64,11 +64,11 @@ function addGrippingFingers(add, side, swing, sides) {
     [inner - side * 0.004, middle.y + 0.034, middle.z + 0.008, 0.0105],
     [inner + side * 0.014, middle.y + 0.066, middle.z - 0.018, 0.014]
   ];
-  add('skin', sculptAlong(thumb, { sides }), swing);
+  add(colour, sculptAlong(thumb, { sides }), swing);
 }
 
 // Hand below the wrist. Palms face the thighs, or backwards when they hold a bar.
-function addHand({ add, rounded, isDetailed, isClose, isGripping }, side, swing) {
+function addHand({ add, rounded, isDetailed, isClose, isGripping }, colour, side, swing) {
   const { x, y, z } = JOINTS.wrist;
   const [thin, wide] = [0.0135, 0.04];
   const across = isGripping ? [wide, thin] : [thin, wide];
@@ -81,7 +81,7 @@ function addHand({ add, rounded, isDetailed, isClose, isGripping }, side, swing)
   ];
   if (!isDetailed) {
     add(
-      'skin',
+      colour,
       rounded([ring(0.15, 0.5, 0.6), ring(0.07, 1), ring(-0.02, 0.6, 1.5)]),
       swing
     );
@@ -94,10 +94,10 @@ function addHand({ add, rounded, isDetailed, isClose, isGripping }, side, swing)
     ring(0.018, 0.78, 1.2),
     ring(-0.012, 0.62, 1.42)
   ];
-  add('skin', rounded(palm, 10), swing);
+  add(colour, rounded(palm, 10), swing);
   const sides = isClose ? 7 : 4;
-  if (isGripping) addGrippingFingers(add, side, swing, sides);
-  else addRelaxedFingers(add, side, swing, sides);
+  if (isGripping) addGrippingFingers(add, colour, side, swing, sides);
+  else addRelaxedFingers(add, colour, side, swing, sides);
 }
 
 // How far from the middle an arm is, and how thick its sleeve, from the elbow up: [height, middle,
@@ -116,9 +116,11 @@ const UPPER_ARM = [
 // Arms and hands with their sleeves. Skin starts just inside the sleeve, so there is nothing
 // underneath to poke through.
 export function addArms(shape, { sleeveColour, sleeveEnd, swingFor }) {
-  const { add, rounded, isDetailed, isWoman } = shape;
+  const { add, rounded, isDetailed, isWoman, hasGloves } = shape;
   const size = isWoman ? 0.87 : 1;
   const shift = isWoman ? 0.018 : 0;
+  // Sun gloves reach up into the sleeves.
+  const colour = hasGloves ? 'gloves' : 'skin';
   const isLong = sleeveEnd < JOINTS.elbow.y;
   for (const side of SIDES) {
     const swing = swingFor(side);
@@ -140,8 +142,8 @@ export function addArms(shape, { sleeveColour, sleeveEnd, swingFor }) {
     const covered = forearm.filter(
       (_, i) => i === 0 || forearm[i - 1][1] < sleeveEnd + 0.01
     );
-    add('skin', rounded(covered, 9), swing);
-    addHand(shape, side, swing);
+    add(colour, rounded(covered, 9), swing);
+    addHand(shape, colour, side, swing);
 
     const cuff = isLong ? [0.218, 0.031, 0.036] : [0.2075, 0.052, 0.057];
     const upper = UPPER_ARM.filter(([y]) => y > sleeveEnd + 0.02);
@@ -238,7 +240,7 @@ const LEG = [
 ];
 
 export function addTrousers({ add, rounded, isDetailed, isWoman }, colour, swingFor) {
-  const size = isWoman ? 0.93 : 1;
+  const size = colour === 'leggings' ? 0.82 : isWoman ? 0.93 : 1;
   for (const side of SIDES) {
     const rows = isDetailed ? LEG : LEG.filter((_, i) => i % 2 === 0);
     const rings = rows.map(([y, x, z, halfWidth, halfDepth]) => [

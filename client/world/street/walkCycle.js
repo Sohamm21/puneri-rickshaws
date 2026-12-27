@@ -19,6 +19,8 @@ import { dressMaterial, SURFACES } from './clothShader.js';
 const MOVEMENT = /* glsl */ `
 // How much a foot tilts with its shin. The ankle takes up the rest.
 #define FOOT_FOLLOWS 0.4
+// How far the thighs of somebody on a seat are bent up.
+#define RIDER_HIP 1.25
 attribute vec4 limb;
 attribute vec2 surface;
 attribute vec4 gait;
@@ -140,7 +142,7 @@ vec3 getJoints() {
   }
   #ifdef IS_RIDER
   // Still bent as on the seat when they come off, until they go limp.
-  joints.xy += (isArm ? vec2(0.75, 0.45) : vec2(1.25, -1.45)) * (1.0 - loose.x);
+  joints.xy += (isArm ? vec2(0.75, 0.45) : vec2(RIDER_HIP, -1.45)) * (1.0 - loose.x);
   #endif
   return joints;
 }
@@ -168,6 +170,11 @@ vec3 walk(vec3 point) {
     float furthest = surface.y < 0.0 ? max(hip, otherHip) : -min(hip, otherHip);
     float reach = tan(max(0.0, furthest) * abs(surface.y));
     point.z += sign(surface.y) * max(0.0, limb.y - point.y) * reach;
+    #ifdef IS_RIDER
+    // Cloth over the lap comes along with the bent thighs.
+    float onLap = smoothstep(0.0, 0.2, -surface.y) * (1.0 - smoothstep(0.9, 0.98, position.y));
+    point = swingAround(point, limb.y, RIDER_HIP * (1.0 - loose.x) * onLap);
+    #endif
   }
 
   // Shoulders turn against the hips, and the head bows towards a phone.

@@ -5,6 +5,7 @@ import { addHead, HAIR } from './personHead.js';
 import { addArms, addFootwear, addTrousers } from './personLimbs.js';
 import { createParts, mergePerson, PERSON_COLOURS } from './personMesh.js';
 import { createRounded } from './roundedShape.js';
+import { addSunJacket } from './sunJacket.js';
 import { createWalkingMaterial, createWalkingShadowMaterial } from './walkCycle.js';
 
 const SHIRT_HEM = 0.83;
@@ -105,7 +106,7 @@ export function createPersonParts(kind, detail) {
     HAIR[kind.hair](shape);
   }
   addArms(shape, {
-    sleeveColour: kind.isSaree ? 'maroon' : 'dyed',
+    sleeveColour: kind.isSaree ? 'maroon' : kind.hasJacket ? 'jacket' : 'dyed',
     sleeveEnd: kind.sleeveEnd,
     swingFor: arm
   });
@@ -127,6 +128,7 @@ export function createPersonParts(kind, detail) {
     });
   }
   addFootwear(shape, kind.shoes, kind.isSaree ? leg(SAREE_SWING, 0) : leg());
+  if (kind.hasJacket) addSunJacket(shape);
   if (kind.dupatta) addDupatta(shape, kind.dupatta);
   if (kind.hasBackpack) addBackpack(shape);
   return parts;

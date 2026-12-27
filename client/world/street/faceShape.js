@@ -63,9 +63,29 @@ function getFeatures(side, y) {
   );
 }
 
-// A point of the skin, `around` radians from the middle of the face, in the row that is `frontY`
-// high in front. `lift` metres above the skin, for hair.
-export function getSkinPoint(around, frontY, lift = 0) {
+// How far a cloth stands out that hangs from the nose over the mouth and the chin.
+function getDrape(x, y) {
+  const above = y - NOSE.tip;
+  const height =
+    above > 0
+      ? Math.exp(-((above / 0.02) ** 2))
+      : lerp(0.35, 1, Math.exp(-((above / 0.035) ** 2)));
+  return 0.023 * height * Math.exp(-((x / 0.024) ** 2));
+}
+
+// How much higher a row of the skull is at the back than in front.
+function getRowRise(height) {
+  return lerp(0.03, 0, clamp((height - 1.53) / 0.12, 0, 1));
+}
+
+// The row, named by its height in front, that is `height` high `around` radians from the middle of
+// the face.
+export function getRowAt(around, height) {
+  return height - ((1 - Math.cos(around)) / 2) * getRowRise(height);
+}
+
+// A point `lift` metres above an oval head, whose face stands out by `getRelief(x, y)`.
+function getHeadPoint(around, frontY, lift, getRelief) {
   const [, backY, halfWidth, front, back] = readTable(SKULL, frontY);
   const facing = Math.cos(around);
   const across = Math.sin(around);
@@ -75,9 +95,20 @@ export function getSkinPoint(around, frontY, lift = 0) {
   // Faces are flatter in front than an oval.
   const x = Math.sign(across) * Math.abs(across) ** 0.92 * (halfWidth + lift);
   if (facing < 0) return [x, y + upwards, MIDDLE_Z - facing * (back + lift - MIDDLE_Z)];
-  const features = getFeatures(x, y) * facing;
+  const relief = getRelief(x, y) * facing;
   const depth = facing ** 0.85 * (MIDDLE_Z - front + lift);
-  return [x, y + upwards, MIDDLE_Z - depth - features];
+  return [x, y + upwards, MIDDLE_Z - depth - relief];
+}
+
+// A point of the skin, `around` radians from the middle of the face, in the row that is `frontY`
+// high in front. `lift` metres above the skin, for hair.
+export function getSkinPoint(around, frontY, lift = 0) {
+  return getHeadPoint(around, frontY, lift, getFeatures);
+}
+
+// A point of a cloth wrapped round the head, which hides the features below it.
+export function getWrappedPoint(around, height, lift) {
+  return getHeadPoint(around, getRowAt(around, height), lift, getDrape);
 }
 
 // How far in front the skin is at (x, y) of the face.

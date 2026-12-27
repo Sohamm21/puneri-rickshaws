@@ -1,4 +1,5 @@
 import { SPEED_BREAKERS, STREET } from '../config.js';
+import { lerp } from '../math.js';
 import { createRandom } from '../random.js';
 import { parkCars } from './carParking.js';
 import { createLaneParking } from './laneParking.js';
@@ -14,6 +15,7 @@ import {
 } from './fcRoadPlaces.js';
 import { parkScooters } from './scooterParking.js';
 import { isOnBreaker } from './speedBreakers.js';
+import { dressTrees, findTreeGaps } from './treeGaps.js';
 
 const SEED = 411004;
 const SCOOTER_SEED = 1212;
@@ -22,6 +24,19 @@ const SIDES = ['west', 'east'];
 const PARKING_OFFSET = 5.45;
 const KERB_OFFSET = STREET.roadHalfWidth + 0.55;
 export const HEDGE_LENGTH = 2;
+// Radius of a street tree's trunk at scale 1, just above its spreading foot.
+export const TREE_TRUNK_RADIUS = 0.4;
+const TREE_SCALE = { min: 0.85, max: 1.15 };
+const TREE_OFFSET = 7.3;
+// Metres without a tree before and after the middle of what it would hide. The signs of ordinary
+// buildings show below the crowns, so only trunks matter there. Billboards are as high as crowns.
+const TREE_ROOM = {
+  ownBuilding: { before: 10, after: 5 },
+  shop: { before: 5, after: 5 },
+  billboard: { before: 24, after: 12 },
+  gate: { before: 22, after: 6 },
+  signal: { before: 14, after: 2 }
+};
 
 export function signedOffset(side, offset) {
   return side === 'east' ? offset : -offset;
@@ -87,13 +102,11 @@ export function createStreetLayout(map, road, lanes, speedBreakers) {
 
   // Keeps trees from hiding the famous signs, and billboards from drivers coming towards them.
   function hidesSign(side, distance) {
-    const isNear = (sign, before, after) =>
-      sign.side === side &&
-      distance > sign.distance - before &&
-      distance < sign.distance + after;
     return (
-      SHOPS.some((shop) => isNear(shop, 10, 5)) ||
-      BILLBOARDS.some((billboard) => isNear(billboard, 20, 5))
+      SHOPS.some((shop) => isCloseTo(shop, side, distance, { before: 10, after: 5 })) ||
+      BILLBOARDS.some((board) =>
+        isCloseTo(board, side, distance, { before: 20, after: 5 })
+      )
     );
   }
 
@@ -105,15 +118,77 @@ export function createStreetLayout(map, road, lanes, speedBreakers) {
     );
   }
 
-  const trees = scatter({
+  const isCloseTo = (sign, side, distance, { before, after }) =>
+    sign.side === side &&
+    distance > sign.distance - before &&
+    distance < sign.distance + after;
+
+  function hidesBillboard({ side, distance }) {
+    return BILLBOARDS.some((board) =>
+      isCloseTo(board, side, distance, TREE_ROOM.billboard)
+    );
+  }
+
+  // Whether another tree may stand between those that were scattered.
+  function canAddTree(side, distance) {
+    const hidesShop = SHOPS.some((shop) => {
+      const room = shop.hasOwnBuilding ? TREE_ROOM.ownBuilding : TREE_ROOM.shop;
+      return isCloseTo(shop, side, distance, room);
+    });
+    const hidesGate = CAMPUSES.some((campus) =>
+      isCloseTo(
+        { side: campus.side, distance: campus.gate },
+        side,
+        distance,
+        TREE_ROOM.gate
+      )
+    );
+    const hidesSignal = SIGNAL_DISTANCES.some((signal) =>
+      isCloseTo({ side, distance: signal }, side, distance, TREE_ROOM.signal)
+    );
+    return (
+      isClear(side, distance, 1) &&
+      !hidesGate &&
+      !hidesSignal &&
+      !hidesShop &&
+      !hidesBillboard({ side, distance })
+    );
+  }
+
+  const scatteredTrees = scatter({
     road,
     random,
-    offset: 7.3,
+    offset: TREE_OFFSET,
     minGap: 10,
     maxGap: 17,
     isAllowed: (side, distance) =>
       isClear(side, distance, 1) && !hidesSign(side, distance)
-  });
+  }).filter((tree) => !hidesBillboard(tree));
+  const addedTrees = dressTrees(
+    SIDES.flatMap((side) =>
+      findTreeGaps({
+        distances: scatteredTrees
+          .filter((tree) => tree.side === side)
+          .map(({ distance }) => distance),
+        from: STREET.startDistance,
+        to: STREET.endDistance,
+        isAllowed: (distance) => canAddTree(side, distance)
+      }).map((distance) => ({
+        side,
+        distance,
+        ...road.at(distance, signedOffset(side, TREE_OFFSET))
+      }))
+    )
+  );
+  // Neighbours follow each other, so that they do not get the same shape.
+  const trees = SIDES.flatMap((side) =>
+    [...scatteredTrees, ...addedTrees]
+      .filter((tree) => tree.side === side)
+      .sort((one, other) => one.distance - other.distance)
+  ).map((tree) => ({
+    ...tree,
+    scale: lerp(TREE_SCALE.min, TREE_SCALE.max, tree.size)
+  }));
   const lamps = scatter({
     road,
     random,

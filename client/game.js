@@ -33,6 +33,7 @@ import { createAccidents } from './world/traffic/accidents.js';
 import { createAccidentView } from './world/traffic/accidentView.js';
 import { createTrafficContact } from './world/traffic/trafficContact.js';
 import { createTrafficView, getLean } from './world/traffic/trafficView.js';
+import { warmUp } from './world/warmUp.js';
 
 const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 
@@ -139,8 +140,11 @@ export async function createGame(
     sky.setTimeOfDay(name);
     const { nightfall } = DAYLIGHT[name];
     for (const lit of [street, trafficView, rickshaw]) lit.setNightfall(nightfall);
+    // The headlight changes every shader. This prepares also those that are not in view yet.
+    renderer.compile(scene, camera);
   }
   setTimeOfDay(timeOfDay);
+  warmUp(renderer, scene, camera);
 
   let previousState = driving.getState();
   let currentState = previousState;

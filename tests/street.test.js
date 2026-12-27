@@ -7,7 +7,7 @@ import {
   placeFamousShops,
   placeOrdinaryShops
 } from '../client/world/street/frontages.js';
-import { createLeafTexture } from '../client/world/street/foliage.js';
+import { createLeafTexture } from '../client/world/street/leafTextures.js';
 import { createLandmarks } from '../client/world/street/landmarks.js';
 import { createLaneBuildings } from '../client/world/street/laneScenery.js';
 import { isNearLane } from '../shared/map/lanes.js';

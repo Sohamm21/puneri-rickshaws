@@ -286,27 +286,23 @@ function createChassis(isNear, isParked) {
 
 // Merges parts into one mesh. Every level of detail uses this, so a scooter keeps its look when
 // it swaps.
-function assembleScooter(parts, colour, riders = []) {
+function assembleScooter(parts, colour) {
   const scooter = new THREE.Group();
   setLamps(scooter, findLamps(parts));
   scooter.add(...mergeColoured({ ...COLOURS, body: colour }, parts, 0.7).children);
-  if (riders.length > 0) {
-    const names = riders.flatMap((rider) => Object.keys(rider));
-    const clothes = Object.fromEntries(names.map((name) => [name, Number(name)]));
-    scooter.add(...mergeColoured(clothes, riders, 0.9).children);
-  }
   return scooter;
 }
 
 // Scooter facing -z, with its handlebars turned left by `steering` radians. The 'middle' detail
-// has the same parts with fewer sides. `riders` are geometries listed by colour number.
-export function createScooter({ colour, steering, riders = [] }, detail = 'near') {
+// has the same parts with fewer sides. `riders` is the mesh of whoever sits on it.
+export function createScooter({ colour, steering, riders = null }, detail = 'near') {
   const isNear = detail === 'near';
-  return assembleScooter(
-    [createChassis(isNear, riders.length === 0), steer(createSteering(isNear), steering)],
-    colour,
-    riders
+  const scooter = assembleScooter(
+    [createChassis(isNear, !riders), steer(createSteering(isNear), steering)],
+    colour
   );
+  if (riders) scooter.add(riders);
+  return scooter;
 }
 
 // The same outline with far fewer triangles, for scooters down the street.

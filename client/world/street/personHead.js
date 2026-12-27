@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { lerp } from '../../../shared/math.js';
-import { EYE, getFaceZ, getSkinPoint, getSkinTint } from './faceShape.js';
+import { EYE, getFaceZ, getRowAt, getSkinPoint, getSkinTint } from './faceShape.js';
 import { readTable, sculpt, tint } from './roundedShape.js';
 
 const SIDES = [-1, 1];
@@ -63,8 +63,8 @@ const HAIRLINES = {
 const getDetail = ({ isClose, isDetailed }) =>
   isClose ? 'close' : isDetailed ? 'near' : 'far';
 
-// Angles all the way round, from the columns of one half.
-function goRound(columns) {
+// Angles all the way round, from the columns of one half in degrees.
+export function goRound(columns) {
   const half = columns.map((degrees) => degrees * DEGREE);
   return [...half.slice(1, -1).map((angle) => -angle), ...half].sort((a, b) => a - b);
 }
@@ -87,7 +87,7 @@ function createStrip({ from, to, columns, lower, upper, lift = 0.0008, middle = 
 
 // Eyes half covered by their lids, so they look calm: a white, a dark iris cut off by the lids,
 // the lid itself and the line of its lashes.
-function addEye({ add, isClose }, side) {
+export function addEye({ add, isClose }, side) {
   const halfWidth = 0.0138;
   const iris = 0.0056;
   const ballZ = getFaceZ(side * EYE.x, EYE.y) - 0.0015;
@@ -190,7 +190,7 @@ function addMouth({ add, isClose, isWoman }) {
 }
 
 // Eyebrow that is thick near the nose and thins out towards the temple.
-function addBrow({ add, isClose, isWoman }, side) {
+export function addBrow({ add, isClose, isWoman }, side) {
   const [inner, outer] = [0.013, 0.046];
   const along = (x) => (Math.abs(x) - inner) / (outer - inner);
   const lower = (x) => 1.6355 + 0.0042 * Math.sin(along(x) * 2.5);
@@ -304,25 +304,12 @@ function addHairCap({ add, isDetailed, isClose }, { hairline, thickness, parting
       const waves = isDetailed ? 0.0018 * Math.sin(column * 2.4 + row * 0.9) : 0;
       const full = Math.sin((Math.min(1, rise * 2.2) * Math.PI) / 2);
       const lift = 0.0012 + full * (thickness - isParted + waves);
-      // Skin rows are named by their height in front, and the back of a row is higher.
-      const frontY = height - ((1 - Math.cos(angle)) / 2) * getRowRise(height);
-      return getSkinPoint(angle, frontY, lift);
+      return getSkinPoint(angle, getRowAt(angle, height), lift);
     });
   });
   // Closes the crown.
   rows.push(angles.map(() => [0, 1.7395 + thickness, 0.009]));
   add('hair', sculpt(rows));
-}
-
-// How much higher a row of the skull is at the back than in front.
-function getRowRise(height) {
-  return THREE.MathUtils.mapLinear(
-    Math.min(Math.max(height, 1.53), 1.65),
-    1.53,
-    1.65,
-    0.03,
-    0
-  );
 }
 
 function ellipsoid([halfWidth, halfHeight, halfDepth], x, y, z) {
@@ -331,20 +318,36 @@ function ellipsoid([halfWidth, halfHeight, halfDepth], x, y, z) {
     .translate(x, y, z);
 }
 
+// Thick plait down the back, from the height `top`.
+export function addPlait({ add, isDetailed, rounded }, top) {
+  const knots = isDetailed ? 9 : 2;
+  const plait = Array.from({ length: knots * 2 + 1 }, (_, i) => {
+    const down = 1 - i / (knots * 2);
+    const width = lerp(0.026, 0.013, down ** 2) * (i % 2 ? 1.12 : 0.88);
+    const z = down < 0.25 ? lerp(0.102, 0.128, down * 4) : 0.128;
+    return [0, lerp(top, 1.15, down), z, width, width * 0.8];
+  });
+  add('hair', rounded(plait));
+}
+
+// Loose ponytail down the back, from the height `top`.
+export function addPonytail({ add, rounded }, top) {
+  const tail = [
+    [0, 1.2, 0.13, 0.004, 0.004],
+    [0, 1.25, 0.134, 0.02, 0.013],
+    [0, 1.36, 0.136, 0.03, 0.021],
+    [0, 1.45, 0.126, 0.024, 0.02],
+    [0, top, 0.1, 0.014, 0.014]
+  ];
+  add('hair', rounded(tail));
+}
+
 export const HAIR = {
   short: (shape) => addHairCap(shape, { hairline: 'short', thickness: 0.011 }),
   // Pulled back into a thick plait.
   long(shape) {
-    const { add, isDetailed, rounded } = shape;
     addHairCap(shape, { hairline: 'pulledBack', thickness: 0.011, parting: 0.006 });
-    const knots = isDetailed ? 9 : 2;
-    const plait = Array.from({ length: knots * 2 + 1 }, (_, i) => {
-      const down = 1 - i / (knots * 2);
-      const width = lerp(0.026, 0.013, down ** 2) * (i % 2 ? 1.12 : 0.88);
-      const z = down < 0.25 ? lerp(0.102, 0.128, down * 4) : 0.128;
-      return [0, lerp(1.6, 1.15, down), z, width, width * 0.8];
-    });
-    add('hair', rounded(plait));
+    addPlait(shape, 1.6);
   },
   bun(shape) {
     const { add } = shape;

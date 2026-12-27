@@ -15,6 +15,9 @@ export const PERSON_COLOURS = {
   khaki: 0x776a53,
   charcoal: 0x303033,
   maroon: 0x5c2733,
+  leggings: 0x26262b,
+  gloves: 0x9c8b74,
+  jacket: 0xb9b2a2,
   shoes: 0x2a211c,
   sneakers: 0xa39f95,
   sandals: 0x3f2b1f,
@@ -34,7 +37,16 @@ const SURFACE_BY_COLOUR = {
   denim: SURFACES.cloth,
   khaki: SURFACES.cloth,
   charcoal: SURFACES.cloth,
-  maroon: SURFACES.cloth
+  maroon: SURFACES.cloth,
+  leggings: SURFACES.cloth,
+  gloves: SURFACES.cloth,
+  jacket: SURFACES.cloth,
+  plainScarf: SURFACES.plainScarf,
+  flowerScarf: SURFACES.flowerScarf,
+  dottedScarf: SURFACES.dottedScarf,
+  stripedScarf: SURFACES.stripedScarf,
+  helmet: SURFACES.glossy,
+  lenses: SURFACES.glossy
 };
 
 // Does not move by itself.

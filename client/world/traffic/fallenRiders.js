@@ -15,9 +15,13 @@ const PART_SPEED = 2.5;
 // Somebody who is still upright covers only this much ground.
 const UPRIGHT_HALF_LENGTH = 0.3;
 
+// The numbers for which walkCycle.js changes neither the build nor the skin of the model, so that
+// they look as they did on the scooter.
+const SAME_AS_RIDING = { pattern: 0.5 / 13, skinTone: 0.43 };
+
 const isVisible = ({ fall }) => fall !== null && getVisibility(fall, RIDER.lyingTime) > 0;
 
-function createRider(vehicle, look, seat, random) {
+function createRider(vehicle, look, seat) {
   return {
     vehicle,
     look,
@@ -27,8 +31,7 @@ function createRider(vehicle, look, seat, random) {
     pace: 0,
     run: 0,
     isOnPhone: false,
-    pattern: 0,
-    skinTone: random,
+    ...SAME_AS_RIDING,
     height: 1,
     build: 1,
     fall: null,
@@ -56,9 +59,7 @@ export function createFallenRiders(traffic, road, getGroundHeight) {
   const riders = traffic.vehicles
     .filter(({ kind }) => kind === 'scooter')
     .flatMap((vehicle) =>
-      getScooterLook(vehicle).riders.map((look, seat) =>
-        createRider(vehicle, look, seat, (vehicle.look * 7 + seat * 0.4) % 1)
-      )
+      getScooterLook(vehicle).riders.map((look, seat) => createRider(vehicle, look, seat))
     );
 
   // Throws everybody off the scooter of `vehicle` at `place` { x, z, yaw }. `velocity` { x, z } is

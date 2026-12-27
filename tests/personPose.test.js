@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createDriver } from '../client/rickshaw/driver.js';
 import { createPersonModel, PERSON_KINDS } from '../client/world/street/personModel.js';
+import { createLap } from '../client/world/street/kurti.js';
 import { getArmShares, poseArm } from '../client/world/street/personPose.js';
+import { getRowAt, getSkinPoint } from '../client/world/street/faceShape.js';
 import { createRiders } from '../client/world/traffic/riderModel.js';
 import { SCOOTERS } from '../client/world/traffic/scooterLooks.js';
+import { getHoodPoint, getVeilPoint } from '../client/world/traffic/scarf.js';
 
 // Whether every position and normal of a shape is a real number.
 function isSound({ attributes: { position, normal } }) {
@@ -35,8 +38,8 @@ describe('person models', () => {
 describe('people who sit', () => {
   it('are sound shapes on every scooter', () => {
     for (const { riders } of SCOOTERS) {
-      const shapes = createRiders(riders, true).flatMap((rider) => Object.values(rider));
-      expect(shapes.flat().every(isSound)).toBe(true);
+      expect(isSound(createRiders(riders, true).geometry)).toBe(true);
+      expect(isSound(createRiders(riders, false).geometry)).toBe(true);
     }
   });
 
@@ -80,5 +83,76 @@ describe('the driver', () => {
     const before = getPlace(driver, hand);
     driver.setLean(1);
     expect(getPlace(driver, hand).distanceTo(before)).toBeCloseTo(0);
+  });
+});
+
+describe('women with a scarf on a scooter', () => {
+  const women = SCOOTERS.flatMap(({ riders }) => riders).filter(({ scarf }) => scarf);
+  const ANGLES = Array.from({ length: 72 }, (_, i) => ((i - 36) * Math.PI) / 36);
+  const getReach = ([x, , z]) => Math.hypot(x, z - 0.008);
+
+  it('differ in what is printed on it', () => {
+    expect(new Set(women.map(({ scarf }) => scarf.print)).size).toBe(women.length);
+  });
+
+  it('have no skin or hair coming through it', () => {
+    for (const angle of ANGLES) {
+      for (let share = 0; share <= 1; share += 0.1) {
+        for (const getPoint of [getVeilPoint, getHoodPoint]) {
+          const point = getPoint(angle, share);
+          if (point[1] > 1.73) continue;
+          const skin = getSkinPoint(angle, getRowAt(angle, point[1]));
+          expect(getReach(point)).toBeGreaterThan(getReach(skin) + 0.002);
+        }
+      }
+    }
+  });
+
+  it('see through a slit that closes at the temples', () => {
+    const getOpening = (angle) => getHoodPoint(angle, 0)[1] - getVeilPoint(angle, 1)[1];
+    expect(getOpening(0)).toBeGreaterThan(0.035);
+    for (const angle of ANGLES) {
+      if (Math.abs(angle) > 1.3) expect(getOpening(angle)).toBeLessThan(0);
+    }
+  });
+
+  it('stay as cheap as the other riders, near and far', () => {
+    const count = (look, isNear) => createRiders([look], isNear).geometry.index.count / 3;
+    for (const look of women) {
+      expect(count(look, true)).toBeLessThanOrEqual(3640);
+      expect(count(look, false)).toBeLessThanOrEqual(790);
+    }
+  });
+});
+
+describe('a kurti on a seat', () => {
+  const hip = new THREE.Vector3(0.085, 0.86, 0.19);
+  const knee = new THREE.Vector3(0.086, 0.81, -0.21);
+  const toSeat = (point) => point.clone().add(new THREE.Vector3(0, hip.y - 0.92, hip.z));
+  const place = createLap({ thighs: { hip, knee }, toSeat, seatHeight: 0.81 });
+  const lay = (...standing) => {
+    const point = new THREE.Vector3(...standing);
+    expect(place(point)).toBe(true);
+    return point;
+  };
+
+  it('covers the thighs down to just above the knees', () => {
+    const hem = lay(0, 0.68, -0.158);
+    expect(hem.y).toBeGreaterThan(knee.y + 0.06);
+    expect(hem.z).toBeGreaterThan(knee.z);
+    expect(hem.z).toBeLessThan(knee.z + 0.12);
+  });
+
+  it('hangs down a little at the outside of the legs', () => {
+    const edge = lay(0.2, 0.68, -0.01);
+    expect(edge.x).toBeGreaterThan(knee.x + 0.06);
+    expect(edge.y).toBeLessThan(knee.y);
+    expect(edge.y).toBeGreaterThan(knee.y - 0.1);
+  });
+
+  it('lies on the seat behind her', () => {
+    const hem = lay(0, 0.68, 0.162);
+    expect(hem.y).toBeCloseTo(0.822);
+    expect(hem.z).toBeGreaterThan(hip.z + 0.2);
   });
 });

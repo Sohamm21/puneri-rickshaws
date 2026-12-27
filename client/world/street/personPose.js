@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { JOINTS } from './bodyShape.js';
+import { createLap } from './kurti.js';
 import { GRIP } from './personLimbs.js';
 
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -100,9 +101,10 @@ export function getArmShares(y) {
 
 // Somebody sitting. `seat` is { hip: { y, z }, lean, knee, foot, elbow, hand }: where the hips
 // are, how far they lean forward in radians, and where their right limbs reach, as
-// [across, up, back]. Feet are the soles below the ankle. Returns `bend`, which moves a shape of
+// [across, up, back]. Feet are the soles below the ankle. `lap` is for somebody in a kurti: the
+// `seatHeight` and `nearest` of kurti.js. Returns `bend`, which moves a shape of
 // personModel.js from standing to sitting, and the `arms` by side.
-export function createSeatedPose({ hip, lean, knee, foot, elbow, hand }) {
+export function createSeatedPose({ hip, lean, knee, foot, elbow, hand, lap }) {
   const hipMiddle = new THREE.Vector3(0, hip.y, hip.z);
   const standingHip = new THREE.Vector3(0, JOINTS.hip.y, 0);
   const upright = new THREE.Quaternion();
@@ -133,6 +135,13 @@ export function createSeatedPose({ hip, lean, knee, foot, elbow, hand }) {
     );
   }
 
+  const layKurti =
+    lap &&
+    createLap({
+      ...lap,
+      thighs: { hip: hipMiddle.clone().setX(JOINTS.hip.x), knee: legs[1].knee },
+      toSeat
+    });
   const turn = new THREE.Quaternion();
   const offset = new THREE.Vector3();
 
@@ -177,7 +186,8 @@ export function createSeatedPose({ hip, lean, knee, foot, elbow, hand }) {
   }
 
   function placeBody(point, isCloth) {
-    if (isCloth && point.y < JOINTS.hip.y && point.z < 0) {
+    if (isCloth && layKurti?.(point)) return;
+    if (isCloth && !lap && point.y < JOINTS.hip.y && point.z < 0) {
       const drop = JOINTS.hip.y - point.y;
       point.y = JOINTS.hip.y - drop * LAP_CLOTH.height;
       point.z -= LAP_CLOTH.forward * Math.min(1, drop / 0.05);
