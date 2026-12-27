@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import { getSunColour } from './atmosphere.js';
 
-// Towards the sun. Afternoon, a little west of the street.
-export const SUN_DIRECTION = new THREE.Vector3(-0.62, 0.72, 0.42).normalize();
 const DISTANCE = 90;
 const SHADOW_RANGE = 48;
 // Shadow edges are three of these pixels wide. More pixels would make leaf shadows sharper,
@@ -19,11 +17,9 @@ export function enableShadows(group, { cast = true } = {}) {
   });
 }
 
-// Afternoon sun whose shadows cover the area around the player.
+// The light of the sun, or of the sky after sunset, whose shadows cover the area around the player.
 export function createSun(scene) {
-  const light = new THREE.DirectionalLight(0xffffff, 4.2);
-  // The air has taken some blue out of it, which is the blue that the sky shows.
-  light.color.setRGB(...getSunColour(SUN_DIRECTION), THREE.LinearSRGBColorSpace);
+  const light = new THREE.DirectionalLight();
   light.castShadow = true;
   light.shadow.mapSize.set(MAP_SIZE, MAP_SIZE);
   light.shadow.bias = -0.0012;
@@ -38,10 +34,21 @@ export function createSun(scene) {
   });
   scene.add(light, light.target);
 
-  const right = new THREE.Vector3().crossVectors(UP, SUN_DIRECTION).normalize();
-  const upward = new THREE.Vector3().crossVectors(SUN_DIRECTION, right);
+  const direction = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const upward = new THREE.Vector3();
   const pixelSize = (SHADOW_RANGE * 2) / MAP_SIZE;
   const centre = new THREE.Vector3();
+
+  // `from` points at the light. The air takes some blue out of sunlight, which is the blue that
+  // the sky shows, so that is its colour if there is none given.
+  function setLight({ from, strength, colour = getSunColour(from) }) {
+    light.intensity = strength;
+    light.color.setRGB(...colour, THREE.LinearSRGBColorSpace);
+    direction.copy(from);
+    right.crossVectors(UP, direction).normalize();
+    upward.crossVectors(direction, right);
+  }
 
   function follow({ x, z }) {
     centre.set(x, 0, z);
@@ -52,8 +59,8 @@ export function createSun(scene) {
       centre.addScaledVector(axis, snapped - position);
     }
     light.target.position.copy(centre);
-    light.position.copy(centre).addScaledVector(SUN_DIRECTION, DISTANCE);
+    light.position.copy(centre).addScaledVector(direction, DISTANCE);
   }
 
-  return { follow };
+  return { setLight, follow };
 }

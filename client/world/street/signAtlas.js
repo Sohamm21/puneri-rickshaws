@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
+import { glowAtNight } from '../nightfall.js';
+
+// How much brighter the boards are lit at night.
+const SIGN_GLOW = 4;
 
 const FONT = '"Nirmala UI", "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif';
 
@@ -60,5 +64,5 @@ export function createSignAtlas(signs, { columns, cellWidth, cellHeight, draw })
     emissiveMap: map,
     emissiveIntensity: 0.2
   });
-  return new THREE.Mesh(mergeGeometries(planes), material);
+  return new THREE.Mesh(mergeGeometries(planes), glowAtNight(material, SIGN_GLOW));
 }

@@ -5,6 +5,7 @@ import { createContactShadow } from '../world/contactShadow.js';
 import { weatherMaterial } from '../world/weathering.js';
 import { createNumberPlate } from './decals.js';
 import { createDriver } from './driver.js';
+import { createHeadlight } from './headlight.js';
 import { createRickshawMaterials } from './materials.js';
 import { createMudguard, createWheel } from './wheels.js';
 
@@ -34,10 +35,12 @@ export function createRickshawModel() {
   front.mount.add(createMudguard(materials));
 
   const driver = createDriver();
+  const headlight = createHeadlight();
   const chassis = new THREE.Group();
   chassis.add(
     createBody(materials),
     driver.root,
+    headlight.group,
     createNumberPlate('MH 12 PR 0000'),
     ...wheels.map(({ mount }) => mount)
   );
@@ -85,5 +88,5 @@ export function createRickshawModel() {
     return driver.mouth.getWorldPosition(mouthPlace);
   }
 
-  return { root, update, getMouth };
+  return { root, update, getMouth, setNightfall: headlight.setNightfall };
 }

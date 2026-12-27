@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { UPSTAIRS_BOARDS } from '../../../shared/map/fcRoadPlaces.js';
 import { createRandom } from '../../../shared/random.js';
 import { box, groupByArea, mergeParts } from '../../geometry.js';
+import { glowAtNight } from '../nightfall.js';
 import { hangGarments, mergeGarments } from './garments.js';
 import { SIGN_ASPECT } from './signs.js';
 
@@ -136,8 +137,8 @@ function createMaterials() {
     new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
   return {
     frame: surface(0x3d3a37),
-    interior: surface(0x4d3d2c, { emissive: 0x2e2110 }),
-    light: surface(0xffffff, { emissive: 0xffe2a8 }),
+    interior: glowAtNight(surface(0x4d3d2c, { emissive: 0x2e2110 }), 7),
+    light: glowAtNight(surface(0xffffff, { emissive: 0xffe2a8 }), 2.5),
     awningBlue: surface(0x35618c),
     awningGreen: surface(0x3c6a4a),
     awningCream: surface(0xc9b78e)

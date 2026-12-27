@@ -1,4 +1,5 @@
 import { ROOM } from '../../shared/config.js';
+import { cleanTimeOfDay } from '../../shared/timeOfDay.js';
 
 const ROOM_TYPE = 'match';
 // Codes Colyseus gives when a room does not exist, or takes nobody any more.
@@ -30,11 +31,12 @@ export function describeError(error, code) {
 
 // Plain copy of the room for the screens, so they do not depend on Colyseus.
 function describeRoom(room) {
-  const { phase, hostId, players } = room.state;
+  const { phase, hostId, timeOfDay, players } = room.state;
   return {
     code: room.roomId,
     phase,
     hostId,
+    timeOfDay: cleanTimeOfDay(timeOfDay),
     myId: room.sessionId,
     players: [...players.entries()].map(([id, { name, horn, isConnected }]) => ({
       id,

@@ -5,7 +5,7 @@ import { createContactShadow } from '../contactShadow.js';
 import { reflectSky } from '../street/glass.js';
 import { pole } from '../street/pole.js';
 import { createHeavyWheel } from './heavyWheel.js';
-import { findLamps, setIndicators } from './indicatorLamps.js';
+import { findLamps, setLamps } from './vehicleLamps.js';
 import { createTextBoard } from './textBoard.js';
 
 const SIDES = [-1, 1];
@@ -150,7 +150,7 @@ export function createTempo({ colour, seed }, isNear = true) {
     : { sackcloth: [box(1.4, 0.75, 2.3, 0, 1.08, 0.62)] };
   const parts = [createCab(), createBed(), load, ...wheels];
   const tempo = new THREE.Group();
-  setIndicators(tempo, findLamps(parts));
+  setLamps(tempo, findLamps(parts));
   tempo.add(
     ...mergeColoured({ ...COLOURS, body: colour }, parts, 0.8).children,
     createContactShadow(2.4, 4.9, { y: 0.045, strength: 0.75 })

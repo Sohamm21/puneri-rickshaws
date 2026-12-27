@@ -11,7 +11,7 @@ function createFakeCanvas() {
   return { getContext: () => context };
 }
 
-describe('indicator lamps', () => {
+describe('vehicle lamps', () => {
   beforeAll(() => vi.stubGlobal('document', { createElement: createFakeCanvas }));
   afterAll(() => vi.unstubAllGlobals());
 
@@ -22,7 +22,7 @@ describe('indicator lamps', () => {
     ['car', () => createCar({ shape: 'sedan', colour: 0, steering: 0 })],
     ['car', () => createCar({ shape: 'taxi', colour: 0, steering: 0 })],
     ['tempo', () => createTempo({ colour: 0, seed: 4 }, false)]
-  ])('are at all four corners of a %s', (kind, create) => {
+  ])('blink at all four corners of a %s', (kind, create) => {
     const { halfWidth, halfLength } = TRAFFIC.kinds[kind];
     const lamps = create().userData.indicators;
     const corners = lamps.map(([x, , z]) => `${Math.sign(x)},${Math.sign(z)}`);
@@ -33,6 +33,24 @@ describe('indicator lamps', () => {
       expect(y).toBeGreaterThan(0.3);
       expect(Math.abs(z)).toBeGreaterThan(halfLength * 0.5);
       expect(Math.abs(z)).toBeLessThan(halfLength + 0.1);
+    }
+  });
+
+  it.each([
+    ['scooter', () => createScooter({ colour: 0, steering: 0 })],
+    ['car', () => createCar({ shape: 'hatchback', colour: 0, steering: 0 })],
+    ['taxi', () => createCar({ shape: 'taxi', colour: 0, steering: 0 })],
+    ['tempo', () => createTempo({ colour: 0, seed: 4 }, false)]
+  ])('are white ahead and red behind on a %s, two at most', (kind, create) => {
+    const { front, rear } = create().userData.lights;
+    for (const [lamps, end] of [
+      [front, -1],
+      [rear, 1]
+    ]) {
+      expect(lamps.length).toBeGreaterThan(0);
+      expect(lamps.length).toBeLessThanOrEqual(2);
+      for (const [, , z] of lamps) expect(Math.sign(z)).toBe(end);
+      if (kind !== 'scooter') expect(lamps[0][0]).toBeCloseTo(-lamps[1][0]);
     }
   });
 });

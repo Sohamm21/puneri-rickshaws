@@ -3,6 +3,7 @@ import { STREET } from '../../../shared/config.js';
 import { STREET_NAMES } from '../../../shared/map/fcRoadPlaces.js';
 import { createClearDistance } from '../../../shared/map/outlines.js';
 import { signedOffset } from '../../../shared/map/streetLayout.js';
+import { keepDark } from '../nightfall.js';
 import { applyScans } from '../scans.js';
 import { applySplats } from '../splatting.js';
 import { enableShadows } from '../sun.js';
@@ -107,6 +108,8 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   const people = createPeople(map, plans, onKnockdown);
   const signals = createSignals(layout.signals);
   const parked = createParkedVehicles(layout);
+  keepDark(parked.group);
+  const lamps = createLamps(layout.lamps);
 
   const street = new THREE.Group();
   const surfaces = weatherGroup(
@@ -131,7 +134,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
     weatherGroup(createTrees(road, layout.trees, lanes, leafTexture), BARK_WEAR),
     createHedges(road, [...layout.hedges, ...landmarks.hedges], lanes, leafTexture),
     createLanePoles(lanes),
-    createLamps(layout.lamps),
+    lamps.group,
     signals.group,
     weatherGroup(parked.group, VEHICLE_WEAR),
     people.group,
@@ -144,7 +147,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   const roadWear = createRoadWear(road, lanes, potholes);
   // Stains in the shade of a tree would glow without this.
   enableShadows(roadWear, { cast: false });
-  street.add(surfaces, roadWear);
+  street.add(surfaces, roadWear, lamps.pools.group);
   if (scans) {
     applyScans(street, scans);
     applySplats(surfaces, createGroundMix(map), scans);
@@ -158,6 +161,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
     getPeopleInTraffic: people.getPeopleInTraffic,
     moveScooter: parked.moveScooter,
     showSignals: signals.show,
+    setNightfall: lamps.pools.setNightfall,
     getClearDistance: createClearDistance(plans)
   };
 }

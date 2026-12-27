@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
+import { lightWindows } from './litWindows.js';
 import { addSpeckles } from '../groundTextures.js';
 import { chooseScan } from '../scans.js';
 
@@ -160,17 +161,18 @@ function createWallMaterial(width, height, draw, drawRelief) {
 
 export function createFacadeMaterials() {
   return {
-    ground: createWallMaterial(
-      BAY * GROUND_BAYS,
-      GROUND,
-      drawGroundFloor,
-      drawGroundRelief
+    ground: lightWindows(
+      createWallMaterial(BAY * GROUND_BAYS, GROUND, drawGroundFloor, drawGroundRelief),
+      { bays: GROUND_BAYS, floors: 1, kind: 'shops' }
     ),
-    upper: createWallMaterial(
-      BAY * UPPER_BAYS,
-      FLOOR * UPPER_FLOORS,
-      drawUpperFloors,
-      drawUpperRelief
+    upper: lightWindows(
+      createWallMaterial(
+        BAY * UPPER_BAYS,
+        FLOOR * UPPER_FLOORS,
+        drawUpperFloors,
+        drawUpperRelief
+      ),
+      { bays: UPPER_BAYS, floors: UPPER_FLOORS, kind: 'rooms' }
     ),
     roof: chooseScan(
       new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),

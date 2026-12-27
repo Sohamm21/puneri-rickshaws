@@ -21,8 +21,12 @@ const BOUNCED_SHARE = 0.75;
 const GROUND_RADIUS = 6_360_000;
 const TOP = 60_000;
 const STEPS = 40;
-const EXPOSURE = 17;
+const SUN_STEPS = 32;
+const SUN_TABLE = { heights: 48, angles: 96, lowest: -0.15 };
 const EYE_HEIGHT = 2;
+const NO_GLOW = [0, 0, 0];
+// Steps between the colours of getHorizonColours.
+export const HORIZON_STEPS = 12;
 
 const airAt = (height) => Math.exp(-height / AIR.thinning);
 const dustAt = (height) => Math.exp(-height / DUST.thinning);
@@ -47,39 +51,82 @@ function getTransmittance({ air, dust, ozone }) {
   );
 }
 
-// What sunlight passes from outside down to a height. The sun is high enough to take the air as
-// flat layers.
-function getAirAbove(height, sunHeight) {
-  const ozoneAbove = OZONE.halfDepth * clamp(1 - height / (OZONE.middle * 2), 0, 1);
-  return {
-    air: (AIR.thinning * airAt(height)) / sunHeight,
-    dust: (DUST.thinning * dustAt(height)) / sunHeight,
-    ozone: ozoneAbove / sunHeight
-  };
+// How far it is to the top of the air from `radius`, the distance to the middle of the earth.
+// `upward` is the cosine of the angle to straight up.
+function getDistanceToTop(radius, upward) {
+  const along = radius * upward;
+  return -along + Math.sqrt(along ** 2 + (GROUND_RADIUS + TOP) ** 2 - radius ** 2);
 }
 
-// The colour of sunlight that reaches the street, with its strongest part at 1.
+// The share of each colour of sunlight that reaches a height, for the cosine of the angle between
+// the sun and straight up. The round earth can be in the way, which is what makes it night.
+function measureSunlight(height, sunHeight) {
+  const radius = GROUND_RADIUS + height;
+  const isBehindEarth =
+    sunHeight < 0 && radius * Math.sqrt(1 - sunHeight ** 2) < GROUND_RADIUS;
+  if (isBehindEarth) return [0, 0, 0];
+  const length = getDistanceToTop(radius, sunHeight) / SUN_STEPS;
+  const passed = { air: 0, dust: 0, ozone: 0 };
+  for (let i = 0; i < SUN_STEPS; i++) {
+    const along = (i + 0.5) * length;
+    const at =
+      Math.sqrt(radius ** 2 + along ** 2 + 2 * radius * along * sunHeight) -
+      GROUND_RADIUS;
+    passed.air += airAt(at) * length;
+    passed.dust += dustAt(at) * length;
+    passed.ozone += ozoneAt(at) * length;
+  }
+  return getTransmittance(passed);
+}
+
+let sunlightTable = null;
+
+// `measureSunlight` from a table, because the sky asks for it a hundred thousand times. Rows are
+// closer together near the ground, and columns near the horizon.
+function getSunlight(height, sunHeight) {
+  const { heights, angles, lowest } = SUN_TABLE;
+  sunlightTable ??= Array.from({ length: heights + 1 }, (_, row) =>
+    Array.from({ length: angles + 1 }, (_, column) =>
+      measureSunlight(TOP * (row / heights) ** 2, lerp(lowest, 1, (column / angles) ** 2))
+    )
+  );
+  const row = heights * Math.sqrt(clamp(height / TOP, 0, 1));
+  const column = angles * Math.sqrt(clamp((sunHeight - lowest) / (1 - lowest), 0, 1));
+  const low = Math.min(heights - 1, Math.floor(row));
+  const left = Math.min(angles - 1, Math.floor(column));
+  return [0, 1, 2].map((c) =>
+    lerp(
+      lerp(sunlightTable[low][left][c], sunlightTable[low][left + 1][c], column - left),
+      lerp(
+        sunlightTable[low + 1][left][c],
+        sunlightTable[low + 1][left + 1][c],
+        column - left
+      ),
+      row - low
+    )
+  );
+}
+
+// The colour of sunlight that reaches the street, with its strongest part at 1. The sun must be
+// above the horizon.
 export function getSunColour(sun) {
-  const left = getTransmittance(getAirAbove(0, sun.y));
+  const left = measureSunlight(0, sun.y);
   return left.map((value) => value / Math.max(...left));
 }
 
-// How far it is through the air to the top of it, on a round earth.
-function getDistanceToTop(upward) {
-  const start = GROUND_RADIUS + EYE_HEIGHT;
-  const along = start * upward;
-  return -along + Math.sqrt(along ** 2 + (GROUND_RADIUS + TOP) ** 2 - start ** 2);
-}
-
 // The light that comes from a `direction` in the sky when the sun is towards `sun`. Both are
-// { x, y, z } of length 1. Below the horizon it is the same as at the horizon.
-function getSkyLight(direction, sun) {
+// { x, y, z } of length 1. Below the horizon it is the same as at the horizon. The `glow` is light
+// that already bounced around the sky and comes from all sides; after sunset it is most of what is
+// left, and the reason dusk is blue.
+function getSkyLight(direction, { sun, glow = NO_GLOW }) {
   const upward = Math.max(0, direction.y);
   const flat = Math.sqrt((1 - upward ** 2) / Math.max(1e-6, 1 - direction.y ** 2));
-  const cosine = direction.x * flat * sun.x + upward * sun.y + direction.z * flat * sun.z;
+  const across = direction.x * flat * sun.x + direction.z * flat * sun.z;
+  const cosine = across + upward * sun.y;
   const bounced = BOUNCED_SHARE / (4 * Math.PI);
   const phase = { air: airPhase(cosine) + bounced, dust: dustPhase(cosine) + bounced };
-  const end = getDistanceToTop(upward);
+  const start = GROUND_RADIUS + EYE_HEIGHT;
+  const end = getDistanceToTop(start, upward);
   const passed = { air: 0, dust: 0, ozone: 0 };
   const light = [0, 0, 0];
   let before = 0;
@@ -88,27 +135,20 @@ function getSkyLight(direction, sun) {
     const after = end * (i / STEPS) ** 3;
     const length = after - before;
     const middle = before + length / 2;
-    const height =
-      Math.sqrt(
-        (GROUND_RADIUS + EYE_HEIGHT) ** 2 +
-          middle ** 2 +
-          2 * (GROUND_RADIUS + EYE_HEIGHT) * middle * upward
-      ) - GROUND_RADIUS;
+    const radius = Math.sqrt(start ** 2 + middle ** 2 + 2 * start * middle * upward);
+    const height = radius - GROUND_RADIUS;
     const here = { air: airAt(height), dust: dustAt(height), ozone: ozoneAt(height) };
     for (const kind in passed) passed[kind] += (here[kind] * length) / 2;
-    const above = getAirAbove(height, sun.y);
-    const left = getTransmittance({
-      air: passed.air + above.air,
-      dust: passed.dust + above.dust,
-      ozone: passed.ozone + above.ozone
-    });
+    const left = getTransmittance(passed);
     for (const kind in passed) passed[kind] += (here[kind] * length) / 2;
+    // Far along the view the ground has curved away, so the sun stands at another height there.
+    const sunlight = getSunlight(height, (start * sun.y + middle * cosine) / radius);
     for (let c = 0; c < 3; c++) {
       light[c] +=
         left[c] *
         length *
-        (AIR.scattering[c] * here.air * phase.air +
-          DUST.scattering[c] * here.dust * phase.dust);
+        (AIR.scattering[c] * here.air * (sunlight[c] * phase.air + glow[c]) +
+          DUST.scattering[c] * here.dust * (sunlight[c] * phase.dust + glow[c]));
     }
     before = after;
   }
@@ -116,40 +156,41 @@ function getSkyLight(direction, sun) {
 }
 
 // From light to a colour for the screen. Bright light runs into white softly, as on film.
-function toScreen(light) {
-  return light.map((value) => (1 - Math.exp(-value * EXPOSURE)) ** (1 / 2.2));
+function toScreen(light, exposure) {
+  return light.map((value) => (1 - Math.exp(-value * exposure)) ** (1 / 2.2));
 }
 
-// The colour of the sky on the screen, from 0 to 1.
-export function getSkyColour(direction, sun) {
-  return toScreen(getSkyLight(direction, sun));
+// The colour of the sky on the screen, from 0 to 1. A sky is { sun, exposure, glow }, where the
+// exposure says how far a camera opens up for it.
+export function getSkyColour(direction, sky) {
+  return toScreen(getSkyLight(direction, sky), sky.exposure);
 }
 
-// The sky at the horizon as { away, side, towards }: with the sun behind, beside and in front.
-export function getHorizonColours(sun) {
+// The colours along the horizon, from the one below the sun to the opposite one. They are closer
+// together near the sun, where they change fastest.
+export function getHorizonColours(sky) {
+  const { sun } = sky;
   const flat = Math.hypot(sun.x, sun.z);
   const [x, z] = [sun.x / flat, sun.z / flat];
-  return {
-    away: getSkyColour({ x: -x, y: 0, z: -z }, sun),
-    side: getSkyColour({ x: -z, y: 0, z: x }, sun),
-    towards: getSkyColour({ x, y: 0, z }, sun)
-  };
+  return Array.from({ length: HORIZON_STEPS + 1 }, (_, i) => {
+    const turn = 2 * Math.asin(i / HORIZON_STEPS);
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    return getSkyColour({ x: x * cos - z * sin, y: 0, z: z * cos + x * sin }, sky);
+  });
 }
 
-// The horizon's colour for `cosine`, from -1 with the sun behind to 1 with it in front. The
-// shader in aerialPerspective.js does the same, so that far buildings end up exactly as the sky.
-export function blendHorizon({ away, side, towards }, cosine) {
-  return side.map((middle, i) => {
-    const slope = (towards[i] - away[i]) / 2;
-    const bend = (towards[i] + away[i]) / 2 - middle;
-    return middle + slope * cosine + bend * cosine ** 2;
-  });
+// One of the horizon's colours, for the cosine of the angle to the sun as seen on a map. The
+// shader in aerialPerspective.js does the same, so far buildings end up exactly as the sky.
+export function pickHorizonColour(colours, cosine) {
+  const place = Math.sqrt((1 - cosine) / 2) * HORIZON_STEPS;
+  const i = Math.min(HORIZON_STEPS - 1, Math.floor(place));
+  return colours[i].map((value, c) => lerp(value, colours[i + 1][c], place - i));
 }
 
 // The upper half of the sky as rows of colours from the top down to the horizon, on a picture
 // that goes all the way round. Returns a function that gives the colour at { across, down }, both
 // from 0 to 1. The sky changes slowly, so a coarse grid is enough.
-export function createSkyGrid(sun, columns = 96, rows = 48) {
+export function createSkyGrid(sky, columns = 96, rows = 48) {
   // More rows near the horizon, where the colour changes fastest.
   const elevationAt = (row) => (Math.PI / 2) * (1 - row / rows) ** 2;
   const grid = Array.from({ length: rows + 1 }, (_, row) =>
@@ -159,7 +200,7 @@ export function createSkyGrid(sun, columns = 96, rows = 48) {
       const flat = Math.cos(elevation);
       return getSkyColour(
         { x: Math.cos(turn) * flat, y: Math.sin(elevation), z: Math.sin(turn) * flat },
-        sun
+        sky
       );
     })
   );

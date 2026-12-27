@@ -11,5 +11,6 @@ export const PlayerState = schema({
 export const RoomState = schema({
   phase: t.string(),
   hostId: t.string(),
+  timeOfDay: t.string(),
   players: t.map(PlayerState)
 });

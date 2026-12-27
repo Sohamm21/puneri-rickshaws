@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EXHAUST } from '../../shared/config.js';
 import { createRandom } from '../../shared/random.js';
 import { createCanvasTexture } from '../canvasTexture.js';
+import { nightfall } from '../world/nightfall.js';
 
 const TEXTURE_SIZE = 128;
 const TEXTURE_SEED = 21;
@@ -32,10 +33,12 @@ const FRAGMENT_SHADER = /* glsl */ `
 #include <fog_pars_fragment>
 uniform sampler2D map;
 uniform vec3 colour;
+uniform float nightfall;
 varying vec2 vUv;
 varying float vOpacity;
 void main() {
-  gl_FragColor = vec4(colour, texture2D(map, vUv).a * vOpacity);
+  // Nothing lights the smoke here, so it has to get darker by itself.
+  gl_FragColor = vec4(colour * mix(1.0, 0.2, nightfall), texture2D(map, vUv).a * vOpacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -90,6 +93,7 @@ export function createSmokeView(puffs) {
     fog: true
   });
   material.uniforms.map.value = createPuffTexture();
+  material.uniforms.nightfall = nightfall;
   const mesh = new THREE.Mesh(geometry, material);
   // The puffs move, so a fixed bounding box would hide them.
   mesh.frustumCulled = false;

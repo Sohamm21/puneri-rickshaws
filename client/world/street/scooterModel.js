@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { arch, box, loft, mergeColoured } from '../../geometry.js';
-import { findLamps, setIndicators } from '../traffic/indicatorLamps.js';
+import { findLamps, setLamps } from '../traffic/vehicleLamps.js';
 import { markWheel } from '../traffic/rollingWheels.js';
 import { pole } from './pole.js';
 
@@ -288,7 +288,7 @@ function createChassis(isNear, isParked) {
 // it swaps.
 function assembleScooter(parts, colour, riders = []) {
   const scooter = new THREE.Group();
-  setIndicators(scooter, findLamps(parts));
+  setLamps(scooter, findLamps(parts));
   scooter.add(...mergeColoured({ ...COLOURS, body: colour }, parts, 0.7).children);
   if (riders.length > 0) {
     const names = riders.flatMap((rider) => Object.keys(rider));

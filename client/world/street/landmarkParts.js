@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
+import { createLitSign } from '../nightfall.js';
 import { createLeafCards, createLeafMaterial } from './foliage.js';
 import { drawText } from './signAtlas.js';
 
@@ -101,10 +102,7 @@ export function createSignFace({ outline, z, background, words }) {
   for (let i = 0; i < position.count; i++) {
     uv.setXY(i, (position.getX(i) - left) / width, 1 - (top - position.getY(i)) / height);
   }
-  return new THREE.Mesh(
-    face.translate(0, 0, z),
-    new THREE.MeshStandardMaterial({ map, roughness: 0.7 })
-  );
+  return new THREE.Mesh(face.translate(0, 0, z), createLitSign(map, 0.7));
 }
 
 // Leaves of everything that grows in pots and planters, as one mesh. Each clump is

@@ -4,7 +4,7 @@ import { box, loft, mergeColoured } from '../../geometry.js';
 import { createContactShadow } from '../contactShadow.js';
 import { bendEnds, createPatch, createPatchPair } from './carPatches.js';
 import { CAR_SHAPES } from './carShapes.js';
-import { findLamps, setIndicators } from '../traffic/indicatorLamps.js';
+import { findLamps, setLamps } from '../traffic/vehicleLamps.js';
 import { markWheel } from '../traffic/rollingWheels.js';
 import { reflectSky } from './glass.js';
 import { pole } from './pole.js';
@@ -407,7 +407,7 @@ function assembleCar(parts, colour, { isTaxi }) {
   const colours = { ...COLOURS, body: colour };
   if (isTaxi) colours.plate = TAXI_PLATE_COLOUR;
   const car = new THREE.Group();
-  setIndicators(car, findLamps(parts));
+  setLamps(car, findLamps(parts));
   car.add(
     ...mergeColoured(colours, parts, 0.75).children,
     createContactShadow(2.5, 4.9, { y: 0.045, strength: 0.75 })

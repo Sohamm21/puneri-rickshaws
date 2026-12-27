@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
 import { box, createInstances, mergeColoured } from '../../geometry.js';
+import { createLampPools } from './lampPools.js';
 import { pole } from './pole.js';
 import { drawText } from './signAtlas.js';
 import { createVariants } from './variants.js';
 
 const BANNER_COLOURS = ['#d9601a', '#4b2a7c'];
+// How far the head of a lamp stands out from its post.
+const HEAD_REACH = 2.1;
 const BANNER = { width: 0.8, height: 2.1, y: 4.5 };
 
 function createBanner(colour) {
@@ -29,7 +32,7 @@ function createLamp(bannerColour) {
   const colours = {
     silver: 0xaab0b4,
     blue: 0x2468a8,
-    light: 0xf3efe0
+    streetLight: 0xffdcaa
   };
   const lamp = mergeColoured(colours, [
     {
@@ -46,13 +49,14 @@ function createLamp(bannerColour) {
           )
         )
       ],
-      light: [box(0.7, 0.1, 0.24, 2.1, 8.4, 0)]
+      streetLight: [box(0.7, 0.1, 0.24, HEAD_REACH, 8.4, 0)]
     }
   ]);
   lamp.add(createBanner(bannerColour));
   return lamp;
 }
 
+// All street lamps, with the light they throw on the road at night.
 export function createLamps(lamps) {
   const placements = lamps.map(({ x, z, yaw, side, variant }) => ({
     x,
@@ -67,5 +71,6 @@ export function createLamps(lamps) {
       createInstances(createLamp(colour), chosen)
     )
   );
-  return group;
+  const pools = createLampPools(placements, HEAD_REACH);
+  return { group, pools };
 }

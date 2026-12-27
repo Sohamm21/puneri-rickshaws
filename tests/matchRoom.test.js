@@ -5,6 +5,7 @@ import { createGameServer } from '../server/createGameServer.js';
 import { ROOM } from '../shared/config.js';
 import { PHASES } from '../shared/room.js';
 import { DEFAULT_HORN } from '../shared/horns.js';
+import { TIMES_OF_DAY } from '../shared/timeOfDay.js';
 
 // Away from the usual port, so a running game does not get in the way.
 const PORT = 2599;
@@ -28,6 +29,8 @@ describe('match room', () => {
       expect(getNames(host)).toEqual(['Raju', 'Asha']);
       expect(getNames(friend)).toEqual(['Raju', 'Asha']);
     });
+    expect(TIMES_OF_DAY).toContain(host.state.timeOfDay);
+    expect(friend.state.timeOfDay).toBe(host.state.timeOfDay);
     expect(friend.state.hostId).toBe(host.sessionId);
     expect(friend.state.players.get(host.sessionId).horn).toBe('truck');
     await Promise.all([host.leave(), friend.leave()]);

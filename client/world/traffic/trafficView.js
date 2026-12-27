@@ -8,6 +8,7 @@ import { createVariants, pickVariant } from '../street/variants.js';
 import { enableShadows } from '../sun.js';
 import { createBus } from './busModel.js';
 import { createBusPaint } from './busPaint.js';
+import { createDrivingLights } from './drivingLights.js';
 import { createIndicatorLights } from './indicatorLights.js';
 import { createRiders } from './riderModel.js';
 import { makeWheelsRoll } from './rollingWheels.js';
@@ -173,14 +174,15 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
       });
       group.add(instances);
       const wheels = places.map(({ travelled }) => ({ travelled, turned: 0 }));
-      const lamps = levels[0].model.userData.indicators;
+      const { indicators, lights } = levels[0].model.userData;
       const bounces = members.map(() => createVehicleBounce(getHoleDepth));
-      return { instances, members, wheels, lamps, bounces };
+      return { instances, members, wheels, indicators, lights, bounces };
     });
   });
   enableShadows(group);
-  const indicators = createIndicatorLights(traffic.vehicles.length);
-  group.add(indicators.points);
+  const indicatorLights = createIndicatorLights(traffic.vehicles.length);
+  const drivingLights = createDrivingLights(traffic.vehicles.length);
+  group.add(indicatorLights.points, drivingLights.group);
 
   // How far the wheels of a vehicle have visibly rolled.
   function rollWheels(wheel, travelled, frameTime) {
@@ -192,7 +194,8 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
 
   function update(progress, frameTime) {
     const signalling = [];
-    for (const { instances, members, wheels, lamps, bounces } of fleets) {
+    const driving = [];
+    for (const { instances, members, wheels, indicators, lights, bounces } of fleets) {
       members.forEach(({ vehicle }, i) => {
         const placement = traffic.getPlacement(vehicle, progress);
         // A two-wheeler stands upright on a sloping road.
@@ -208,8 +211,9 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
           roll: roll + bounce.roll
         };
         const side = vehicle.horn?.signal ?? 0;
+        if (!vehicle.isAway) driving.push({ place, lights });
         if (side !== 0 && !vehicle.isAway) {
-          signalling.push({ vehicle, place, lamps, side });
+          signalling.push({ vehicle, place, lamps: indicators, side });
         }
         instances.moveCopy(i, {
           ...place,
@@ -218,9 +222,10 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
         });
       });
     }
-    indicators.update(signalling, frameTime);
+    indicatorLights.update(signalling, frameTime);
+    drivingLights.update(driving);
   }
 
   update(1, 0);
-  return { group, update };
+  return { group, update, setNightfall: drivingLights.setNightfall };
 }

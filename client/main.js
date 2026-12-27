@@ -9,6 +9,7 @@ import { createStartSound } from './audio/startSound.js';
 import { createVictimSound } from './audio/victimSound.js';
 import { createGame } from './game.js';
 import { describeError, joinRoom, openRoom } from './network/roomConnection.js';
+import { pickNextTimeOfDay } from './lastTimeOfDay.js';
 import { loadPlayer, savePlayer } from './playerSettings.js';
 import { getLoudness, loadSound, saveSound } from './soundSettings.js';
 import { createHomeScreen } from './ui/homeScreen.js';
@@ -29,6 +30,7 @@ const potholeSound = createPotholeSound();
 const sound = loadSound();
 let player = loadPlayer();
 let room = null;
+let timeOfDay = pickNextTimeOfDay();
 // Set once the street is built, which takes a moment.
 let game = null;
 let currentScreen = 'home';
@@ -89,14 +91,23 @@ function remember(chosen) {
   savePlayer(player);
 }
 
+// Changes how late it is on the street, now or once it is built.
+function setTimeOfDay(name) {
+  timeOfDay = name;
+  game?.setTimeOfDay(name);
+}
+
 function goHome() {
   room?.leave();
   room = null;
   showScreen('home');
+  setTimeOfDay(pickNextTimeOfDay());
 }
 
 function handleRoomChange(state) {
   lobby.show(state);
+  // The same for everybody in the room.
+  setTimeOfDay(state.timeOfDay);
   const wanted = state.phase === PHASES.driving ? 'driving' : 'lobby';
   if (wanted !== currentScreen) showScreen(wanted);
 }
@@ -119,7 +130,7 @@ async function enterRoom(chosen, getRoom, code) {
   }
 }
 
-createGame(container, {
+createGame(container, timeOfDay, {
   onHorn: () => hornSound.play(player.horn),
   onSpit: playSpitSound,
   onSpitHit: victimSound.play,
@@ -130,6 +141,8 @@ createGame(container, {
 })
   .then((created) => {
     game = created;
+    // Somebody may have joined a room while the street was being built.
+    game.setTimeOfDay(timeOfDay);
     updateGame();
   })
   .catch((error) => {

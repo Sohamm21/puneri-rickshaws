@@ -7,8 +7,9 @@ import { pole } from '../street/pole.js';
 import { BUS_GREEN, getPaintPosition } from './busPaint.js';
 import { BUS, getFrontAt, getLean, getRearAt, getRing } from './busShape.js';
 import { createHeavyWheel } from './heavyWheel.js';
-import { setIndicators } from './indicatorLamps.js';
+
 import { createTextBoard } from './textBoard.js';
+import { setLamps } from './vehicleLamps.js';
 
 const SIDES = [-1, 1];
 // The paint sits this far off the bodywork, so the two never flicker.
@@ -130,14 +131,17 @@ function createDetails() {
   };
 }
 
-// The amber lamps that busPaint.js paints on the front and the back.
+// The lamps that busPaint.js paints on the front and the back.
 function findPaintedLamps() {
-  const front = { x: 1.1, y: 0.82 };
-  const rear = { x: 1.05, y: 0.94 };
-  return SIDES.flatMap((side) => [
-    [side * front.x, front.y, getFrontAt(side * front.x, front.y) - PAINT_GAP],
-    [side * rear.x, rear.y, getRearAt(side * rear.x) + PAINT_GAP]
-  ]);
+  const atFront = (x, y) =>
+    SIDES.map((side) => [side * x, y, getFrontAt(side * x, y) - PAINT_GAP]);
+  const atRear = (x, y) =>
+    SIDES.map((side) => [side * x, y, getRearAt(side * x) + PAINT_GAP]);
+  return {
+    indicators: [...atFront(1.1, 0.82), ...atRear(1.05, 0.94)],
+    front: atFront(0.87, 0.78),
+    rear: atRear(1.05, 0.8)
+  };
 }
 
 // Low-floor city bus heading for -z, green with a black window band like the buses of Pune.
@@ -153,7 +157,7 @@ export function createBus({ route, name, marathi, paint }, isNear = true) {
   );
   const parts = [createShell(isNear), createDetails(), ...wheels];
   const bus = new THREE.Group();
-  setIndicators(bus, findPaintedLamps());
+  setLamps(bus, findPaintedLamps());
   bus.add(
     ...mergeColoured(COLOURS, parts, 0.8).children,
     createPaintedPanels(paint),

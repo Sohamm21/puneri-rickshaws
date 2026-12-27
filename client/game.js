@@ -17,6 +17,7 @@ import { createSmokeView } from './rickshaw/smokeView.js';
 import { createSpitView } from './rickshaw/spitView.js';
 import { createSuspension } from './rickshaw/suspension.js';
 import { createChaseCamera } from './world/chaseCamera.js';
+import { DAYLIGHT } from './world/daylight.js';
 import { createMenuCamera } from './world/menuCamera.js';
 import { createParkedScooters } from './world/parkedScooters.js';
 import { createPhysicsWorld } from './world/physics.js';
@@ -37,13 +38,14 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // `onScooterKnock` with how hard a parked scooter is knocked, from 0 to 1,
 // `onBump` with how hard a wheel hits a pothole or somebody on the road, also from 0 to 1, and
 // `onEngineStarted` when the engine runs and the rickshaw can move. From then on `onEngineTurn`
-// gets the engine's { revs, load } every frame.
+// gets the engine's { revs, load } every frame. `timeOfDay` is one of shared/timeOfDay.js.
 export async function createGame(
   container,
+  timeOfDay,
   { onHorn, onSpit, onSpitHit, onScooterKnock, onBump, onEngineStarted, onEngineTurn }
 ) {
   let isDriving = false;
-  const { scene, camera, renderer, sun } = createScene(container);
+  const { scene, camera, renderer, sun, ...sky } = createScene(container);
   const [world, scans] = await Promise.all([createPhysicsWorld(), loadScans()]);
   const map = loadFcRoad();
   addStreetColliders(world, map);
@@ -91,6 +93,18 @@ export async function createGame(
   const smoke = createExhaustSmoke();
   const smokeView = createSmokeView(smoke.puffs);
   scene.add(rickshaw.root, smokeView.mesh, spitView.group);
+
+  let shownTime = null;
+
+  // Changes the light and what is lit. The picture stops for a moment, so not while driving.
+  function setTimeOfDay(name) {
+    if (name === shownTime) return;
+    shownTime = name;
+    sky.setTimeOfDay(name);
+    const { nightfall } = DAYLIGHT[name];
+    for (const lit of [street, trafficView, rickshaw]) lit.setNightfall(nightfall);
+  }
+  setTimeOfDay(timeOfDay);
 
   let previousState = driving.getState();
   let currentState = previousState;
@@ -180,5 +194,5 @@ export async function createGame(
     previousState = currentState;
   }
 
-  return { setDriving };
+  return { setDriving, setTimeOfDay };
 }

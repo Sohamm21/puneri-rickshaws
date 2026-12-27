@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createCanvasTexture } from '../../canvasTexture.js';
 import { box, loft, mergeColoured } from '../../geometry.js';
+import { createLitSign } from '../nightfall.js';
 import { pole } from './pole.js';
 import { drawText } from './signAtlas.js';
 
@@ -244,7 +245,7 @@ function createSignBand() {
   const across = getFront(outset).map(({ along }) => along / FRONT_LENGTH);
   const uvs = [1, 0].flatMap((v) => across.flatMap((u) => [u, v]));
   band.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  return new THREE.Mesh(band, new THREE.MeshStandardMaterial({ map, roughness: 0.6 }));
+  return new THREE.Mesh(band, createLitSign(map, 0.6));
 }
 
 // Cafe Goodluck: an old house on the corner with red shutters below and a red sign that runs

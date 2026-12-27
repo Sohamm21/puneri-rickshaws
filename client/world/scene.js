@@ -1,22 +1,26 @@
 import * as THREE from 'three';
 import { CAMERA, WORLD } from '../../shared/config.js';
-import { enableAerialPerspective } from './aerialPerspective.js';
+import { enableAerialPerspective, setHaze } from './aerialPerspective.js';
+import { DAYLIGHT } from './daylight.js';
 import { applyGroundUvs, createDirtTexture } from './groundTextures.js';
+import { setNightfall } from './nightfall.js';
 import { enableSmoothShadows } from './smoothShadows.js';
-import { createScatteredSky, createSky, drawStreetSkyline } from './sky.js';
-import { createSun, SUN_DIRECTION } from './sun.js';
+import { createScatteredSky, createSky } from './sky.js';
+import { createSun } from './sun.js';
 import { weatherMaterial } from './weathering.js';
 
 const MAX_PIXEL_RATIO = 2;
 const EXPOSURE = 1.12;
 // Haze hides the street before it is cut off, which keeps phones from drawing all of it.
 const VIEW_DISTANCE = 320;
-// The colours of the light from the sky, which are kept greyer than the sky itself.
-const HAZE_COLOUR = '#c9d3d6';
-// Light bounced up from the street, in reflections only.
-const GROUND_COLOUR = '#7d7263';
-// Dusty city air. A clear blue sky here would turn every shadow blue.
-const HAZY_ZENITH_COLOUR = '#93a9b5';
+// The colours of the light from the sky by day, which are kept greyer than the sky itself.
+const SURROUNDINGS = {
+  horizon: '#c9d3d6',
+  // Light bounced up from the street.
+  ground: '#7d7263',
+  // Dusty city air. A clear blue sky here would turn every shadow blue.
+  zenith: '#93a9b5'
+};
 
 function createRenderer(container) {
   // The stencil is for potholes.
@@ -25,26 +29,22 @@ function createRenderer(container) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
   enableSmoothShadows();
-  enableAerialPerspective(SUN_DIRECTION);
+  enableAerialPerspective();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
   return renderer;
 }
 
-// Lights everything from the sky and the street around it, and gives paint, chrome and glass something to reflect.
-function addReflections(scene, renderer) {
+// Makes the picture that lights everything from the sky and the street around it, and that gives
+// paint, chrome and glass something to reflect.
+function renderSurroundings(renderer, tint) {
   const generator = new THREE.PMREMGenerator(renderer);
-  const sky = createSky(
-    HAZE_COLOUR,
-    GROUND_COLOUR,
-    HAZY_ZENITH_COLOUR,
-    drawStreetSkyline
-  );
-  scene.environment = generator.fromEquirectangular(sky).texture;
-  scene.environmentIntensity = 0.98;
+  const sky = createSky({ ...SURROUNDINGS, tint });
+  const surroundings = generator.fromEquirectangular(sky);
   sky.dispose();
   generator.dispose();
+  return surroundings;
 }
 
 function addGround(scene) {
@@ -72,13 +72,12 @@ function getVerticalFov(aspect) {
 
 export function createScene(container) {
   const scene = new THREE.Scene();
-  scene.background = createScatteredSky(SUN_DIRECTION);
-  scene.fog = new THREE.Fog(HAZE_COLOUR, 60, VIEW_DISTANCE);
+  // Its colours come from setHaze.
+  scene.fog = new THREE.Fog(0xffffff, 60, VIEW_DISTANCE);
   const camera = new THREE.PerspectiveCamera(CAMERA.verticalFov, 1, 0.3, VIEW_DISTANCE);
   const renderer = createRenderer(container);
   const sun = createSun(scene);
 
-  addReflections(scene, renderer);
   addGround(scene);
 
   function fitToWindow() {
@@ -90,5 +89,21 @@ export function createScene(container) {
   fitToWindow();
   window.addEventListener('resize', fitToWindow);
 
-  return { scene, camera, renderer, sun };
+  let surroundings = null;
+
+  // Changes the sky, the haze and all light to one of the times in daylight.js.
+  function setTimeOfDay(name) {
+    const { sky, clouds, light, surroundings: around, nightfall } = DAYLIGHT[name];
+    scene.background?.dispose();
+    scene.background = createScatteredSky(sky, clouds);
+    setHaze(sky);
+    sun.setLight(light);
+    surroundings?.dispose();
+    surroundings = renderSurroundings(renderer, around.tint);
+    scene.environment = surroundings.texture;
+    scene.environmentIntensity = around.strength;
+    setNightfall(nightfall);
+  }
+
+  return { scene, camera, renderer, sun, setTimeOfDay };
 }

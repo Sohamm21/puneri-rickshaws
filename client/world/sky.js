@@ -10,14 +10,14 @@ const GRAIN_SEED = 5;
 const SUN_SIZE = 5;
 const BUILDING_COLOURS = ['#a59c88', '#8d8779', '#b3a688', '#97928a'];
 
-function drawCloud(context, x, y, size, random) {
+function drawCloud(context, { x, y, size, colour }, random) {
   for (let i = 0; i < 9; i++) {
     const puffX = x + (random() - 0.5) * size * 2.6;
     const puffY = y + (random() - 0.5) * size * 0.4;
     const radius = size * (0.35 + random() * 0.45);
     const gradient = context.createRadialGradient(puffX, puffY, 0, puffX, puffY, radius);
-    gradient.addColorStop(0, 'rgba(255,255,255,0.32)');
-    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    gradient.addColorStop(0, `rgba(${colour},0.32)`);
+    gradient.addColorStop(1, `rgba(${colour},0)`);
     context.fillStyle = gradient;
     context.fillRect(puffX - radius, puffY - radius, radius * 2, radius * 2);
   }
@@ -25,7 +25,7 @@ function drawCloud(context, x, y, size, random) {
 
 // Buildings and trees along both sides of a street that runs north, for reflections. They look
 // lower the further along the street they are. Drawn on the same 2048 by 1024 picture as the sky.
-export function drawStreetSkyline(context) {
+function drawStreetSkyline(context) {
   const random = createRandom(SKYLINE_SEED);
   for (let x = 0; x < 2048;) {
     const width = 40 + random() * 70;
@@ -45,16 +45,18 @@ export function drawStreetSkyline(context) {
   }
 }
 
-function drawClouds(context) {
+// Clouds in a `colour` of [red, green, blue], from 0 to 255.
+function drawClouds(context, colour = [255, 255, 255]) {
   const random = createRandom(CLOUD_SEED);
   for (let i = 0; i < 22; i++) {
-    drawCloud(context, random() * 2048, 250 + random() * 170, 40 + random() * 60, random);
+    const [x, y, size] = [random() * 2048, 250 + random() * 170, 40 + random() * 60];
+    drawCloud(context, { x, y, size, colour }, random);
   }
 }
 
 // The sky of atmosphere.js, with the same colour below the horizon as on it.
-function drawScatteredSky(context, sun) {
-  const getColour = createSkyGrid(sun);
+function drawScatteredSky(context, sky) {
+  const getColour = createSkyGrid(sky);
   const random = createRandom(GRAIN_SEED);
   const image = context.createImageData(2048, 1024);
   for (let y = 0; y < 1024; y++) {
@@ -78,6 +80,8 @@ function drawScatteredSky(context, sun) {
 }
 
 function drawSun(context, { x, y, z }) {
+  // It has set.
+  if (y < 0) return;
   const across = (Math.atan2(z, x) / (2 * Math.PI) + 0.5) * 2048;
   const down = (0.5 - Math.asin(y) / Math.PI) * 1024;
   const glow = context.createRadialGradient(0, 0, SUN_SIZE, 0, 0, SUN_SIZE * 7);
@@ -101,25 +105,30 @@ function createSkyTexture(draw) {
 
 // The sky to look at, coloured by the light that air and dust scatter from the sun. Its horizon is
 // what distant things fade into in aerialPerspective.js.
-export function createScatteredSky(sun) {
+export function createScatteredSky(sky, cloudColour) {
   return createSkyTexture((context) => {
-    drawScatteredSky(context, sun);
-    drawSun(context, sun);
-    drawClouds(context);
+    drawScatteredSky(context, sky);
+    drawSun(context, sky.sun);
+    drawClouds(context, cloudColour);
   });
 }
 
-// A plain hazy sky for reflections and light from above. `drawSkyline` puts something in front.
-export function createSky(horizonColour, groundColour, zenithColour, drawSkyline) {
+// A plain hazy sky for reflections and light from above, with the street in front. The `tint`
+// colours all of it.
+export function createSky({ horizon, ground, zenith, tint }) {
   return createSkyTexture((context) => {
     const gradient = context.createLinearGradient(0, 0, 0, 512);
-    gradient.addColorStop(0, zenithColour);
-    gradient.addColorStop(1, horizonColour);
+    gradient.addColorStop(0, zenith);
+    gradient.addColorStop(1, horizon);
     context.fillStyle = gradient;
     context.fillRect(0, 0, 2048, 512);
-    context.fillStyle = groundColour;
+    context.fillStyle = ground;
     context.fillRect(0, 511, 2048, 513);
     drawClouds(context);
-    drawSkyline(context);
+    drawStreetSkyline(context);
+    context.globalCompositeOperation = 'multiply';
+    context.fillStyle = tint;
+    context.fillRect(0, 0, 2048, 1024);
+    context.globalCompositeOperation = 'source-over';
   });
 }
