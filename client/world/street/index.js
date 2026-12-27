@@ -100,6 +100,7 @@ export function createStreet(map, { onKnockdown } = {}) {
   const landmarks = createLandmarks(famousShops, road, leafTexture);
   const people = createPeople(map, plans, onKnockdown);
   const signals = createSignals(layout.signals);
+  const parked = createParkedVehicles(layout);
 
   const street = new THREE.Group();
   const surfaces = weatherGroup(
@@ -123,7 +124,7 @@ export function createStreet(map, { onKnockdown } = {}) {
     createLanePoles(lanes),
     createLamps(layout.lamps),
     signals.group,
-    weatherGroup(createParkedVehicles(layout), VEHICLE_WEAR),
+    weatherGroup(parked.group, VEHICLE_WEAR),
     people.group,
     createWires(road),
     createSignPosts(streetSigns),
@@ -138,6 +139,7 @@ export function createStreet(map, { onKnockdown } = {}) {
     getPeopleNear: people.getPeopleNear,
     getPeopleOnRoad: people.getPeopleOnRoad,
     getPeopleInTraffic: people.getPeopleInTraffic,
+    moveScooter: parked.moveScooter,
     showSignals: signals.show,
     getClearDistance: createClearDistance(plans)
   };

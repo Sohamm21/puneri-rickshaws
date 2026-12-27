@@ -103,7 +103,7 @@ class DetailedInstances extends THREE.Object3D {
 // Draws one copy per placement of { x, y, z, yaw, roll, scale }. `levels` lists models from the
 // most to the least detailed as { model, upTo }, where `upTo` is how many metres away it is used.
 // The last one has no limit. `reach` is how far each copy and its shadow stretch from its middle,
-// so nothing in view disappears. Copies that `moveCopy` will be used on need `isMoving`.
+// so nothing in view disappears. Copies with wheels that roll need `isMoving`.
 export function createDetailedInstances(
   levels,
   placements,

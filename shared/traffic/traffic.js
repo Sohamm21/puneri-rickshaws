@@ -18,7 +18,7 @@ const TOUCHING_ROOM = 0.14;
 const SCRAPING_ROOM = 0.08;
 // Slower than this counts as stopped.
 const STOPPED = 0.5;
-// Rickshaws slower than this are steered round by their exact shape.
+// Rickshaws and things on the road slower than this are steered round by their exact shape.
 const BLOCKING_SPEED = 1;
 const STUCK_SPEED = 0.15;
 const RICKSHAW_SIZE = {
@@ -121,22 +121,22 @@ export function createTraffic(road, { seed = SEED } = {}) {
   const vehicles = createVehicles(random);
   let time = 0;
 
-  // A rickshaw as something on the road, wider when it stands across it. `footprint` is the exact
-  // ground it covers, on a straightened road.
-  function describeRickshaw({ x, z, yaw, speed }) {
+  // A rickshaw or something lying on the road, wider when it is across it. `footprint` is the
+  // exact ground it covers, on a straightened road.
+  function describeObstacle({ x, z, yaw, speed = 0 }, { halfWidth, halfLength }) {
     const { distance, offset } = road.nearest(x, z);
     const turn = angleDifference(road.at(distance).yaw, yaw);
     const cos = Math.abs(Math.cos(turn));
     const sin = Math.abs(Math.sin(turn));
     return {
-      isRickshaw: true,
+      isObstacle: true,
       speed: Math.abs(speed),
-      footprint: { ...RICKSHAW_SIZE, x: offset, z: -distance, yaw: turn },
+      footprint: { halfWidth, halfLength, x: offset, z: -distance, yaw: turn },
       distance,
       offset,
       velocity: speed * Math.cos(turn),
-      halfLength: RICKSHAW.halfLength * cos + RICKSHAW.halfWidth * sin,
-      halfWidth: RICKSHAW.halfWidth * cos + RICKSHAW.halfLength * sin
+      halfLength: halfLength * cos + halfWidth * sin,
+      halfWidth: halfWidth * cos + halfLength * sin
     };
   }
 
@@ -158,7 +158,7 @@ export function createTraffic(road, { seed = SEED } = {}) {
   // Follows something in front, or creeps out from behind it while steering round.
   function reactToLeader(vehicle, other, gap, room) {
     const leaderSpeed = other.velocity * vehicle.direction;
-    const isStopped = other.isRickshaw && Math.abs(leaderSpeed) < STOPPED;
+    const isStopped = other.isObstacle && Math.abs(leaderSpeed) < STOPPED;
     const isHeadOn = other.direction === -vehicle.direction;
     const spare =
       isStopped || isHeadOn ? Math.min(TRAFFIC.roomBehindStopped, gap / 2) : 0;
@@ -283,14 +283,14 @@ export function createTraffic(road, { seed = SEED } = {}) {
   // Whatever has stopped close in front and has to be steered round by its exact shape.
   function findBlockers(vehicle, others) {
     return others.filter((other) => {
-      const isStoppedRickshaw = other.isRickshaw && other.speed < BLOCKING_SPEED;
+      const isStoppedObstacle = other.isObstacle && other.speed < BLOCKING_SPEED;
       // Riders going the wrong way wait for the others to pass.
       const isStoppedRider =
         other.isWrongWay && !vehicle.isWrongWay && other.speed < STOPPED;
       const gap = getGap(vehicle, other);
       const isPassed = gap < -2 * (vehicle.halfLength + other.halfLength);
       return (
-        (isStoppedRickshaw || isStoppedRider) &&
+        (isStoppedObstacle || isStoppedRider) &&
         !isPassed &&
         gap < TRAFFIC.wayAround.notice
       );
@@ -424,10 +424,11 @@ export function createTraffic(road, { seed = SEED } = {}) {
   }
 
   // `rickshaws` are driving states with { x, z, yaw, speed }. `people` are those on the road, as
-  // { distance, offset }.
-  function update(dt, { rickshaws = [], people = [] } = {}) {
+  // { distance, offset }. `obstacles` lie still, as { x, z, yaw, halfWidth, halfLength }.
+  function update(dt, { rickshaws = [], people = [], obstacles = [] } = {}) {
     time += dt;
-    const described = rickshaws.map(describeRickshaw);
+    const described = rickshaws.map((state) => describeObstacle(state, RICKSHAW_SIZE));
+    const lying = obstacles.map((obstacle) => describeObstacle(obstacle, obstacle));
     const walking = people.map(({ distance, offset }) => ({
       isPerson: true,
       distance,
@@ -442,7 +443,7 @@ export function createTraffic(road, { seed = SEED } = {}) {
         comeBack(vehicle);
         continue;
       }
-      const nearby = [...vehicles, ...described, ...walking].filter(
+      const nearby = [...vehicles, ...described, ...lying, ...walking].filter(
         (other) =>
           other !== vehicle &&
           !other.isAway &&

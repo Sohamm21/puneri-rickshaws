@@ -3,7 +3,6 @@ import { RICKSHAW } from '../../shared/config.js';
 import { clamp, lerp, moveTowards, smoothingFactor } from '../../shared/math.js';
 
 const ORIGIN = { x: 0, z: 0, yaw: 0 };
-const FALL_LIMIT = -5;
 
 function rotationFromYaw(yaw) {
   return { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
@@ -28,7 +27,7 @@ function createBodyShape() {
       ...[side * x, halfHeight, z]
     ])
   );
-  return RAPIER.ColliderDesc.convexHull(new Float32Array(corners)).setDensity(0);
+  return RAPIER.ColliderDesc.convexHull(new Float32Array(corners)).setMass(0);
 }
 
 // A narrow box that stands on the road. The physics engine slides a plain box over the ground
@@ -39,7 +38,7 @@ function createSkidShape() {
     halfWidth - noseCut.across,
     halfHeight,
     halfLength - noseCut.across
-  );
+  ).setMass(RICKSHAW.mass);
 }
 
 function createBody(world, spawn) {
@@ -48,6 +47,8 @@ function createBody(world, spawn) {
       .setTranslation(spawn.x, RICKSHAW.halfHeight, spawn.z)
       .setRotation(rotationFromYaw(spawn.yaw))
       .enabledRotations(false, true, false)
+      // Or it would climb onto the scooters it knocks over.
+      .enabledTranslations(true, false, true)
       .setCanSleep(false)
   );
   for (const shape of [createBodyShape(), createSkidShape()]) {
@@ -142,8 +143,6 @@ export function createDriving(world, spawn = ORIGIN) {
 
   // Call once per physics step, before world.step().
   function update(input, dt) {
-    if (body.translation().y < FALL_LIMIT) returnToStart();
-
     const { forward, right, vertical, ...motion } = getMotion();
     let speed = nextSpeed(motion.speed, input, dt);
     push = nextPush(push, input, dt);

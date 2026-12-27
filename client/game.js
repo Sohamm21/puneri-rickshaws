@@ -17,6 +17,7 @@ import { createSpitView } from './rickshaw/spitView.js';
 import { createWheelBumps } from './rickshaw/wheelBumps.js';
 import { createChaseCamera } from './world/chaseCamera.js';
 import { createMenuCamera } from './world/menuCamera.js';
+import { createParkedScooters } from './world/parkedScooters.js';
 import { createPhysicsWorld } from './world/physics.js';
 import { createScene } from './world/scene.js';
 import { enableShadows } from './world/sun.js';
@@ -30,18 +31,26 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 
 // Builds the street and keeps it running. Until somebody drives, it is the moving picture behind
 // the menus. `onHorn` is called each time the driver presses the horn, `onSpit` when he spits,
-// `onSpitHit` with the person or vehicle that it lands on, as in spitTargets.js, and
+// `onSpitHit` with the person or vehicle that it lands on, as in spitTargets.js,
+// `onScooterKnock` with how hard a parked scooter is knocked, from 0 to 1, and
 // `onEngineStarted` when the engine runs and the rickshaw can move. From then on `onEngineTurn`
 // gets the engine's { revs, load } every frame.
 export async function createGame(
   container,
-  { onHorn, onSpit, onSpitHit, onEngineStarted, onEngineTurn }
+  { onHorn, onSpit, onSpitHit, onScooterKnock, onEngineStarted, onEngineTurn }
 ) {
   let isDriving = false;
   const { scene, camera, renderer, sun } = createScene(container);
   const world = await createPhysicsWorld();
   const map = loadFcRoad();
   addStreetColliders(world, map);
+  const parkedScooters = createParkedScooters(
+    world,
+    map.road,
+    map.surfaceHeightAt,
+    map.layout.parkedScooters,
+    onScooterKnock
+  );
   const street = createStreet(map, {
     onKnockdown: () => driving.loseSpeed(RICKSHAW.speedAfterHit)
   });
@@ -84,12 +93,14 @@ export async function createGame(
       driving.update(ignition.isCranking() ? HANDS_OFF : keyboard.read(), dt);
       traffic.update(dt, {
         rickshaws: [currentState],
-        people: street.getPeopleInTraffic()
+        people: street.getPeopleInTraffic(),
+        obstacles: parkedScooters.getObstacles()
       });
       world.step();
       keepOutOfTraffic(dt);
       previousState = currentState;
       currentState = driving.getState();
+      parkedScooters.update(currentState, dt);
     }
   });
 
@@ -129,6 +140,7 @@ export async function createGame(
     street.update(visibleState, frameTime, traffic.vehicles);
     street.showSignals(traffic.getSignalColours());
     trafficView.update(progress, frameTime);
+    parkedScooters.getMoved(progress).forEach(street.moveScooter);
     renderer.render(scene, camera);
   });
 
@@ -144,6 +156,7 @@ export async function createGame(
     }
     ignition.cancel();
     driving.returnToStart();
+    parkedScooters.reset();
     // Both states move, or the rickshaw would be drawn sliding across the street.
     currentState = driving.getState();
     previousState = currentState;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDriving } from '../client/rickshaw/driving.js';
+import { createParkedScooters } from '../client/world/parkedScooters.js';
 import { createPhysicsWorld } from '../client/world/physics.js';
 import { addStreetColliders } from '../client/world/streetColliders.js';
 import { PHYSICS, STREET } from '../shared/config.js';
@@ -12,10 +13,17 @@ const MIN_LANE_LENGTH = 40;
 describe('street edges', () => {
   const map = loadFcRoad();
 
-  // All the rickshaws share one world, because building the street is the slow part.
-  async function driveFullSpeed(spawns, seconds) {
+  // Everything a rickshaw can run into, except traffic.
+  async function createStreetWorld() {
     const world = await createPhysicsWorld();
     addStreetColliders(world, map);
+    createParkedScooters(world, map.road, map.surfaceHeightAt, map.layout.parkedScooters);
+    return world;
+  }
+
+  // All the rickshaws share one world, because building the street is the slow part.
+  async function driveFullSpeed(spawns, seconds) {
+    const world = await createStreetWorld();
     const rickshaws = spawns.map((spawn) => createDriving(world, spawn));
     for (let i = 0; i < seconds / PHYSICS.timestep; i++) {
       for (const rickshaw of rickshaws) {
@@ -49,8 +57,7 @@ describe('street edges', () => {
   });
 
   it('usually gets away from the street edge without reversing', async () => {
-    const world = await createPhysicsWorld();
-    addStreetColliders(world, map);
+    const world = await createStreetWorld();
     const moved = [];
     for (const distance of [100, 200, 300, 420, 560, 700]) {
       for (const turn of [-1, -0.5, -0.2, 0.2, 0.5, 1]) {
@@ -82,8 +89,7 @@ describe('street edges', () => {
   }
 
   it('has no side street blocked: every lane can be driven to its end', async () => {
-    const world = await createPhysicsWorld();
-    addStreetColliders(world, map);
+    const world = await createStreetWorld();
     const drivers = map.lanes.map(({ path }) => ({
       path,
       rickshaw: createDriving(world, path.at(2)),

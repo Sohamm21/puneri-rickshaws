@@ -235,6 +235,8 @@ export const TRAFFIC = {
 
 // Units: metres, seconds, radians.
 export const RICKSHAW = {
+  // Kilograms, with the driver. It decides how easily things in the way are shoved aside.
+  mass: 450,
   halfWidth: 0.65,
   halfHeight: 0.8,
   halfLength: 1.3,
@@ -283,6 +285,19 @@ export const RICKSHAW = {
     // Only part of the bump reaches the camera, because a jumping view makes people feel sick.
     cameraShare: 0.3
   }
+};
+
+// Parked scooters that a rickshaw can knock over. Kilograms, seconds and metres.
+export const PARKED_SCOOTER = {
+  mass: 105,
+  friction: 0.7,
+  angularDamping: 0.6,
+  // Sudden changes of speed that can be heard, in metres a second: the lightest, and the one
+  // from which it cannot get any louder.
+  knock: { least: 0.8, loudest: 6 },
+  // Someone stands a scooter up again after this long, if the rickshaw is this far away.
+  returnDelay: 20,
+  returnDistance: 90
 };
 
 // Smoke when a rickshaw accelerates. Sizes are in metres and speeds in metres a second.

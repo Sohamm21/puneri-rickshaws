@@ -30,7 +30,7 @@ function getClearAhead(vehicle, others, offset) {
     const gap = getGap(vehicle, other);
     if (gap > TRAFFIC.lookAhead || gap < -vehicle.halfLength - other.halfLength) continue;
     // Everyone squeezes a little to get past somebody who has stopped.
-    const isStopped = other.isRickshaw && Math.abs(other.velocity) < 0.5;
+    const isStopped = other.isObstacle && Math.abs(other.velocity) < 0.5;
     const room = isStopped ? SQUEEZING_ROOM : vehicle.size.sideRoom;
     if (!isInLine(vehicle, other, offset, room)) continue;
     const away = Math.max(-6, other.velocity * vehicle.direction);
@@ -64,10 +64,10 @@ export function isMoveSafe(vehicle, others, offset) {
 // Sideways position on the road the driver should aim for. It may not be safe to move there yet.
 export function chooseOffset(vehicle, others) {
   // Riders going the wrong way hug the kerb and leave the dodging to everyone else, unless a
-  // rickshaw is standing there.
+  // rickshaw is standing or something is lying there.
   if (vehicle.isWrongWay) {
-    const rickshaws = others.filter(({ isRickshaw }) => isRickshaw);
-    const clear = getClearAhead(vehicle, rickshaws, vehicle.homeOffset);
+    const obstacles = others.filter(({ isObstacle }) => isObstacle);
+    const clear = getClearAhead(vehicle, obstacles, vehicle.homeOffset);
     if (clear > ROOM_AT_KERB) return vehicle.homeOffset;
   }
   const furthest = TRAFFIC.halfWidth - vehicle.halfWidth;

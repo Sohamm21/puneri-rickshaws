@@ -1,4 +1,5 @@
 import { PHASES } from '../shared/room.js';
+import { createCrashSound } from './audio/crashSound.js';
 import { createEngineSound } from './audio/engineSound.js';
 import { createHornSound } from './audio/hornSound.js';
 import { playSpitSound } from './audio/spitSound.js';
@@ -19,6 +20,7 @@ const hornSound = createHornSound();
 const startSound = createStartSound();
 const engineSound = createEngineSound();
 const victimSound = createVictimSound();
+const crashSound = createCrashSound();
 let player = loadPlayer();
 let room = null;
 // Set once the street is built, which takes a moment.
@@ -62,6 +64,7 @@ function updateGame() {
     startSound.play();
     hornSound.prepare(player.horn);
     victimSound.prepare();
+    crashSound.prepare();
   } else startSound.stop();
   game.setDriving(isDriving);
 }
@@ -105,6 +108,7 @@ createGame(container, {
   onHorn: () => hornSound.play(player.horn),
   onSpit: playSpitSound,
   onSpitHit: victimSound.play,
+  onScooterKnock: crashSound.play,
   onEngineStarted: () => (ignitionNote.hidden = true),
   onEngineTurn: engineSound.update
 })

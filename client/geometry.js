@@ -216,10 +216,22 @@ export function groupByArea(placements, areaSize = AREA_SIZE) {
 const transform = new THREE.Object3D();
 transform.rotation.order = 'YXZ';
 
-// Position, turn, tilt and size of one copy. The result is reused by the next call.
-export function getPlacementMatrix({ x, y = 0, z, yaw = 0, roll = 0, scale = 1 }) {
+// Position, turn, tilt and size of one copy. Something that has fallen over can give a
+// `rotation` quaternion instead of its yaw, and still has its own `roll` on top of that. The
+// result is reused by the next call.
+export function getPlacementMatrix({
+  x,
+  y = 0,
+  z,
+  yaw = 0,
+  roll = 0,
+  scale = 1,
+  rotation = null
+}) {
   transform.position.set(x, y, z);
-  transform.rotation.set(0, yaw, roll);
+  if (rotation) transform.quaternion.copy(rotation);
+  else transform.rotation.set(0, yaw, 0);
+  transform.rotateZ(roll);
   transform.scale.setScalar(scale);
   transform.updateMatrix();
   return transform.matrix;
