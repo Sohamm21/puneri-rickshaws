@@ -156,17 +156,24 @@ export function mergeParts(materials, parts) {
 }
 
 // Like `mergeParts`, but bakes plain colours into one mesh. Best for small things repeated many
-// times, because each one then costs a single draw call.
+// times, because each one then costs a single draw call. A geometry can carry a `shade` attribute
+// that darkens its colour from point to point.
 export function mergeColoured(colours, parts, roughness = 0.85) {
   const geometries = Object.entries(colours).flatMap(([name, value]) => {
     const colour = new THREE.Color(value);
+    const shaded = new THREE.Color();
     return parts
       .flatMap((part) => part[name] ?? [])
       .map((geometry) => {
         const mergeable = toMergeable(geometry);
         const { count } = mergeable.attributes.position;
         const values = new Float32Array(count * 3);
-        for (let i = 0; i < count; i++) colour.toArray(values, i * 3);
+        const { shade } = mergeable.attributes;
+        for (let i = 0; i < count; i++) {
+          shaded.copy(colour).multiplyScalar(shade ? shade.getX(i) : 1);
+          shaded.toArray(values, i * 3);
+        }
+        mergeable.deleteAttribute('shade');
         return mergeable.setAttribute('color', new THREE.BufferAttribute(values, 3));
       });
   });
@@ -224,8 +231,12 @@ export function createInstances(group, placements) {
 const DETAIL_AREA_SIZE = 40;
 const DETAIL_DISTANCE = 60;
 
-// Like `createInstances`, but swaps to the simpler `far` model away from the viewer.
-export function createDetailedInstances({ near, far }, placements) {
+// Like `createInstances`, but swaps to the simpler `far` model beyond `detailDistance` metres.
+export function createDetailedInstances(
+  { near, far },
+  placements,
+  detailDistance = DETAIL_DISTANCE
+) {
   const instances = new THREE.Group();
   for (const areaPlacements of groupByArea(placements, DETAIL_AREA_SIZE)) {
     const [origin] = areaPlacements;
@@ -239,7 +250,7 @@ export function createDetailedInstances({ near, far }, placements) {
     const area = new THREE.LOD();
     area.position.set(origin.x, 0, origin.z);
     area.addLevel(createLevel(near), 0);
-    area.addLevel(createLevel(far), DETAIL_DISTANCE);
+    area.addLevel(createLevel(far), detailDistance);
     instances.add(area);
   }
   return instances;

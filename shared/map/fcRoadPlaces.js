@@ -23,24 +23,24 @@ export const SHOPS = [
 ];
 
 // Every other shopfront gets one of these made-up, unbranded boards.
-// `hangsGoods` is for shops that display their stock outside the door.
+// `hangsClothes` is for shops that display their stock outside the door.
 export const ORDINARY_SHOPS = [
-  { name: 'Ready-made Garments', marathi: 'तयार कपडे', colour: '#b3201c', hangsGoods: true },
+  { name: 'Ready-made Garments', marathi: 'तयार कपडे', colour: '#b3201c', hangsClothes: true },
   { name: 'Mobile Repairing', marathi: 'मोबाईल दुरुस्ती', colour: '#1c4f9c' },
-  { name: 'Footwear', marathi: 'पादत्राणे', colour: '#e0a80c', textColour: '#7a1210', hangsGoods: true },
+  { name: 'Footwear', marathi: 'पादत्राणे', colour: '#e0a80c', textColour: '#7a1210' },
   { name: 'Books & Stationery', marathi: 'पुस्तके व स्टेशनरी', colour: '#12613f' },
   { name: 'Tea & Snacks', marathi: 'अमृततुल्य चहा', colour: '#8c3a10' },
   { name: 'Xerox & Printing', marathi: 'झेरॉक्स', colour: '#e8e4d8', textColour: '#15326e' },
   { name: 'Medical Store', marathi: 'औषधालय', colour: '#e9ece6', textColour: '#14713c' },
-  { name: 'Jeans Corner', marathi: 'जीन्स कॉर्नर', colour: '#1d2534', hangsGoods: true },
-  { name: 'Ladies Wear', marathi: 'लेडीज वेअर', colour: '#a3245e', hangsGoods: true },
+  { name: 'Jeans Corner', marathi: 'जीन्स कॉर्नर', colour: '#1d2534', hangsClothes: true },
+  { name: 'Ladies Wear', marathi: 'लेडीज वेअर', colour: '#a3245e', hangsClothes: true },
   { name: 'Ice Cream & Juice', marathi: 'आइस्क्रीम व ज्यूस', colour: '#c43f62' },
   { name: 'Watches & Spectacles', marathi: 'घड्याळे व चष्मे', colour: '#2c2a28', textColour: '#e5bd55' },
   { name: 'Travel Agency', marathi: 'सहल केंद्र', colour: '#d8611a' },
   { name: 'Hair Salon', marathi: 'केश कर्तनालय', colour: '#1b6d78' },
-  { name: 'Bags & Luggage', marathi: 'बॅग हाऊस', colour: '#5a2468', hangsGoods: true },
+  { name: 'Bags & Luggage', marathi: 'बॅग हाऊस', colour: '#5a2468' },
   { name: 'Sweets & Farsan', marathi: 'मिठाई व फरसाण', colour: '#ecc02e', textColour: '#8c1a12' },
-  { name: 'Sports Goods', marathi: 'क्रीडा साहित्य', colour: '#a11d1a', hangsGoods: true }
+  { name: 'Sports Goods', marathi: 'क्रीडा साहित्य', colour: '#a11d1a' }
 ];
 
 // Smaller boards on the first floor.

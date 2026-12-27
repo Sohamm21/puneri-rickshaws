@@ -11,7 +11,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 export function enableShadows(group, { cast = true } = {}) {
   group.traverse((object) => {
     if (!object.isMesh) return;
-    object.castShadow = cast && !object.material.transparent;
+    const { transparent, userData } = object.material;
+    object.castShadow = cast && !transparent && !userData.castsNoShadow;
     object.receiveShadow = true;
   });
 }

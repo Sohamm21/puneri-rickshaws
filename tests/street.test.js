@@ -51,7 +51,7 @@ describe('street', () => {
 
   it('stays within the triangle budget for phones all along the road', () => {
     const street = createStreet(map);
-    for (let distance = 30; distance < map.road.length; distance += 100) {
+    for (let distance = 30; distance < map.road.length; distance += 20) {
       const viewer = map.road.at(distance);
       street.update(viewer, 0.1);
       const triangles = countTrianglesInView(street.group, viewer);

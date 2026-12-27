@@ -160,14 +160,17 @@ export function weatherMaterial(
   return material;
 }
 
-// Weathers every solid material in a group. Leaves and glass are left alone.
+// Weathers every solid material in a group. Leaves, glass and clean cloth are left alone.
 export function weatherGroup(group, options) {
   const materials = new Set();
   group.traverse(({ material }) => {
     if (material?.isMeshStandardMaterial) materials.add(material);
   });
   for (const material of materials) {
-    if (!material.transparent && !material.alphaTest) weatherMaterial(material, options);
+    const { transparent, alphaTest, userData } = material;
+    if (!transparent && !alphaTest && !userData.staysClean) {
+      weatherMaterial(material, options);
+    }
   }
   return group;
 }

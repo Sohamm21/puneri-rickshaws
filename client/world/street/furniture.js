@@ -4,44 +4,10 @@ import { invertRanges, signedOffset } from '../../../shared/map/streetLayout.js'
 import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
 import { box, createInstances, mergeColoured } from '../../geometry.js';
 import { pole } from './pole.js';
-import { createVariants } from './variants.js';
+import { createStalls } from './stalls.js';
 
-const STALL_COLOURS = [0x2f62a0, 0xa83a48, 0x3f7a52, 0xc9a45c];
 const BOLLARD_SPACING = 4;
 const BARRICADE_SPACING = 2.2;
-
-const GOODS = ['goodsRed', 'goodsBlue', 'goodsYellow', 'goodsPale'];
-
-// Clothes hang from the canopy frame, over a table piled with more.
-function createStall(colour) {
-  const posts = [-1, 1].flatMap((x) =>
-    [-1, 1].map((z) => pole([x * 0.6, 0, z * 1.05], [x * 0.6, 2.3, z * 1.05], 0.025))
-  );
-  const stall = {
-    canopy: [
-      new THREE.BoxGeometry(1.8, 0.04, 2.6).rotateZ(0.14).translate(0, 2.33, 0),
-      box(0.03, 0.22, 2.6, 0.88, 2.34, 0)
-    ],
-    wood: [...posts, box(1, 0.7, 2, 0.05, 0.35, 0)]
-  };
-  GOODS.forEach((name, i) => {
-    const along = (i - 1.5) * 0.5;
-    stall[name] = [
-      box(0.08, 0.8, 0.2, -0.5, 1.65, along - 0.12),
-      box(0.08, 0.65, 0.2, -0.5, 1.72, along + 0.12),
-      box(0.7, 0.16, 0.44, 0.1, 0.78, along)
-    ];
-  });
-  const colours = {
-    canopy: colour,
-    wood: 0x6a5138,
-    goodsRed: 0xa8352f,
-    goodsBlue: 0x33507c,
-    goodsYellow: 0xc79a3a,
-    goodsPale: 0xd9cfc0
-  };
-  return mergeColoured(colours, [stall]);
-}
 
 function createBollard() {
   return mergeColoured({ post: 0x222425, band: 0xa33a2c }, [
@@ -106,19 +72,11 @@ function placeEdges(road, mouths, lanes) {
 
 export function createFurniture(road, { mouths, stalls }, lanes) {
   const { bollards, barricades } = placeEdges(road, mouths, lanes);
-  const stallPlacements = stalls.map((stall) => ({
-    ...stall,
-    y: STREET.footpathHeight,
-    yaw: stall.side === 'east' ? stall.yaw + Math.PI : stall.yaw
-  }));
-
   const group = new THREE.Group();
   group.add(
     createInstances(createBollard(), bollards),
     createInstances(createBarricade(), barricades),
-    ...createVariants(STALL_COLOURS, stallPlacements, (colour, placements) =>
-      createInstances(createStall(colour), placements)
-    )
+    createStalls(stalls)
   );
   return group;
 }

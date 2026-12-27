@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { UPSTAIRS_BOARDS } from '../../../shared/map/fcRoadPlaces.js';
 import { createRandom } from '../../../shared/random.js';
 import { box, groupByArea, mergeParts } from '../../geometry.js';
+import { hangGarments, mergeGarments } from './garments.js';
 import { SIGN_ASPECT } from './signs.js';
 
 const SEED = 77;
@@ -13,6 +14,7 @@ const UPSTAIRS_WIDTH = 3.8;
 const UPSTAIRS_Y = 5.6;
 const UPSTAIRS_CHANCE = 0.45;
 const MIN_UPSTAIRS_WALL_TOP = 6.9;
+const CLOTHES_SPACING = 0.5;
 const AWNINGS = ['awningBlue', 'awningGreen', 'awningCream', null];
 
 function getSignY(width) {
@@ -31,18 +33,14 @@ function turnPart(part, { x, z, yaw }) {
   return part;
 }
 
-// Goods hung outside the door, as the clothes shops here do.
-function createHangingGoods(width) {
-  const goods = { goodsRed: [], goodsBlue: [], goodsPale: [] };
-  const names = Object.keys(goods);
-  const count = Math.floor(width / 0.5);
-  for (let i = 0; i < count; i++) {
-    // The middle stays open as the doorway.
-    if (Math.abs(i - (count - 1) / 2) < 2) continue;
-    const x = (i + 0.5) * (width / count) - width / 2;
-    goods[names[(i * 7) % 3]].push(box(0.36, 0.9, 0.08, x, 1.95, 0.3));
-  }
-  return goods;
+// Kurtas and shirts hung outside, leaving the middle open as the doorway.
+function createHangingClothes(shop) {
+  const count = Math.floor(shop.width / CLOTHES_SPACING);
+  const places = Array.from({ length: count }, (_, i) => i - (count - 1) / 2)
+    .filter((step) => Math.abs(step) >= 2)
+    .map((step) => ({ x: (step * shop.width) / count, y: 2.4, z: 0.3 }));
+  const random = createRandom(Math.floor(shop.distance));
+  return hangGarments(places, random, 'far').map((garment) => turnPart(garment, shop));
 }
 
 // Built facing +z around the origin, then turned to face the road.
@@ -57,7 +55,6 @@ function createShopfront(shop, index) {
     interior: [box(width, 2.6, 0.06, 0, 1.4, 0.05)],
     light: [box(width - 0.8, 0.07, 0.05, 0, 2.58, 0.1)]
   };
-  if (shop.hangsGoods) Object.assign(front, createHangingGoods(width));
   const awning = AWNINGS[index % AWNINGS.length];
   if (awning) {
     front[awning] = [
@@ -143,10 +140,7 @@ function createMaterials() {
     light: surface(0xffffff, { emissive: 0xffe2a8 }),
     awningBlue: surface(0x35618c),
     awningGreen: surface(0x3c6a4a),
-    awningCream: surface(0xc9b78e),
-    goodsRed: surface(0xa3302f),
-    goodsBlue: surface(0x31496f),
-    goodsPale: surface(0xd2c4ad)
+    awningCream: surface(0xc9b78e)
   };
 }
 
@@ -160,6 +154,10 @@ export function createShops(shops) {
       shop.isBoard ? createBoard(shop) : createShopfront(shop, Math.floor(shop.distance))
     );
     group.add(mergeParts(materials, parts));
+    const clothes = nearby
+      .filter(({ hangsClothes }) => hangsClothes)
+      .flatMap(createHangingClothes);
+    if (clothes.length > 0) group.add(mergeGarments(clothes));
   }
   const backs = upstairs.map(({ shop }) =>
     turnPart({ frame: [createSignBox(UPSTAIRS_WIDTH, UPSTAIRS_Y)] }, shop)
