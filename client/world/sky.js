@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { createRandom } from '../../shared/random.js';
 import { createCanvasTexture } from '../canvasTexture.js';
+import { createSkyGrid } from './atmosphere.js';
 
 const CLOUD_SEED = 7;
 const SKYLINE_SEED = 19;
+const GRAIN_SEED = 5;
+// Radius of the sun in pixels, a little larger than life because it dazzles.
+const SUN_SIZE = 5;
 const BUILDING_COLOURS = ['#a59c88', '#8d8779', '#b3a688', '#97928a'];
 
 function drawCloud(context, x, y, size, random) {
@@ -41,16 +45,73 @@ export function drawStreetSkyline(context) {
   }
 }
 
-// Hazy sky that fades into `horizonColour`, which must match the fog. `drawSkyline` can put
-// something in front of it.
-export function createSky(
-  horizonColour,
-  groundColour = horizonColour,
-  zenithColour = '#3f7fb8',
-  drawSkyline = null
-) {
+function drawClouds(context) {
   const random = createRandom(CLOUD_SEED);
-  const texture = createCanvasTexture(2048, 1024, (context) => {
+  for (let i = 0; i < 22; i++) {
+    drawCloud(context, random() * 2048, 250 + random() * 170, 40 + random() * 60, random);
+  }
+}
+
+// The sky of atmosphere.js, with the same colour below the horizon as on it.
+function drawScatteredSky(context, sun) {
+  const getColour = createSkyGrid(sun);
+  const random = createRandom(GRAIN_SEED);
+  const image = context.createImageData(2048, 1024);
+  for (let y = 0; y < 1024; y++) {
+    const down = Math.min(1, (y + 0.5) / 512);
+    for (let x = 0; x < 2048; x++) {
+      const i = (y * 2048 + x) * 4;
+      if (y > 512) {
+        image.data.copyWithin(i, i - 2048 * 4, i - 2048 * 4 + 4);
+        continue;
+      }
+      // Steps between such similar colours would show as bands without a little grain.
+      const grain = random() - 0.5;
+      const [red, green, blue] = getColour({ across: (x + 0.5) / 2048, down });
+      image.data[i] = red * 255 + grain;
+      image.data[i + 1] = green * 255 + grain;
+      image.data[i + 2] = blue * 255 + grain;
+      image.data[i + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+}
+
+function drawSun(context, { x, y, z }) {
+  const across = (Math.atan2(z, x) / (2 * Math.PI) + 0.5) * 2048;
+  const down = (0.5 - Math.asin(y) / Math.PI) * 1024;
+  const glow = context.createRadialGradient(0, 0, SUN_SIZE, 0, 0, SUN_SIZE * 7);
+  glow.addColorStop(0, 'rgba(255,252,240,1)');
+  glow.addColorStop(0.18, 'rgba(255,248,228,0.45)');
+  glow.addColorStop(1, 'rgba(255,245,220,0)');
+  context.save();
+  context.translate(across, down);
+  // The picture is stretched sideways above the horizon.
+  context.scale(1 / Math.sqrt(1 - y * y), 1);
+  context.fillStyle = glow;
+  context.fillRect(-SUN_SIZE * 7, -SUN_SIZE * 7, SUN_SIZE * 14, SUN_SIZE * 14);
+  context.restore();
+}
+
+function createSkyTexture(draw) {
+  const texture = createCanvasTexture(2048, 1024, draw);
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  return texture;
+}
+
+// The sky to look at, coloured by the light that air and dust scatter from the sun. Its horizon is
+// what distant things fade into in aerialPerspective.js.
+export function createScatteredSky(sun) {
+  return createSkyTexture((context) => {
+    drawScatteredSky(context, sun);
+    drawSun(context, sun);
+    drawClouds(context);
+  });
+}
+
+// A plain hazy sky for reflections and light from above. `drawSkyline` puts something in front.
+export function createSky(horizonColour, groundColour, zenithColour, drawSkyline) {
+  return createSkyTexture((context) => {
     const gradient = context.createLinearGradient(0, 0, 0, 512);
     gradient.addColorStop(0, zenithColour);
     gradient.addColorStop(1, horizonColour);
@@ -58,17 +119,7 @@ export function createSky(
     context.fillRect(0, 0, 2048, 512);
     context.fillStyle = groundColour;
     context.fillRect(0, 511, 2048, 513);
-    for (let i = 0; i < 22; i++) {
-      drawCloud(
-        context,
-        random() * 2048,
-        250 + random() * 170,
-        40 + random() * 60,
-        random
-      );
-    }
-    drawSkyline?.(context);
+    drawClouds(context);
+    drawSkyline(context);
   });
-  texture.mapping = THREE.EquirectangularReflectionMapping;
-  return texture;
 }

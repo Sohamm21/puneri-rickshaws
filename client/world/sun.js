@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { getSunColour } from './atmosphere.js';
 
-const DIRECTION = new THREE.Vector3(-0.62, 0.72, 0.42).normalize();
+// Towards the sun. Afternoon, a little west of the street.
+export const SUN_DIRECTION = new THREE.Vector3(-0.62, 0.72, 0.42).normalize();
 const DISTANCE = 90;
 const SHADOW_RANGE = 48;
 // Shadow edges are three of these pixels wide. More pixels would make leaf shadows sharper,
@@ -19,7 +21,9 @@ export function enableShadows(group, { cast = true } = {}) {
 
 // Afternoon sun whose shadows cover the area around the player.
 export function createSun(scene) {
-  const light = new THREE.DirectionalLight(0xffe9c8, 4.2);
+  const light = new THREE.DirectionalLight(0xffffff, 4.2);
+  // The air has taken some blue out of it, which is the blue that the sky shows.
+  light.color.setRGB(...getSunColour(SUN_DIRECTION), THREE.LinearSRGBColorSpace);
   light.castShadow = true;
   light.shadow.mapSize.set(MAP_SIZE, MAP_SIZE);
   light.shadow.bias = -0.0012;
@@ -34,8 +38,8 @@ export function createSun(scene) {
   });
   scene.add(light, light.target);
 
-  const right = new THREE.Vector3().crossVectors(UP, DIRECTION).normalize();
-  const upward = new THREE.Vector3().crossVectors(DIRECTION, right);
+  const right = new THREE.Vector3().crossVectors(UP, SUN_DIRECTION).normalize();
+  const upward = new THREE.Vector3().crossVectors(SUN_DIRECTION, right);
   const pixelSize = (SHADOW_RANGE * 2) / MAP_SIZE;
   const centre = new THREE.Vector3();
 
@@ -48,7 +52,7 @@ export function createSun(scene) {
       centre.addScaledVector(axis, snapped - position);
     }
     light.target.position.copy(centre);
-    light.position.copy(centre).addScaledVector(DIRECTION, DISTANCE);
+    light.position.copy(centre).addScaledVector(SUN_DIRECTION, DISTANCE);
   }
 
   return { follow };

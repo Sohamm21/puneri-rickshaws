@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import { CAMERA, WORLD } from '../../shared/config.js';
+import { enableAerialPerspective } from './aerialPerspective.js';
 import { applyGroundUvs, createDirtTexture } from './groundTextures.js';
 import { enableSmoothShadows } from './smoothShadows.js';
-import { createSky, drawStreetSkyline } from './sky.js';
-import { createSun } from './sun.js';
+import { createScatteredSky, createSky, drawStreetSkyline } from './sky.js';
+import { createSun, SUN_DIRECTION } from './sun.js';
 import { weatherMaterial } from './weathering.js';
 
 const MAX_PIXEL_RATIO = 2;
 const EXPOSURE = 1.12;
-// Fog hides the street before it is cut off, which keeps phones from drawing all of it.
+// Haze hides the street before it is cut off, which keeps phones from drawing all of it.
 const VIEW_DISTANCE = 320;
+// The colours of the light from the sky, which are kept greyer than the sky itself.
 const HAZE_COLOUR = '#c9d3d6';
 // Light bounced up from the street, in reflections only.
 const GROUND_COLOUR = '#7d7263';
@@ -23,6 +25,7 @@ function createRenderer(container) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
   enableSmoothShadows();
+  enableAerialPerspective(SUN_DIRECTION);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
@@ -69,7 +72,7 @@ function getVerticalFov(aspect) {
 
 export function createScene(container) {
   const scene = new THREE.Scene();
-  scene.background = createSky(HAZE_COLOUR);
+  scene.background = createScatteredSky(SUN_DIRECTION);
   scene.fog = new THREE.Fog(HAZE_COLOUR, 60, VIEW_DISTANCE);
   const camera = new THREE.PerspectiveCamera(CAMERA.verticalFov, 1, 0.3, VIEW_DISTANCE);
   const renderer = createRenderer(container);
