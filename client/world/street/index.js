@@ -4,6 +4,7 @@ import { STREET_NAMES } from '../../../shared/map/fcRoadPlaces.js';
 import { createClearDistance } from '../../../shared/map/outlines.js';
 import { signedOffset } from '../../../shared/map/streetLayout.js';
 import { applyScans } from '../scans.js';
+import { applySplats } from '../splatting.js';
 import { enableShadows } from '../sun.js';
 import { weatherGroup } from '../weathering.js';
 import { createBillboards } from './billboards.js';
@@ -16,6 +17,7 @@ import {
 } from './frontages.js';
 import { createLeafTexture } from './foliage.js';
 import { createFurniture, createSignPosts } from './furniture.js';
+import { createGroundMix } from './groundMix.js';
 import { createHedges } from './hedges.js';
 import { createLaneBuildings, createLanePoles } from './laneScenery.js';
 import { createLaneWalls } from './laneWalls.js';
@@ -139,8 +141,14 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   );
   enableShadows(street);
   enableShadows(surfaces, { cast: false });
-  street.add(surfaces, createRoadWear(road, lanes, potholes));
-  if (scans) applyScans(street, scans);
+  const roadWear = createRoadWear(road, lanes, potholes);
+  // Stains in the shade of a tree would glow without this.
+  enableShadows(roadWear, { cast: false });
+  street.add(surfaces, roadWear);
+  if (scans) {
+    applyScans(street, scans);
+    applySplats(surfaces, createGroundMix(map), scans);
+  }
   return {
     group: street,
     update: people.update,

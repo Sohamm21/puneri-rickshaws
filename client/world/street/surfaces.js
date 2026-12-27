@@ -5,6 +5,8 @@ import { getTarHeight } from '../../../shared/map/roadSurface.js';
 import { createRandom } from '../../../shared/random.js';
 import { loft, mergeParts } from '../../geometry.js';
 import { chooseScan } from '../scans.js';
+import { chooseSplat } from '../splatting.js';
+import { getMixSpot } from './groundMix.js';
 
 const SAMPLE_LENGTH = 3;
 const WEAR_SEED = 58;
@@ -37,6 +39,17 @@ export function stripAlong(road, from, to, crossSection) {
   );
 }
 
+// A strip of the main road that also knows where it is in the picture from groundMix.js.
+function splatStripAlong(road, from, to, crossSection) {
+  const spots = sampleDistances(from, to).flatMap((distance) =>
+    crossSection.flatMap(([offset]) => getMixSpot(road, distance, offset))
+  );
+  return stripAlong(road, from, to, crossSection).setAttribute(
+    'splatSpot',
+    new THREE.Float32BufferAttribute(spots, 2)
+  );
+}
+
 // What is left of a painted line after years of tyres and mud: long pieces with short gaps.
 function wearAway(from, to, random) {
   const pieces = [];
@@ -54,7 +67,7 @@ function createMarkings(road, crossings, openings) {
   const markings = [];
   const paint = (from, to, left, right) =>
     markings.push(
-      stripAlong(
+      splatStripAlong(
         road,
         from,
         to,
@@ -109,7 +122,7 @@ function createKerb(road, side, { from, to }) {
 // Dusty strip outside the white line, where everyone parks.
 function createParkingStrips(road) {
   return ['west', 'east'].map((side) =>
-    stripAlong(road, -STREET.overrun, road.length + STREET.overrun, [
+    splatStripAlong(road, -STREET.overrun, road.length + STREET.overrun, [
       [signedOffset(side, STREET.drivingHalfWidth), HEIGHTS.parking],
       [signedOffset(side, STREET.roadHalfWidth), HEIGHTS.parking]
     ])
@@ -167,7 +180,7 @@ function createJunctionAprons(road, openings) {
 // The raised tar in the middle. Its foot ends below the parking strips.
 function createCarriageway(road) {
   const offsets = [...TAR_OFFSETS, -TAR_FOOT, TAR_FOOT].sort((a, b) => a - b);
-  return stripAlong(
+  return splatStripAlong(
     road,
     -STREET.overrun,
     road.length + STREET.overrun,
@@ -182,19 +195,31 @@ export function createSurfaces({ road, layout, lanes, crossings }) {
       scan
     );
   const materials = {
+    carriageway: chooseSplat(surface(0x4a4a4a, 'asphalt'), {
+      wear: 0.55,
+      freshTar: 0.9,
+      dust: 0.8
+    }),
     asphalt: surface(0x4a4a4a, 'asphalt'),
-    parking: surface(0x72685c, 'asphalt'),
+    parking: chooseSplat(surface(0x504c46, 'asphalt'), { concrete: 1, dust: 0.95 }),
     footpath: surface(0x7b7164, 'paving'),
     kerbDark: surface(0x2f2e2c, 'plaster'),
     kerbYellow: surface(0x9d7c2b, 'plaster'),
-    marking: surface(0x9c998f, 'asphalt')
+    marking: surface(0x9c998f, 'asphalt'),
+    // Paint on the main road, which repairs cover and dust dulls.
+    mainMarking: chooseSplat(surface(0x9c998f, 'asphalt'), {
+      wear: 0.3,
+      freshTar: 0.95,
+      dust: 0.45
+    })
   };
   const surfaces = mergeParts(materials, [
-    { asphalt: [createCarriageway(road), ...lanes.map(createLaneSurface)] },
+    { carriageway: [createCarriageway(road)] },
+    { asphalt: lanes.map(createLaneSurface) },
     { parking: createParkingStrips(road) },
     { marking: lanes.flatMap(createLaneMarkings) },
     { asphalt: createJunctionAprons(road, layout.openings) },
-    { marking: createMarkings(road, crossings, layout.openings) },
+    { mainMarking: createMarkings(road, crossings, layout.openings) },
     ...createFootpaths(road, 'west', layout.openings.west),
     ...createFootpaths(road, 'east', layout.openings.east)
   ]);

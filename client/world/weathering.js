@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createRandom } from '../../shared/random.js';
-import { lerp } from '../../shared/math.js';
+import { createNoiseLayer } from '../noise.js';
 import { changeShader } from '../shaderChanges.js';
 
 const NOISE_SIZE = 256;
@@ -11,24 +11,6 @@ const CHANNEL_CELLS = [
   [8, 16, 32, 64],
   [32, 64, 128]
 ];
-
-const smooth = (share) => share * share * (3 - 2 * share);
-
-// Smooth random values on a grid that repeats at the edges, so the pattern tiles.
-function createNoiseLayer(cells, random) {
-  const grid = Array.from({ length: cells * cells }, random);
-  const valueAt = (column, row) => grid[(row % cells) * cells + (column % cells)];
-  return (x, y) => {
-    const column = Math.floor(x * cells);
-    const row = Math.floor(y * cells);
-    const across = smooth(x * cells - column);
-    return lerp(
-      lerp(valueAt(column, row), valueAt(column + 1, row), across),
-      lerp(valueAt(column, row + 1), valueAt(column + 1, row + 1), across),
-      smooth(y * cells - row)
-    );
-  };
-}
 
 function createNoiseTexture() {
   const random = createRandom(NOISE_SEED);
