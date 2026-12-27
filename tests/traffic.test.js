@@ -102,7 +102,9 @@ describe('traffic', () => {
         else expect(sideways).toBeLessThan(speed * 0.8 + 0.01);
         // Scooters lean by how hard they corner, so a jump in this would show as a twitch.
         const cornering = turnRate * speed - previous.turnRate * previous.speed;
-        sharpest = Math.max(sharpest, Math.abs(cornering));
+        // Running into the rickshaw stops them at once, which may jolt them.
+        const isImpact = previous.speed - speed > 1;
+        if (!isImpact) sharpest = Math.max(sharpest, Math.abs(cornering));
       }
     });
     expect(steepest).toBeLessThan(0.4);

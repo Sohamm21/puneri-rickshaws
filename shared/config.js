@@ -97,7 +97,6 @@ export const TRAFFIC = {
   kinds: {
     scooter: {
       halfWidth: 0.36,
-      halfHeight: 0.8,
       halfLength: 0.9,
       minSpeed: 7.5,
       maxSpeed: 10.5,
@@ -111,7 +110,6 @@ export const TRAFFIC = {
     },
     car: {
       halfWidth: 0.83,
-      halfHeight: 0.75,
       halfLength: 1.92,
       minSpeed: 6.5,
       maxSpeed: 9,
@@ -124,7 +122,6 @@ export const TRAFFIC = {
     },
     tempo: {
       halfWidth: 0.76,
-      halfHeight: 0.95,
       halfLength: 1.95,
       minSpeed: 5.5,
       maxSpeed: 7.5,
@@ -137,7 +134,6 @@ export const TRAFFIC = {
     },
     bus: {
       halfWidth: 1.2,
-      halfHeight: 1.5,
       halfLength: 4.9,
       minSpeed: 5.5,
       maxSpeed: 6.5,
@@ -203,6 +199,8 @@ export const TRAFFIC = {
   shockTime: 1,
   shockBraking: 4,
   shockSpeed: 2,
+  // A touch that ends by backing off this many metres was made with the front bumper.
+  bumperDepth: 0.5,
   // Being pushed along lasts this long after each touch, so it is one steady shove.
   pushTime: 0.4,
   pushAcceleration: 7,
@@ -244,6 +242,11 @@ export const RICKSHAW = {
   maxTilt: 0.5,
   tiltStiffness: 40,
   tiltDamping: 9,
+
+  // Most speed, in metres a second, that being hit by a vehicle can give it, and how fast it
+  // slides out of a vehicle it overlaps.
+  maxKnock: 0.9,
+  slideOutSpeed: 2,
 
   // Share of its speed left after hitting a person.
   speedAfterHit: 0.45,

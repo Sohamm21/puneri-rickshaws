@@ -117,6 +117,28 @@ export function createDriving(world, spawn = ORIGIN) {
     updateTilt(speed * yawRate, dt);
   }
 
+  // Touching a vehicle: slides out of it, stops driving into it, and gets no more than a small
+  // knock from it. `away` is { x, z, depth } from getPushOut, and `vehicleSpeed` is how fast the
+  // vehicle comes in that direction.
+  function leanAway(away, vehicleSpeed, dt) {
+    const { x, y, z } = body.translation();
+    const slide = Math.min(away.depth, RICKSHAW.slideOutSpeed * dt);
+    body.setTranslation({ x: x + away.x * slide, y, z: z + away.z * slide }, true);
+
+    const velocity = body.linvel();
+    const speedAway = velocity.x * away.x + velocity.z * away.z;
+    const missing = clamp(vehicleSpeed, 0, RICKSHAW.maxKnock) - speedAway;
+    if (missing <= 0) return;
+    body.setLinvel(
+      {
+        x: velocity.x + away.x * missing,
+        y: velocity.y,
+        z: velocity.z + away.z * missing
+      },
+      true
+    );
+  }
+
   // Hitting something soft, such as a person, slows it down without stopping it dead.
   function loseSpeed(shareLeft) {
     const { x, y, z } = body.linvel();
@@ -136,5 +158,5 @@ export function createDriving(world, spawn = ORIGIN) {
     };
   }
 
-  return { update, loseSpeed, getState };
+  return { update, leanAway, loseSpeed, getState };
 }

@@ -361,8 +361,22 @@ export function createTraffic(road, { seed = SEED } = {}) {
     rollBack(vehicle, metres);
   }
 
+  // Drops to the speed of a rickshaw it has run into, so it does not shove it down the road.
+  function brakeOnImpact(vehicle, rickshaws) {
+    for (const rickshaw of rickshaws) {
+      const rickshawSpeed = Math.max(0, rickshaw.velocity * vehicle.direction);
+      if (vehicle.speed <= rickshawSpeed || !isTouchingAny(vehicle, [rickshaw])) continue;
+      const backedOff = { ...vehicle };
+      roll(backedOff, -TRAFFIC.bumperDepth);
+      // Somebody touching its side is not in its way.
+      if (isTouchingAny(backedOff, [rickshaw])) continue;
+      vehicle.speed = rickshawSpeed;
+      vehicle.pushLeft = 0;
+    }
+  }
+
   // Drives on without ever pushing into something that has stopped.
-  function moveForward(vehicle, blockers, dt) {
+  function moveForward(vehicle, blockers, rickshaws, dt) {
     const before = { distance: vehicle.distance, offset: vehicle.offset };
     const metres = vehicle.speed * dt;
     const wasTouching = isTouchingAny(vehicle, blockers);
@@ -370,6 +384,7 @@ export function createTraffic(road, { seed = SEED } = {}) {
     if (!wasTouching && isTouchingAny(vehicle, blockers)) {
       Object.assign(vehicle, before, { speed: 0, turnRate: 0 });
     }
+    brakeOnImpact(vehicle, rickshaws);
     vehicle.velocity = vehicle.speed * vehicle.direction;
     vehicle.travelled += vehicle.speed * dt;
   }
@@ -403,7 +418,7 @@ export function createTraffic(road, { seed = SEED } = {}) {
     }
     vehicle.speed = Math.max(0, vehicle.speed + acceleration * dt);
     steer(vehicle, blockers.length > 0 ? rest : others, blockers.length > 0, dt);
-    moveForward(vehicle, blockers, dt);
+    moveForward(vehicle, blockers, rickshaws, dt);
     vehicle.isAway =
       vehicle.direction > 0 ? vehicle.distance > NORTH_END : vehicle.distance < SOUTH_END;
   }

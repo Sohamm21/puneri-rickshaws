@@ -18,7 +18,7 @@ import { createScene } from './world/scene.js';
 import { enableShadows } from './world/sun.js';
 import { createStreet } from './world/street/index.js';
 import { addStreetColliders } from './world/streetColliders.js';
-import { createTrafficColliders } from './world/traffic/trafficColliders.js';
+import { createTrafficContact } from './world/traffic/trafficContact.js';
 import { createTrafficView } from './world/traffic/trafficView.js';
 
 async function startGame(container) {
@@ -30,7 +30,6 @@ async function startGame(container) {
     onKnockdown: () => driving.loseSpeed(RICKSHAW.speedAfterHit)
   });
   const traffic = createTraffic(map.road);
-  const updateTrafficColliders = createTrafficColliders(world, traffic);
   const trafficView = createTrafficView(traffic);
   scene.add(street.group, trafficView.group);
 
@@ -38,6 +37,7 @@ async function startGame(container) {
   const keyboard = createKeyboard();
   const cameraDrag = createCameraDrag(renderer.domElement);
   const driving = createDriving(world, spawn);
+  const keepOutOfTraffic = createTrafficContact(traffic, driving);
   const rickshaw = createRickshawModel();
   const chaseCamera = createChaseCamera(camera, spawn.yaw);
   const applyRideHeight = createRideHeight(map.surfaceHeightAt);
@@ -61,8 +61,8 @@ async function startGame(container) {
         rickshaws: [currentState],
         people: street.getPeopleInTraffic()
       });
-      updateTrafficColliders();
       world.step();
+      keepOutOfTraffic(dt);
       previousState = currentState;
       currentState = driving.getState();
     }
