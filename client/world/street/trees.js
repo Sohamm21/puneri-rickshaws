@@ -5,6 +5,7 @@ import { signedOffset } from '../../../shared/map/streetLayout.js';
 import { createRandom } from '../../../shared/random.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
 import { mergeColoured } from '../../geometry.js';
+import { chooseScan } from '../scans.js';
 import { createLeafCards, createLeafMaterial } from './foliage.js';
 import { placeLaneTrees } from './laneScenery.js';
 import { pole } from './pole.js';
@@ -78,6 +79,7 @@ function createTree({ seed, tint, cardsPerClump }, leafTexture, isNear = true) {
       white: [pole([0.04, 0.55, 0.02], [0.09, 1.1, 0.03], 0.36, 0.34)]
     }
   ]);
+  tree.children.forEach(({ material }) => chooseScan(material, 'bark'));
   tree.add(
     new THREE.Mesh(
       createLeafCards(cards, CANOPY_CENTRE, random, isNear ? 1 : 2),

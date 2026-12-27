@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box } from '../../geometry.js';
+import { chooseScan } from '../scans.js';
 
 const BALCONY_CHANCE = 0.2;
 const AIR_CONDITIONER_CHANCE = 0.18;
@@ -10,7 +11,7 @@ export function createDetailMaterials() {
   const surface = (color, roughness = 0.9) =>
     new THREE.MeshStandardMaterial({ color, roughness });
   return {
-    concrete: surface(0xcfc6b6),
+    concrete: chooseScan(surface(0xcfc6b6), 'plaster'),
     metal: surface(0x4a4f52, 0.6),
     appliance: surface(0xdedfdc, 0.6),
     tank: surface(0x1f2123, 0.5)

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
+import { getTarHeight } from '../../../shared/map/roadSurface.js';
 import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
 import { createInstances } from '../../geometry.js';
@@ -9,6 +10,9 @@ const SEED = 4711;
 const SIZE = 256;
 const MIDDLE = SIZE / 2;
 const HEIGHT = 0.041;
+// Keeps the widest pieces on the tar.
+const EDGE_ROOM = 1.7;
+const POTHOLE_ROOM = 3.4;
 const SPACING = 7;
 
 // One crack, thinning out as it goes, with smaller ones splitting off.
@@ -97,13 +101,17 @@ function createDecal({ draw, width, length }, random) {
   return decal;
 }
 
-function placeAlong(path, from, to, halfWidth, random) {
+// `heightAt` gives the height of the surface for an offset, so that each piece lies flat on it.
+function placeAlong(path, from, to, halfWidth, random, heightAt = () => 0) {
   const places = [];
   for (let along = from; along < to; along += SPACING * (0.5 + random())) {
-    const place = path.at(along, (random() * 2 - 1) * halfWidth);
+    const offset = (random() * 2 - 1) * halfWidth;
+    const place = path.at(along, offset);
     places.push({
       ...place,
-      y: HEIGHT,
+      distance: along,
+      y: HEIGHT + heightAt(offset),
+      roll: Math.atan((heightAt(offset + 0.5) - heightAt(offset - 0.5)) / 1),
       yaw: place.yaw + (random() - 0.5) * 0.5,
       scale: 0.7 + random() * 0.7,
       variant: random()
@@ -113,10 +121,19 @@ function placeAlong(path, from, to, halfWidth, random) {
 }
 
 // Cracks, tar patches and oil stains, because no Pune road is one smooth colour.
-export function createRoadWear(road, lanes) {
+export function createRoadWear(road, lanes, potholes) {
   const random = createRandom(SEED);
   const places = [
-    ...placeAlong(road, 0, road.length, STREET.roadHalfWidth - 2, random),
+    ...placeAlong(
+      road,
+      0,
+      road.length,
+      STREET.drivingHalfWidth - EDGE_ROOM,
+      random,
+      getTarHeight
+    ).filter(({ distance }) =>
+      potholes.every((pothole) => Math.abs(pothole.distance - distance) > POTHOLE_ROOM)
+    ),
     ...lanes.flatMap(({ path, halfWidth }) =>
       placeAlong(path, 12, path.length - 2, halfWidth - 2, random)
     )

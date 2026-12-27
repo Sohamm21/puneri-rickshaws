@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createRandom } from '../../../shared/random.js';
 import { box, loft, mergeParts } from '../../geometry.js';
+import { chooseScan } from '../scans.js';
 import { createHoardingMaterial, createHoardingStrip } from './hoarding.js';
 import { pole } from './pole.js';
 
@@ -141,14 +142,15 @@ export function createLaneWalls(lanes) {
   const random = createRandom(SEED);
   const surface = (color) =>
     new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide });
+  const plastered = (color) => chooseScan(surface(color), 'plaster');
   const materials = {
-    cream: surface(0xb9ab8e),
-    ochre: surface(0xa87f4c),
-    whitewash: surface(0xc3c4bd),
+    cream: plastered(0xb9ab8e),
+    ochre: plastered(0xa87f4c),
+    whitewash: plastered(0xc3c4bd),
     brick: surface(0x87503c),
     stone: surface(0x57544f),
-    coping: surface(0x8b8579),
-    pillar: surface(0x9a907d),
+    coping: plastered(0x8b8579),
+    pillar: plastered(0x9a907d),
     iron: surface(0x23292a),
     gateGreen: surface(0x2f5340),
     gateBrown: surface(0x5a3a28),

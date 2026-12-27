@@ -22,31 +22,6 @@ export function addSpeckles(context, width, height, count, seed, strength) {
   }
 }
 
-export function createAsphaltTexture() {
-  return createTile((context) => {
-    context.fillStyle = '#cfcfcf';
-    context.fillRect(0, 0, SIZE, SIZE);
-    addSpeckles(context, SIZE, SIZE, 16000, 21, 0.15);
-  });
-}
-
-export function createPavingTexture() {
-  const random = createRandom(22);
-  const tile = SIZE / 8;
-  return createTile((context) => {
-    context.fillStyle = '#a9a39a';
-    context.fillRect(0, 0, SIZE, SIZE);
-    for (let row = 0; row < 8; row++) {
-      for (let column = 0; column < 8; column++) {
-        const shade = 196 + Math.floor(random() * 26);
-        context.fillStyle = `rgb(${shade},${shade - 5},${shade - 12})`;
-        context.fillRect(column * tile + 2, row * tile + 2, tile - 4, tile - 4);
-      }
-    }
-    addSpeckles(context, SIZE, SIZE, 6000, 23, 0.16);
-  });
-}
-
 export function createDirtTexture() {
   return createTile((context) => {
     context.fillStyle = '#d2ccc2';

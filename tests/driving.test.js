@@ -34,6 +34,15 @@ describe('driving', () => {
     expect(driving.getState().speed).toBeCloseTo(speed / 2, 1);
   });
 
+  it('swerves a little after hitting a pothole, then drives straight on', () => {
+    drive(3, 1, 0);
+    driving.hitBump({ speedLost: 0.1, turn: 0.8 });
+    const swerved = drive(1.5, 1, 0).yaw;
+    expect(swerved).toBeGreaterThan(0.08);
+    expect(swerved).toBeLessThan(0.3);
+    expect(drive(0.5, 1, 0).yaw).toBeCloseTo(swerved, 2);
+  });
+
   it('returns to where it started, standing still and upright', () => {
     drive(3, 1, 1);
     driving.returnToStart();

@@ -1,7 +1,9 @@
 import { STREET } from '../config.js';
 import map from './fcRoad.json' with { type: 'json' };
 import { createLanes } from './lanes.js';
+import { createPotholes } from './potholes.js';
 import { createRoadPath } from './roadPath.js';
+import { getTarHeight } from './roadSurface.js';
 import { createStreetLayout } from './streetLayout.js';
 
 export function loadFcRoad() {
@@ -9,14 +11,18 @@ export function loadFcRoad() {
   const lanes = createLanes(map.sideStreets, road, map.buildings);
   const layout = createStreetLayout(map, road, lanes);
 
+  const potholes = createPotholes(road, map.crossings);
+
+  // Height of the ground, leaving out the potholes.
   function surfaceHeightAt(x, z) {
     const { distance, offset } = road.nearest(x, z);
     const outward = Math.abs(offset) - STREET.roadHalfWidth;
-    if (outward < 0 || outward > STREET.footpathWidth) return 0;
+    if (outward < 0) return getTarHeight(offset);
+    if (outward > STREET.footpathWidth) return 0;
     const openings = layout.openings[offset > 0 ? 'east' : 'west'];
     const isOpening = openings.some(({ from, to }) => distance > from && distance < to);
     return isOpening ? 0 : STREET.footpathHeight;
   }
 
-  return { ...map, road, lanes, layout, surfaceHeightAt };
+  return { ...map, road, lanes, layout, potholes, surfaceHeightAt };
 }

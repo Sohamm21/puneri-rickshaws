@@ -1,0 +1,221 @@
+import { PHYSICS, RICKSHAW } from '../../shared/config.js';
+import { clamp, lerp } from '../../shared/math.js';
+import { interpolateState } from './interpolateState.js';
+
+const { suspension: SPRINGS, bump: BUMP } = RICKSHAW;
+const AXLE_Z = RICKSHAW.wheelbase / 2;
+// Where each wheel is, and its share of the weight.
+const WHEELS = {
+  front: { right: 0, back: -AXLE_Z, share: 0.5 },
+  rearLeft: { right: -RICKSHAW.rearWheelX, back: AXLE_Z, share: 0.25 },
+  rearRight: { right: RICKSHAW.rearWheelX, back: AXLE_Z, share: 0.25 }
+};
+// A fast wheel crosses the edge of a hole well within one physics step, so each is split up.
+const PARTS_PER_STEP = 4;
+// How far to each side of the front wheel is checked for which way a hole pulls it.
+const PULL_REACH = 0.15;
+
+// Height of someone lying at { x, z }, stretched out along `direction`, below a point.
+function getBodyHeight({ x, z, direction }, pointX, pointZ) {
+  const dx = pointX - x;
+  const dz = pointZ - z;
+  const along = clamp(
+    dx * direction.x + dz * direction.z,
+    -BUMP.bodyHalfLength,
+    BUMP.bodyHalfLength
+  );
+  const away = Math.hypot(dx - direction.x * along, dz - direction.z * along);
+  return BUMP.bodyHeight * Math.sqrt(Math.max(0, 1 - (away / BUMP.bodyReach) ** 2));
+}
+
+// The place in the world of a point on the rickshaw.
+function placePoint({ x, z, yaw }, right, back) {
+  return {
+    x: x + Math.cos(yaw) * right + Math.sin(yaw) * back,
+    z: z - Math.sin(yaw) * right + Math.cos(yaw) * back
+  };
+}
+
+const createWheel = () => ({ height: 0, fall: 0, hasStruck: false, isOnBody: false });
+const createRest = () => ({ height: 0, pitch: 0, roll: 0 });
+
+// The springs and dampers between the three wheels and the body. The physics engine keeps the
+// rickshaw flat on the ground, and this works out how it bounces, dives and rocks on top of that.
+// `getHoleDepth` says how deep a pothole is at x, z. `onHit` is called when a wheel strikes the far
+// edge of one or climbs over somebody, with { hardness, speedLost, turn }: how hard it is from 0
+// to 1, the share of its speed that it loses, and how fast it is thrown to the left, in radians a second.
+export function createSuspension({ getHoleDepth = () => 0, onHit = () => {} } = {}) {
+  let body;
+  let velocity;
+  let wheels;
+  let lastState;
+  let lastYawRate;
+  let pose;
+  let previousPose;
+
+  // How high the body is above one of its wheels, compared with standing still.
+  function getCorner({ right, back }, { height, pitch, roll }) {
+    return height - back * pitch + right * roll;
+  }
+
+  function getPose() {
+    const travel = Object.entries(WHEELS).map(([name, wheel]) => [
+      name,
+      wheels[name].height - getCorner(wheel, body)
+    ]);
+    return {
+      lift: body.height,
+      pitch: body.pitch,
+      roll: body.roll,
+      wheels: Object.fromEntries(travel)
+    };
+  }
+
+  // Lets the rickshaw stand still on level ground, for a new game.
+  function reset() {
+    body = createRest();
+    velocity = createRest();
+    wheels = Object.fromEntries(Object.keys(WHEELS).map((name) => [name, createWheel()]));
+    lastState = null;
+    lastYawRate = 0;
+    pose = getPose();
+    previousPose = pose;
+  }
+
+  // Pushes the body up at one wheel. `push` is a change of speed, in metres a second.
+  function pushCorner({ right, back }, push) {
+    velocity.height += push;
+    velocity.pitch -= (push * back) / SPRINGS.pitchRadius ** 2;
+    velocity.roll += (push * right) / SPRINGS.rollRadius ** 2;
+  }
+
+  // Which way a hole pulls the rickshaw, from -1 for right to 1 for left. A back wheel drags its
+  // own side back, and the front wheel is steered to the deeper side.
+  function getPull({ right, back }, state) {
+    if (right !== 0) return -Math.sign(right) * SPRINGS.rearPull;
+    const depthAt = (side) => {
+      const { x, z } = placePoint(state, right + side * PULL_REACH, back);
+      return getHoleDepth(x, z);
+    };
+    return Math.sign(depthAt(-1) - depthAt(1));
+  }
+
+  // The tyre runs into the far edge of a hole. The faster and deeper, the harder it is thrown up.
+  function strikeEdge(wheel, depth, state) {
+    const hardness =
+      clamp(depth / SPRINGS.deepHole, 0, 1) *
+      clamp(Math.abs(state.speed) / RICKSHAW.maxSpeed, 0, 1);
+    pushCorner(wheel, hardness * SPRINGS.edgeKick * wheel.share);
+    onHit({
+      hardness,
+      speedLost: hardness * SPRINGS.edgeSpeedLoss,
+      turn: hardness * SPRINGS.edgeTurn * getPull(wheel, state)
+    });
+  }
+
+  // Moves a wheel over the ground. It drops into holes, and hangs in the air when the body is
+  // thrown up further than the springs can follow. Returns how fast it moves up.
+  function rollWheel(name, state, people, dt) {
+    const wheel = WHEELS[name];
+    const rolling = wheels[name];
+    const { x, z } = placePoint(state, wheel.right, wheel.back);
+    const person = Math.max(0, ...people.map((lying) => getBodyHeight(lying, x, z)));
+    const ground = person > 0 ? person : 0 - getHoleDepth(x, z);
+    const before = rolling.height;
+
+    rolling.fall += SPRINGS.wheelDrop * dt;
+    const dropped = before - rolling.fall * dt;
+    const hanging = getCorner(wheel, body) - SPRINGS.droop;
+    rolling.height = Math.max(dropped, hanging, ground);
+    if (rolling.height > dropped) rolling.fall = 0;
+
+    const isClimbingOut = before < -SPRINGS.leastDrop && ground > before;
+    if (isClimbingOut && !rolling.hasStruck) {
+      strikeEdge(wheel, -before, state);
+      rolling.hasStruck = true;
+    }
+    if (ground === 0) rolling.hasStruck = false;
+
+    const isOnBody = person > BUMP.bodyHeight / 3;
+    if (isOnBody && !rolling.isOnBody)
+      onHit({ hardness: BUMP.hardness, speedLost: BUMP.speedLost, turn: 0 });
+    rolling.isOnBody = isOnBody;
+    return (rolling.height - before) / dt;
+  }
+
+  // Push of one wheel's spring and damper on the body, for each kilogram. A wheel can only pull the
+  // body down with its share of the weight, because nothing holds it to the road.
+  function getSpringPush(name, wheelSpeed) {
+    const wheel = WHEELS[name];
+    const squeezed = wheels[name].height - getCorner(wheel, body);
+    const squeezing = wheelSpeed - getCorner(wheel, velocity);
+    const beyondStop = Math.max(0, squeezed - SPRINGS.travel);
+    const push =
+      wheel.share * (squeezed * SPRINGS.stiffness + squeezing * SPRINGS.damping) +
+      beyondStop * SPRINGS.stopStiffness;
+    return clamp(push, wheel.share * PHYSICS.gravity, SPRINGS.hardestPush);
+  }
+
+  function moveBody(wheelSpeeds, { speeding, cornering }, dt) {
+    for (const [name, wheel] of Object.entries(WHEELS)) {
+      pushCorner(wheel, getSpringPush(name, wheelSpeeds[name]) * dt);
+    }
+    // Braking dips the nose, and in a bend the body leans outwards.
+    velocity.pitch += ((speeding * SPRINGS.diveHeight) / SPRINGS.pitchRadius ** 2) * dt;
+    velocity.roll -= ((cornering * SPRINGS.leanHeight) / SPRINGS.rollRadius ** 2) * dt;
+    for (const axis of Object.keys(body)) body[axis] += velocity[axis] * dt;
+  }
+
+  // Call once per physics step with the new state. `people` are those lying on the road.
+  function update(state, people, dt) {
+    const from = lastState ?? state;
+    const speeding = clamp(
+      (state.speed - from.speed) / dt,
+      -RICKSHAW.braking,
+      RICKSHAW.acceleration
+    );
+    const turned = Math.atan2(
+      Math.sin(state.yaw - from.yaw),
+      Math.cos(state.yaw - from.yaw)
+    );
+    lastYawRate = lerp(lastYawRate, turned / dt, 0.3);
+    const cornering = clamp(
+      state.speed * lastYawRate,
+      -SPRINGS.hardestBend,
+      SPRINGS.hardestBend
+    );
+    const partTime = dt / PARTS_PER_STEP;
+    for (let i = 1; i <= PARTS_PER_STEP; i++) {
+      const place = interpolateState(from, state, i / PARTS_PER_STEP);
+      const wheelSpeeds = Object.fromEntries(
+        Object.keys(WHEELS).map((name) => [
+          name,
+          rollWheel(name, place, people, partTime)
+        ])
+      );
+      moveBody(wheelSpeeds, { speeding, cornering }, partTime);
+    }
+    lastState = state;
+    previousPose = pose;
+    pose = getPose();
+  }
+
+  // How to draw the rickshaw, `progress` of the way between two steps: metres up, radians nose up
+  // and right side up, and how far each wheel is pushed up into the body.
+  function read(progress) {
+    const blend = (key) => lerp(previousPose[key], pose[key], progress);
+    const travel = Object.keys(WHEELS).map((name) => [
+      name,
+      lerp(previousPose.wheels[name], pose.wheels[name], progress)
+    ]);
+    return {
+      lift: blend('lift'),
+      pitch: blend('pitch'),
+      roll: blend('roll'),
+      wheels: Object.fromEntries(travel)
+    };
+  }
+
+  reset();
+  return { update, read, reset };
+}

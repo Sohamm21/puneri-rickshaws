@@ -58,6 +58,34 @@ export const CAR_SHAPES = {
     tailLamp: { x: [0.4, 0.72], y: [0.72, 0.87] },
     bumperTop: 0.52
   },
+  // The small white saloon that most city taxis are: tall and round, with a stubby boot. Its nose
+  // and tail are in taxiDetails.js.
+  taxi: {
+    front: -1.9,
+    rear: 1.88,
+    axles: [-1.2, 1.2],
+    wheelRadius: 0.29,
+    tailLean: 0.2,
+    plan: [
+      [-1.9, 0.7],
+      [-1.45, 0.8],
+      [-0.9, 0.82],
+      [1.1, 0.82],
+      [1.5, 0.8],
+      [1.88, 0.74]
+    ],
+    deck: [
+      [-1.9, 0.77],
+      [-1.55, 0.88],
+      [-1.08, 0.96],
+      [0, 0.96],
+      [1.35, 1.03],
+      [1.88, 1.0]
+    ],
+    windows: { front: -1.08, rear: 1.42, y: 0.95 },
+    roof: { front: -0.38, rear: 0.86, y: 1.52 },
+    isTaxi: true
+  },
   suv: {
     front: -1.9,
     rear: 1.9,

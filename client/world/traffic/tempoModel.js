@@ -152,7 +152,7 @@ export function createTempo({ colour, seed }, isNear = true) {
   const tempo = new THREE.Group();
   setIndicators(tempo, findLamps(parts));
   tempo.add(
-    ...mergeColoured({ ...COLOURS, body: colour }, parts, 0.5).children,
+    ...mergeColoured({ ...COLOURS, body: colour }, parts, 0.8).children,
     createContactShadow(2.4, 4.9, { y: 0.045, strength: 0.75 })
   );
   if (isNear) {

@@ -57,7 +57,7 @@ describe('street', () => {
   it('stays within the triangle budget for phones all along the road', () => {
     const street = createStreet(map);
     const traffic = createTraffic(map.road);
-    const trafficView = createTrafficView(traffic);
+    const trafficView = createTrafficView(traffic, map.surfaceHeightAt);
     const everything = new Group().add(street.group, trafficView.group);
     for (let distance = 30; distance < map.road.length; distance += 20) {
       const viewer = map.road.at(distance);

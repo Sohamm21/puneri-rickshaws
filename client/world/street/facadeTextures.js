@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
 import { addSpeckles } from '../groundTextures.js';
+import { chooseScan } from '../scans.js';
 
 export const UPPER_BAYS = 3;
 export const UPPER_FLOORS = 2;
@@ -146,7 +147,7 @@ function createWallTexture(width, height, draw) {
 function createWallMaterial(width, height, draw, drawRelief) {
   const relief = createWallTexture(width, height, drawRelief);
   relief.colorSpace = THREE.NoColorSpace;
-  return new THREE.MeshStandardMaterial({
+  const material = new THREE.MeshStandardMaterial({
     map: createWallTexture(width, height, draw),
     bumpMap: relief,
     bumpScale: 3,
@@ -154,6 +155,7 @@ function createWallMaterial(width, height, draw, drawRelief) {
     roughness: 1,
     vertexColors: true
   });
+  return chooseScan(material, 'plaster');
 }
 
 export function createFacadeMaterials() {
@@ -170,6 +172,9 @@ export function createFacadeMaterials() {
       drawUpperFloors,
       drawUpperRelief
     ),
-    roof: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
+    roof: chooseScan(
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+      'plaster'
+    )
   };
 }

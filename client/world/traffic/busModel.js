@@ -13,7 +13,8 @@ import { createTextBoard } from './textBoard.js';
 const SIDES = [-1, 1];
 // The paint sits this far off the bodywork, so the two never flicker.
 const PAINT_GAP = 0.008;
-const ROUGHNESS = 0.45;
+// The painted panels shine like the bodywork in finishes.js.
+const PAINT_ROUGHNESS = 0.3;
 const COLOURS = {
   body: BUS_GREEN,
   roof: 0xb7cfa6,
@@ -88,7 +89,7 @@ function createPaintedPanels(map) {
   ];
   return new THREE.Mesh(
     mergeGeometries(panels),
-    new THREE.MeshStandardMaterial({ map, roughness: ROUGHNESS })
+    new THREE.MeshStandardMaterial({ map, roughness: PAINT_ROUGHNESS })
   );
 }
 
@@ -154,7 +155,7 @@ export function createBus({ route, name, marathi, paint }, isNear = true) {
   const bus = new THREE.Group();
   setIndicators(bus, findPaintedLamps());
   bus.add(
-    ...mergeColoured(COLOURS, parts, ROUGHNESS).children,
+    ...mergeColoured(COLOURS, parts, 0.8).children,
     createPaintedPanels(paint),
     createContactShadow(3.3, 11.2, { y: 0.045, strength: 0.75 })
   );

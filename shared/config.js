@@ -31,7 +31,27 @@ export const STREET = {
   endDistance: 942,
   spawnDistance: 24,
   // Scenery carries on this far past each end, so the road does not stop at nothing.
-  overrun: 90
+  overrun: 90,
+  // The tar stands above the parking strips, slopes down to them past its edge, and is highest
+  // in the middle.
+  tar: { edgeHeight: 0.08, middleHeight: 0.14, edgeOffset: 4.5, shoulderWidth: 0.3 }
+};
+
+// Holes in the road, in metres. Pairs are the least and the most.
+export const POTHOLES = {
+  seed: 2026,
+  gap: [9, 34],
+  mostTogether: 3,
+  maxOffset: 3.1,
+  halfWidth: [0.6, 1.3],
+  halfLength: [0.45, 1],
+  depth: [0.06, 0.15],
+  // Share of the way to the middle that the sloping sides take up.
+  wallShare: 0.35,
+  // No part of a pothole is further than this from its middle.
+  furthestReach: 1.35,
+  crossingGap: 5,
+  spawnGap: 9
 };
 
 // Metres and seconds. The walking lanes lie behind the bollards, out of a rickshaw's reach.
@@ -300,14 +320,46 @@ export const RICKSHAW = {
   // Share of its speed left after hitting a person.
   speedAfterHit: 0.45,
 
-  // Wheels climbing over someone lying on the road, in metres and metres a second.
+  // Springs between the wheels and the body, for each kilogram that they carry. Metres and
+  // seconds.
+  suspension: {
+    stiffness: 190,
+    damping: 5,
+    // How far a wheel can move up into the body before it hits the stop, and hang down below it.
+    travel: 0.09,
+    droop: 0.07,
+    stopStiffness: 700,
+    hardestPush: 28,
+    // How fast the springs shove a wheel down into a hole.
+    wheelDrop: 60,
+    // How the weight is spread along and across. A smaller number tips more easily.
+    pitchRadius: 0.8,
+    rollRadius: 0.5,
+    diveHeight: 0.45,
+    leanHeight: 0.15,
+    hardestBend: 10,
+    // Hitting the far edge of a hole this deep at top speed: how hard the body is thrown up,
+    // the share of the speed that is lost, and how fast it turns the rickshaw.
+    leastDrop: 0.02,
+    deepHole: 0.12,
+    edgeKick: 2.8,
+    edgeSpeedLoss: 0.14,
+    edgeTurn: 0.9,
+    // How much less a back wheel turns it than the front one.
+    rearPull: 0.7
+  },
+  // How quickly it straightens up again after such a turn.
+  turnRecovery: 5,
+
+  // Wheels climbing over someone lying on the road, in metres.
   bump: {
     bodyHalfLength: 0.75,
     bodyReach: 0.34,
     bodyHeight: 0.19,
-    maxRise: 1.1,
-    // Share of its speed left after each wheel goes over.
-    speedAfterWheel: 0.93,
+    // Share of its speed lost with each wheel that goes over.
+    speedLost: 0.07,
+    // How hard that feels and sounds, where 1 is a deep pothole at top speed.
+    hardness: 0.3,
     // Only part of the bump reaches the camera, because a jumping view makes people feel sick.
     cameraShare: 0.3
   }

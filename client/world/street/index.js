@@ -3,6 +3,7 @@ import { STREET } from '../../../shared/config.js';
 import { STREET_NAMES } from '../../../shared/map/fcRoadPlaces.js';
 import { createClearDistance } from '../../../shared/map/outlines.js';
 import { signedOffset } from '../../../shared/map/streetLayout.js';
+import { applyScans } from '../scans.js';
 import { enableShadows } from '../sun.js';
 import { weatherGroup } from '../weathering.js';
 import { createBillboards } from './billboards.js';
@@ -22,6 +23,7 @@ import { createLamps } from './lamps.js';
 import { createLandmarks } from './landmarks.js';
 import { createParkedVehicles } from './parked.js';
 import { createPeople } from './people.js';
+import { createPotholeView } from './potholes.js';
 import { createRoadWear } from './roadWear.js';
 import { createShops } from './shops.js';
 import { createSignals } from './signals.js';
@@ -40,7 +42,7 @@ const SHOP_BUILDING_OFFSET = 25;
 const GROUND_WEAR = { grime: 0.6, bump: 0.008 };
 const WALL_WEAR = { grime: 0.5, splash: 0.5, bump: 0.01 };
 const CLEAN_WALL_WEAR = { grime: 0.28, splash: 0.3, bump: 0.003 };
-const BARK_WEAR = { grime: 0.9, splash: 0.2, bump: 0.05 };
+const BARK_WEAR = { grime: 0.6, splash: 0.2, bump: 0.008 };
 const VEHICLE_WEAR = { grime: 0.16, splash: 0.4, bump: 0 };
 
 // Name boards at side streets, facing drivers coming up the one-way road.
@@ -77,8 +79,10 @@ function markHomes(buildings, road) {
   });
 }
 
-export function createStreet(map, { onKnockdown } = {}) {
-  const { road, lanes, layout, buildings, crossings } = map;
+// Builds everything that stands on or beside the road. `scans` are the pictures from scans.js, and
+// without them the surfaces are plain.
+export function createStreet(map, { onKnockdown, scans = null } = {}) {
+  const { road, lanes, layout, buildings, crossings, potholes } = map;
   const frontBuildings = [
     ...markHomes(buildings, road),
     ...createInfillBuildings(buildings, road, layout.openings, lanes)
@@ -104,7 +108,10 @@ export function createStreet(map, { onKnockdown } = {}) {
 
   const street = new THREE.Group();
   const surfaces = weatherGroup(
-    createSurfaces({ road, layout, lanes, crossings }),
+    new THREE.Group().add(
+      createSurfaces({ road, layout, lanes, crossings }),
+      createPotholeView(road, potholes)
+    ),
     GROUND_WEAR
   );
   const structures = new THREE.Group();
@@ -132,7 +139,8 @@ export function createStreet(map, { onKnockdown } = {}) {
   );
   enableShadows(street);
   enableShadows(surfaces, { cast: false });
-  street.add(surfaces, createRoadWear(road, lanes));
+  street.add(surfaces, createRoadWear(road, lanes, potholes));
+  if (scans) applyScans(street, scans);
   return {
     group: street,
     update: people.update,

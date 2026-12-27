@@ -284,32 +284,12 @@ function createChassis(isNear, isParked) {
   };
 }
 
-const SHINY = ['body', 'lamp', 'tailLamp', 'indicator'];
-
-// Splits parts into the painted ones and the rest, which reflect light differently.
-function splitByFinish(parts) {
-  const isShiny = ([name]) => SHINY.includes(name);
-  const entries = Object.entries(parts);
-  return {
-    shiny: Object.fromEntries(entries.filter(isShiny)),
-    dull: Object.fromEntries(entries.filter((entry) => !isShiny(entry)))
-  };
-}
-
-// Merges parts into a shiny mesh and a dull one. Every level of detail uses this, so a scooter
-// keeps its look when it swaps.
+// Merges parts into one mesh. Every level of detail uses this, so a scooter keeps its look when
+// it swaps.
 function assembleScooter(parts, colour, riders = []) {
-  const finishes = parts.map(splitByFinish);
-  const colours = { ...COLOURS, body: colour };
-  const merge = (name, roughness) =>
-    mergeColoured(
-      colours,
-      finishes.map((finish) => finish[name]),
-      roughness
-    ).children;
   const scooter = new THREE.Group();
   setIndicators(scooter, findLamps(parts));
-  scooter.add(...merge('shiny', 0.3), ...merge('dull', 0.7));
+  scooter.add(...mergeColoured({ ...COLOURS, body: colour }, parts, 0.7).children);
   if (riders.length > 0) {
     const names = riders.flatMap((rider) => Object.keys(rider));
     const clothes = Object.fromEntries(names.map((name) => [name, Number(name)]));

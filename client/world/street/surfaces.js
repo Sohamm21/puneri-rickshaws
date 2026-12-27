@@ -1,21 +1,24 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
 import { invertRanges, signedOffset } from '../../../shared/map/streetLayout.js';
+import { getTarHeight } from '../../../shared/map/roadSurface.js';
+import { createRandom } from '../../../shared/random.js';
 import { loft, mergeParts } from '../../geometry.js';
-import {
-  applyGroundUvs,
-  createAsphaltTexture,
-  createPavingTexture
-} from '../groundTextures.js';
+import { chooseScan } from '../scans.js';
 
 const SAMPLE_LENGTH = 3;
-const TILE_SIZE = 4;
+const WEAR_SEED = 58;
 const KERB_BLOCK_LENGTH = 2.4;
 const LANE_VERGE = 0.45;
+// Where the shape of the tar is measured. It curves, so it needs a few points.
+const TAR_OFFSETS = [0, 1.2, 2.3, 3.4, STREET.tar.edgeOffset].flatMap((offset) =>
+  offset === 0 ? [0] : [-offset, offset]
+);
+const TAR_FOOT = STREET.tar.edgeOffset + STREET.tar.shoulderWidth;
 const FOOTPATH_EDGE = STREET.roadHalfWidth + STREET.footpathWidth;
 
 // Small height steps stop flat layers from flickering against each other.
-const HEIGHTS = { sideStreet: 0.012, road: 0.024, parking: 0.03, marking: 0.036 };
+export const HEIGHTS = { sideStreet: 0.012, road: 0.024, parking: 0.03, marking: 0.036 };
 
 function sampleDistances(from, to) {
   const count = Math.max(1, Math.ceil((to - from) / SAMPLE_LENGTH));
@@ -34,20 +37,36 @@ export function stripAlong(road, from, to, crossSection) {
   );
 }
 
+// What is left of a painted line after years of tyres and mud: long pieces with short gaps.
+function wearAway(from, to, random) {
+  const pieces = [];
+  let start = from;
+  while (start < to) {
+    const end = Math.min(to, start + 1.5 + random() ** 2 * 14);
+    pieces.push({ from: start, to: end });
+    start = end + 0.3 + random() ** 2 * 5;
+  }
+  return pieces;
+}
+
 function createMarkings(road, crossings, openings) {
+  const random = createRandom(WEAR_SEED);
   const markings = [];
-  const y = HEIGHTS.marking;
+  const paint = (from, to, left, right) =>
+    markings.push(
+      stripAlong(
+        road,
+        from,
+        to,
+        [left, right].map((offset) => [offset, HEIGHTS.marking + getTarHeight(offset)])
+      )
+    );
   const isOnCrossing = (distance) =>
     crossings.some((crossing) => Math.abs(crossing - distance) < 5);
 
   for (let distance = 0; distance < road.length; distance += 9) {
     if (isOnCrossing(distance)) continue;
-    markings.push(
-      stripAlong(road, distance, distance + 3, [
-        [-0.07, y],
-        [0.07, y]
-      ])
-    );
+    paint(distance, distance + 3, -0.07, 0.07);
   }
   const crossingRanges = crossings.map((distance) => ({
     from: distance - 2,
@@ -57,22 +76,14 @@ function createMarkings(road, crossings, openings) {
     const breaks = [...ranges, ...crossingRanges].sort((a, b) => a.from - b.from);
     for (const { from, to } of invertRanges(breaks, -STREET.overrun, road.length)) {
       const offset = signedOffset(side, STREET.drivingHalfWidth);
-      markings.push(
-        stripAlong(road, from, to, [
-          [offset - 0.07, y],
-          [offset + 0.07, y]
-        ])
-      );
+      for (const piece of wearAway(from, to, random)) {
+        paint(piece.from, piece.to, offset - 0.07, offset + 0.07);
+      }
     }
   }
   for (const crossing of crossings) {
-    for (let offset = -4.9; offset < 5; offset += 1.1) {
-      markings.push(
-        stripAlong(road, crossing - 1.6, crossing + 1.6, [
-          [offset - 0.28, y],
-          [offset + 0.28, y]
-        ])
-      );
+    for (let offset = -3.85; offset < 4; offset += 1.1) {
+      paint(crossing - 1.6, crossing + 1.6, offset - 0.28, offset + 0.28);
     }
   }
   return markings;
@@ -153,24 +164,33 @@ function createJunctionAprons(road, openings) {
   );
 }
 
+// The raised tar in the middle. Its foot ends below the parking strips.
+function createCarriageway(road) {
+  const offsets = [...TAR_OFFSETS, -TAR_FOOT, TAR_FOOT].sort((a, b) => a - b);
+  return stripAlong(
+    road,
+    -STREET.overrun,
+    road.length + STREET.overrun,
+    offsets.map((offset) => [offset, HEIGHTS.road + getTarHeight(offset)])
+  );
+}
+
 export function createSurfaces({ road, layout, lanes, crossings }) {
-  const surface = (color, map = null) =>
-    new THREE.MeshStandardMaterial({ color, map, side: THREE.DoubleSide, roughness: 1 });
-  const asphalt = createAsphaltTexture();
+  const surface = (color, scan) =>
+    chooseScan(
+      new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 1 }),
+      scan
+    );
   const materials = {
-    asphalt: surface(0x8f8c88, asphalt),
-    parking: surface(0xa0958a, asphalt),
-    footpath: surface(0x9d9488, createPavingTexture()),
-    kerbDark: surface(0x3a3936, asphalt),
-    kerbYellow: surface(0xc29a35, asphalt),
-    marking: surface(0xd6d4cb, asphalt)
+    asphalt: surface(0x4a4a4a, 'asphalt'),
+    parking: surface(0x72685c, 'asphalt'),
+    footpath: surface(0x7b7164, 'paving'),
+    kerbDark: surface(0x2f2e2c, 'plaster'),
+    kerbYellow: surface(0x9d7c2b, 'plaster'),
+    marking: surface(0x9c998f, 'asphalt')
   };
-  const carriageway = stripAlong(road, -STREET.overrun, road.length + STREET.overrun, [
-    [-STREET.roadHalfWidth, HEIGHTS.road],
-    [STREET.roadHalfWidth, HEIGHTS.road]
-  ]);
   const surfaces = mergeParts(materials, [
-    { asphalt: [carriageway, ...lanes.map(createLaneSurface)] },
+    { asphalt: [createCarriageway(road), ...lanes.map(createLaneSurface)] },
     { parking: createParkingStrips(road) },
     { marking: lanes.flatMap(createLaneMarkings) },
     { asphalt: createJunctionAprons(road, layout.openings) },
@@ -178,6 +198,7 @@ export function createSurfaces({ road, layout, lanes, crossings }) {
     ...createFootpaths(road, 'west', layout.openings.west),
     ...createFootpaths(road, 'east', layout.openings.east)
   ]);
-  surfaces.children.forEach(({ geometry }) => applyGroundUvs(geometry, TILE_SIZE));
+  // Potholes have to be drawn after the road and before everything else.
+  for (const surface of surfaces.children) surface.renderOrder = -3;
   return surfaces;
 }

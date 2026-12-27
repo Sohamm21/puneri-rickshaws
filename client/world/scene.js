@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CAMERA, WORLD } from '../../shared/config.js';
 import { applyGroundUvs, createDirtTexture } from './groundTextures.js';
 import { enableSmoothShadows } from './smoothShadows.js';
-import { createSky } from './sky.js';
+import { createSky, drawStreetSkyline } from './sky.js';
 import { createSun } from './sun.js';
 import { weatherMaterial } from './weathering.js';
 
@@ -17,7 +17,8 @@ const GROUND_COLOUR = '#7d7263';
 const HAZY_ZENITH_COLOUR = '#93a9b5';
 
 function createRenderer(container) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  // The stencil is for potholes.
+  const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
@@ -28,12 +29,17 @@ function createRenderer(container) {
   return renderer;
 }
 
-// Lights everything from the sky, and gives paint, chrome and glass something to reflect.
+// Lights everything from the sky and the street around it, and gives paint, chrome and glass something to reflect.
 function addReflections(scene, renderer) {
   const generator = new THREE.PMREMGenerator(renderer);
-  const sky = createSky(HAZE_COLOUR, GROUND_COLOUR, HAZY_ZENITH_COLOUR);
+  const sky = createSky(
+    HAZE_COLOUR,
+    GROUND_COLOUR,
+    HAZY_ZENITH_COLOUR,
+    drawStreetSkyline
+  );
   scene.environment = generator.fromEquirectangular(sky).texture;
-  scene.environmentIntensity = 0.8;
+  scene.environmentIntensity = 0.98;
   sky.dispose();
   generator.dispose();
 }

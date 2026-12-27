@@ -20,6 +20,7 @@ describe('indicator lamps', () => {
     ['car', () => createCar({ shape: 'hatchback', colour: 0, steering: 0 })],
     ['car', () => createCar({ shape: 'suv', colour: 0, steering: 0 })],
     ['car', () => createCar({ shape: 'sedan', colour: 0, steering: 0 })],
+    ['car', () => createCar({ shape: 'taxi', colour: 0, steering: 0 })],
     ['tempo', () => createTempo({ colour: 0, seed: 4 }, false)]
   ])('are at all four corners of a %s', (kind, create) => {
     const { halfWidth, halfLength } = TRAFFIC.kinds[kind];

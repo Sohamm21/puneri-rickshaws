@@ -1,12 +1,18 @@
 import * as THREE from 'three';
-import { clamp, lerp } from '../../../shared/math.js';
+import { lerp } from '../../../shared/math.js';
 import { box, loft, mergeColoured } from '../../geometry.js';
 import { createContactShadow } from '../contactShadow.js';
+import { bendEnds, createPatch, createPatchPair } from './carPatches.js';
 import { CAR_SHAPES } from './carShapes.js';
 import { findLamps, setIndicators } from '../traffic/indicatorLamps.js';
 import { markWheel } from '../traffic/rollingWheels.js';
 import { reflectSky } from './glass.js';
 import { pole } from './pole.js';
+import {
+  createSteelWheelFace,
+  createTaxiFaces,
+  createTaxiPlates
+} from './taxiDetails.js';
 
 const SIDES = [-1, 1];
 const COLOURS = {
@@ -20,14 +26,14 @@ const COLOURS = {
   tyre: 0x1b1b1c,
   rim: 0x9ca1a4
 };
-const SHINY = ['body', 'glass', 'chrome', 'lamp', 'tailLamp', 'indicator'];
+
+const TAXI_PLATE_COLOUR = 0xe0a800;
 
 const SILL_Y = 0.2;
 const DOOR_Y = 0.5;
 const ARCH_GAP = 0.055;
 // Slices around a wheel arch, as shares of its radius from the axle.
 const ARCH_STEPS = [-1.04, -0.96, -0.62, 0, 0.62, 0.96, 1.04];
-const PATCH_LIFT = 0.012;
 
 // Value at `z` on a line through [z, value] points.
 function readLine(points, z) {
@@ -45,16 +51,6 @@ function getSill({ axles, wheelRadius }, z) {
   const nearest = axles.find((axle) => Math.abs(z - axle) <= radius);
   if (nearest === undefined) return SILL_Y;
   return wheelRadius + Math.sqrt(radius ** 2 - (z - nearest) ** 2);
-}
-
-// Moves a point near either end inwards, so the nose and tail are rounded and lean back.
-function bendEnds({ front, rear, tailLean }, x, y, z) {
-  const nose = clamp(1 - (z - front) / 0.55, 0, 1);
-  const tail = clamp(1 - (rear - z) / 0.45, 0, 1);
-  const across = (x / 0.75) ** 2;
-  const noseShift = 0.2 * across + Math.max(0, y - 0.6) * 0.4;
-  const tailShift = 0.11 * across + Math.max(0, y - 0.62) * tailLean;
-  return z + nose * noseShift - tail * tailShift;
 }
 
 // Outline of the bodywork across the car at `z`, from the left sill over the top to the right.
@@ -107,34 +103,6 @@ function createBody(shape, isNear) {
       createSection(shape, z, isNear).map(([x, y]) => [x, y, bendEnds(shape, x, y, z)])
     );
   return [loft(rows), createEnd(shape, front, isNear), createEnd(shape, rear, isNear)];
-}
-
-// Panel lying on the nose or tail between two widths and two heights, such as a lamp.
-function createPatch(
-  shape,
-  isFront,
-  [fromX, toX],
-  [fromY, toY],
-  { columns = 3, lift: height = PATCH_LIFT } = {}
-) {
-  const z = isFront ? shape.front : shape.rear;
-  const lift = isFront ? -height : height;
-  const steps = Array.from({ length: columns + 1 }, (_, i) =>
-    lerp(fromX, toX, i / columns)
-  );
-  // Seen from outside, the nose and tail run in opposite directions.
-  if (!isFront) steps.reverse();
-  return loft(
-    [fromY, toY].map((y) => steps.map((x) => [x, y, bendEnds(shape, x, y, z) + lift]))
-  );
-}
-
-// The same panel on the left and the right.
-function createPatchPair(shape, isFront, [inner, outer], heights, options) {
-  return [
-    createPatch(shape, isFront, [-outer, -inner], heights, options),
-    createPatch(shape, isFront, [inner, outer], heights, options)
-  ];
 }
 
 // Windscreen, back window and side windows as four sheets of glass.
@@ -241,8 +209,25 @@ function createPillars({ windows, roof }) {
   };
 }
 
-// Faces outwards on the side given: a tyre, a dark wheel and five spokes.
-function createWheel(radius, side) {
+// Outside of an alloy wheel with five spokes, as [shape, metres out from the middle of the tyre].
+function createAlloyWheelFace(radius) {
+  return {
+    dark: [[new THREE.CircleGeometry(radius * 0.68, 14), 0.07]],
+    rim: [
+      [new THREE.RingGeometry(radius * 0.6, radius * 0.69, 16), 0.092],
+      [new THREE.CircleGeometry(radius * 0.17, 8), 0.09],
+      ...Array.from({ length: 5 }, (_, i) => [
+        new THREE.PlaneGeometry(radius * 0.17, radius * 0.62)
+          .translate(0, radius * 0.33, 0)
+          .rotateZ((i / 5) * Math.PI * 2),
+        0.085
+      ])
+    ]
+  };
+}
+
+// A tyre with a wheel in it, facing outwards on the side given.
+function createWheel(radius, side, isSteel) {
   const tread = [
     [radius * 0.66, -0.1],
     [radius * 0.93, -0.105],
@@ -251,31 +236,23 @@ function createWheel(radius, side) {
     [radius * 0.93, 0.105],
     [radius * 0.66, 0.1]
   ].map(([out, across]) => new THREE.Vector2(out, across));
-  const face = (geometry, out) =>
+  const face = ([geometry, out]) =>
     geometry.rotateY((side * Math.PI) / 2).translate(side * out, 0, 0);
+  const { rim, dark } = isSteel
+    ? createSteelWheelFace(radius)
+    : createAlloyWheelFace(radius);
   return {
     tyre: [new THREE.LatheGeometry(tread, 16).rotateZ(Math.PI / 2)],
-    dark: [face(new THREE.CircleGeometry(radius * 0.68, 14), 0.07)],
-    rim: [
-      face(new THREE.RingGeometry(radius * 0.6, radius * 0.69, 16), 0.092),
-      face(new THREE.CircleGeometry(radius * 0.17, 8), 0.09),
-      ...Array.from({ length: 5 }, (_, i) =>
-        face(
-          new THREE.PlaneGeometry(radius * 0.17, radius * 0.62)
-            .translate(0, radius * 0.33, 0)
-            .rotateZ((i / 5) * Math.PI * 2),
-          0.085
-        )
-      )
-    ]
+    dark: dark.map(face),
+    rim: rim.map(face)
   };
 }
 
 // All four wheels, with the front ones turned by `steering` radians.
-function createWheels({ axles, wheelRadius }, steering) {
+function createWheels({ axles, wheelRadius, isTaxi }, steering) {
   return SIDES.flatMap((side) =>
     axles.map((z, i) => {
-      const wheel = createWheel(wheelRadius, side);
+      const wheel = createWheel(wheelRadius, side, isTaxi);
       for (const geometry of Object.values(wheel).flat()) {
         geometry.rotateY(i === 0 ? steering : 0).translate(side * 0.7, wheelRadius, z);
         markWheel(geometry, wheelRadius, z);
@@ -296,17 +273,26 @@ function createDoorGap(shape, side, z) {
 
 // Things on the doors and roof, plus the black underside seen through the wheel arches.
 function createFittings(shape) {
-  const { axles, windows, roof, wheelRadius } = shape;
+  const { axles, windows, roof, wheelRadius, isTaxi } = shape;
   const middle = lerp(roof.front, roof.rear, 0.42);
   const lastDoor = axles[1] - wheelRadius - 0.02;
   const mirrorZ = windows.front + 0.3;
+  const mirrors = SIDES.map((side) =>
+    new THREE.SphereGeometry(1, 7, 5)
+      .scale(0.1, 0.07, 0.055)
+      .translate(side * 0.88, windows.y + 0.07, mirrorZ)
+  );
+  const handles = SIDES.flatMap((side) =>
+    [middle - 0.14, lastDoor - 0.12].map((z) =>
+      box(0.025, 0.025, 0.14, side * 0.825, windows.y - 0.17, z)
+    )
+  );
   return {
-    body: SIDES.map((side) =>
-      new THREE.SphereGeometry(1, 7, 5)
-        .scale(0.1, 0.07, 0.055)
-        .translate(side * 0.88, windows.y + 0.07, mirrorZ)
-    ),
+    // The cheapest version, which taxis are, has bare black plastic.
+    body: isTaxi ? [] : mirrors,
+    chrome: isTaxi ? [] : handles,
     dark: [
+      ...(isTaxi ? [...mirrors, ...handles] : []),
       box(1.36, 0.42, axles[1] - axles[0] + 0.9, 0, 0.37, (axles[0] + axles[1]) / 2),
       ...SIDES.flatMap((side) => [
         ...[windows.front + 0.16, middle, lastDoor].map((z) =>
@@ -328,12 +314,7 @@ function createFittings(shape) {
         [0, roof.y + 0.16, roof.rear - 0.02],
         0.006
       )
-    ],
-    chrome: SIDES.flatMap((side) =>
-      [middle - 0.14, lastDoor - 0.12].map((z) =>
-        box(0.025, 0.025, 0.14, side * 0.825, windows.y - 0.17, z)
-      )
-    )
+    ]
   };
 }
 
@@ -420,24 +401,15 @@ function createRoofRails({ roof }) {
   );
 }
 
-// Keeps only the painted and polished parts, or only the others.
-function chooseFinish(parts, isShiny) {
-  return parts.map((part) =>
-    Object.fromEntries(
-      Object.entries(part).filter(([name]) => SHINY.includes(name) === isShiny)
-    )
-  );
-}
-
-// Merges parts into a shiny mesh and a dull one, over a soft shadow. Every level of detail uses
-// this, so a car keeps its look when it swaps.
-function assembleCar(parts, colour) {
+// Merges parts into one mesh, over a soft shadow. Every level of detail uses this, so a car keeps
+// its look when it swaps.
+function assembleCar(parts, colour, { isTaxi }) {
   const colours = { ...COLOURS, body: colour };
+  if (isTaxi) colours.plate = TAXI_PLATE_COLOUR;
   const car = new THREE.Group();
   setIndicators(car, findLamps(parts));
   car.add(
-    ...mergeColoured(colours, chooseFinish(parts, true), 0.25).children,
-    ...mergeColoured(colours, chooseFinish(parts, false), 0.8).children,
+    ...mergeColoured(colours, parts, 0.75).children,
     createContactShadow(2.5, 4.9, { y: 0.045, strength: 0.75 })
   );
   return car;
@@ -451,11 +423,13 @@ export function createCar({ shape: shapeName, colour, steering }) {
     { glass: createWindows(shape) },
     createPillars(shape),
     createFittings(shape),
-    createFaces(shape),
+    shape.isTaxi ? createTaxiFaces(shape) : createFaces(shape),
     ...createWheels(shape, steering)
   ];
   if (shape.hasRoofRails) parts.push({ dark: createRoofRails(shape) });
-  return assembleCar(parts, colour);
+  const car = assembleCar(parts, colour, shape);
+  if (shape.isTaxi) car.add(...createTaxiPlates(shape));
+  return car;
 }
 
 // The same outline with far fewer triangles, for cars down the street.
@@ -469,9 +443,13 @@ export function createDistantCar({ shape: shapeName, colour }) {
       new THREE.CylinderGeometry(wheelRadius, wheelRadius, 1.68, 7)
         .rotateZ(Math.PI / 2)
         .translate(0, wheelRadius, z)
-    ),
-    lamp: createPatchPair(shape, true, headlamp.x, headlamp.y),
-    tailLamp: createPatchPair(shape, false, tailLamp.x, tailLamp.y)
+    )
   };
-  return assembleCar([car, createPillars(shape)], colour);
+  const faces = shape.isTaxi
+    ? createTaxiFaces(shape)
+    : {
+        lamp: createPatchPair(shape, true, headlamp.x, headlamp.y),
+        tailLamp: createPatchPair(shape, false, tailLamp.x, tailLamp.y)
+      };
+  return assembleCar([car, faces, createPillars(shape)], colour, shape);
 }

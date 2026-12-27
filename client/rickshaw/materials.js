@@ -9,9 +9,9 @@ export function createRickshawMaterials() {
   return {
     paint: surface(0x15171a, 0.3, doubleSided),
     hood: surface(0xe69500, 0.8, doubleSided),
-    trim: surface(0x24262a, 0.8, doubleSided),
+    trim: surface(0x24262a, 0.7, doubleSided),
     seat: surface(0x6d1f1f, 0.6),
-    chrome: surface(0xd0d3d6, 0.25, { metalness: 0.9 }),
+    chrome: surface(0xd0d3d6, 0.14, { metalness: 1 }),
     headlight: surface(0xfff6d8, 0.2, { emissive: 0x6b5f3a }),
     tailLight: surface(0xc01818, 0.3, { emissive: 0x3a0000 }),
     indicator: surface(0xff8a00, 0.3, { emissive: 0x3a1c00 }),

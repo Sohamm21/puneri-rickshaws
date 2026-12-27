@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createRandom } from '../../shared/random.js';
 import { lerp } from '../../shared/math.js';
+import { changeShader } from '../shaderChanges.js';
 
 const NOISE_SIZE = 256;
 const NOISE_SEED = 77;
@@ -146,7 +147,7 @@ export function weatherMaterial(
     weatherBump: { value: bump }
   };
   if (movesWithObject) material.defines.WEATHER_MOVES = '';
-  material.onBeforeCompile = (shader) => {
+  return changeShader(material, 'weather', (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWeatherPosition;')
@@ -156,8 +157,7 @@ export function weatherMaterial(
       .replace('#include <color_fragment>', FRAGMENT_COLOUR)
       .replace('#include <roughnessmap_fragment>', FRAGMENT_ROUGHNESS)
       .replace('#include <normal_fragment_maps>', FRAGMENT_NORMAL);
-  };
-  return material;
+  });
 }
 
 // Weathers every solid material in a group. Leaves, glass and clean cloth are left alone.

@@ -102,6 +102,8 @@ export function createDriving(world, spawn = ORIGIN) {
   let steer = 0;
   let tilt = 0;
   let tiltVelocity = 0;
+  // Extra turning after a wheel hit something, in radians a second.
+  let knockedTurn = 0;
 
   function getYaw() {
     const rotation = body.rotation();
@@ -133,6 +135,7 @@ export function createDriving(world, spawn = ORIGIN) {
     steer = 0;
     tilt = 0;
     tiltVelocity = 0;
+    knockedTurn = 0;
   }
 
   function updateTilt(corneringForce, dt) {
@@ -151,7 +154,8 @@ export function createDriving(world, spawn = ORIGIN) {
     if (isHeldBack) speed = push;
     const slip = motion.slip * (1 - smoothingFactor(RICKSHAW.grip, dt));
     steer = lerp(steer, input.steer, smoothingFactor(RICKSHAW.steerResponse, dt));
-    const yawRate = turnRate(speed, steer);
+    knockedTurn = lerp(knockedTurn, 0, smoothingFactor(RICKSHAW.turnRecovery, dt));
+    const yawRate = turnRate(speed, steer) + knockedTurn;
 
     body.setLinvel(
       {
@@ -193,6 +197,12 @@ export function createDriving(world, spawn = ORIGIN) {
     body.setLinvel({ x: x * shareLeft, y, z: z * shareLeft }, true);
   }
 
+  // A wheel hit something in the road, as told by suspension.js.
+  function hitBump({ speedLost, turn }) {
+    loseSpeed(1 - speedLost);
+    knockedTurn += turn;
+  }
+
   function getState() {
     const { x, y, z } = body.translation();
     return {
@@ -206,5 +216,5 @@ export function createDriving(world, spawn = ORIGIN) {
     };
   }
 
-  return { update, returnToStart, leanAway, loseSpeed, getState };
+  return { update, returnToStart, leanAway, loseSpeed, hitBump, getState };
 }

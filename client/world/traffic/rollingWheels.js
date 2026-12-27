@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { changeShader } from '../../shaderChanges.js';
 
 const DECLARE = /* glsl */ `
 #include <common>
@@ -24,12 +25,12 @@ if (axle.x > 0.0) transformed.yz = axle + roll(transformed.yz - axle);
 export function makeWheelsRoll(model) {
   for (const { geometry, material } of model.children) {
     if (!geometry.attributes.axle) continue;
-    material.onBeforeCompile = (shader) => {
+    changeShader(material, 'wheels', (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', DECLARE)
         .replace('#include <beginnormal_vertex>', TURN_NORMAL)
         .replace('#include <begin_vertex>', TURN_POINT);
-    };
+    });
   }
   return model;
 }

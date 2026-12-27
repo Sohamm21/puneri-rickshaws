@@ -31,7 +31,8 @@ const CARS = [
   { shape: 'sedan', colour: 0xd8d7d0, steering: 0.2 },
   { shape: 'suv', colour: 0x2b2f34, steering: 0 },
   { shape: 'hatchback', colour: 0x2f5377, steering: 0.4 },
-  { shape: 'hatchback', colour: 0x83888c, steering: 0 }
+  { shape: 'hatchback', colour: 0x83888c, steering: 0 },
+  { shape: 'taxi', colour: 0xe6e6e1, steering: 0.15 }
 ];
 const CAR_DETAIL_DISTANCE = 60;
 // Distance between the left and right wheels.

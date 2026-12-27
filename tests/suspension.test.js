@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import { createSuspension } from '../client/rickshaw/suspension.js';
+import { PHYSICS, RICKSHAW } from '../shared/config.js';
+
+const lyingAt = (x, z) => ({ x, z, direction: { x: 1, z: 0 } });
+// A hole around z = 0 with sloping ends.
+const holeAt =
+  (middle, halfWidth = 0.35, depth = 0.12) =>
+  (x, z) =>
+    Math.abs(x - middle) < halfWidth
+      ? depth * Math.min(1, Math.max(0, (0.6 - Math.abs(z)) / 0.2))
+      : 0;
+
+// Drives north from z = 5 and records how the rickshaw moves.
+function driveOver({ people = [], getHoleDepth, speed = 8, seconds = 6 }) {
+  const hits = [];
+  const suspension = createSuspension({ getHoleDepth, onHit: (hit) => hits.push(hit) });
+  const poses = [];
+  for (let time = 0; time < seconds; time += PHYSICS.timestep) {
+    const state = { x: 0, y: 0, z: 5 - speed * time, yaw: 0, speed, steer: 0, tilt: 0 };
+    suspension.update(state, people, PHYSICS.timestep);
+    poses.push(suspension.read(1));
+  }
+  const all = (key) => poses.map((pose) => pose[key]);
+  return {
+    hits,
+    highest: Math.max(...all('lift')),
+    noseUp: Math.max(...all('pitch')),
+    noseDown: Math.min(...all('pitch')),
+    furthestRoll: Math.max(...all('roll').map(Math.abs)),
+    last: poses.at(-1)
+  };
+}
+
+function expectAtRest({ lift, pitch, roll, wheels }) {
+  for (const value of [lift, pitch, roll, ...Object.values(wheels)]) {
+    expect(value).toBeCloseTo(0, 3);
+  }
+}
+
+describe('suspension', () => {
+  it('stands still on a level road', () => {
+    const { hits, highest, last } = driveOver({});
+    expect(highest).toBeCloseTo(0);
+    expect(hits).toHaveLength(0);
+    expectAtRest(last);
+  });
+
+  it('bounces out of a pothole and settles again', () => {
+    const { noseUp, last, hits } = driveOver({
+      getHoleDepth: holeAt(0),
+      speed: RICKSHAW.maxSpeed
+    });
+    expect(noseUp).toBeGreaterThan(0.05);
+    expect(hits).toHaveLength(1);
+    expect(hits[0].speedLost).toBeGreaterThan(0.02);
+    expectAtRest(last);
+  });
+
+  it('is thrown about more at speed than when creeping', () => {
+    const slow = driveOver({ getHoleDepth: holeAt(0), speed: 2 });
+    const fast = driveOver({ getHoleDepth: holeAt(0), speed: RICKSHAW.maxSpeed });
+    expect(fast.noseUp).toBeGreaterThan(slow.noseUp * 1.5);
+    expect(fast.hits[0].speedLost).toBeGreaterThan(slow.hits[0].speedLost * 2);
+  });
+
+  it('rocks and is pulled to the side of the wheel that hits', () => {
+    const right = driveOver({ getHoleDepth: holeAt(0.55), speed: 12 });
+    const left = driveOver({ getHoleDepth: holeAt(-0.55), speed: 12 });
+    expect(right.furthestRoll).toBeGreaterThan(0.05);
+    expect(right.hits[0].turn).toBeLessThan(0);
+    expect(left.hits[0].turn).toBeGreaterThan(0);
+  });
+
+  it('never throws it over or high into the air', () => {
+    for (const speed of [4, 8, 11, RICKSHAW.maxSpeed]) {
+      for (const middle of [0, 0.3, 0.55]) {
+        const result = driveOver({ getHoleDepth: holeAt(middle, 0.7, 0.15), speed });
+        expect(result.highest).toBeLessThan(0.25);
+        expect(result.furthestRoll).toBeLessThan(0.3);
+        expect(result.noseUp).toBeLessThan(0.3);
+      }
+    }
+  });
+
+  it('dips its nose when braking', () => {
+    const suspension = createSuspension();
+    let speed = RICKSHAW.maxSpeed;
+    for (let i = 0; i < 20; i++) {
+      speed -= RICKSHAW.braking * PHYSICS.timestep;
+      const state = { x: 0, y: 0, z: 0, yaw: 0, speed, steer: 0, tilt: 0 };
+      suspension.update(state, [], PHYSICS.timestep);
+    }
+    expect(suspension.read(1).pitch).toBeLessThan(-0.01);
+  });
+});
+
+describe('driving over someone lying on the road', () => {
+  it('lifts the front, then the back, and settles again', () => {
+    const { highest, noseUp, noseDown, last, hits } = driveOver({
+      people: [lyingAt(0, 0)]
+    });
+    expect(highest).toBeGreaterThan(0.05);
+    expect(noseUp).toBeGreaterThan(0.04);
+    expect(noseDown).toBeLessThan(-0.04);
+    expect(hits).toHaveLength(3);
+    expectAtRest(last);
+  });
+
+  it('rocks to one side when only one back wheel goes over them', () => {
+    const { furthestRoll } = driveOver({ people: [lyingAt(1.2, 0)] });
+    expect(furthestRoll).toBeGreaterThan(0.08);
+  });
+
+  it('is felt at full speed too', () => {
+    const { hits } = driveOver({ people: [lyingAt(0, 0)], speed: RICKSHAW.maxSpeed });
+    expect(hits).toHaveLength(3);
+  });
+
+  it('does nothing when passing beside them', () => {
+    expect(driveOver({ people: [lyingAt(3, 0)] }).hits).toHaveLength(0);
+  });
+});

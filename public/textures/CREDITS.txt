@@ -1,0 +1,7 @@
+Scanned surfaces from Poly Haven (https://polyhaven.com), free to use under CC0.
+They were made smaller for this game. The asphalt is a piece without cracks.
+
+asphalt  Asphalt 02         Rob Tuytel
+paving   Concrete Pavement  Charlotte Baglioni
+plaster  Plastered Wall     Amal Kumar
+bark     Bark Brown 02      Rob Tuytel

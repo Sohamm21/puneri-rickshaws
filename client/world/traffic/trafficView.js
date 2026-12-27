@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getCrossfall } from '../../../shared/map/roadSurface.js';
 import { clamp } from '../../../shared/math.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
 import { createCar, createDistantCar } from '../street/carModel.js';
@@ -11,6 +12,7 @@ import { createIndicatorLights } from './indicatorLights.js';
 import { createRiders } from './riderModel.js';
 import { makeWheelsRoll } from './rollingWheels.js';
 import { createTempo } from './tempoModel.js';
+import { createVehicleBounce } from './vehicleBounce.js';
 
 const GRAVITY = 9.8;
 const MAX_LEAN = 0.25;
@@ -79,7 +81,8 @@ const CARS = [
   { shape: 'hatchback', colour: 0xdddcd6, steering: 0 },
   { shape: 'suv', colour: 0x8e9397, steering: 0 },
   { shape: 'sedan', colour: 0x2b2f34, steering: 0 },
-  { shape: 'hatchback', colour: 0x74191c, steering: 0 }
+  { shape: 'hatchback', colour: 0x74191c, steering: 0 },
+  { shape: 'taxi', colour: 0xe6e6e1, steering: 0 }
 ];
 const TEMPOS = [
   { colour: 0xd8d5c8, seed: 4 },
@@ -152,8 +155,9 @@ function getLean({ cornering }) {
   return clamp(-Math.atan(cornering / GRAVITY), -MAX_LEAN, MAX_LEAN);
 }
 
-// Draws the moving vehicles. `update` shows them part of the way between two physics steps.
-export function createTrafficView(traffic) {
+// Draws the moving vehicles on a road whose height comes from `surfaceHeightAt`, with holes
+// as deep as `getHoleDepth` says. `update` shows them part of the way between two physics steps.
+export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () => 0) {
   const group = new THREE.Group();
   const fleets = Object.entries(LEVELS).flatMap(([kind, { looks, create }]) => {
     const vehicles = traffic.vehicles
@@ -170,7 +174,8 @@ export function createTrafficView(traffic) {
       group.add(instances);
       const wheels = places.map(({ travelled }) => ({ travelled, turned: 0 }));
       const lamps = levels[0].model.userData.indicators;
-      return { instances, members, wheels, lamps };
+      const bounces = members.map(() => createVehicleBounce(getHoleDepth));
+      return { instances, members, wheels, lamps, bounces };
     });
   });
   enableShadows(group);
@@ -187,11 +192,21 @@ export function createTrafficView(traffic) {
 
   function update(progress, frameTime) {
     const signalling = [];
-    for (const { instances, members, wheels, lamps } of fleets) {
+    for (const { instances, members, wheels, lamps, bounces } of fleets) {
       members.forEach(({ vehicle }, i) => {
         const placement = traffic.getPlacement(vehicle, progress);
-        const roll = vehicle.kind === 'scooter' ? getLean(placement) : 0;
-        const place = { ...placement, roll };
+        // A two-wheeler stands upright on a sloping road.
+        const roll =
+          vehicle.kind === 'scooter'
+            ? getLean(placement)
+            : getCrossfall(surfaceHeightAt, placement, vehicle.halfWidth);
+        const bounce = bounces[i](placement, vehicle, frameTime);
+        const place = {
+          ...placement,
+          y: surfaceHeightAt(placement.x, placement.z) + bounce.height,
+          pitch: bounce.pitch,
+          roll: roll + bounce.roll
+        };
         const side = vehicle.horn?.signal ?? 0;
         if (side !== 0 && !vehicle.isAway) {
           signalling.push({ vehicle, place, lamps, side });

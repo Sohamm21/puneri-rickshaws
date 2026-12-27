@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hasFinishes, setFinish, useFinishes } from './finishes.js';
 import { clamp, lerp } from '../shared/math.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -172,8 +173,10 @@ function fillInAxles(geometries) {
 
 // Like `mergeParts`, but bakes plain colours into one mesh. Best for small things repeated many
 // times, because each one then costs a single draw call. A geometry can carry a `shade` attribute
-// that darkens its colour from point to point.
+// that darkens its colour from point to point. Parts listed in finishes.js, such as glass or
+// chrome, shine like the real thing, and `roughness` is for all the others.
 export function mergeColoured(colours, parts, roughness = 0.85) {
+  const isMixed = hasFinishes(Object.keys(colours));
   const geometries = Object.entries(colours).flatMap(([name, value]) => {
     const colour = new THREE.Color(value);
     const shaded = new THREE.Color();
@@ -189,10 +192,12 @@ export function mergeColoured(colours, parts, roughness = 0.85) {
           shaded.toArray(values, i * 3);
         }
         mergeable.deleteAttribute('shade');
+        if (isMixed) setFinish(mergeable, name, roughness);
         return mergeable.setAttribute('color', new THREE.BufferAttribute(values, 3));
       });
   });
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
+  if (isMixed) useFinishes(material);
   const group = new THREE.Group();
   group.add(new THREE.Mesh(mergeGeometries(fillInAxles(geometries)), material));
   return group;
@@ -216,7 +221,7 @@ export function groupByArea(placements, areaSize = AREA_SIZE) {
 const transform = new THREE.Object3D();
 transform.rotation.order = 'YXZ';
 
-// Position, turn, tilt and size of one copy. Something that has fallen over can give a
+// Position, turn, tilt and size of one copy, where `pitch` lifts its front. Something that has fallen over can give a
 // `rotation` quaternion instead of its yaw, and still has its own `roll` on top of that. The
 // result is reused by the next call.
 export function getPlacementMatrix({
@@ -224,6 +229,7 @@ export function getPlacementMatrix({
   y = 0,
   z,
   yaw = 0,
+  pitch = 0,
   roll = 0,
   scale = 1,
   rotation = null
@@ -231,6 +237,7 @@ export function getPlacementMatrix({
   transform.position.set(x, y, z);
   if (rotation) transform.quaternion.copy(rotation);
   else transform.rotation.set(0, yaw, 0);
+  transform.rotateX(pitch);
   transform.rotateZ(roll);
   transform.scale.setScalar(scale);
   transform.updateMatrix();

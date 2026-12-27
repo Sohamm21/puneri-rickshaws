@@ -1,14 +1,7 @@
-import { lerp } from '../../shared/math.js';
-import { createRandom } from '../../shared/random.js';
-import { getAudioContext } from './audioContext.js';
+import { createKnockPlayer } from './knockPlayer.js';
 
 const LENGTH = 0.9;
-const VARIANTS = 4;
-// Half the usual rate is enough for these pitches, and takes half the time to make.
-const SAMPLE_RATE = 22050;
 const SEED = 31;
-// A falling row makes many knocks at once. Closer together than this they would only be noise.
-const LEAST_GAP = 0.045;
 const VOLUME = { least: 0.12, most: 0.75 };
 // Scooters are mostly plastic panels, which knock dully and hardly ring at all.
 const PANELS = { count: 9, lowest: 170, highest: 1300, decay: 0.022, volume: 0.24 };
@@ -70,38 +63,9 @@ export function createCrashSamples(sampleRate, random) {
 
 // The clatter of scooters being hit and falling on the road.
 export function createCrashSound() {
-  let clatters = null;
-  let lastTime = -Infinity;
-
-  // Makes the sounds ahead of time, so the first crash does not hold up the game.
-  function prepare() {
-    if (clatters) return;
-    const context = getAudioContext();
-    const random = createRandom(SEED);
-    clatters = Array.from({ length: VARIANTS }, () => {
-      const samples = createCrashSamples(SAMPLE_RATE, random);
-      const buffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
-      buffer.copyToChannel(samples, 0);
-      return buffer;
-    });
-  }
-
-  // `strength` is from 0 for a light knock to 1 for a hard one.
-  function play(strength) {
-    prepare();
-    const context = getAudioContext();
-    const now = context.currentTime;
-    if (now - lastTime < LEAST_GAP) return;
-    lastTime = now;
-    const source = context.createBufferSource();
-    source.buffer = clatters[Math.floor(Math.random() * clatters.length)];
-    // Hard knocks sound lower, and no two are the same.
-    source.playbackRate.value = lerp(1.02, 0.8, strength) * (0.92 + Math.random() * 0.16);
-    const loudness = context.createGain();
-    loudness.gain.value = lerp(VOLUME.least, VOLUME.most, strength);
-    source.connect(loudness).connect(context.destination);
-    source.start(now);
-  }
-
-  return { play, prepare };
+  return createKnockPlayer({
+    createSamples: createCrashSamples,
+    seed: SEED,
+    volume: VOLUME
+  });
 }

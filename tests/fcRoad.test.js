@@ -56,12 +56,14 @@ describe('FC Road', () => {
     }
   });
 
-  it('raises footpaths but not the road or side street openings', () => {
+  it('raises the footpaths and the tar, but not parking strips or side streets', () => {
     const heightAt = (distance, offset) => {
       const { x, z } = map.road.at(distance, offset);
       return map.surfaceHeightAt(x, z);
     };
-    expect(heightAt(300, 0)).toBe(0);
+    expect(heightAt(300, 0)).toBeCloseTo(STREET.tar.middleHeight);
+    expect(heightAt(300, 4.4)).toBeLessThan(STREET.tar.middleHeight);
+    expect(heightAt(300, 5.4)).toBe(0);
     expect(heightAt(300, 7)).toBe(STREET.footpathHeight);
     expect(heightAt(369, -7)).toBe(0);
   });

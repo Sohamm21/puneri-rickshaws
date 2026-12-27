@@ -44,6 +44,7 @@ export function createRickshawModel() {
 
   // The shadow sits outside the chassis so it stays flat on the road during a tilt.
   const root = new THREE.Group();
+  root.rotation.order = 'YXZ';
   const suspension = new THREE.Group();
   suspension.add(chassis);
   root.add(createContactShadow(2.1, 3.5, { strength: 0.6 }), suspension);
@@ -62,13 +63,16 @@ export function createRickshawModel() {
       .add(FRONT_CONTACT);
   }
 
-  // `bump` comes from wheelBumps.js, and `lean` is how far the driver leans out, from 0 to 1.
+  // `bump` comes from suspension.js, and `lean` is how far the driver leans out, from 0 to 1.
   function update(state, { bump, lean }, dt) {
     driver.setLean(lean);
     root.position.set(state.x, state.y, state.z);
-    root.rotation.y = state.yaw;
+    root.rotation.set(0, state.yaw, state.crossfall);
     suspension.position.y = bump.lift;
     suspension.rotation.set(bump.pitch, 0, bump.roll);
+    front.mount.position.y = RICKSHAW.wheelRadius + bump.wheels.front;
+    rearLeft.mount.position.y = RICKSHAW.wheelRadius + bump.wheels.rearLeft;
+    rearRight.mount.position.y = RICKSHAW.wheelRadius + bump.wheels.rearRight;
     applyTilt(state.tilt);
     front.mount.rotation.y = state.steer * FRONT_WHEEL_TURN;
     for (const { wheel } of wheels) {

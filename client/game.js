@@ -1,5 +1,6 @@
 import { PHYSICS, RICKSHAW, STREET } from '../shared/config.js';
 import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { getPotholeDepth } from '../shared/map/potholes.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
 import { createFixedTimestep } from './fixedTimestep.js';
 import { createCameraDrag } from './input/cameraDrag.js';
@@ -14,11 +15,12 @@ import { createRickshawModel } from './rickshaw/model.js';
 import { createRideHeight } from './rickshaw/rideHeight.js';
 import { createSmokeView } from './rickshaw/smokeView.js';
 import { createSpitView } from './rickshaw/spitView.js';
-import { createWheelBumps } from './rickshaw/wheelBumps.js';
+import { createSuspension } from './rickshaw/suspension.js';
 import { createChaseCamera } from './world/chaseCamera.js';
 import { createMenuCamera } from './world/menuCamera.js';
 import { createParkedScooters } from './world/parkedScooters.js';
 import { createPhysicsWorld } from './world/physics.js';
+import { loadScans } from './world/scans.js';
 import { createScene } from './world/scene.js';
 import { enableShadows } from './world/sun.js';
 import { createSpitTargets } from './world/spitTargets.js';
@@ -32,16 +34,17 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // Builds the street and keeps it running. Until somebody drives, it is the moving picture behind
 // the menus. `onHorn` is called each time the driver presses the horn, `onSpit` when he spits,
 // `onSpitHit` with the person or vehicle that it lands on, as in spitTargets.js,
-// `onScooterKnock` with how hard a parked scooter is knocked, from 0 to 1, and
+// `onScooterKnock` with how hard a parked scooter is knocked, from 0 to 1,
+// `onBump` with how hard a wheel hits a pothole or somebody on the road, also from 0 to 1, and
 // `onEngineStarted` when the engine runs and the rickshaw can move. From then on `onEngineTurn`
 // gets the engine's { revs, load } every frame.
 export async function createGame(
   container,
-  { onHorn, onSpit, onSpitHit, onScooterKnock, onEngineStarted, onEngineTurn }
+  { onHorn, onSpit, onSpitHit, onScooterKnock, onBump, onEngineStarted, onEngineTurn }
 ) {
   let isDriving = false;
   const { scene, camera, renderer, sun } = createScene(container);
-  const world = await createPhysicsWorld();
+  const [world, scans] = await Promise.all([createPhysicsWorld(), loadScans()]);
   const map = loadFcRoad();
   addStreetColliders(world, map);
   const parkedScooters = createParkedScooters(
@@ -52,10 +55,12 @@ export async function createGame(
     onScooterKnock
   );
   const street = createStreet(map, {
-    onKnockdown: () => driving.loseSpeed(RICKSHAW.speedAfterHit)
+    onKnockdown: () => driving.loseSpeed(RICKSHAW.speedAfterHit),
+    scans
   });
   const traffic = createTraffic(map.road);
-  const trafficView = createTrafficView(traffic);
+  const getHoleDepth = (x, z) => getPotholeDepth(map.potholes, x, z);
+  const trafficView = createTrafficView(traffic, map.surfaceHeightAt, getHoleDepth);
   scene.add(street.group, trafficView.group);
 
   const spawn = map.road.at(STREET.spawnDistance);
@@ -73,9 +78,13 @@ export async function createGame(
   const chaseCamera = createChaseCamera(camera, spawn.yaw);
   const menuCamera = createMenuCamera(camera);
   const applyRideHeight = createRideHeight(map.surfaceHeightAt);
-  const updateWheelBumps = createWheelBumps(() =>
-    driving.loseSpeed(RICKSHAW.bump.speedAfterWheel)
-  );
+  const suspension = createSuspension({
+    getHoleDepth,
+    onHit(hit) {
+      driving.hitBump(hit);
+      onBump(hit.hardness);
+    }
+  });
   enableShadows(rickshaw.root);
   const engine = createEngine();
   const ignition = createIgnition(onEngineStarted);
@@ -107,6 +116,7 @@ export async function createGame(
       keepOutOfTraffic(dt);
       previousState = currentState;
       currentState = driving.getState();
+      suspension.update(currentState, street.getPeopleOnRoad(), dt);
       parkedScooters.update(currentState, dt);
     }
   });
@@ -120,7 +130,7 @@ export async function createGame(
     ignition.update(frameTime);
     const progress = advancePhysics(frameTime);
     const visibleState = interpolateState(previousState, currentState, progress);
-    const bump = updateWheelBumps(visibleState, street.getPeopleOnRoad(), frameTime);
+    const bump = suspension.read(progress);
     const drawnState = applyRideHeight(visibleState, frameTime);
     rickshaw.update(drawnState, { bump, lean: gutka.getLean() }, frameTime);
     gutka.update(drawnState, rickshaw.getMouth(), frameTime);
@@ -164,6 +174,7 @@ export async function createGame(
     ignition.cancel();
     driving.returnToStart();
     parkedScooters.reset();
+    suspension.reset();
     // Both states move, or the rickshaw would be drawn sliding across the street.
     currentState = driving.getState();
     previousState = currentState;
