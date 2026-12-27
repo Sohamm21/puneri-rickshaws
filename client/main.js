@@ -1,6 +1,7 @@
 import { PHASES } from '../shared/room.js';
 import { createEngineSound } from './audio/engineSound.js';
 import { createHornSound } from './audio/hornSound.js';
+import { playSpitSound } from './audio/spitSound.js';
 import { createStartSound } from './audio/startSound.js';
 import { createGame } from './game.js';
 import { describeError, joinRoom, openRoom } from './network/roomConnection.js';
@@ -99,6 +100,7 @@ async function enterRoom(chosen, getRoom, code) {
 
 createGame(container, {
   onHorn: () => hornSound.play(player.horn),
+  onSpit: playSpitSound,
   onEngineStarted: () => (ignitionNote.hidden = true),
   onEngineTurn: engineSound.update
 })

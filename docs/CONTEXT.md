@@ -58,7 +58,7 @@ Mood drops with potholes, crashes and delays. It affects the tip, the payment an
 
 ## 7. Driving, look and humour
 - [Suggested] Two-wheel tilt on hard turns, a horn that moves traffic, and a "Maaj" boost filled by near misses and rash driving.
-- [Suggested] Controls. PC: WASD or arrows, Space brake, E horn (both [Soham]), Shift boost, 1-4 to quote. Mobile, landscape: steer buttons, auto-accelerate, brake, horn, boost, tap to quote.
+- [Suggested] Controls. PC: WASD or arrows, Space brake, E horn, Q spit gutka (all [Soham]), Shift boost, 1-4 to quote. Mobile, landscape: steer buttons, auto-accelerate, brake, horn, boost, tap to quote.
 - [Suggested] Stylised low-poly 3D. Put the realism into handling, traffic, signs and sound.
 - [Suggested] Areas: FC Road and Deccan first, then the Peths, Swargate, Koregaon Park, Hinjewadi.
 - [Suggested] Later passengers: a student with 20 rupees, a family of seven, someone who gives wrong directions with full confidence.

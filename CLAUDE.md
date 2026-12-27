@@ -5,7 +5,7 @@ Multiplayer browser game set in Pune, for mobile and PC. Each player is a ricksh
 Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to the owner)
 
 ## Status
-Step 1, the driving test, is in progress. Done: driving, FC Road with its side lanes, walking people, moving traffic with signals, horn sounds, engine start with smoke, running engine sound with gears. Left: horn moving traffic, potholes, touch controls, phone testing.
+Step 1, the driving test, is in progress. Done: driving, FC Road with its side lanes, walking people, moving traffic with signals, horn sounds, engine start with smoke, running engine sound with gears, spitting gutka. Left: horn moving traffic, potholes, touch controls, phone testing.
 Part of step 3 is done early: the landing page (name, horn, create or join a room by code) and the room server. Rivals do not see each other yet; each player drives on their own copy of the street.
 
 ## Stack

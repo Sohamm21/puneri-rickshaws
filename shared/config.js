@@ -330,6 +330,32 @@ export const IGNITION = {
   lastCough: 1.7
 };
 
+// Spitting gutka. Sizes are in metres, speeds in metres a second and times in seconds.
+export const SPIT = {
+  // Leaning out, keeping his head there while he spits, and sitting back up.
+  leanOutTime: 0.32,
+  holdTime: 0.28,
+  sitUpTime: 0.4,
+  // The stream leaves his mouth hard and then dribbles out.
+  streamTime: 0.17,
+  drops: 70,
+  startSpeed: 3.5,
+  endSpeed: 1.3,
+  upSpeed: 0.7,
+  forwardSpeed: 0.7,
+  spread: 0.16,
+  thinnest: 0.012,
+  thickest: 0.034,
+  // How much longer than wide a drop is, for each metre a second it flies.
+  stretch: 1.1,
+  // How much wider a stain is than its drop.
+  splash: 6.5,
+  stainLife: 45,
+  dryingTime: 6,
+  maxDrops: 90,
+  maxStains: 600
+};
+
 export const CAMERA = {
   // A wide view stretches the screen edges and causes motion sickness, so it is capped.
   maxHorizontalFov: 72,

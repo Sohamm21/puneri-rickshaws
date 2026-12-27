@@ -8,7 +8,8 @@ const KEY_ACTIONS = {
   KeyD: 'right',
   ArrowRight: 'right',
   Space: 'brake',
-  KeyE: 'horn'
+  KeyE: 'horn',
+  KeyQ: 'spit'
 };
 
 // Which of two opposite actions wins: the one pressed last. Returns 1, -1 or 0.
@@ -16,8 +17,8 @@ function getDirection(actions, positive, negative) {
   return Math.sign(actions.lastIndexOf(positive) - actions.lastIndexOf(negative));
 }
 
-// Driving with the keyboard. It starts switched off, so keys typed into a menu do not drive.
-export function createKeyboard({ onHorn }) {
+// Driving with the keyboard. `onHorn` and `onSpit` are called once per press. It starts switched off, so keys typed into a menu do not drive.
+export function createKeyboard({ onHorn, onSpit }) {
   const pressed = new Set();
   let isEnabled = false;
   // Oldest press first.
@@ -29,6 +30,7 @@ export function createKeyboard({ onHorn }) {
     if (!isEnabled || !action || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     if (action === 'horn' && !event.repeat) onHorn();
+    if (action === 'spit' && !event.repeat) onSpit();
     pressed.add(event.code);
   });
   window.addEventListener('keyup', (event) => pressed.delete(event.code));

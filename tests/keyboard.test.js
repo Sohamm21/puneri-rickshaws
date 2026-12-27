@@ -11,7 +11,7 @@ describe('keyboard', () => {
       addEventListener: (type, listener) => (listeners[type] = listener)
     });
     send = (type, code) => listeners[type]({ code, preventDefault() {} });
-    keyboard = createKeyboard({ onHorn() {} });
+    keyboard = createKeyboard({ onHorn() {}, onSpit() {} });
     keyboard.setEnabled(true);
   });
   afterEach(() => vi.unstubAllGlobals());

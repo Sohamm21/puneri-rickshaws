@@ -7,11 +7,13 @@ import { createKeyboard } from './input/keyboard.js';
 import { createDriving } from './rickshaw/driving.js';
 import { createEngine } from './rickshaw/engine.js';
 import { createExhaustSmoke } from './rickshaw/exhaustSmoke.js';
+import { createGutkaSpit } from './rickshaw/gutkaSpit.js';
 import { createIgnition } from './rickshaw/ignition.js';
 import { interpolateState } from './rickshaw/interpolateState.js';
 import { createRickshawModel } from './rickshaw/model.js';
 import { createRideHeight } from './rickshaw/rideHeight.js';
 import { createSmokeView } from './rickshaw/smokeView.js';
+import { createSpitView } from './rickshaw/spitView.js';
 import { createWheelBumps } from './rickshaw/wheelBumps.js';
 import { createChaseCamera } from './world/chaseCamera.js';
 import { createMenuCamera } from './world/menuCamera.js';
@@ -26,10 +28,13 @@ import { createTrafficView } from './world/traffic/trafficView.js';
 const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 
 // Builds the street and keeps it running. Until somebody drives, it is the moving picture behind
-// the menus. `onHorn` is called each time the driver presses the horn, and
+// the menus. `onHorn` is called each time the driver presses the horn, `onSpit` when he spits, and
 // `onEngineStarted` when the engine runs and the rickshaw can move. From then on `onEngineTurn`
 // gets the engine's { revs, load } every frame.
-export async function createGame(container, { onHorn, onEngineStarted, onEngineTurn }) {
+export async function createGame(
+  container,
+  { onHorn, onSpit, onEngineStarted, onEngineTurn }
+) {
   let isDriving = false;
   const { scene, camera, renderer, sun } = createScene(container);
   const world = await createPhysicsWorld();
@@ -43,7 +48,9 @@ export async function createGame(container, { onHorn, onEngineStarted, onEngineT
   scene.add(street.group, trafficView.group);
 
   const spawn = map.road.at(STREET.spawnDistance);
-  const keyboard = createKeyboard({ onHorn });
+  const gutka = createGutkaSpit(map.surfaceHeightAt, { onSpit });
+  const spitView = createSpitView(gutka);
+  const keyboard = createKeyboard({ onHorn, onSpit: gutka.start });
   const cameraDrag = createCameraDrag(renderer.domElement);
   const driving = createDriving(world, spawn);
   const keepOutOfTraffic = createTrafficContact(traffic, driving);
@@ -59,7 +66,7 @@ export async function createGame(container, { onHorn, onEngineStarted, onEngineT
   const ignition = createIgnition(onEngineStarted);
   const smoke = createExhaustSmoke();
   const smokeView = createSmokeView(smoke.puffs);
-  scene.add(rickshaw.root, smokeView.mesh);
+  scene.add(rickshaw.root, smokeView.mesh, spitView.group);
 
   let previousState = driving.getState();
   let currentState = previousState;
@@ -91,7 +98,9 @@ export async function createGame(container, { onHorn, onEngineStarted, onEngineT
     const visibleState = interpolateState(previousState, currentState, progress);
     const bump = updateWheelBumps(visibleState, street.getPeopleOnRoad(), frameTime);
     const drawnState = applyRideHeight(visibleState, frameTime);
-    rickshaw.update(drawnState, bump, frameTime);
+    rickshaw.update(drawnState, { bump, lean: gutka.getLean() }, frameTime);
+    gutka.update(drawnState, rickshaw.getMouth(), frameTime);
+    spitView.update();
     smoke.update(drawnState, frameTime, ignition.getSmoke());
     smokeView.update();
     if (isDriving && !ignition.isCranking()) {
@@ -117,7 +126,8 @@ export async function createGame(container, { onHorn, onEngineStarted, onEngineT
     renderer.render(scene, camera);
   });
 
-  // Starts the engine and hands the controls to the driver, or takes them back and parks the rickshaw for the menus.
+  // Starts the engine and hands the controls to the driver, or takes them back and parks the
+  // rickshaw for the menus.
   function setDriving(isOn) {
     isDriving = isOn;
     keyboard.setEnabled(isOn);

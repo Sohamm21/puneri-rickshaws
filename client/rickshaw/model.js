@@ -33,10 +33,11 @@ export function createRickshawModel() {
   const wheels = [front, rearLeft, rearRight];
   front.mount.add(createMudguard(materials));
 
+  const driver = createDriver();
   const chassis = new THREE.Group();
   chassis.add(
     createBody(materials),
-    createDriver(),
+    driver.root,
     createNumberPlate('MH 12 PR 0000'),
     ...wheels.map(({ mount }) => mount)
   );
@@ -48,6 +49,7 @@ export function createRickshawModel() {
   root.add(createContactShadow(2.1, 3.5, { strength: 0.6 }), suspension);
 
   const tiltAxis = new THREE.Vector3();
+  const mouthPlace = new THREE.Vector3();
 
   // Rolls about the line from the front wheel to the outer rear wheel, so both stay on the road.
   function applyTilt(tilt) {
@@ -60,8 +62,9 @@ export function createRickshawModel() {
       .add(FRONT_CONTACT);
   }
 
-  // `bump` comes from wheelBumps.js.
-  function update(state, bump, dt) {
+  // `bump` comes from wheelBumps.js, and `lean` is how far the driver leans out, from 0 to 1.
+  function update(state, { bump, lean }, dt) {
+    driver.setLean(lean);
     root.position.set(state.x, state.y, state.z);
     root.rotation.y = state.yaw;
     suspension.position.y = bump.lift;
@@ -73,5 +76,10 @@ export function createRickshawModel() {
     }
   }
 
-  return { root, update };
+  // Where the driver's mouth is in the world, for spitting.
+  function getMouth() {
+    return driver.mouth.getWorldPosition(mouthPlace);
+  }
+
+  return { root, update, getMouth };
 }
