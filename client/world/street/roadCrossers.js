@@ -1,9 +1,10 @@
 import { PEOPLE, RICKSHAW, STREET } from '../../../shared/config.js';
 import { clamp, lerp, moveTowards } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
+import { getVisibility, isLying, startFall, updateFall } from './fallenPerson.js';
 import { createLook } from './personLook.js';
 
-const { crossing: CROSSING } = PEOPLE;
+const { crossing: CROSSING, accident: ACCIDENT } = PEOPLE;
 const SEED = 1077;
 const BODY_ROOM = 0.35;
 const SPREAD = 0.9;
@@ -66,9 +67,8 @@ function createCrosser(home, isBold, random) {
     direction: -side,
     isWaiting: true,
     waitLeft: random() * CROSSING.maxWait,
-    // Seconds since they were knocked over, or null while on their feet.
-    fallenFor: null,
-    thrown: null,
+    // Set once a rickshaw has knocked them over.
+    fall: null,
     speed: lerp(CROSSING.minSpeed, CROSSING.maxSpeed, random()),
     turn: (side * Math.PI) / 2,
     travelled: random() * 10,
@@ -217,74 +217,97 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     crosser.direction *= -1;
   }
 
-  function knockOver(crosser, rickshaw, across) {
-    const side = Math.sign(across) || 1;
-    const speed = rickshaw.speed * CROSSING.throwShare;
-    crosser.fallenFor = 0;
+  function knockOver(crosser, rickshaw, { across }) {
+    const { yaw } = getPlacement(crosser);
+    const speed = rickshaw.speed * ACCIDENT.throwShare;
+    // Mostly forwards. A hit near one corner also throws them out to that side.
+    const sideways = clamp(across / RICKSHAW.halfWidth, -1, 1) * 0.45;
+    const push = (axis) =>
+      speed *
+      (rickshaw.forward[axis] * rickshaw.travel + rickshaw.right[axis] * sideways);
     crosser.pace = 0;
-    // Thrown forwards and out to the side, so the rickshaw does not run over them.
-    crosser.thrown = {
-      x: rickshaw.forward.x * rickshaw.travel * speed + rickshaw.right.x * side * speed,
-      z: rickshaw.forward.z * rickshaw.travel * speed + rickshaw.right.z * side * speed
-    };
+    crosser.fall = startFall({
+      velocity: { x: push('x'), z: push('z') },
+      yaw,
+      pose: crosser.random()
+    });
     onKnockdown();
   }
 
-  function lieOnRoad(crosser, dt) {
-    crosser.fallenFor += dt;
-    const sliding = 1 - crosser.fallenFor / (CROSSING.fallTime * 2);
-    if (sliding > 0) {
-      const { x, z } = road.at(crosser.distance, crosser.offset);
-      const { distance, offset } = road.nearest(
-        x + crosser.thrown.x * sliding * dt,
-        z + crosser.thrown.z * sliding * dt
-      );
-      crosser.distance = distance;
-      crosser.offset = clamp(offset, -CROSSING.waitOffset, CROSSING.waitOffset);
-    }
-    const { fallTime, lyingTime, getUpTime } = CROSSING;
-    if (crosser.fallenFor > fallTime + lyingTime + getUpTime) crosser.fallenFor = null;
+  function moveOnRoad(crosser, moveX, moveZ) {
+    const { x, z } = road.at(crosser.distance, crosser.offset);
+    const { distance, offset } = road.nearest(x + moveX, z + moveZ);
+    crosser.distance = distance;
+    crosser.offset = offset;
+  }
+
+  function lieOnRoad(crosser, rickshaw, dt) {
+    // Parked vehicles stop them sliding off the road.
+    const furthest = Math.max(Math.abs(crosser.offset), STREET.drivingHalfWidth);
+    const { x, z } = updateFall(crosser.fall, dt);
+    moveOnRoad(crosser, x, z);
+    crosser.offset = clamp(crosser.offset, -furthest, furthest);
+
+    const { x: placeX, z: placeZ } = road.at(crosser.distance, crosser.offset);
+    const away = Math.hypot(placeX - rickshaw.x, placeZ - rickshaw.z);
+    const isLongGone =
+      crosser.fall.stillFor >
+      ACCIDENT.lyingTime + ACCIDENT.fadeTime + ACCIDENT.returnDelay;
+    if (isLongGone && away > PEOPLE.viewDistance) startAgain(crosser);
+  }
+
+  // Someone else with the same clothes turns up at the kerb.
+  function startAgain(crosser) {
+    Object.assign(crosser, {
+      fall: null,
+      distance: crosser.home,
+      offset: -crosser.direction * CROSSING.waitOffset,
+      isWaiting: true,
+      waitLeft: CROSSING.minWait
+    });
   }
 
   // Someone the rickshaw reaches is knocked over at speed, or nudged aside when it is slow.
   function meetRickshaw(crosser, rickshaw) {
-    const place = road.at(crosser.distance, crosser.offset);
-    const seen = seenFrom(rickshaw, place);
+    const seen = seenFrom(rickshaw, road.at(crosser.distance, crosser.offset));
     if (!isTouching(seen, BODY_ROOM)) return;
-    if (crosser.fallenFor === null && rickshaw.speed > CROSSING.knockdownSpeed) {
-      knockOver(crosser, rickshaw, seen.across);
+    if (rickshaw.speed > ACCIDENT.knockdownSpeed) {
+      knockOver(crosser, rickshaw, seen);
+      return;
     }
     const side = Math.sign(seen.across) || 1;
-    const push = RICKSHAW.halfWidth + BODY_ROOM - Math.abs(seen.across);
-    const { distance, offset } = road.nearest(
-      place.x + rickshaw.right.x * side * push,
-      place.z + rickshaw.right.z * side * push
-    );
-    Object.assign(crosser, { distance, offset });
+    const push = side * (RICKSHAW.halfWidth + BODY_ROOM - Math.abs(seen.across));
+    moveOnRoad(crosser, rickshaw.right.x * push, rickshaw.right.z * push);
   }
 
   function update(rickshawState, dt) {
     const rickshaw = describeRickshaw(road, rickshawState);
     for (const crosser of crossers) {
-      if (crosser.fallenFor !== null) lieOnRoad(crosser, dt);
-      else if (crosser.isWaiting) wait(crosser, rickshaw, dt);
+      if (crosser.fall) {
+        lieOnRoad(crosser, rickshaw, dt);
+        continue;
+      }
+      if (crosser.isWaiting) wait(crosser, rickshaw, dt);
       else cross(crosser, rickshaw, dt);
       meetRickshaw(crosser, rickshaw);
     }
   }
 
-  // How far over they are: 0 standing, 1 flat on the road.
-  function getLean(fallenFor) {
-    if (fallenFor === null) return 0;
-    const { fallTime, lyingTime, getUpTime } = CROSSING;
-    const gettingUp = (fallenFor - fallTime - lyingTime) / getUpTime;
-    return clamp(Math.min(fallenFor / fallTime, 1 - gettingUp), 0, 1);
-  }
-
-  function getPlacement({ distance, offset, turn, fallenFor }) {
+  function getPlacement({ distance, offset, turn, fall }) {
     const { x, z, yaw } = road.at(distance, offset);
-    return { x, z, yaw: yaw + turn, lean: getLean(fallenFor) };
+    if (!fall) return { x, z, yaw: yaw + turn };
+    return { x, z, yaw: fall.yaw, fall, visibility: getVisibility(fall) };
   }
 
-  return { crossers, update, getPlacement };
+  // Everyone lying where a wheel could go over them.
+  function getPeopleOnRoad() {
+    return crossers
+      .filter(({ fall }) => fall && isLying(fall) && getVisibility(fall) > 0.5)
+      .map((crosser) => {
+        const { x, z } = road.at(crosser.distance, crosser.offset);
+        return { x, z, direction: crosser.fall.direction };
+      });
+  }
+
+  return { crossers, update, getPlacement, getPeopleOnRoad };
 }

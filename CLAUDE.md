@@ -40,7 +40,7 @@ Production-grade, maintainable and easy to understand.
 - Full, descriptive names; no single-letter shorthands beyond x, y, z, i and dt.
 - Gameplay numbers go in `shared/config.js`. Model shape sizes stay beside the shape they describe.
 - Reuse `shared/math.js` and `client/geometry.js` instead of repeating maths or mesh code.
-- Comments explain why, not what.
+- Put a short comment above every new function saying what it is for. Comments inside a function explain why, not what.
 - Keep game logic free of rendering code so it can be tested. Add tests for new logic.
 - `npm run check` (lint, formatting, tests, build) must pass before every commit.
 

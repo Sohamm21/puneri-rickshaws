@@ -11,11 +11,15 @@ export const SURFACES = { plain: 0, clothes: 1, skin: 2, phone: 3 };
 //   surface.x  one of SURFACES
 //   surface.y  how far the legs push loose cloth out: negative in front, positive behind
 // Each person has:
+//   loose      after an accident: how limp they are, their final pose (below 0.5 is on the back),
+//              how much their limbs are thrown about, and how visible they are
 //   gait       where they are in their stride, how briskly they walk, and 1 if on the phone
 const MOVEMENT = /* glsl */ `
 attribute vec4 limb;
 attribute vec2 surface;
 attribute vec3 gait;
+attribute vec4 loose;
+varying float vVisibility;
 
 vec3 swingAround(vec3 point, float height, float angle) {
   float y = point.y - height;
@@ -24,7 +28,72 @@ vec3 swingAround(vec3 point, float height, float angle) {
   return vec3(point.x, height + y * c - point.z * s, y * s + point.z * c);
 }
 
+vec2 turnFlat(vec2 point, vec2 pivot, float angle) {
+  float s = sin(angle);
+  float c = cos(angle);
+  point -= pivot;
+  return pivot + vec2(point.x * c - point.y * s, point.x * s + point.y * c);
+}
+
+float pick(float number) {
+  return fract(sin((loose.y + number) * 91.7) * 437.5);
+}
+
+// How far a limp arm or leg is flung out to its side: at the shoulder or hip, then at the
+// elbow or knee. One leg stays nearly straight and the other is bent.
+vec2 getSprawl() {
+  float side = position.x < 0.0 ? -1.0 : 1.0;
+  float ownNumber = side * 0.31;
+  vec2 sprawl;
+  if (limb.w > 0.0) {
+    sprawl = vec2(mix(0.5, 2.3, pick(ownNumber)), mix(-0.9, 0.7, pick(ownNumber + 2.0)));
+    sprawl.x += loose.z * 0.9;
+  } else {
+    bool isBent = (pick(5.0) < 0.5) == (side < 0.0);
+    sprawl = isBent ? vec2(0.5, -1.0) : vec2(0.12, -0.12);
+    sprawl += loose.z * vec2(0.25, -0.4) * side;
+  }
+  return sprawl * side * loose.x;
+}
+
+// Everything bends sideways, because by then the body is lying flat on the road.
+vec3 goLimp(vec3 point) {
+  vec2 sprawl = getSprawl();
+  bool isArm = limb.w > 0.0;
+  bool isLeg = !isArm && abs(limb.x) > 0.0;
+  float side = position.x < 0.0 ? -1.0 : 1.0;
+  float towardsRoad = loose.y < 0.5 ? 1.0 : -1.0;
+  if (isArm || isLeg) {
+    float isBelowJoint = 1.0 - smoothstep(limb.z - 0.05, limb.z + 0.05, position.y);
+    vec2 root = isArm ? vec2(side * 0.18, limb.y - 0.02) : vec2(side * 0.08, limb.y);
+    if (abs(limb.w) > 0.0) {
+      point.xy = turnFlat(point.xy, vec2(side * (isArm ? 0.228 : 0.087), limb.z),
+        sprawl.y * isBelowJoint);
+    }
+    point.xy = turnFlat(point.xy, root, sprawl.x);
+    float reach = clamp((limb.y - position.y) * 2.5, 0.0, 1.0);
+    point.z += towardsRoad * (isArm ? 0.1 : 0.07) * reach * loose.x;
+  } else if (surface.y != 0.0) {
+    // Loose cloth spreads out with the legs under it.
+    float drop = max(0.0, limb.y - position.y);
+    point.x += tan(sprawl.x) * drop * min(1.0, abs(position.x) / 0.12);
+  }
+  if (!isArm) {
+    // The head rolls to one side.
+    float isHead = smoothstep(1.45, 1.54, position.y);
+    float roll = (pick(8.0) < 0.5 ? -1.0 : 1.0) * loose.x * isHead;
+    point.xz = turnFlat(point.xz, vec2(0.0, 0.01), roll * 0.95);
+    point.xy = turnFlat(point.xy, vec2(0.0, 1.47), roll * 0.22);
+    point.z += towardsRoad * 0.05 * isHead * loose.x;
+  }
+  float curl = (pick(11.0) - 0.5) * 0.7 * loose.x;
+  float isUpperBody = isArm ? 1.0 : smoothstep(0.9, 1.3, position.y);
+  point.xy = turnFlat(point.xy, vec2(0.0, 1.0), curl * isUpperBody);
+  return point;
+}
+
 vec3 walk(vec3 point) {
+  vVisibility = loose.w;
   float isPhone = step(2.5, surface.x);
   bool isArm = limb.w > 0.0;
   float isHoldingPhone = isArm && limb.x < 0.0 ? gait.z : 0.0;
@@ -53,6 +122,7 @@ vec3 walk(vec3 point) {
   point = swingAround(point, 1.48, -0.4 * gait.z * isHead);
 
   point.y += (cos(gait.x * 2.0) - 1.0) * 0.012 * gait.y;
+  if (loose.x > 0.0) point = goLimp(point);
   return point;
 }
 `;
@@ -94,6 +164,24 @@ if (vCloth.w > 0.5) {
 }
 `;
 
+// Light has to follow the limbs round, or a flung-out arm is lit from the wrong side.
+const TURN_NORMAL = /* glsl */ `
+#include <beginnormal_vertex>
+if (loose.x > 0.0 && (limb.w != 0.0 || limb.x != 0.0)) {
+  vec2 sprawl = getSprawl();
+  float isBelowJoint = 1.0 - smoothstep(limb.z - 0.05, limb.z + 0.05, position.y);
+  objectNormal.xy = turnFlat(objectNormal.xy, vec2(0.0), sprawl.x + sprawl.y * isBelowJoint);
+}
+`;
+
+// Fades by leaving out more and more pixels, which needs no sorting, unlike transparency.
+const FADE = /* glsl */ `
+if (vVisibility < 1.0) {
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (grain >= vVisibility) discard;
+}
+`;
+
 const MOVE = '#include <begin_vertex>\ntransformed = walk(transformed);';
 
 export function createWalkingMaterial() {
@@ -105,14 +193,15 @@ export function createWalkingMaterial() {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${MOVEMENT}${LOOK_VERTEX}`)
+      .replace('#include <beginnormal_vertex>', TURN_NORMAL)
       .replace('#include <begin_vertex>', MOVE)
       .replace('#include <color_vertex>', COLOUR_VERTEX);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec4 vCloth;\nvarying float vPattern;'
+        '#include <common>\nvarying vec4 vCloth;\nvarying float vPattern;\nvarying float vVisibility;'
       )
-      .replace('#include <color_fragment>', COLOUR_FRAGMENT);
+      .replace('#include <color_fragment>', COLOUR_FRAGMENT + FADE);
   };
   return material;
 }
@@ -124,6 +213,9 @@ export function createWalkingShadowMaterial() {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${MOVEMENT}`)
       .replace('#include <begin_vertex>', MOVE);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vVisibility;')
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${FADE}`);
   };
   return material;
 }

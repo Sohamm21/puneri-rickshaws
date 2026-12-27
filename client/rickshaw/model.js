@@ -10,7 +10,7 @@ import { createMudguard, createWheel } from './wheels.js';
 
 const FRONT_WHEEL_Z = -RICKSHAW.wheelbase / 2;
 const REAR_WHEEL_Z = RICKSHAW.wheelbase / 2;
-const REAR_WHEEL_X = 0.55;
+const REAR_WHEEL_X = RICKSHAW.rearWheelX;
 const FRONT_WHEEL_TURN = 0.5;
 // A little road dust on the black body only. The hood stays plain.
 const PAINT_WEAR = { grime: 0.22, splash: 0.35, bump: 0.004, movesWithObject: true };
@@ -43,7 +43,9 @@ export function createRickshawModel() {
 
   // The shadow sits outside the chassis so it stays flat on the road during a tilt.
   const root = new THREE.Group();
-  root.add(createContactShadow(2.1, 3.5, { strength: 0.6 }), chassis);
+  const suspension = new THREE.Group();
+  suspension.add(chassis);
+  root.add(createContactShadow(2.1, 3.5, { strength: 0.6 }), suspension);
 
   const tiltAxis = new THREE.Vector3();
 
@@ -58,9 +60,12 @@ export function createRickshawModel() {
       .add(FRONT_CONTACT);
   }
 
-  function update(state, dt) {
+  // `bump` comes from wheelBumps.js.
+  function update(state, bump, dt) {
     root.position.set(state.x, state.y, state.z);
     root.rotation.y = state.yaw;
+    suspension.position.y = bump.lift;
+    suspension.rotation.set(bump.pitch, 0, bump.roll);
     applyTilt(state.tilt);
     front.mount.rotation.y = state.steer * FRONT_WHEEL_TURN;
     for (const { wheel } of wheels) {

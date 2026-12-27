@@ -109,6 +109,7 @@ export function createStreet(map, { onKnockdown } = {}) {
   return {
     group: street,
     update: people.update,
+    getPeopleOnRoad: people.getPeopleOnRoad,
     getClearDistance: createClearDistance(plans)
   };
 }

@@ -7,6 +7,7 @@ import { createDriving } from './rickshaw/driving.js';
 import { interpolateState } from './rickshaw/interpolateState.js';
 import { createRickshawModel } from './rickshaw/model.js';
 import { createRideHeight } from './rickshaw/rideHeight.js';
+import { createWheelBumps } from './rickshaw/wheelBumps.js';
 import { showStartupError } from './ui/startupError.js';
 import { createChaseCamera } from './world/chaseCamera.js';
 import { createPhysicsWorld } from './world/physics.js';
@@ -32,6 +33,9 @@ async function startGame(container) {
   const rickshaw = createRickshawModel();
   const chaseCamera = createChaseCamera(camera, spawn.yaw);
   const applyRideHeight = createRideHeight(map.surfaceHeightAt);
+  const updateWheelBumps = createWheelBumps(() =>
+    driving.loseSpeed(RICKSHAW.bump.speedAfterWheel)
+  );
   enableShadows(rickshaw.root);
   scene.add(rickshaw.root);
 
@@ -57,10 +61,12 @@ async function startGame(container) {
 
     const progress = advancePhysics(frameTime);
     const visibleState = interpolateState(previousState, currentState, progress);
-    rickshaw.update(applyRideHeight(visibleState, frameTime), frameTime);
-    // The camera ignores kerb bumps so the whole view does not bounce.
+    const bump = updateWheelBumps(visibleState, street.getPeopleOnRoad(), frameTime);
+    rickshaw.update(applyRideHeight(visibleState, frameTime), bump, frameTime);
+    // The camera ignores kerbs and most of each bump, so the whole view does not bounce.
+    const cameraY = visibleState.y + bump.lift * RICKSHAW.bump.cameraShare;
     chaseCamera.update(
-      visibleState,
+      { ...visibleState, y: cameraY },
       cameraDrag.read(),
       frameTime,
       street.getClearDistance

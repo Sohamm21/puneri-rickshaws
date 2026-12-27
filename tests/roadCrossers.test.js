@@ -51,7 +51,7 @@ describe('people crossing the road', () => {
     const hit = new Set();
     for (let along = STREET.startDistance; along < 900; along += 14 * FRAME) {
       update({ ...road.at(along, lane), speed: RICKSHAW.maxSpeed }, FRAME);
-      for (const crosser of crossers) if (crosser.fallenFor !== null) hit.add(crosser);
+      for (const crosser of crossers) if (crosser.fall) hit.add(crosser);
     }
     return hit;
   }
@@ -68,20 +68,39 @@ describe('people crossing the road', () => {
     expect(accidents).toBeGreaterThan(2);
   });
 
-  it('fall over when hit at speed, then get up and carry on', () => {
+  it('are thrown when hit at speed, lie still, then disappear without getting up', () => {
     let knockdowns = 0;
     const people = createRoadCrossers(road, layout, crossings, () => knockdowns++);
     const [crosser] = people.crossers;
     startCrossing(crosser, 0);
-    people.update({ ...road.at(crosser.distance, 0), speed: 10 }, FRAME);
+    const { distance } = crosser;
+    const rickshaw = { ...road.at(distance - 1.5, 0), speed: 10 };
+    people.update(rickshaw, FRAME);
     expect(knockdowns).toBe(1);
-    for (let time = 0; time < 1; time += FRAME) people.update(FAR_AWAY, FRAME);
-    expect(people.getPlacement(crosser).lean).toBe(1);
-    for (let time = 0; time < 14 && !crosser.isWaiting; time += FRAME) {
-      people.update(FAR_AWAY, FRAME);
-    }
-    expect(crosser.fallenFor).toBe(null);
-    expect(Math.abs(crosser.offset)).toBeCloseTo(waitOffset, 1);
+
+    const parked = { ...rickshaw, speed: 0 };
+    for (let time = 0; time < 4; time += FRAME) people.update(parked, FRAME);
+    const { fall, visibility } = people.getPlacement(crosser);
+    expect(fall.lean).toBeCloseTo(Math.PI / 2);
+    expect(people.getPeopleOnRoad()).toHaveLength(1);
+    expect(visibility).toBe(1);
+    expect(crosser.distance - distance).toBeGreaterThan(1.5);
+    expect(crosser.distance - distance).toBeLessThan(8);
+
+    for (let time = 0; time < 60; time += FRAME) people.update(parked, FRAME);
+    expect(people.getPlacement(crosser).visibility).toBe(0);
+    expect(people.getPeopleOnRoad()).toHaveLength(0);
+    expect(knockdowns).toBe(1);
+  });
+
+  it('are replaced by someone else only once the rickshaw is far away', () => {
+    const { crossers, update } = create();
+    const [crosser] = crossers;
+    startCrossing(crosser, 0);
+    update({ ...road.at(crosser.distance, 0), speed: 10 }, FRAME);
+    for (let time = 0; time < 35; time += FRAME) update(FAR_AWAY, FRAME);
+    expect(crosser.fall).toBe(null);
+    expect(crosser.distance).toBeCloseTo(crosser.home, 1);
   });
 
   it('are only nudged aside by a slow rickshaw', () => {
@@ -89,7 +108,7 @@ describe('people crossing the road', () => {
     const [crosser] = crossers;
     startCrossing(crosser, 0);
     update({ ...road.at(crosser.distance, 0), speed: 2 }, FRAME);
-    expect(crosser.fallenFor).toBe(null);
+    expect(crosser.fall).toBe(null);
   });
 
   it('stop short when a rickshaw is about to pass in front of them', () => {

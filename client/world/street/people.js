@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PEOPLE } from '../../../shared/config.js';
+import { getLooseness, STANDING_CENTRE } from './fallenPerson.js';
 import { createPedestrians } from './pedestrians.js';
 import { createRoadCrossers } from './roadCrossers.js';
 import { createPersonModel, PERSON_KINDS } from './personModel.js';
@@ -10,9 +11,6 @@ const CLOTHES_COLOURS = [
   0xb5483f, 0x35618a, 0xd8d3c6, 0x3f7d6d, 0xc58b36, 0x7a4a76, 0x55606b, 0xc77f8c, 0x6f8248
 ].map((value) => new THREE.Color(value));
 const UP = new THREE.Vector3(0, 1, 0);
-const SIDEWAYS = new THREE.Vector3(1, 0, 0);
-// Half a body's thickness, so someone lying down is on the road and not in it.
-const LYING_HEIGHT = 0.14;
 // Radians of the walk cycle per metre, so feet do not slide.
 const STRIDE = 4.2;
 const DETAIL_LEVELS = [
@@ -28,6 +26,19 @@ function createInstanceAttribute(count, size) {
   return attribute.setUsage(THREE.DynamicDrawUsage);
 }
 
+const toppleAxis = new THREE.Vector3();
+const topple = new THREE.Quaternion();
+const feet = new THREE.Vector3();
+
+// Turns a falling person about the middle of their body, over towards where they were thrown.
+function applyFall({ height, lean, direction }, bodyHeight, position, rotation) {
+  toppleAxis.set(direction.z, 0, -direction.x);
+  rotation.premultiply(topple.setFromAxisAngle(toppleAxis, lean));
+  feet.set(0, -STANDING_CENTRE * bodyHeight, 0).applyQuaternion(rotation);
+  position.y += height;
+  position.add(feet);
+}
+
 // One mesh for everybody who shares a model. Each frame it holds only the people whose distance
 // from the viewer is between `from` and `to`.
 function createCrowd(kind, members, { isDetailed, from, to }) {
@@ -35,9 +46,11 @@ function createCrowd(kind, members, { isDetailed, from, to }) {
   const gaits = createInstanceAttribute(members.length, 3);
   const clothes = createInstanceAttribute(members.length, 3);
   const looks = createInstanceAttribute(members.length, 2);
+  const loose = createInstanceAttribute(members.length, 4);
   geometry.setAttribute('gait', gaits);
   geometry.setAttribute('look', looks);
   geometry.setAttribute('clothes', clothes);
+  geometry.setAttribute('loose', loose);
 
   const mesh = new THREE.InstancedMesh(geometry, material, members.length);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -49,27 +62,27 @@ function createCrowd(kind, members, { isDetailed, from, to }) {
   const matrix = new THREE.Matrix4();
   const position = new THREE.Vector3();
   const rotation = new THREE.Quaternion();
-  const fall = new THREE.Quaternion();
   const scale = new THREE.Vector3();
 
   function update({ x: viewerX, z: viewerZ }) {
     let count = 0;
     for (const { person: member, getPlacement } of members) {
-      const { x, y = 0, z, yaw, lean = 0 } = getPlacement(member);
+      const { x, y = 0, z, yaw, fall, visibility = 1 } = getPlacement(member);
+      if (visibility === 0) continue;
       const away = Math.hypot(x - viewerX, z - viewerZ);
       if (away < from || away >= to) continue;
-      position.set(x, y + lean * LYING_HEIGHT, z);
+      position.set(x, y, z);
       rotation.setFromAxisAngle(UP, yaw);
-      if (lean > 0) {
-        rotation.multiply(fall.setFromAxisAngle(SIDEWAYS, (lean * Math.PI) / 2));
-      }
+      if (fall) applyFall(fall, member.height, position, rotation);
+      const { limp, flail } = fall ? getLooseness(fall) : { limp: 0, flail: 0 };
+      loose.setXYZW(count, limp, fall?.pose ?? 0, flail, visibility);
       scale.set(member.build, member.height, member.build);
       mesh.setMatrixAt(count, matrix.compose(position, rotation, scale));
       gaits.setXYZ(
         count,
         member.travelled * STRIDE,
         member.pace,
-        member.isOnPhone ? 1 : 0
+        member.isOnPhone && !fall ? 1 : 0
       );
       looks.setXY(count, member.pattern, member.skinTone);
       const colour = Math.floor(member.shade * CLOTHES_COLOURS.length);
@@ -81,6 +94,7 @@ function createCrowd(kind, members, { isDetailed, from, to }) {
     gaits.needsUpdate = true;
     clothes.needsUpdate = true;
     looks.needsUpdate = true;
+    loose.needsUpdate = true;
   }
 
   return { mesh, update };
@@ -119,5 +133,5 @@ export function createPeople(map, buildings, onKnockdown) {
     for (const crowd of crowds) crowd.update(rickshaw);
   }
 
-  return { group, update };
+  return { group, update, getPeopleOnRoad: roadCrossers.getPeopleOnRoad };
 }

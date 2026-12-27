@@ -61,14 +61,20 @@ export const PEOPLE = {
     // Room they keep from the middle of a rickshaw's path.
     safeGap: 1.4,
     // Below this speed a rickshaw is walked around, not waited for.
-    slowSpeed: 1,
+    slowSpeed: 1
+  },
 
-    // Anyone hit faster than this falls over, lies there, then gets up again.
+  // Anyone hit faster than `knockdownSpeed` is thrown, lies still, then fades away. Somebody
+  // else takes their place later, once the rickshaw is too far away to see it.
+  accident: {
     knockdownSpeed: 3,
-    fallTime: 0.35,
-    lyingTime: 2.2,
-    getUpTime: 0.9,
-    throwShare: 0.35
+    throwShare: 0.6,
+    liftShare: 0.24,
+    maxLift: 2.4,
+    friction: 9,
+    lyingTime: 5,
+    fadeTime: 1.5,
+    returnDelay: 20
   }
 };
 
@@ -79,6 +85,7 @@ export const RICKSHAW = {
   halfLength: 1.3,
   wheelbase: 2,
   wheelRadius: 0.22,
+  rearWheelX: 0.55,
 
   maxSpeed: 14,
   maxReverseSpeed: 4,
@@ -98,7 +105,19 @@ export const RICKSHAW = {
   tiltDamping: 9,
 
   // Share of its speed left after hitting a person.
-  speedAfterHit: 0.45
+  speedAfterHit: 0.45,
+
+  // Wheels climbing over someone lying on the road, in metres and metres a second.
+  bump: {
+    bodyHalfLength: 0.75,
+    bodyReach: 0.34,
+    bodyHeight: 0.19,
+    maxRise: 1.1,
+    // Share of its speed left after each wheel goes over.
+    speedAfterWheel: 0.93,
+    // Only part of the bump reaches the camera, because a jumping view makes people feel sick.
+    cameraShare: 0.3
+  }
 };
 
 export const CAMERA = {
