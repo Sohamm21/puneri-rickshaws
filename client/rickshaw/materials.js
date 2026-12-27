@@ -24,12 +24,3 @@ export function createRickshawMaterials() {
     })
   };
 }
-
-export function createDriverMaterials() {
-  return {
-    shirt: surface(0xb08d57, 0.9),
-    trousers: surface(0x5f4c30, 0.9),
-    skin: surface(0x8d5a3a, 0.9),
-    dark: surface(0x17120f, 0.9)
-  };
-}

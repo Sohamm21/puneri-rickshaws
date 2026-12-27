@@ -11,6 +11,18 @@ import { placeLaneTrees } from './laneScenery.js';
 import { pole } from './pole.js';
 
 const CAMPUS_TREE_SEED = 1931;
+// Trees stay out of the drive behind a campus gate, and those near the wall out of its arch.
+const DRIVE_HALF_WIDTH = 4.5;
+const GATE_ROOM = 10;
+const CAMPUS_ROWS = [14, 23];
+// Big old trees beside and over the drive of an arch gate, as [metres along, offset, scale, variant].
+const DRIVE_TREES = [
+  [-7.5, 19, 1.7, 0.1],
+  [7, 21, 1.8, 0.45],
+  [-5.5, 32, 1.9, 0.5],
+  [6, 35, 1.9, 0.2],
+  [0, 47, 2, 0.4]
+];
 const TRUNK_HEIGHT = 3.2;
 // Tall trees throw their shadows a long way across the road.
 const TREE_REACH = 18;
@@ -89,22 +101,40 @@ function createTree({ seed, tint, cardsPerClump }, leafTexture, isNear = true) {
   return tree;
 }
 
+// Whether a campus tree would stand in the drive or hide the gate.
+function isInGateway(distance, gate, row) {
+  const room = row === CAMPUS_ROWS[0] ? GATE_ROOM : DRIVE_HALF_WIDTH;
+  return Math.abs(distance - gate) < room;
+}
+
+// The trees that fill the view through an arch gate.
+function placeDriveTrees(road) {
+  return CAMPUSES.filter(({ hasArch }) => hasArch).flatMap(({ side, gate }) =>
+    DRIVE_TREES.map(([along, offset, scale, variant], i) => {
+      const { x, z } = road.at(gate + along, signedOffset(side, offset));
+      return { x, z, yaw: i * 1.9, scale, variant };
+    })
+  );
+}
+
 function placeCampusTrees(road, lanes) {
   const random = createRandom(CAMPUS_TREE_SEED);
   const placements = [];
-  for (const { side, from, to } of CAMPUSES) {
+  for (const { side, from, to, gate, hasArch } of CAMPUSES) {
     for (let distance = from + 4; distance < to - 4; distance += 12 + random() * 6) {
-      for (const row of [14, 23]) {
+      for (const row of CAMPUS_ROWS) {
         const offset = signedOffset(side, row + random() * 5);
         const { x, z } = road.at(distance, offset);
         if (isNearLane(lanes, x, z, 2)) continue;
-        placements.push({
+        const tree = {
           x,
           z,
           yaw: random() * Math.PI * 2,
           scale: 1.1 + random() * 0.5,
           variant: random()
-        });
+        };
+        // Left out afterwards, so that all the other trees stay as they are.
+        if (!hasArch || !isInGateway(distance, gate, row)) placements.push(tree);
       }
     }
   }
@@ -123,6 +153,7 @@ export function createTrees(road, trees, lanes, leafTexture) {
   const placements = [
     ...streetTrees,
     ...placeCampusTrees(road, lanes),
+    ...placeDriveTrees(road),
     ...placeLaneTrees(lanes, road)
   ];
   const group = new THREE.Group();

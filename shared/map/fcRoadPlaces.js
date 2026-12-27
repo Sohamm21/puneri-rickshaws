@@ -67,10 +67,11 @@ export const BILLBOARDS = [
   { distance: 806, side: 'east', marathi: 'हॉर्न वाजवून काय मिळाले?', name: 'You honked. Now what?', colour: '#1c4a86' }
 ];
 
-// Campus grounds with old trees instead of shops. Real institutions keep their names.
+// Campus grounds with old trees instead of shops. Real institutions keep their names. One with
+// `hasArch` has the arch gate from collegeGate.js, and the others a plain one with a board.
 export const CAMPUSES = [
   { side: 'west', from: 284, to: 360, gate: 305, name: 'Ranade Institute', marathi: 'रानडे इन्स्टिट्यूट' },
-  { side: 'west', from: 580, to: 1040, gate: 741, name: 'Fergusson College', marathi: 'फर्ग्युसन महाविद्यालय' }
+  { side: 'west', from: 580, to: 1040, gate: 741, name: 'Fergusson College', marathi: 'फर्ग्युसन महाविद्यालय', hasArch: true }
 ];
 
 // Clothes and snack stalls crowding the footpath.

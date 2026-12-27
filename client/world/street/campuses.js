@@ -3,16 +3,23 @@ import { STREET } from '../../../shared/config.js';
 import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
 import { invertRanges, signedOffset } from '../../../shared/map/streetLayout.js';
 import { box, mergeParts } from '../../geometry.js';
+import { ARCH_GATE_HALF_WIDTH, createCollegeGate } from './collegeGate.js';
 import { createHoardingMaterial, createHoardingStrip } from './hoarding.js';
 import { stripAlong } from './surfaces.js';
 
 const WALL_HEIGHT = 0.7;
 const WALL_OFFSET = STREET.boundaryOffset + 0.05;
 const GATE_HALF_WIDTH = 4;
+const GATE_OFFSET = WALL_OFFSET + 0.3;
+// Far enough back that the thick pillars stay off the footpath.
+const ARCH_GATE_OFFSET = STREET.boundaryOffset + 0.55;
+const PLAIN_CAMPUSES = CAMPUSES.filter(({ hasArch }) => !hasArch);
+const ARCH_CAMPUSES = CAMPUSES.filter(({ hasArch }) => hasArch);
 const HOARDING_SAMPLE_LENGTH = 4;
 
-function getGateRange({ gate }) {
-  return { from: gate - GATE_HALF_WIDTH, to: gate + GATE_HALF_WIDTH };
+function getGateRange({ gate, hasArch }) {
+  const halfWidth = hasArch ? ARCH_GATE_HALF_WIDTH : GATE_HALF_WIDTH;
+  return { from: gate - halfWidth, to: gate + halfWidth };
 }
 
 function getWallRanges(openings, campus) {
@@ -41,8 +48,8 @@ function createWall(road, side, { from, to }) {
   };
 }
 
-function getGatePlacement(road, campus) {
-  const { x, z } = road.at(campus.gate, signedOffset(campus.side, WALL_OFFSET + 0.3));
+function getGatePlacement(road, campus, offset = GATE_OFFSET) {
+  const { x, z } = road.at(campus.gate, signedOffset(campus.side, offset));
   const centre = road.at(campus.gate);
   return { x, z, yaw: Math.atan2(centre.x - x, centre.z - z) };
 }
@@ -63,8 +70,9 @@ function createGate(road, campus) {
   return part;
 }
 
+// The boards over the plain gates.
 export function createCampusSigns(road) {
-  return CAMPUSES.map((campus) => ({
+  return PLAIN_CAMPUSES.map((campus) => ({
     name: campus.name,
     marathi: campus.marathi,
     colour: '#5a3a22',
@@ -72,6 +80,19 @@ export function createCampusSigns(road) {
     y: 3.1,
     width: 7
   }));
+}
+
+// The gates with an arch, each facing the road.
+export function createArchGates(road) {
+  const gates = new THREE.Group();
+  for (const campus of ARCH_CAMPUSES) {
+    const { x, z, yaw } = getGatePlacement(road, campus, ARCH_GATE_OFFSET);
+    const gate = createCollegeGate();
+    gate.position.set(x, 0, z);
+    gate.rotation.y = yaw;
+    gates.add(gate);
+  }
+  return gates;
 }
 
 export function createCampuses(road, openings) {
@@ -86,7 +107,7 @@ export function createCampuses(road, openings) {
   );
   const group = mergeParts(materials, [
     ...walls.map(({ side, range }) => createWall(road, side, range)),
-    ...CAMPUSES.map((campus) => createGate(road, campus))
+    ...PLAIN_CAMPUSES.map((campus) => createGate(road, campus))
   ]);
   const hoardingMaterial = createHoardingMaterial();
   for (const { side, range } of walls) {

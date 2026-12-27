@@ -6,7 +6,8 @@ import { glowAtNight } from '../nightfall.js';
 // How much brighter the boards are lit at night.
 const SIGN_GLOW = 4;
 
-const FONT = '"Nirmala UI", "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif';
+export const FONT =
+  '"Nirmala UI", "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif';
 
 export function drawText(context, text, { x, y, size, maxWidth, colour }) {
   context.textAlign = 'center';

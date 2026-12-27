@@ -1,15 +1,14 @@
 import * as THREE from 'three';
 import { fadeBy } from '../../pixelFade.js';
-
-// What a vertex is made of, stored in `surface.x`.
-export const SURFACES = { plain: 0, clothes: 1, skin: 2, phone: 3 };
+import { changeShader } from '../../shaderChanges.js';
+import { dressMaterial, SURFACES } from './clothShader.js';
 
 // Walking happens in the vertex shader, so a crowd costs the processor almost nothing.
 //
 // Each vertex has:
 //   limb       how much it swings (negative for the opposite leg or arm), the height it swings
 //              from, the height it bends at, and how far (negative bends back, like a knee)
-//   surface.x  one of SURFACES
+//   surface.x  one of SURFACES of clothShader.js
 //   surface.y  how far the legs push loose cloth out: negative in front, positive behind
 // Each person has:
 //   loose      after an accident: how limp they are, their final pose (below 0.5 is on the back),
@@ -72,7 +71,7 @@ vec3 goLimp(vec3 point) {
     float isBelowJoint = 1.0 - smoothstep(limb.z - 0.05, limb.z + 0.05, position.y);
     vec2 root = isArm ? vec2(side * 0.18, limb.y - 0.02) : vec2(side * 0.08, limb.y);
     if (abs(limb.w) > 0.0) {
-      point.xy = turnFlat(point.xy, vec2(side * (isArm ? 0.228 : 0.087), limb.z),
+      point.xy = turnFlat(point.xy, vec2(side * (isArm ? 0.21 : 0.09), limb.z),
         sprawl.y * isBelowJoint);
     }
     point.xy = turnFlat(point.xy, root, sprawl.x);
@@ -152,7 +151,7 @@ float getShareBelow(float height) {
 
 vec3 walk(vec3 point) {
   vVisibility = loose.w;
-  float isPhone = step(2.5, surface.x);
+  float isPhone = abs(surface.x - PHONE) < 0.5 ? 1.0 : 0.0;
   bool isArm = limb.w > 0.0;
   // Without a call to make, the phone is tucked away inside the body.
   if (isPhone * (1.0 - gait.z) > 0.5) return vec3(0.0, 1.2, 0.0);
@@ -193,41 +192,32 @@ vec3 walk(vec3 point) {
 }
 `;
 
+// Everybody is built a little differently: some have a belly, and some a wider face.
 const LOOK_VERTEX = /* glsl */ `
 attribute vec3 clothes;
 attribute vec2 look;
-varying vec4 vCloth;
-varying float vPattern;
+
+vec3 addBuild(vec3 point) {
+  if (limb.w > 0.0) return point;
+  float belly = pow(fract(look.x * 5.7), 3.0) * 0.055;
+  belly *= smoothstep(0.82, 1.0, point.y) * (1.0 - smoothstep(1.04, 1.3, point.y));
+  point.z -= belly * smoothstep(0.0, -0.09, point.z);
+  float isHead = smoothstep(1.5, 1.56, point.y);
+  point.x *= 1.0 + (fract(look.x * 13.0) - 0.5) * 0.1 * isHead;
+  return point;
+}
 `;
 
 const COLOUR_VERTEX = /* glsl */ `
 #include <color_vertex>
-bool isClothes = surface.x > 0.5 && surface.x < 1.5;
-if (isClothes) vColor.rgb = clothes;
-if (surface.x > 1.5 && surface.x < 2.5) vColor.rgb *= mix(0.62, 1.5, look.y);
-// Sleeves wrap round the arm, everything else round the body.
-bool isSleeve = limb.w > 0.0;
-float middle = isSleeve ? sign(position.x) * 0.222 : 0.0;
-vCloth = vec4(position.x - middle, position.yz, isClothes ? (isSleeve ? 2.0 : 1.0) : 0.0);
-vPattern = look.x;
-`;
-
-// Checks or stripes on some clothes, and soft creases on all of them. Patterns fade out once
-// they get finer than a pixel, because they would flicker.
-const COLOUR_FRAGMENT = /* glsl */ `
-#include <color_fragment>
-if (vCloth.w > 0.5) {
-  float around = atan(vCloth.z, vCloth.x) * (vCloth.w > 1.5 ? 6.0 : 18.0);
-  vec2 weave = vec2(around, vCloth.y * 125.0);
-  float fade = 1.0 - smoothstep(0.6, 2.2, max(fwidth(weave.x), fwidth(weave.y)));
-  float isStriped = step(0.55, vPattern);
-  float isChecked = step(0.75, vPattern);
-  float lines = smoothstep(0.55, 0.9, sin(weave.x)) * isStriped;
-  lines = max(lines, smoothstep(0.55, 0.9, sin(weave.y)) * isChecked);
-  diffuseColor.rgb *= 1.0 - 0.3 * lines * fade;
-  float crease = sin(vCloth.y * 34.0 + sin(vCloth.x * 21.0) * 2.4 + vCloth.z * 9.0);
-  diffuseColor.rgb *= 1.0 + 0.07 * crease;
+// The baked colour of dyed cloth is only its shading.
+if (surface.x > 0.5 && surface.x < 1.5) vColor.rgb *= clothes;
+if (surface.x > 1.5 && surface.x < 2.5) vColor.rgb *= mix(vec3(0.62, 0.6, 0.58), vec3(1.5), look.y);
+// Some go grey, and nobody's hair is quite the same black.
+if (surface.x > 3.5 && surface.x < 4.5) {
+  vColor.rgb = mix(vColor.rgb, vec3(0.2), 0.7 * smoothstep(0.78, 1.0, fract(look.x * 7.3)));
 }
+vPattern = look.x;
 `;
 
 // Light has to follow the limbs round, or a flung-out arm is lit from the wrong side.
@@ -249,33 +239,37 @@ const FADE = fadeBy('vVisibility');
 // `swing` and `bend` are how far, in radians, this kind of person moves their hips and knees.
 // Somebody with `isRider` starts out sitting instead of standing.
 function describeLegs({ swing, bend, isRider = false }) {
-  const legs = { LEG_SWING: swing.toFixed(3), KNEE_BEND: bend.toFixed(3) };
+  const legs = {
+    LEG_SWING: swing.toFixed(3),
+    KNEE_BEND: bend.toFixed(3),
+    PHONE: SURFACES.phone.toFixed(1)
+  };
   return isRider ? { ...legs, IS_RIDER: '' } : legs;
 }
 
 const MOVE = '#include <begin_vertex>\ntransformed = walk(transformed);';
+const BUILD_AND_MOVE =
+  '#include <begin_vertex>\ntransformed = walk(addBuild(transformed));';
 
-export function createWalkingMaterial(legs) {
+// `isDetailed` adds the folds and weave of cloth, for people who are near.
+export function createWalkingMaterial(legs, isDetailed) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.9,
     side: THREE.DoubleSide
   });
   material.defines = { ...material.defines, ...describeLegs(legs) };
-  material.onBeforeCompile = (shader) => {
+  changeShader(material, `walking ${JSON.stringify(legs)}`, (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${MOVEMENT}${LOOK_VERTEX}`)
       .replace('#include <beginnormal_vertex>', TURN_NORMAL)
-      .replace('#include <begin_vertex>', MOVE)
+      .replace('#include <begin_vertex>', BUILD_AND_MOVE)
       .replace('#include <color_vertex>', COLOUR_VERTEX);
     shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nvarying vec4 vCloth;\nvarying float vPattern;\nvarying float vVisibility;'
-      )
-      .replace('#include <color_fragment>', COLOUR_FRAGMENT + FADE);
-  };
-  return material;
+      .replace('#include <common>', '#include <common>\nvarying float vVisibility;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${FADE}`);
+  });
+  return dressMaterial(material, { isDetailed });
 }
 
 // Shadows are drawn separately, so they need the same movement.

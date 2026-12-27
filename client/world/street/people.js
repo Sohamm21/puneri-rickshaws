@@ -14,12 +14,16 @@ import { createRoadCrossers } from './roadCrossers.js';
 import { createPersonModel, PERSON_KINDS } from './personModel.js';
 import { createVariants, pickVariant } from './variants.js';
 
+// Cotton that has been washed and sunned many times.
 const CLOTHES_COLOURS = [
-  0xb5483f, 0x35618a, 0xd8d3c6, 0x3f7d6d, 0xc58b36, 0x7a4a76, 0x55606b, 0xc77f8c, 0x6f8248
+  0xc6c0b2, 0x7c8d9c, 0x2f3b4c, 0x6b3a37, 0x65664a, 0x85837c, 0x9c7f4e, 0xa07c76,
+  0x41594d, 0x5a4456, 0x3a3b3e, 0xa9b0ad
 ].map((value) => new THREE.Color(value));
 const UP = new THREE.Vector3(0, 1, 0);
 // Metres, for someone whose `height` is 1.
 const MODEL_HEIGHT = 1.7;
+// Metres that somebody and most of their shadow stretch from their middle, when the sun is low.
+const PERSON_REACH = 6;
 const DETAIL_LEVELS = [
   { isDetailed: true, from: 0, to: PEOPLE.detailDistance },
   { isDetailed: false, from: PEOPLE.detailDistance, to: PEOPLE.viewDistance }
@@ -36,6 +40,33 @@ function createInstanceAttribute(count, size) {
 const toppleAxis = new THREE.Vector3();
 const topple = new THREE.Quaternion();
 const feet = new THREE.Vector3();
+const viewMatrix = new THREE.Matrix4();
+const view = new THREE.Frustum();
+const bounds = new THREE.Sphere(new THREE.Vector3(), PERSON_REACH);
+
+// What the camera can see.
+function getView(camera) {
+  viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  return view.setFromProjectionMatrix(viewMatrix);
+}
+
+// Whether somebody who stands at x, y, z, or their shadow, may be in the picture.
+function isInView(seen, x, y, z) {
+  bounds.center.set(x, y, z);
+  return seen.intersectsSphere(bounds);
+}
+
+// Holds the meshes of the people, and calls `onDraw` with the camera before they are drawn. It
+// passes for a THREE.LOD, and is no THREE.Group, for the reasons given in detailedInstances.js.
+class CrowdGroup extends THREE.Object3D {
+  constructor(meshes, onDraw) {
+    super();
+    this.isLOD = true;
+    this.autoUpdate = true;
+    this.update = onDraw;
+    this.add(...meshes);
+  }
+}
 
 // Turns a falling person about the middle of their body, over towards where they were thrown.
 // `slope` is how much the ground raises their head.
@@ -50,7 +81,7 @@ function applyFall(fall, member, slope, position, rotation) {
 }
 
 // One mesh for everybody who shares a model. Each frame it holds only the people whose distance
-// from the viewer is between `from` and `to`.
+// from the viewer is between `from` and `to`, and who are in the view `seen` if that is given.
 export function createCrowd(kind, members, { isDetailed, from, to }) {
   const { geometry, material, shadowMaterial } = createPersonModel(kind, { isDetailed });
   const gaits = createInstanceAttribute(members.length, 4);
@@ -74,13 +105,14 @@ export function createCrowd(kind, members, { isDetailed, from, to }) {
   const rotation = new THREE.Quaternion();
   const scale = new THREE.Vector3();
 
-  function update({ x: viewerX, z: viewerZ }) {
+  function update({ x: viewerX, z: viewerZ }, seen = null) {
     let count = 0;
     for (const { person: member, getPlacement } of members) {
       const { x, y = 0, z, yaw, slope = 0, fall, visibility = 1 } = getPlacement(member);
       if (visibility === 0) continue;
       const away = Math.hypot(x - viewerX, z - viewerZ);
       if (away < from || away >= to) continue;
+      if (seen && !isInView(seen, x, y, z)) continue;
       position.set(x, y, z);
       rotation.setFromAxisAngle(UP, yaw);
       if (fall) applyFall(fall, member, slope, position, rotation);
@@ -155,14 +187,20 @@ export function createPeople(map, buildings, onKnockdown) {
   const crowds = createVariants(PERSON_KINDS, everyone, (kind, members) =>
     DETAIL_LEVELS.map((level) => createCrowd(kind, members, level))
   ).flat();
-  const group = new THREE.Group();
-  group.add(...crowds.map(({ mesh }) => mesh));
+  let viewer = { x: 0, z: 0 };
+  const group = new CrowdGroup(
+    crowds.map(({ mesh }) => mesh),
+    (camera) => {
+      const seen = getView(camera);
+      for (const crowd of crowds) crowd.update(viewer, seen);
+    }
+  );
 
   function update(rickshaw, dt, vehicles) {
     walkers.update(dt);
     roadCrossers.update(rickshaw, dt, vehicles);
     updateGround(dt);
-    for (const crowd of crowds) crowd.update(rickshaw);
+    viewer = rickshaw;
   }
 
   // Everyone on their feet within `reach` metres of a place, and how high their head is.

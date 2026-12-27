@@ -9,6 +9,8 @@ import { createLeafCards, createLeafMaterial } from './foliage.js';
 
 const SEED = 9;
 const BUSH_SEED = 10;
+// Where the drive of an arch gate ends in thick bushes, and how far those reach to either side.
+const DRIVE_END = { offset: 42, reach: 45, gap: 4.5, scale: 6.5 };
 const CARD_COUNT = 13;
 
 function createHedge(leafTexture) {
@@ -48,6 +50,18 @@ function placeCampusBushes(road, lanes) {
   return bushes;
 }
 
+// Bushes across the end of the drive, so that nobody looks through an arch gate at empty land.
+function placeDriveEnds(road) {
+  const { offset, reach, gap, scale } = DRIVE_END;
+  const count = Math.round((reach * 2) / gap) + 1;
+  return CAMPUSES.filter(({ hasArch }) => hasArch).flatMap(({ side, gate }) =>
+    Array.from({ length: count }, (_, i) => ({
+      ...road.at(gate - reach + i * gap, signedOffset(side, offset + (i % 2) * 2)),
+      scale
+    }))
+  );
+}
+
 export function createHedges(road, hedges, lanes, leafTexture) {
   const kerbHedges = hedges.map(({ x, z, yaw }) => ({
     x,
@@ -57,6 +71,7 @@ export function createHedges(road, hedges, lanes, leafTexture) {
   }));
   return createInstances(createHedge(leafTexture), [
     ...kerbHedges,
-    ...placeCampusBushes(road, lanes)
+    ...placeCampusBushes(road, lanes),
+    ...placeDriveEnds(road)
   ]);
 }

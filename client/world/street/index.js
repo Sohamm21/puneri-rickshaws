@@ -10,7 +10,7 @@ import { enableShadows } from '../sun.js';
 import { weatherGroup } from '../weathering.js';
 import { createBillboards } from './billboards.js';
 import { createBuildings, planBuildings } from './buildings.js';
-import { createCampuses, createCampusSigns } from './campuses.js';
+import { createArchGates, createCampuses, createCampusSigns } from './campuses.js';
 import {
   createInfillBuildings,
   placeFamousShops,
@@ -133,6 +133,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   street.add(
     weatherGroup(structures, WALL_WEAR),
     weatherGroup(landmarks.group, CLEAN_WALL_WEAR),
+    weatherGroup(createArchGates(road), CLEAN_WALL_WEAR),
     createBillboards(road),
     weatherGroup(createTrees(road, layout.trees, lanes, leafTexture), BARK_WEAR),
     createHedges(road, [...layout.hedges, ...landmarks.hedges], lanes, leafTexture),

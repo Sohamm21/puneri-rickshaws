@@ -1,117 +1,179 @@
 import * as THREE from 'three';
-import { box, limb, mergeParts, sphere } from '../geometry.js';
-import { createDriverMaterials } from './materials.js';
+import { dressMaterial } from '../world/street/clothShader.js';
+import { createPersonParts } from '../world/street/personModel.js';
+import { mergePerson, PERSON_COLOURS } from '../world/street/personMesh.js';
+import { createSeatedPose, getArmShares, poseArm } from '../world/street/personPose.js';
 
-// Joints the driver bends at, in the space of the rickshaw.
-const WAIST = new THREE.Vector3(0, 0.82, -0.18);
-const NECK = new THREE.Vector3(0, 1.22, -0.23);
-const MOUTH = new THREE.Vector3(0, 1.315, -0.36);
-const SHOULDER = new THREE.Vector3(0.2, 1.13, -0.22);
-const HAND = new THREE.Vector3(0.26, 1.01, -0.6);
-const ARM_AXIS = new THREE.Vector3(0, 0, 1);
+// A middle-aged autowala in khaki, as one of the PERSON_KINDS of personModel.js.
+const DRIVER = {
+  hair: 'short',
+  trousers: 'charcoal',
+  shoes: 'sandals',
+  sleeveEnd: 1.16,
+  hasCollar: true,
+  hasPocket: true,
+  hasMoustache: true,
+  stubble: 0.7,
+  isGripping: true
+};
+const COLOURS = {
+  ...PERSON_COLOURS,
+  skin: 0x7d5238,
+  hair: 0x2b2725,
+  dyed: 0x8a7550,
+  charcoal: 0x4b4130
+};
+// A small man, compared with the 1.74 m of the model, or his head would be up in the hood.
+const SIZE = 0.93;
+const toOwnSize = (place) => place.map((metres) => metres / SIZE);
+// How he sits, in the space of the rickshaw. See personPose.js.
+const SEAT = {
+  hip: { y: 0.735 / SIZE, z: -0.14 / SIZE },
+  lean: 0.15,
+  knee: toOwnSize([0.2, 0.75, -0.49]),
+  foot: toOwnSize([0.17, 0.335, -0.4]),
+  elbow: toOwnSize([0.42, 0.88, -0.2]),
+  hand: toOwnSize([0.25, 1.0, -0.6])
+};
+const MOUTH = new THREE.Vector3(0, 1.557, -0.1);
+const STANDING_NECK = new THREE.Vector3(0, 1.47, 0.01);
 // How he leans all the way out of the right side: shifting along the seat in metres, and bending
-// and turning in radians.
-const LEAN_OUT = { slide: 0.42, waist: 0.7, neck: 0.35, turn: 1.25 };
+// and turning in radians. The left hand slides along the handlebar, `leftHand` metres.
+const LEAN_OUT = { slide: 0.2, waist: 0.9, neck: 0.15, turn: 1.25, leftHand: 0.27 };
+const BONES = [
+  'seat',
+  'waist',
+  'neck',
+  ...['left', 'right'].flatMap((side) =>
+    ['Upper', 'Forearm', 'Hand'].map((part) => side + part)
+  )
+];
+const { smoothstep } = THREE.MathUtils;
 
-// Puts a part that was modelled in place into a group that turns around `joint`.
-function hinge(part, joint) {
-  part.position.sub(joint);
-  const group = new THREE.Group().add(part);
-  group.position.copy(joint);
-  return group;
-}
-
-function createLegs(materials) {
-  const trousers = [];
-  const dark = [];
-  for (const side of [-1, 1]) {
-    trousers.push(
-      limb([side * 0.09, 0.76, -0.2], [side * 0.17, 0.74, -0.52], 0.075),
-      limb([side * 0.17, 0.74, -0.52], [side * 0.17, 0.46, -0.52], 0.055)
-    );
-    dark.push(box(0.09, 0.06, 0.22, side * 0.17, 0.4, -0.57));
+// Which bones move a vertex of somebody standing, as { bone: share }.
+function getShares(point, limb) {
+  if (limb.w > 0) {
+    const side = point.x < 0 ? 'left' : 'right';
+    const { body, upper, forearm, hand } = getArmShares(point.y);
+    return {
+      waist: body,
+      [`${side}Upper`]: upper,
+      [`${side}Forearm`]: forearm,
+      [`${side}Hand`]: hand
+    };
   }
-  return mergeParts(materials, [{ trousers, dark }]);
+  if (limb.x !== 0) return { seat: 1 };
+  const waist = smoothstep(point.y, 0.86, 1.1);
+  const neck = smoothstep(point.y, 1.45, 1.54);
+  return { seat: 1 - waist, waist: waist - neck, neck };
 }
 
-function createTorso(materials) {
-  const shirt = [
-    limb([0, 0.82, -0.18], [0, 1.1, -0.22], 0.15),
-    limb([-0.14, 1.14, -0.22], [0.14, 1.14, -0.22], 0.075)
-  ];
-  return mergeParts(materials, [{ shirt }]);
-}
-
-function createHead(materials) {
-  const skin = [
-    limb([0, 1.2, -0.23], [0, 1.27, -0.24], 0.05),
-    sphere(0.105, 0, 1.38, -0.25).scale(0.95, 1, 1),
-    sphere(0.025, 0, 1.37, -0.36)
-  ];
-  const dark = [
-    new THREE.SphereGeometry(0.115, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5)
-      .rotateX(0.35)
-      .translate(0, 1.4, -0.24),
-    box(0.09, 0.02, 0.025, 0, 1.338, -0.35)
-  ];
-  return mergeParts(materials, [{ skin, dark }]);
-}
-
-// An arm that keeps hold of the handlebar while the shoulder moves. `side` is -1 for left.
-function createArm(materials, side) {
-  const shoulder = SHOULDER.clone().setX(side * SHOULDER.x);
-  const hand = HAND.clone().setX(side * HAND.x);
-  const reach = hand.clone().sub(shoulder);
-  const restLength = reach.length();
-  const straighten = new THREE.Quaternion().setFromUnitVectors(
-    reach.normalize(),
-    ARM_AXIS
-  );
-  // Modelled in place, then laid along one axis so it can be aimed and stretched.
-  const lay = (geometry) =>
-    geometry.translate(-shoulder.x, -shoulder.y, -shoulder.z).applyQuaternion(straighten);
-  const arm = mergeParts(materials, [
-    {
-      shirt: [lay(limb([side * 0.2, 1.13, -0.22], [side * 0.28, 0.96, -0.32], 0.05))],
-      skin: [
-        lay(limb([side * 0.28, 0.96, -0.32], [side * 0.26, 1.0, -0.56], 0.036)),
-        lay(sphere(0.045, side * 0.26, 1.01, -0.6))
-      ]
-    }
-  ]);
-  const direction = new THREE.Vector3();
-
-  function follow(waist) {
-    arm.position.copy(shoulder).sub(WAIST).applyQuaternion(waist.quaternion);
-    arm.position.add(waist.position);
-    direction.copy(hand).sub(arm.position);
-    arm.scale.z = direction.length() / restLength;
-    arm.quaternion.setFromUnitVectors(ARM_AXIS, direction.normalize());
+// Ties every vertex to the bones that move it, at most four each.
+function addSkinning(geometry) {
+  const { position, limb } = geometry.attributes;
+  const indices = new Uint16Array(position.count * 4);
+  const weights = new Float32Array(position.count * 4);
+  const point = new THREE.Vector3();
+  const limbs = new THREE.Vector4();
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i);
+    limbs.fromBufferAttribute(limb, i);
+    Object.entries(getShares(point, limbs)).forEach(([bone, share], slot) => {
+      indices[i * 4 + slot] = BONES.indexOf(bone);
+      weights[i * 4 + slot] = share;
+    });
   }
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(indices, 4));
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
+}
 
-  return { arm, follow };
+// His whole body as one shape, sitting with both hands on the handlebar.
+function createBodyGeometry(pose) {
+  const parts = createPersonParts(DRIVER, 'close');
+  delete parts.phone;
+  const geometry = mergePerson(parts, COLOURS);
+  addSkinning(geometry);
+  geometry.setAttribute('rest', geometry.attributes.position.clone());
+  return pose.bend(geometry);
 }
 
 // The driver on his seat. `setLean` takes 0 for sitting up to 1 for his head out of the right
 // side, as when he spits.
 export function createDriver() {
-  const materials = createDriverMaterials();
-  const waist = hinge(createTorso(materials), WAIST);
-  const neck = hinge(createHead(materials), NECK);
-  neck.position.sub(WAIST);
-  waist.add(neck);
+  const pose = createSeatedPose(SEAT);
+  const material = dressMaterial(
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.9,
+      side: THREE.DoubleSide
+    }),
+    { isDetailed: true, hasOwnLimbs: true }
+  );
+  const body = new THREE.SkinnedMesh(createBodyGeometry(pose), material);
+  // He is always next to the camera, and leaning would outgrow a fixed box.
+  body.frustumCulled = false;
+  const root = new THREE.Group().add(body);
+  root.scale.setScalar(SIZE);
+
+  const hip = new THREE.Vector3(0, SEAT.hip.y, SEAT.hip.z);
+  const bones = Object.fromEntries(BONES.map((name) => [name, new THREE.Bone()]));
+  const restNeck = pose.neck.clone().sub(hip);
+  bones.waist.position.copy(hip);
+  bones.neck.position.copy(pose.neck);
+  const arms = [
+    { side: -1, name: 'left' },
+    { side: 1, name: 'right' }
+  ].map(({ side, name }) => {
+    const rest = pose.arms[side];
+    bones[`${name}Upper`].position.copy(rest.shoulder);
+    bones[`${name}Forearm`].position.copy(rest.elbow);
+    bones[`${name}Hand`].position.copy(rest.wrist);
+    return { side, name, rest, shoulder: rest.shoulder.clone().sub(hip) };
+  });
+  // All of them hang on the body itself, so each one can be placed on its own.
+  body.add(...Object.values(bones));
   const mouth = new THREE.Object3D();
-  mouth.position.copy(MOUTH).sub(NECK);
-  neck.add(mouth);
-  const arms = [-1, 1].map((side) => createArm(materials, side));
-  const root = new THREE.Group();
-  root.add(createLegs(materials), waist, ...arms.map(({ arm }) => arm));
+  mouth.position.copy(MOUTH).sub(STANDING_NECK);
+  bones.neck.add(mouth);
+  root.updateMatrixWorld(true);
+  body.bind(new THREE.Skeleton(Object.values(bones)));
+
+  const elbowHint = new THREE.Vector3();
+  const hand = new THREE.Vector3();
+
+  // Turns a bone from how it was on the seat to how it is in `now`.
+  function turnBone(bone, position, now, before) {
+    bone.position.copy(position);
+    bone.quaternion.copy(now.turn).multiply(before.turn.clone().invert());
+  }
+
+  // Keeps a hand on the handlebar while the shoulder moves.
+  function reach({ side, name, rest, shoulder }, lean) {
+    const { waist } = bones;
+    const moved = shoulder.clone().applyQuaternion(waist.quaternion).add(waist.position);
+    const slide = side < 0 ? LEAN_OUT.leftHand * lean : 0;
+    hand.set(side * SEAT.hand[0] + slide, SEAT.hand[1], SEAT.hand[2]);
+    elbowHint.set(side * SEAT.elbow[0], SEAT.elbow[1], SEAT.elbow[2]);
+    elbowHint.sub(rest.shoulder).applyQuaternion(waist.quaternion).add(moved);
+    const now = poseArm(side, moved, hand, elbowHint);
+    turnBone(bones[`${name}Upper`], now.shoulder, now.upper, rest.upper);
+    turnBone(bones[`${name}Forearm`], now.elbow, now.forearm, rest.forearm);
+    turnBone(bones[`${name}Hand`], now.wrist, now.hand, rest.hand);
+  }
+
+  let shownLean = null;
 
   function setLean(lean) {
-    waist.position.x = WAIST.x + LEAN_OUT.slide * lean;
+    if (lean === shownLean) return;
+    shownLean = lean;
+    const { seat, waist, neck } = bones;
+    seat.position.x = LEAN_OUT.slide * lean;
+    waist.position.x = LEAN_OUT.slide * lean;
     waist.rotation.z = -LEAN_OUT.waist * lean;
-    neck.rotation.set(0, -LEAN_OUT.turn * lean, -LEAN_OUT.neck * lean, 'ZYX');
-    for (const { follow } of arms) follow(waist);
+    neck.position.copy(restNeck).applyQuaternion(waist.quaternion).add(waist.position);
+    const roll = -(LEAN_OUT.waist + LEAN_OUT.neck) * lean;
+    neck.rotation.set(0, -LEAN_OUT.turn * lean, roll, 'ZYX');
+    for (const arm of arms) reach(arm, lean);
   }
 
   setLean(0);

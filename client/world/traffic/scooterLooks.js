@@ -1,21 +1,19 @@
 import { pickVariant } from '../street/variants.js';
 
-// Colours of trousers, named as in personModel.js, so a rider keeps them after falling off.
-export const TROUSERS = { denim: 0x2f3e59, charcoal: 0x2b2b2e, khaki: 0x7d6c52 };
-
-// The scooters in the traffic, each with the people on it, the driver first.
+// The scooters in the traffic, each with the people on it, the driver first. Trousers are named as
+// in personMesh.js.
 export const SCOOTERS = [
   {
     colour: 0xd9d8d2,
     riders: [
-      { shirt: 0x35618a, trousers: 'charcoal', wearing: 'helmet', cloth: 0x1f2226 }
+      { shirt: 0x51677d, trousers: 'charcoal', wearing: 'helmet', cloth: 0x1f2226 }
     ]
   },
   {
     colour: 0x7a1a1f,
     riders: [
       {
-        shirt: 0xc77f8c,
+        shirt: 0xa07c76,
         trousers: 'denim',
         isWoman: true,
         wearing: 'scarf',
@@ -26,20 +24,20 @@ export const SCOOTERS = [
   {
     colour: 0x1d1f23,
     riders: [
-      { shirt: 0xd8d3c6, trousers: 'khaki', wearing: 'nothing' },
-      { shirt: 0xb5483f, trousers: 'denim', wearing: 'nothing' }
+      { shirt: 0xc6c0b2, trousers: 'khaki', wearing: 'nothing' },
+      { shirt: 0x7a4640, trousers: 'denim', wearing: 'nothing' }
     ]
   },
   {
     colour: 0x2f6470,
-    riders: [{ shirt: 0x6f8248, trousers: 'denim', wearing: 'nothing' }]
+    riders: [{ shirt: 0x65694c, trousers: 'denim', wearing: 'nothing' }]
   },
   {
     colour: 0x7f8488,
     riders: [
-      { shirt: 0x3f7d6d, trousers: 'charcoal', wearing: 'helmet', cloth: 0x8a1f22 },
+      { shirt: 0x47635a, trousers: 'charcoal', wearing: 'helmet', cloth: 0x8a1f22 },
       {
-        shirt: 0x7a4a76,
+        shirt: 0x5f485c,
         trousers: 'charcoal',
         isWoman: true,
         wearing: 'scarf',
@@ -51,7 +49,7 @@ export const SCOOTERS = [
     colour: 0x1f3a66,
     riders: [
       {
-        shirt: 0xe0ddd2,
+        shirt: 0xcbc6ba,
         trousers: 'denim',
         isWoman: true,
         wearing: 'scarf',

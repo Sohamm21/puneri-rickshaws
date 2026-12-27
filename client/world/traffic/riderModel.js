@@ -1,101 +1,95 @@
-import { box, limb } from '../../geometry.js';
-import { addHead, HAIR } from '../street/personHead.js';
-import { createRounded } from '../street/roundedShape.js';
+import * as THREE from 'three';
+import { createPersonParts } from '../street/personModel.js';
+import { PERSON_COLOURS } from '../street/personMesh.js';
+import { createSeatedPose } from '../street/personPose.js';
+import { addHead } from '../street/personHead.js';
 import { addHelmet, addScarf, DARK } from './headwear.js';
-import { TROUSERS } from './scooterLooks.js';
 
-const SIDES = [-1, 1];
-const SKIN = 0x8f6244;
-// Colours of the parts that personHead.js makes.
-const HEAD_COLOURS = {
-  skin: SKIN,
-  hair: 0x17120f,
-  eyes: 0x120e0c,
-  eyeWhites: 0xd9d2c6,
-  lips: 0x7a3b33,
-  white: 0xdedad0
-};
-const STANDING_HIP_Y = 0.9;
-const LEAN = -0.1;
-// Where the driver and the person behind sit, and what their limbs reach: [across, up, back].
+// Shirts of riders end above the elbow, at this height of somebody who stands.
+const SLEEVE_END = 1.17;
+// How the driver and the person behind sit, as in personPose.js.
 const POSES = {
-  driver: {
-    hip: { y: 0.83, z: 0.27 },
-    knee: [0.15, 0.77, -0.15],
-    foot: [0.11, 0.37, -0.1],
-    elbow: [0.29, 1.08, 0.02],
-    hand: [0.3, 1.06, -0.38]
-  },
-  pillion: {
-    hip: { y: 0.88, z: 0.62 },
-    knee: [0.25, 0.77, 0.3],
-    foot: [0.24, 0.36, 0.38],
-    elbow: [0.27, 1.12, 0.5],
-    hand: [0.17, 1.02, 0.28]
-  }
+  driver: createSeatedPose({
+    hip: { y: 0.85, z: 0.25 },
+    lean: 0.16,
+    knee: [0.16, 0.8, -0.16],
+    foot: [0.11, 0.33, -0.08],
+    elbow: [0.4, 0.95, 0.05],
+    hand: [0.29, 1.045, -0.4]
+  }),
+  pillion: createSeatedPose({
+    hip: { y: 0.9, z: 0.6 },
+    lean: 0.06,
+    knee: [0.25, 0.79, 0.21],
+    foot: [0.23, 0.33, 0.3],
+    elbow: [0.4, 1.0, 0.65],
+    hand: [0.19, 1.0, 0.24]
+  })
 };
 
-// Someone sitting on a scooter, as geometries listed by colour. `wearing` is 'helmet', 'scarf'
-// or 'nothing' on their head, and `cloth` is the colour of the helmet or scarf. `trousers` is one
-// of TROUSERS.
-function createPerson({ shirt, trousers, wearing, cloth }, poseName, isNear) {
-  const pose = POSES[poseName];
-  const parts = {};
-  const add = (colour, geometry) => {
-    (parts[colour] ??= []).push(geometry);
+// A rider as one of the PERSON_KINDS of personModel.js, who can also stand or fall. `wearing` is
+// 'helmet', 'scarf' or 'nothing' on their head, and `cloth` is the colour of the helmet or scarf.
+export function describeRider({ trousers, wearing, cloth, isWoman }) {
+  const kind = {
+    isRider: true,
+    isWoman,
+    hair: isWoman ? 'long' : 'short',
+    trousers,
+    shoes: 'shoes',
+    sleeveEnd: SLEEVE_END,
+    hasCollar: !isWoman
   };
-  const rounded = createRounded(isNear ? 1 : 0.5);
-  // Bodies are shaped as if standing, then lowered onto the seat.
-  const seat = (geometry) =>
-    geometry
-      .translate(0, -STANDING_HIP_Y, 0)
-      .rotateX(LEAN)
-      .translate(0, pose.hip.y, pose.hip.z);
-  const addUpper = (colour, geometry) => add(colour, seat(geometry));
+  if (wearing === 'nothing') return kind;
+  return {
+    ...kind,
+    colours: { [DARK]: DARK, [cloth]: cloth },
+    addHeadwear(shape) {
+      const { add, rounded, isDetailed } = shape;
+      if (wearing === 'scarf') {
+        addScarf(add, cloth, rounded);
+        return;
+      }
+      addHead(shape);
+      addHelmet(add, cloth, isDetailed);
+    }
+  };
+}
 
-  addUpper(
-    shirt,
-    rounded(
-      [
-        [0, 0.88, 0.02, 0.165, 0.15],
-        [0, 1.02, 0.01, 0.155, 0.125],
-        [0, 1.17, 0, 0.16, 0.118],
-        [0, 1.3, -0.002, 0.182, 0.118],
-        [0, 1.39, 0.002, 0.172, 0.095],
-        [0, 1.45, 0.006, 0.08, 0.066]
-      ],
-      10,
-      6
-    )
-  );
-  if (wearing === 'scarf') {
-    addScarf(addUpper, cloth, rounded);
-  } else {
-    const addNamed = (name, geometry) => addUpper(HEAD_COLOURS[name], geometry);
-    const shape = { add: addNamed, rounded, isDetailed: isNear };
-    addHead(shape);
-    if (wearing === 'helmet') addHelmet(addUpper, cloth, isNear);
-    else HAIR.short(shape);
+// Vehicles are painted in plain colours that can only be darker or lighter from point to point.
+function simplifyTint(geometry) {
+  const { tint } = geometry.attributes;
+  if (!tint) return;
+  const shades = new Float32Array(tint.count);
+  for (let i = 0; i < tint.count; i++) {
+    shades[i] = tint.getX(i) * 0.3 + tint.getY(i) * 0.6 + tint.getZ(i) * 0.1;
   }
+  geometry.setAttribute('shade', new THREE.BufferAttribute(shades, 1));
+  geometry.deleteAttribute('tint');
+}
 
-  const detail = isNear ? { capSegments: 2, sides: 7 } : { capSegments: 1, sides: 4 };
-  for (const side of SIDES) {
-    const at = ([across, up, back]) => [side * across, up, back];
-    const shoulder = [side * 0.185, pose.hip.y + 0.475, pose.hip.z - 0.045];
-    const hip = [side * 0.09, pose.hip.y + 0.045, pose.hip.z - 0.02];
-    add(shirt, limb(shoulder, at(pose.elbow), 0.05, detail));
-    add(SKIN, limb(at(pose.elbow), at(pose.hand), 0.036, detail));
-    add(TROUSERS[trousers], limb(hip, at(pose.knee), 0.078, detail));
-    add(TROUSERS[trousers], limb(at(pose.knee), at(pose.foot), 0.056, detail));
-    const [across, up, back] = at(pose.foot);
-    add(DARK, box(0.085, 0.07, 0.24, across, up - 0.03, back - 0.05));
+// Someone sitting on a scooter, as geometries listed by colour number. `look` is one of the riders
+// of scooterLooks.js.
+function createRider(look, pose, isNear) {
+  const kind = { ...describeRider(look), isGripping: true };
+  const parts = createPersonParts(kind, isNear ? 'near' : 'far');
+  delete parts.phone;
+  const colours = { ...PERSON_COLOURS, ...kind.colours, dyed: look.shirt };
+  const rider = {};
+  for (const [name, geometries] of Object.entries(parts)) {
+    for (const geometry of geometries) {
+      pose.bend(geometry);
+      simplifyTint(geometry);
+      geometry.deleteAttribute('limb');
+      geometry.deleteAttribute('surface');
+      (rider[colours[name]] ??= []).push(geometry);
+    }
   }
-  return parts;
+  return rider;
 }
 
 // One or two people on a scooter, the driver first.
 export function createRiders(people, isNear) {
   return people.map((person, i) =>
-    createPerson(person, i === 0 ? 'driver' : 'pillion', isNear)
+    createRider(person, i === 0 ? POSES.driver : POSES.pillion, isNear)
   );
 }

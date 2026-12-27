@@ -3,42 +3,14 @@ import { fadeBy } from '../../pixelFade.js';
 import { changeShader } from '../../shaderChanges.js';
 import { PEOPLE } from '../../../shared/config.js';
 import { createCrowd } from '../street/people.js';
-import { addHead } from '../street/personHead.js';
 import { createScooter } from '../street/scooterModel.js';
 import { enableShadows } from '../sun.js';
-import { addHelmet, addScarf, DARK } from './headwear.js';
+import { describeRider } from './riderModel.js';
 import { getScooterLook } from './scooterLooks.js';
 
-// Shirts of riders end above the elbow, at this height of somebody who stands.
-const SLEEVE_END = 1.15;
 const ALWAYS = { isDetailed: true, from: 0, to: PEOPLE.viewDistance };
 // Metres below the road, where nobody sees that everything is drawn once.
 const OUT_OF_SIGHT = -60;
-
-// A rider as one of the PERSON_KINDS of personModel.js, dressed as on the scooter.
-function describeRider({ trousers, wearing, cloth }) {
-  const kind = {
-    isRider: true,
-    hair: 'short',
-    trousers,
-    shoes: 'shoes',
-    sleeveEnd: SLEEVE_END
-  };
-  if (wearing === 'nothing') return kind;
-  return {
-    ...kind,
-    colours: { [DARK]: DARK, [cloth]: cloth },
-    addHeadwear(shape, hairShape) {
-      const { add, rounded, isDetailed } = shape;
-      if (wearing === 'scarf') {
-        addScarf(add, cloth, rounded);
-        return;
-      }
-      addHead(hairShape);
-      addHelmet(add, cloth, isDetailed);
-    }
-  };
-}
 
 // Lets a material fade out by the uniform `visibility`, from 1 to 0.
 function makeFade(material, visibility) {
