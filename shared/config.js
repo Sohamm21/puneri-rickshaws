@@ -261,6 +261,26 @@ export const RICKSHAW = {
   }
 };
 
+// Smoke when a rickshaw accelerates. Sizes are in metres and speeds in metres a second.
+export const EXHAUST = {
+  // End of the pipe, from the middle of the rickshaw on the ground.
+  pipe: { across: -0.3, height: 0.25, back: 1.42 },
+  maxPuffs: 80,
+  puffsPerSecond: 40,
+  life: 1.5,
+  startSize: 0.28,
+  endSize: 1.7,
+  opacity: 0.6,
+  // Share of the full acceleration below which there is no smoke.
+  leastEffort: 0.12,
+  response: 10,
+  blowSpeed: 1.1,
+  dragAlong: 0.8,
+  riseSpeed: 1.15,
+  spread: 1.3,
+  airDrag: 1.6
+};
+
 export const CAMERA = {
   // A wide view stretches the screen edges and causes motion sickness, so it is capped.
   maxHorizontalFov: 72,

@@ -1,4 +1,4 @@
-import { RICKSHAW } from '../../shared/config.js';
+import { EXHAUST, RICKSHAW } from '../../shared/config.js';
 import { lerp } from '../../shared/math.js';
 import {
   arch,
@@ -254,13 +254,23 @@ function createRear() {
     { y: 0.84, halfWidth: 0.56, sideZ: 1.14, endZ: 1.24 }
   ]);
   const bumper = limb([-0.46, 0.36, 1.29], [0.46, 0.36, 1.29], 0.035);
+  // Bent out below the bumper. Smoke comes from its end.
+  const { across, height, back } = EXHAUST.pipe;
+  const exhaustPipe = tube(
+    [
+      [across, 0.33, 1.05],
+      [across, height + 0.02, 1.2],
+      [across, height, back]
+    ],
+    0.028
+  );
   const grilleSlats = [0.45, 0.495, 0.54, 0.585].map((y) =>
     box(0.5, 0.018, 0.02, 0, y, 1.3)
   );
 
   return {
     paint: [engineCover],
-    trim: [bumper, ...grilleSlats],
+    trim: [bumper, exhaustPipe, ...grilleSlats],
     tailLight: SIDES.map((side) => box(0.09, 0.13, 0.03, side * 0.44, 0.68, 1.295)),
     indicator: SIDES.map((side) => box(0.09, 0.06, 0.03, side * 0.44, 0.57, 1.295))
   };
