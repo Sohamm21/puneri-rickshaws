@@ -13,11 +13,15 @@ export const SURFACES = { plain: 0, clothes: 1, skin: 2, phone: 3 };
 // Each person has:
 //   loose      after an accident: how limp they are, their final pose (below 0.5 is on the back),
 //              how much their limbs are thrown about, and how visible they are
-//   gait       where they are in their stride, how briskly they walk, and 1 if on the phone
+//   gait       where they are in their stride, how far their legs reach, 1 if on the phone, and
+//              how much they are running
+// LEG_SWING and KNEE_BEND are how far this kind of person can move their legs.
 const MOVEMENT = /* glsl */ `
+// How much a foot tilts with its shin. The ankle takes up the rest.
+#define FOOT_FOLLOWS 0.4
 attribute vec4 limb;
 attribute vec2 surface;
-attribute vec3 gait;
+attribute vec4 gait;
 attribute vec4 loose;
 varying float vVisibility;
 
@@ -92,36 +96,93 @@ vec3 goLimp(vec3 point) {
   return point;
 }
 
+// How far a leg is swung forward, as a share of its full swing. Runners lift their thighs higher
+// in front than behind.
+float getHip(float stride) {
+  return mix(sin(stride) * gait.y, 0.3 + 1.25 * sin(stride), gait.w);
+}
+
+// How far a knee is bent, as a share of its bend. It folds while the leg comes forward, and a
+// runner's heel comes up behind.
+float getKnee(float stride) {
+  float walking = (0.08 + max(0.0, cos(stride + 0.45))) * gait.y;
+  return mix(walking, 0.4 + 1.3 * max(0.0, cos(stride + 0.35)), gait.w);
+}
+
+// How high the sole of one foot is above the road when the hips stay level.
+float getSoleHeight(float stride) {
+  float hip = getHip(stride) * LEG_SWING;
+  float shin = hip + getKnee(stride) * KNEE_BEND;
+  float foot = shin * FOOT_FOLLOWS;
+  float toes = 0.15 * sin(foot);
+  float heel = -0.07 * sin(foot);
+  return 0.92 - 0.42 * cos(hip) - 0.41 * cos(shin) - 0.09 * cos(foot) + min(toes, heel);
+}
+
+// Turns of the shoulder or hip, the elbow or knee, and the ankle.
+vec3 getJoints() {
+  bool isArm = limb.w > 0.0;
+  if (!isArm && limb.x == 0.0) return vec3(0.0);
+  float stride = gait.x + (limb.x < 0.0 ? 3.14159265 : 0.0);
+  vec3 joints;
+  if (isArm) {
+    // Runners keep their elbows bent.
+    float walking = sin(stride) * gait.y;
+    joints.x = abs(limb.x) * mix(walking, 1.3 * sin(stride) - 0.35, gait.w);
+    float bend = (0.6 + 0.4 * sin(stride)) * gait.y + 0.25 * (1.0 - gait.y);
+    joints.y = limb.w * mix(bend, 3.0 + 0.5 * sin(stride), gait.w);
+    float isHoldingPhone = limb.x < 0.0 ? gait.z * (1.0 - gait.w) : 0.0;
+    joints.xy = mix(joints.xy, vec2(0.35, 1.75), isHoldingPhone);
+  } else {
+    joints.x = getHip(stride) * abs(limb.x);
+    joints.y = getKnee(stride) * limb.w;
+    joints.z = (joints.x + joints.y) * (FOOT_FOLLOWS - 1.0);
+  }
+  return joints;
+}
+
+float getShareBelow(float height) {
+  return 1.0 - smoothstep(height - 0.05, height + 0.05, position.y);
+}
+
 vec3 walk(vec3 point) {
   vVisibility = loose.w;
   float isPhone = step(2.5, surface.x);
   bool isArm = limb.w > 0.0;
-  float isHoldingPhone = isArm && limb.x < 0.0 ? gait.z : 0.0;
   // Without a call to make, the phone is tucked away inside the body.
   if (isPhone * (1.0 - gait.z) > 0.5) return vec3(0.0, 1.2, 0.0);
 
-  float stride = gait.x + (limb.x < 0.0 ? 3.14159265 : 0.0);
-  float bend = (isArm ? 0.6 + 0.4 * sin(stride) : max(0.0, cos(stride))) * limb.w * gait.y;
-  bend = mix(bend, 1.75, isHoldingPhone);
-  float swing = sin(stride) * abs(limb.x) * gait.y;
-  swing = mix(swing, 0.35, isHoldingPhone);
+  vec3 joints = getJoints();
+  if (!isArm) point = swingAround(point, 0.09, joints.z * (1.0 - step(0.13, position.y)));
+  point = swingAround(point, limb.z, joints.y * getShareBelow(limb.z));
+  point = swingAround(point, limb.y, joints.x);
 
-  float isBelowJoint = 1.0 - smoothstep(limb.z - 0.05, limb.z + 0.05, point.y);
-  point = swingAround(point, limb.z, bend * isBelowJoint);
-  point = swingAround(point, limb.y, swing);
-
-  // Both legs reach equally far, one forward and one back, so the cloth always covers them.
-  float reach = sin(abs(sin(gait.x) * surface.y) * gait.y);
-  point.z += sign(surface.y) * max(0.0, limb.y - point.y) * reach;
+  // The cloth reaches as far as the leg that is furthest forward, or furthest back.
+  if (surface.y != 0.0) {
+    float hip = getHip(gait.x);
+    float otherHip = getHip(gait.x + 3.14159265);
+    float furthest = surface.y < 0.0 ? max(hip, otherHip) : -min(hip, otherHip);
+    float reach = tan(max(0.0, furthest) * abs(surface.y));
+    point.z += sign(surface.y) * max(0.0, limb.y - point.y) * reach;
+  }
 
   // Shoulders turn against the hips, and the head bows towards a phone.
-  float twist = sin(gait.x) * 0.09 * gait.y * smoothstep(0.95, 1.35, position.y);
+  float twist = sin(gait.x) * mix(0.09 * gait.y, 0.2, gait.w);
+  twist *= smoothstep(0.95, 1.35, position.y);
   twist *= 1.0 - smoothstep(1.45, 1.55, position.y) * (isArm ? 0.0 : 1.0);
   point.xz += vec2(-point.z, point.x) * twist;
   float isHead = isArm ? 0.0 : smoothstep(1.46, 1.54, position.y);
-  point = swingAround(point, 1.48, -0.4 * gait.z * isHead);
+  point = swingAround(point, 1.48, (0.1 * gait.w - 0.4 * gait.z * (1.0 - gait.w)) * isHead);
 
-  point.y += (cos(gait.x * 2.0) - 1.0) * 0.012 * gait.y;
+  // Runners lean forward from the hips.
+  float isUpperBody = isArm ? 1.0 : smoothstep(0.85, 1.1, position.y);
+  point = swingAround(point, 0.92, -0.17 * gait.w * isUpperBody);
+
+  // Weight goes over the leg that is standing, whose foot stays on the road. Between two
+  // running steps both feet are in the air.
+  point.x -= cos(gait.x) * 0.018 * gait.y * (1.0 - gait.w) * clamp(point.y, 0.0, 1.0);
+  point.y -= min(getSoleHeight(gait.x), getSoleHeight(gait.x + 3.14159265));
+  point.y += 0.05 * gait.w * sin(gait.x) * sin(gait.x);
   if (loose.x > 0.0) point = goLimp(point);
   return point;
 }
@@ -167,9 +228,13 @@ if (vCloth.w > 0.5) {
 // Light has to follow the limbs round, or a flung-out arm is lit from the wrong side.
 const TURN_NORMAL = /* glsl */ `
 #include <beginnormal_vertex>
+if (limb.w != 0.0 || limb.x != 0.0) {
+  vec3 joints = getJoints();
+  objectNormal = swingAround(objectNormal, 0.0, joints.x + joints.y * getShareBelow(limb.z));
+}
 if (loose.x > 0.0 && (limb.w != 0.0 || limb.x != 0.0)) {
   vec2 sprawl = getSprawl();
-  float isBelowJoint = 1.0 - smoothstep(limb.z - 0.05, limb.z + 0.05, position.y);
+  float isBelowJoint = getShareBelow(limb.z);
   objectNormal.xy = turnFlat(objectNormal.xy, vec2(0.0), sprawl.x + sprawl.y * isBelowJoint);
 }
 `;
@@ -182,14 +247,20 @@ if (vVisibility < 1.0) {
 }
 `;
 
+// `swing` and `bend` are how far, in radians, this kind of person moves their hips and knees.
+function describeLegs({ swing, bend }) {
+  return { LEG_SWING: swing.toFixed(3), KNEE_BEND: bend.toFixed(3) };
+}
+
 const MOVE = '#include <begin_vertex>\ntransformed = walk(transformed);';
 
-export function createWalkingMaterial() {
+export function createWalkingMaterial(legs) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.9,
     side: THREE.DoubleSide
   });
+  material.defines = { ...material.defines, ...describeLegs(legs) };
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${MOVEMENT}${LOOK_VERTEX}`)
@@ -207,8 +278,9 @@ export function createWalkingMaterial() {
 }
 
 // Shadows are drawn separately, so they need the same movement.
-export function createWalkingShadowMaterial() {
+export function createWalkingShadowMaterial(legs) {
   const material = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  material.defines = describeLegs(legs);
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${MOVEMENT}`)

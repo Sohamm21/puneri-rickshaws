@@ -68,6 +68,17 @@ export const PEOPLE = {
   standingLane: 10.7,
   detailDistance: 24,
   viewDistance: 90,
+  // Metres per second squared for someone strolling along the footpath.
+  acceleration: 2,
+  // Metres of one full stride (two steps), and the speeds at which people walk and run.
+  stride: {
+    shortest: 0.75,
+    longerPerSpeed: 0.48,
+    longestWalk: 1.5,
+    fullFrom: 0.9,
+    runFrom: 1.8,
+    runUntil: 2.6
+  },
 
   crossing: {
     minPerZebra: 2,
@@ -79,8 +90,10 @@ export const PEOPLE = {
     minSpeed: 1.1,
     maxSpeed: 1.7,
     hurrySpeed: 2.9,
-    maxPace: 1.5,
-    turnRate: 6,
+    acceleration: 8,
+    turnRate: 9,
+    // Seconds for which they stick to a decision to go, stop or run.
+    commitTime: 0.6,
 
     // How many seconds ahead they look before stepping out, and while on the road.
     carefulNotice: 4,
@@ -91,6 +104,8 @@ export const PEOPLE = {
     distractedReactionTime: 0.08,
     // Room they keep from the middle of a rickshaw's path.
     safeGap: 1.4,
+    // Extra room that has to be there before someone who stopped sets off again.
+    restartGap: 0.4,
     // Seconds before a moving vehicle arrives that still feel safe enough to step out.
     carefulTrafficGap: 3.2,
     boldTrafficGap: 2,
@@ -113,10 +128,10 @@ export const PEOPLE = {
   // else takes their place later, once the rickshaw is too far away to see it.
   accident: {
     knockdownSpeed: 3,
-    throwShare: 0.6,
-    liftShare: 0.24,
-    maxLift: 2.4,
-    friction: 9,
+    throwShare: 0.45,
+    liftShare: 0.12,
+    maxLift: 0.8,
+    friction: 16,
     lyingTime: 5,
     fadeTime: 1.5,
     returnDelay: 20

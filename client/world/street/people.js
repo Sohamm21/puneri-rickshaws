@@ -1,18 +1,22 @@
 import * as THREE from 'three';
 import { PEOPLE } from '../../../shared/config.js';
-import { getLooseness, STANDING_CENTRE } from './fallenPerson.js';
+import { getPotholeDepth } from '../../../shared/map/potholes.js';
+import {
+  getAirHeight,
+  getLooseness,
+  getRestingHeight,
+  STANDING_CENTRE
+} from './fallenPerson.js';
+import { findGround, followGround } from './groundContact.js';
 import { createPedestrians } from './pedestrians.js';
 import { createRoadCrossers } from './roadCrossers.js';
 import { createPersonModel, PERSON_KINDS } from './personModel.js';
 import { createVariants, pickVariant } from './variants.js';
-import { createWalkingShadowMaterial } from './walkCycle.js';
 
 const CLOTHES_COLOURS = [
   0xb5483f, 0x35618a, 0xd8d3c6, 0x3f7d6d, 0xc58b36, 0x7a4a76, 0x55606b, 0xc77f8c, 0x6f8248
 ].map((value) => new THREE.Color(value));
 const UP = new THREE.Vector3(0, 1, 0);
-// Radians of the walk cycle per metre, so feet do not slide.
-const STRIDE = 4.2;
 // Metres, for someone whose `height` is 1.
 const MODEL_HEIGHT = 1.7;
 const DETAIL_LEVELS = [
@@ -33,19 +37,22 @@ const topple = new THREE.Quaternion();
 const feet = new THREE.Vector3();
 
 // Turns a falling person about the middle of their body, over towards where they were thrown.
-function applyFall({ height, lean, direction }, bodyHeight, position, rotation) {
+// `slope` is how much the ground raises their head.
+function applyFall(fall, member, slope, position, rotation) {
+  const { direction } = fall;
+  const lean = fall.lean - slope * Math.sin(fall.lean);
   toppleAxis.set(direction.z, 0, -direction.x);
   rotation.premultiply(topple.setFromAxisAngle(toppleAxis, lean));
-  feet.set(0, -STANDING_CENTRE * bodyHeight, 0).applyQuaternion(rotation);
-  position.y += height;
+  feet.set(0, -STANDING_CENTRE * member.height, 0).applyQuaternion(rotation);
+  position.y += getAirHeight(fall) + getRestingHeight(fall.lean, member);
   position.add(feet);
 }
 
 // One mesh for everybody who shares a model. Each frame it holds only the people whose distance
 // from the viewer is between `from` and `to`.
 function createCrowd(kind, members, { isDetailed, from, to }) {
-  const { geometry, material } = createPersonModel(kind, { isDetailed });
-  const gaits = createInstanceAttribute(members.length, 3);
+  const { geometry, material, shadowMaterial } = createPersonModel(kind, { isDetailed });
+  const gaits = createInstanceAttribute(members.length, 4);
   const clothes = createInstanceAttribute(members.length, 3);
   const looks = createInstanceAttribute(members.length, 2);
   const loose = createInstanceAttribute(members.length, 4);
@@ -56,7 +63,7 @@ function createCrowd(kind, members, { isDetailed, from, to }) {
 
   const mesh = new THREE.InstancedMesh(geometry, material, members.length);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.customDepthMaterial = createWalkingShadowMaterial();
+  mesh.customDepthMaterial = shadowMaterial;
   // They move, so a fixed bounding box would hide people who are on screen.
   mesh.frustumCulled = false;
   mesh.count = 0;
@@ -69,22 +76,24 @@ function createCrowd(kind, members, { isDetailed, from, to }) {
   function update({ x: viewerX, z: viewerZ }) {
     let count = 0;
     for (const { person: member, getPlacement } of members) {
-      const { x, y = 0, z, yaw, fall, visibility = 1 } = getPlacement(member);
+      const { x, y = 0, z, yaw, slope = 0, fall, visibility = 1 } = getPlacement(member);
       if (visibility === 0) continue;
       const away = Math.hypot(x - viewerX, z - viewerZ);
       if (away < from || away >= to) continue;
       position.set(x, y, z);
       rotation.setFromAxisAngle(UP, yaw);
-      if (fall) applyFall(fall, member.height, position, rotation);
+      if (fall) applyFall(fall, member, slope, position, rotation);
       const { limp, flail } = fall ? getLooseness(fall) : { limp: 0, flail: 0 };
       loose.setXYZW(count, limp, fall?.pose ?? 0, flail, visibility);
       scale.set(member.build, member.height, member.build);
       mesh.setMatrixAt(count, matrix.compose(position, rotation, scale));
-      gaits.setXYZ(
+      gaits.setXYZW(
         count,
-        member.travelled * STRIDE,
+        // Large numbers lose too much precision on the graphics card.
+        member.stride % (Math.PI * 2),
         member.pace,
-        member.isOnPhone && !fall ? 1 : 0
+        member.isOnPhone && !fall ? 1 : 0,
+        member.run
       );
       looks.setXY(count, member.pattern, member.skinTone);
       const colour = Math.floor(member.shade * CLOTHES_COLOURS.length);
@@ -103,14 +112,27 @@ function createCrowd(kind, members, { isDetailed, from, to }) {
 }
 
 export function createPeople(map, buildings, onKnockdown) {
-  const { road, layout, crossings, surfaceHeightAt } = map;
+  const { road, layout, crossings, potholes, surfaceHeightAt } = map;
   const walkers = createPedestrians(road, buildings, layout.openings);
   const roadCrossers = createRoadCrossers(road, layout, crossings, onKnockdown);
 
   // Crossers step up onto the footpath. Everyone else stays on level ground.
   function getCrosserPlacement(crosser) {
     const place = roadCrossers.getPlacement(crosser);
-    return { ...place, y: surfaceHeightAt(place.x, place.z) };
+    const { height: y, slope } = crosser.ground ?? findGround(getGroundHeight, place);
+    return { ...place, y, slope };
+  }
+
+  function getGroundHeight(x, z) {
+    return surfaceHeightAt(x, z) - getPotholeDepth(potholes, x, z);
+  }
+
+  // Keeps every crosser's feet, or whole body after a fall, on the ground.
+  function updateGround(dt) {
+    for (const crosser of roadCrossers.crossers) {
+      const found = findGround(getGroundHeight, roadCrossers.getPlacement(crosser));
+      crosser.ground = followGround(crosser.ground, found, dt);
+    }
   }
 
   const everyone = [
@@ -132,6 +154,7 @@ export function createPeople(map, buildings, onKnockdown) {
   function update(rickshaw, dt, vehicles) {
     walkers.update(dt);
     roadCrossers.update(rickshaw, dt, vehicles);
+    updateGround(dt);
     for (const crowd of crowds) crowd.update(rickshaw);
   }
 

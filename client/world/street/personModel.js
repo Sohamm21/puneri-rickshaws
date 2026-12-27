@@ -2,7 +2,12 @@ import { clamp } from '../../../shared/math.js';
 import { box, loft, mergeColoured } from '../../geometry.js';
 import { addHead, HAIR } from './personHead.js';
 import { createRounded } from './roundedShape.js';
-import { createWalkingMaterial, setMovement, SURFACES } from './walkCycle.js';
+import {
+  createWalkingMaterial,
+  createWalkingShadowMaterial,
+  setMovement,
+  SURFACES
+} from './walkCycle.js';
 
 const SIDES = [-1, 1];
 const HIP_Y = 0.92;
@@ -344,5 +349,12 @@ export function createPersonModel(kind, { isDetailed }) {
   if (kind.hasBackpack) addBackpack(shape);
 
   const [{ geometry }] = mergeColoured(COLOURS, [parts]).children;
-  return { geometry, material: createWalkingMaterial() };
+  const legs = kind.isSaree
+    ? { swing: SAREE_SWING, bend: 0 }
+    : { swing: LEG_SWING, bend: KNEE_BEND };
+  return {
+    geometry,
+    material: createWalkingMaterial(legs),
+    shadowMaterial: createWalkingShadowMaterial(legs)
+  };
 }

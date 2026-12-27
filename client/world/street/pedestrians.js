@@ -3,6 +3,7 @@ import { BILLBOARDS, CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
 import { signedOffset } from '../../../shared/map/streetLayout.js';
 import { lerp, moveTowards } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
+import { createStride, takeSteps } from './bodyMotion.js';
 import { findFrontage, SEARCH_START } from './frontages.js';
 import { createLook } from './personLook.js';
 
@@ -64,8 +65,8 @@ function createPedestrian(path, distance, canStand, random) {
     speed: lerp(PEOPLE.minWalkSpeed, PEOPLE.maxWalkSpeed, random()),
     turn: isStanding ? random() * Math.PI * 2 : random() < 0.5 ? 0 : Math.PI,
     isHeadingNorth: true,
-    travelled: random() * 10,
-    pace: 0,
+    ...createStride(random() * 10),
+    currentSpeed: 0,
     ...createLook(random)
   };
 }
@@ -108,10 +109,14 @@ export function createPedestrians(road, buildings, openings) {
     const wantedTurn = pedestrian.isHeadingNorth ? 0 : Math.PI;
     pedestrian.turn = moveTowards(pedestrian.turn, wantedTurn, PEOPLE.turnRate * dt);
 
-    const speed = getWalkingSpeed(pedestrian);
-    pedestrian.pace = speed / PEOPLE.maxWalkSpeed;
+    const speed = moveTowards(
+      pedestrian.currentSpeed,
+      getWalkingSpeed(pedestrian),
+      PEOPLE.acceleration * dt
+    );
+    pedestrian.currentSpeed = speed;
     pedestrian.distance += speed * Math.cos(pedestrian.turn) * dt;
-    pedestrian.travelled += speed * dt;
+    takeSteps(pedestrian, speed, dt);
   }
 
   function update(dt) {

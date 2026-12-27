@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getAirHeight,
+  getLooseness,
   getVisibility,
   startFall,
   updateFall
@@ -28,10 +30,30 @@ describe('a person being thrown by a rickshaw', () => {
   it('leaves the ground, then ends up flat and still on the road', () => {
     const fall = start(8);
     const { highest } = run(fall, 4);
-    expect(highest).toBeGreaterThan(1);
+    expect(highest).toBeGreaterThan(0.92);
     expect(fall.lean).toBeCloseTo(Math.PI / 2);
     expect(fall.height).toBeLessThan(0.2);
     expect(fall.speed).toBe(0);
+  });
+
+  it('is heavy: soon after landing nothing moves any more', () => {
+    for (const speed of [1.4, 3, 6.3]) {
+      const fall = start(speed);
+      run(fall, 1.2);
+      expect(run(fall, 1).travelled).toBe(0);
+      expect(Math.abs(angleDifference(fall.yaw, fall.finalYaw))).toBeLessThan(0.01);
+      expect(Math.abs(getLooseness(fall).flail)).toBeLessThan(0.01);
+    }
+  });
+
+  it('never glides through the air lying flat, like a sheet of paper', () => {
+    for (const speed of [1.4, 3, 6.3]) {
+      const fall = start(speed);
+      for (let time = 0; time < 2; time += FRAME) {
+        updateFall(fall, FRAME);
+        if (fall.lean > 1.3) expect(getAirHeight(fall)).toBeLessThan(0.12);
+      }
+    }
   });
 
   it('slides further the harder they are hit', () => {

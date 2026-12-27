@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRoadCrossers, isCrossable } from '../client/world/street/roadCrossers.js';
 import { PEOPLE, RICKSHAW, STREET } from '../shared/config.js';
 import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { angleDifference } from '../shared/math.js';
 
 const FRAME = 1 / 30;
 const FAR_AWAY = { x: 5000, z: 5000, yaw: 0, speed: 0 };
@@ -127,6 +128,30 @@ describe('people crossing the road', () => {
     const hitInSilence = countHits(false);
     expect(hitInSilence).toBeGreaterThan(2);
     expect(countHits(true)).toBeLessThan(hitInSilence / 2);
+  });
+
+  it('never twitch, even when a rickshaw keeps honking at them', () => {
+    const { crossers, update, honk } = create();
+    let before = crossers.map(({ pace, turn, run }) => ({ pace, turn, run }));
+    let sharpest = 0;
+    for (let i = 0, along = 30; along < 850; i++, along += 8 / 60) {
+      const rickshaw = { ...road.at(along, -2 + 1.5 * Math.sin(i / 70)), speed: 8 };
+      if (i % 20 === 0) honk(rickshaw);
+      update(rickshaw, 1 / 60);
+      crossers.forEach(({ fall, pace, turn, run }, person) => {
+        const last = before[person];
+        if (!fall) {
+          const change = Math.max(
+            Math.abs(pace - last.pace),
+            Math.abs(run - last.run),
+            Math.abs(angleDifference(turn, last.turn))
+          );
+          sharpest = Math.max(sharpest, change);
+        }
+      });
+      before = crossers.map(({ pace, turn, run }) => ({ pace, turn, run }));
+    }
+    expect(sharpest).toBeLessThan(0.3);
   });
 
   it('are only nudged aside by a slow rickshaw', () => {

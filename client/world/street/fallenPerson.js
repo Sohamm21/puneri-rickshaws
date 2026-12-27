@@ -5,10 +5,17 @@ const { accident: ACCIDENT } = PEOPLE;
 const FLAT = Math.PI / 2;
 // Heights of the middle of the body, standing and lying.
 export const STANDING_CENTRE = 0.92;
-const LYING_CENTRE = 0.16;
-const TOPPLE_PULL = 7;
-const BOUNCE = 0.22;
-const ROLL_RATE = 5;
+const LYING_CENTRE = 0.115;
+// A body this far above where it would lie is still in the air.
+const AIRBORNE = 0.16;
+const AVERAGE_BODY = { height: 1, build: 1 };
+// Slow enough that nobody is flat before they are down. A flat body in the air glides like paper.
+const TOPPLE_PULL = 5;
+const BOUNCE = 0.08;
+// A body hardly swings back up once it is flat.
+const LEAN_BOUNCE = 0.06;
+// Fast enough to have turned over by the time they land. Rolling on the road looks weightless.
+const ROLL_RATE = 10;
 const LIMP_RATE = 9;
 
 // Starts a fall for someone thrown at `velocity` ({ x, z }, metres a second). `yaw` is the way
@@ -25,12 +32,27 @@ export function startFall({ velocity, yaw, pose }) {
     yaw,
     finalYaw: pose < 0.5 ? faceDownYaw + Math.PI : faceDownYaw,
     height: STANDING_CENTRE,
+    // Where the middle of the body would be if it touched the road.
+    lowest: STANDING_CENTRE,
     rise: Math.min(ACCIDENT.maxLift, speed * ACCIDENT.liftShare),
     // 0 is upright and a quarter turn is flat on the road, head towards `direction`.
     lean: 0,
-    leanSpeed: 1.5 + speed * 0.25,
+    leanSpeed: 1.5 + speed * 0.05,
     stillFor: 0
   };
+}
+
+// How high the middle of a body is when it touches the road at this lean, for somebody with this
+// height and build (1 is average).
+export function getRestingHeight(lean, { height, build }) {
+  return (
+    STANDING_CENTRE * height * Math.cos(lean) + LYING_CENTRE * build * Math.sin(lean)
+  );
+}
+
+// How far above the road somebody is thrown.
+export function getAirHeight({ height, lean }) {
+  return height - getRestingHeight(lean, AVERAGE_BODY);
 }
 
 function topple(fall, dt) {
@@ -38,18 +60,21 @@ function topple(fall, dt) {
   fall.lean += fall.leanSpeed * dt;
   if (fall.lean < FLAT) return;
   fall.lean = FLAT;
-  fall.leanSpeed = fall.leanSpeed > 1 ? -fall.leanSpeed * BOUNCE : 0;
+  fall.leanSpeed = fall.leanSpeed > 1 ? -fall.leanSpeed * LEAN_BOUNCE : 0;
 }
 
 // Returns whether the body is touching the road.
 function dropDown(fall, dt) {
   fall.rise += PHYSICS.gravity * dt;
   fall.height += fall.rise * dt;
-  const lowest =
-    STANDING_CENTRE * Math.cos(fall.lean) + LYING_CENTRE * Math.sin(fall.lean);
+  const lowest = getRestingHeight(fall.lean, AVERAGE_BODY);
+  // The road carries a toppling body down with it, so it is already falling when it comes loose.
+  const carried = (lowest - fall.lowest) / dt;
+  fall.lowest = lowest;
   if (fall.height > lowest) return false;
   fall.height = lowest;
-  fall.rise = fall.rise < -1.5 ? -fall.rise * BOUNCE : 0;
+  const impact = carried - fall.rise;
+  fall.rise = carried + (impact > 1.5 ? impact * BOUNCE : 0);
   return true;
 }
 
@@ -58,7 +83,11 @@ export function updateFall(fall, dt) {
   fall.time += dt;
   topple(fall, dt);
   const isOnRoad = dropDown(fall, dt);
-  if (isOnRoad) fall.speed = Math.max(0, fall.speed - ACCIDENT.friction * dt);
+  if (isOnRoad) {
+    // Feet alone hardly slow anybody down. The whole body does.
+    const grip = ACCIDENT.friction * Math.sin(fall.lean) ** 2;
+    fall.speed = Math.max(0, fall.speed - grip * dt);
+  }
   fall.yaw += angleDifference(fall.yaw, fall.finalYaw) * smoothingFactor(ROLL_RATE, dt);
   if (fall.speed === 0 && fall.lean === FLAT) fall.stillFor += dt;
   return {
@@ -69,7 +98,7 @@ export function updateFall(fall, dt) {
 
 // Low enough for a rickshaw to go over, instead of still being thrown ahead of it.
 export function isLying({ lean, height }) {
-  return lean > 1.3 && height < LYING_CENTRE * 2;
+  return lean > 1.3 && height < LYING_CENTRE + AIRBORNE;
 }
 
 // 1 until they have lain still for a while, then fading to 0.
@@ -81,6 +110,6 @@ export function getVisibility({ stillFor }) {
 export function getLooseness({ time }) {
   return {
     limp: smoothingFactor(LIMP_RATE, time),
-    flail: Math.sin(time * 15) * Math.exp(-time * 2.6)
+    flail: Math.sin(time * 9) * Math.exp(-time * 5)
   };
 }
