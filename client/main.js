@@ -1,5 +1,6 @@
 import { PHASES } from '../shared/room.js';
 import { setLoudness } from './audio/audioContext.js';
+import { createAccidentSound } from './audio/accidentSound.js';
 import { createCrashSound } from './audio/crashSound.js';
 import { createEngineSound } from './audio/engineSound.js';
 import { createHornSound } from './audio/hornSound.js';
@@ -26,6 +27,7 @@ const startSound = createStartSound();
 const engineSound = createEngineSound();
 const victimSound = createVictimSound();
 const crashSound = createCrashSound();
+const accidentSound = createAccidentSound();
 const potholeSound = createPotholeSound();
 const sound = loadSound();
 let player = loadPlayer();
@@ -89,6 +91,7 @@ function updateGame() {
     hornSound.prepare(player.horn);
     victimSound.prepare();
     crashSound.prepare();
+    accidentSound.prepare();
     potholeSound.prepare();
   } else startSound.stop();
   game.setDriving(isDriving);
@@ -152,6 +155,7 @@ createGame(container, timeOfDay, {
   onSpit: playSpitSound,
   onSpitHit: victimSound.play,
   onScooterKnock: crashSound.play,
+  onAccident: accidentSound.play,
   onBump: potholeSound.play,
   onEngineStarted: () => (ignitionNote.hidden = true),
   onEngineTurn: engineSound.update

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PEOPLE } from '../../../shared/config.js';
 import { getPotholeDepth } from '../../../shared/map/potholes.js';
+import { getBreakerHeight } from '../../../shared/map/speedBreakers.js';
 import {
   getAirHeight,
   getLooseness,
@@ -50,7 +51,7 @@ function applyFall(fall, member, slope, position, rotation) {
 
 // One mesh for everybody who shares a model. Each frame it holds only the people whose distance
 // from the viewer is between `from` and `to`.
-function createCrowd(kind, members, { isDetailed, from, to }) {
+export function createCrowd(kind, members, { isDetailed, from, to }) {
   const { geometry, material, shadowMaterial } = createPersonModel(kind, { isDetailed });
   const gaits = createInstanceAttribute(members.length, 4);
   const clothes = createInstanceAttribute(members.length, 3);
@@ -96,8 +97,10 @@ function createCrowd(kind, members, { isDetailed, from, to }) {
         member.run
       );
       looks.setXY(count, member.pattern, member.skinTone);
-      const colour = Math.floor(member.shade * CLOTHES_COLOURS.length);
-      CLOTHES_COLOURS[colour].toArray(clothes.array, count * 3);
+      const colour =
+        member.shirt ??
+        CLOTHES_COLOURS[Math.floor(member.shade * CLOTHES_COLOURS.length)];
+      colour.toArray(clothes.array, count * 3);
       count++;
     }
     mesh.count = count;
@@ -112,7 +115,7 @@ function createCrowd(kind, members, { isDetailed, from, to }) {
 }
 
 export function createPeople(map, buildings, onKnockdown) {
-  const { road, layout, crossings, potholes, surfaceHeightAt } = map;
+  const { road, layout, crossings, potholes, speedBreakers, surfaceHeightAt } = map;
   const walkers = createPedestrians(road, buildings, layout.openings);
   const roadCrossers = createRoadCrossers(road, layout, crossings, onKnockdown);
 
@@ -124,7 +127,11 @@ export function createPeople(map, buildings, onKnockdown) {
   }
 
   function getGroundHeight(x, z) {
-    return surfaceHeightAt(x, z) - getPotholeDepth(potholes, x, z);
+    return (
+      surfaceHeightAt(x, z) -
+      getPotholeDepth(potholes, x, z) +
+      getBreakerHeight(speedBreakers, x, z)
+    );
   }
 
   // Keeps every crosser's feet, or whole body after a fall, on the ground.

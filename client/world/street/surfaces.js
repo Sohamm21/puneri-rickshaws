@@ -62,7 +62,7 @@ function wearAway(from, to, random) {
   return pieces;
 }
 
-function createMarkings(road, crossings, openings) {
+function createMarkings(road, crossings, openings, speedBreakers) {
   const random = createRandom(WEAR_SEED);
   const markings = [];
   const paint = (from, to, left, right) =>
@@ -77,8 +77,18 @@ function createMarkings(road, crossings, openings) {
   const isOnCrossing = (distance) =>
     crossings.some((crossing) => Math.abs(crossing - distance) < 5);
 
+  // The paint of the road stops at a speed breaker, which was laid over it.
+  const breakerRanges = speedBreakers
+    .filter(({ lane }) => lane === null)
+    .map(({ distance, halfLength }) => ({
+      from: distance - halfLength,
+      to: distance + halfLength
+    }));
+  const isOnBreaker = (distance) =>
+    breakerRanges.some(({ from, to }) => distance + 3 > from && distance < to);
+
   for (let distance = 0; distance < road.length; distance += 9) {
-    if (isOnCrossing(distance)) continue;
+    if (isOnCrossing(distance) || isOnBreaker(distance)) continue;
     paint(distance, distance + 3, -0.07, 0.07);
   }
   const crossingRanges = crossings.map((distance) => ({
@@ -86,7 +96,9 @@ function createMarkings(road, crossings, openings) {
     to: distance + 2
   }));
   for (const [side, ranges] of Object.entries(openings)) {
-    const breaks = [...ranges, ...crossingRanges].sort((a, b) => a.from - b.from);
+    const breaks = [...ranges, ...crossingRanges, ...breakerRanges].sort(
+      (a, b) => a.from - b.from
+    );
     for (const { from, to } of invertRanges(breaks, -STREET.overrun, road.length)) {
       const offset = signedOffset(side, STREET.drivingHalfWidth);
       for (const piece of wearAway(from, to, random)) {
@@ -188,7 +200,7 @@ function createCarriageway(road) {
   );
 }
 
-export function createSurfaces({ road, layout, lanes, crossings }) {
+export function createSurfaces({ road, layout, lanes, crossings, speedBreakers }) {
   const surface = (color, scan) =>
     chooseScan(
       new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 1 }),
@@ -219,7 +231,7 @@ export function createSurfaces({ road, layout, lanes, crossings }) {
     { parking: createParkingStrips(road) },
     { marking: lanes.flatMap(createLaneMarkings) },
     { asphalt: createJunctionAprons(road, layout.openings) },
-    { mainMarking: createMarkings(road, crossings, layout.openings) },
+    { mainMarking: createMarkings(road, crossings, layout.openings, speedBreakers) },
     ...createFootpaths(road, 'west', layout.openings.west),
     ...createFootpaths(road, 'east', layout.openings.east)
   ]);

@@ -4,16 +4,18 @@ import { createLanes } from './lanes.js';
 import { createPotholes } from './potholes.js';
 import { createRoadPath } from './roadPath.js';
 import { getTarHeight } from './roadSurface.js';
+import { createSpeedBreakers } from './speedBreakers.js';
 import { createStreetLayout } from './streetLayout.js';
 
 export function loadFcRoad() {
   const road = createRoadPath(map.centreline);
   const lanes = createLanes(map.sideStreets, road, map.buildings);
-  const layout = createStreetLayout(map, road, lanes);
+  const speedBreakers = createSpeedBreakers(road, lanes);
+  const layout = createStreetLayout(map, road, lanes, speedBreakers);
 
   const potholes = createPotholes(road, map.crossings);
 
-  // Height of the ground, leaving out the potholes.
+  // Height of the ground, leaving out the potholes and speed breakers.
   function surfaceHeightAt(x, z) {
     const { distance, offset } = road.nearest(x, z);
     const outward = Math.abs(offset) - STREET.roadHalfWidth;
@@ -24,5 +26,5 @@ export function loadFcRoad() {
     return isOpening ? 0 : STREET.footpathHeight;
   }
 
-  return { ...map, road, lanes, layout, potholes, surfaceHeightAt };
+  return { ...map, road, lanes, layout, potholes, speedBreakers, surfaceHeightAt };
 }

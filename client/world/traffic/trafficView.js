@@ -4,7 +4,7 @@ import { clamp } from '../../../shared/math.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
 import { createCar, createDistantCar } from '../street/carModel.js';
 import { createScooter } from '../street/scooterModel.js';
-import { createVariants, pickVariant } from '../street/variants.js';
+import { createVariants } from '../street/variants.js';
 import { enableShadows } from '../sun.js';
 import { createBus } from './busModel.js';
 import { createBusPaint } from './busPaint.js';
@@ -12,6 +12,7 @@ import { createDrivingLights } from './drivingLights.js';
 import { createIndicatorLights } from './indicatorLights.js';
 import { createRiders } from './riderModel.js';
 import { makeWheelsRoll } from './rollingWheels.js';
+import { SCOOTERS } from './scooterLooks.js';
 import { createTempo } from './tempoModel.js';
 import { createVehicleBounce } from './vehicleBounce.js';
 
@@ -21,63 +22,6 @@ const MAX_LEAN = 0.25;
 // because they pass each other between two pictures.
 const FASTEST_WHEELS = 4;
 
-const DENIM = 0x2f3e59;
-const CHARCOAL = 0x2b2b2e;
-const KHAKI = 0x7d6c52;
-const SCOOTERS = [
-  {
-    colour: 0xd9d8d2,
-    riders: [{ shirt: 0x35618a, trousers: CHARCOAL, wearing: 'helmet', cloth: 0x1f2226 }]
-  },
-  {
-    colour: 0x7a1a1f,
-    riders: [
-      {
-        shirt: 0xc77f8c,
-        trousers: DENIM,
-        isWoman: true,
-        wearing: 'scarf',
-        cloth: 0x4a6f8f
-      }
-    ]
-  },
-  {
-    colour: 0x1d1f23,
-    riders: [
-      { shirt: 0xd8d3c6, trousers: KHAKI, wearing: 'nothing' },
-      { shirt: 0xb5483f, trousers: DENIM, wearing: 'nothing' }
-    ]
-  },
-  {
-    colour: 0x2f6470,
-    riders: [{ shirt: 0x6f8248, trousers: DENIM, wearing: 'nothing' }]
-  },
-  {
-    colour: 0x7f8488,
-    riders: [
-      { shirt: 0x3f7d6d, trousers: CHARCOAL, wearing: 'helmet', cloth: 0x8a1f22 },
-      {
-        shirt: 0x7a4a76,
-        trousers: CHARCOAL,
-        isWoman: true,
-        wearing: 'scarf',
-        cloth: 0x8a2f4f
-      }
-    ]
-  },
-  {
-    colour: 0x1f3a66,
-    riders: [
-      {
-        shirt: 0xe0ddd2,
-        trousers: DENIM,
-        isWoman: true,
-        wearing: 'scarf',
-        cloth: 0xa83a6a
-      }
-    ]
-  }
-];
 const CARS = [
   { shape: 'hatchback', colour: 0xdddcd6, steering: 0 },
   { shape: 'suv', colour: 0x8e9397, steering: 0 },
@@ -145,19 +89,13 @@ function createRiddenScooter({ colour, riders }, detail) {
   );
 }
 
-// Whether a woman can be seen riding a vehicle. Nobody shows inside the closed ones.
-export function carriesWoman({ kind, look }) {
-  if (kind !== 'scooter') return false;
-  return pickVariant(SCOOTERS, look).riders.some(({ isWoman }) => isWoman);
-}
-
-// Balances a two-wheeler in a turn, leaning into it.
-function getLean({ cornering }) {
+// Balances a two-wheeler in a turn, leaning into it. Positive is to its left.
+export function getLean({ cornering }) {
   return clamp(-Math.atan(cornering / GRAVITY), -MAX_LEAN, MAX_LEAN);
 }
 
 // Draws the moving vehicles on a road whose height comes from `surfaceHeightAt`, with holes
-// as deep as `getHoleDepth` says. `update` shows them part of the way between two physics steps.
+// as deep as `getHoleDepth` says, below 0 where a speed breaker stands up. `update` shows them part of the way between two physics steps.
 export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () => 0) {
   const group = new THREE.Group();
   const fleets = Object.entries(LEVELS).flatMap(([kind, { looks, create }]) => {
@@ -212,8 +150,14 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
         };
         const side = vehicle.horn?.signal ?? 0;
         if (!vehicle.isAway) driving.push({ place, lights });
-        if (side !== 0 && !vehicle.isAway) {
-          signalling.push({ vehicle, place, lamps: indicators, side });
+        // After an accident it has no side, and all of them blink.
+        if ((side !== 0 || vehicle.crash) && !vehicle.isAway) {
+          signalling.push({
+            vehicle,
+            place,
+            lamps: indicators,
+            side: vehicle.crash ? 0 : side
+          });
         }
         instances.moveCopy(i, {
           ...place,

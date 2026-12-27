@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
 import { getTarHeight } from '../../../shared/map/roadSurface.js';
+import { isOnBreaker } from '../../../shared/map/speedBreakers.js';
 import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
 import { createInstances } from '../../geometry.js';
@@ -13,6 +14,8 @@ const HEIGHT = 0.041;
 // Keeps the widest pieces on the tar.
 const EDGE_ROOM = 1.7;
 const POTHOLE_ROOM = 3.4;
+// Half the longest piece at its largest.
+const BREAKER_ROOM = 3.1;
 const SPACING = 7;
 
 // One crack, thinning out as it goes, with smaller ones splitting off.
@@ -121,7 +124,7 @@ function placeAlong(path, from, to, halfWidth, random, heightAt = () => 0) {
 }
 
 // Cracks, tar patches and oil stains, because no Pune road is one smooth colour.
-export function createRoadWear(road, lanes, potholes) {
+export function createRoadWear(road, lanes, potholes, speedBreakers) {
   const random = createRandom(SEED);
   const places = [
     ...placeAlong(
@@ -137,7 +140,7 @@ export function createRoadWear(road, lanes, potholes) {
     ...lanes.flatMap(({ path, halfWidth }) =>
       placeAlong(path, 12, path.length - 2, halfWidth - 2, random)
     )
-  ];
+  ].filter(({ x, z }) => !isOnBreaker(speedBreakers, x, z, BREAKER_ROOM));
   const group = new THREE.Group();
   group.add(
     ...createVariants(KINDS, places, (kind, placements) =>

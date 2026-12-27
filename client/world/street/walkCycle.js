@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fadeBy } from '../../pixelFade.js';
 
 // What a vertex is made of, stored in `surface.x`.
 export const SURFACES = { plain: 0, clothes: 1, skin: 2, phone: 3 };
@@ -138,6 +139,10 @@ vec3 getJoints() {
     joints.y = getKnee(stride) * limb.w;
     joints.z = (joints.x + joints.y) * (FOOT_FOLLOWS - 1.0);
   }
+  #ifdef IS_RIDER
+  // Still bent as on the seat when they come off, until they go limp.
+  joints.xy += (isArm ? vec2(0.75, 0.45) : vec2(1.25, -1.45)) * (1.0 - loose.x);
+  #endif
   return joints;
 }
 
@@ -239,17 +244,13 @@ if (loose.x > 0.0 && (limb.w != 0.0 || limb.x != 0.0)) {
 }
 `;
 
-// Fades by leaving out more and more pixels, which needs no sorting, unlike transparency.
-const FADE = /* glsl */ `
-if (vVisibility < 1.0) {
-  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  if (grain >= vVisibility) discard;
-}
-`;
+const FADE = fadeBy('vVisibility');
 
 // `swing` and `bend` are how far, in radians, this kind of person moves their hips and knees.
-function describeLegs({ swing, bend }) {
-  return { LEG_SWING: swing.toFixed(3), KNEE_BEND: bend.toFixed(3) };
+// Somebody with `isRider` starts out sitting instead of standing.
+function describeLegs({ swing, bend, isRider = false }) {
+  const legs = { LEG_SWING: swing.toFixed(3), KNEE_BEND: bend.toFixed(3) };
+  return isRider ? { ...legs, IS_RIDER: '' } : legs;
 }
 
 const MOVE = '#include <begin_vertex>\ntransformed = walk(transformed);';

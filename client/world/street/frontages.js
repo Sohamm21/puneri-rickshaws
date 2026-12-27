@@ -16,6 +16,8 @@ const ORDINARY_SHOP_SEED = 1950;
 const FAMOUS_SHOP_WIDTH = 8;
 const ORDINARY_SHOP_WIDTH = 5.6;
 const MIN_FACING = 0.75;
+// How many shops in a row have to sell different things.
+const DIFFERENT_NEIGHBOURS = 4;
 
 // The first building wall seen when looking sideways from the road.
 export function findFrontage(buildings, road, side, distance) {
@@ -166,7 +168,9 @@ export function placeOrdinaryShops(buildings, road, openings, famousShops) {
         const place = placeOnWall(frontage, ORDINARY_SHOP_WIDTH);
         const fits = place.wallLength >= ORDINARY_SHOP_WIDTH && place.facing > MIN_FACING;
         if (!fits || !hasRoom(place)) continue;
-        const sign = ORDINARY_SHOPS[Math.floor(random() * ORDINARY_SHOPS.length)];
+        const recent = shops.slice(-DIFFERENT_NEIGHBOURS).map(({ name }) => name);
+        const choices = ORDINARY_SHOPS.filter(({ name }) => !recent.includes(name));
+        const sign = choices[Math.floor(random() * choices.length)];
         shops.push({ ...sign, ...place, side, distance });
       }
     }

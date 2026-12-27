@@ -70,8 +70,9 @@ describe('drivers who hear a horn', () => {
     expect(countCleared('car', { isHonking: true, isFacingAway: true })).toBe(0);
   });
 
-  it('never swerve into each other, however often it honks', () => {
-    const traffic = createTraffic(road);
+  // Seeds with cars, a bus and scooters that used to cut through each other.
+  it.each([5150, 3, 5])('never swerve into each other, with seed %i', (seed) => {
+    const traffic = createTraffic(road, { seed });
     let deepest = 0;
     let sharpest = 0;
     for (let i = 0; i < 90 / dt; i++) {

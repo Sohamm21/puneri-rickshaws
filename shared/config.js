@@ -54,6 +54,23 @@ export const POTHOLES = {
   spawnGap: 9
 };
 
+// Metres. A bump is as long as `bumpLength` and `height` high in its middle, and rumble strips are
+// several of them, `spacing` apart.
+export const SPEED_BREAKERS = {
+  kinds: {
+    wide: { height: 0.1, bumpLength: 3, bumps: 1, spacing: 0 },
+    narrow: { height: 0.07, bumpLength: 0.85, bumps: 1, spacing: 0 },
+    rumble: { height: 0.018, bumpLength: 0.3, bumps: 5, spacing: 0.8 }
+  },
+  // From the middle of FC Road to the ends beside the kerb, and how much of that they slope down.
+  halfWidth: 6.1,
+  taper: 0.9,
+  // Room between the ends and the walls of a side lane.
+  laneEdgeRoom: 0.5,
+  // Nobody parks closer to one than this.
+  parkingRoom: 1
+};
+
 // Metres and seconds. The walking lanes lie behind the bollards, out of a rickshaw's reach.
 export const PEOPLE = {
   spacing: 7,
@@ -151,7 +168,9 @@ export const TRAFFIC = {
   wrongWaySpeed: 5,
 
   kinds: {
+    // Masses are in kilograms, with everybody on board.
     scooter: {
+      mass: 190,
       halfWidth: 0.36,
       halfLength: 0.9,
       // Up to the rider's head.
@@ -167,6 +186,7 @@ export const TRAFFIC = {
       minGap: 0.9
     },
     car: {
+      mass: 1050,
       halfWidth: 0.83,
       halfLength: 1.92,
       height: 1.45,
@@ -180,6 +200,7 @@ export const TRAFFIC = {
       minGap: 1.3
     },
     tempo: {
+      mass: 1000,
       halfWidth: 0.76,
       halfLength: 1.95,
       height: 1.8,
@@ -193,6 +214,7 @@ export const TRAFFIC = {
       minGap: 1.3
     },
     bus: {
+      mass: 9500,
       halfWidth: 1.2,
       halfLength: 4.9,
       height: 3,
@@ -271,6 +293,18 @@ export const TRAFFIC = {
     signalFrom: 0.3,
     signalUntil: 0.1
   },
+  // Speeds over each kind of speed breaker, how many metres before one drivers see it, with paint
+  // on it and without, and how hard they brake for it.
+  speedBreakers: {
+    speeds: { narrow: 3.5, wide: 5.5, rumble: 8 },
+    notice: 18,
+    lateNotice: 8,
+    gentlest: 1.2,
+    hardest: 6,
+    // They reach that speed this far before it at the latest, and keep to it this firmly.
+    closest: 0.5,
+    firmness: 3
+  },
   // Seconds a driver slows down for after being hit from the side or the front, how hard they
   // brake, and the speed difference below which they ignore it.
   shockTime: 1,
@@ -286,7 +320,7 @@ export const TRAFFIC = {
   signal: {
     green: 15,
     amber: 2,
-    red: 6,
+    red: 12,
     // Vehicles stop this far before the signal post, clear of the zebra crossing.
     stopBefore: 4.5,
     // Share of scooters that jump a red light when nobody is in the way.
@@ -363,7 +397,15 @@ export const RICKSHAW = {
     edgeSpeedLoss: 0.14,
     edgeTurn: 0.9,
     // How much less a back wheel turns it than the front one.
-    rearPull: 0.7
+    rearPull: 0.7,
+    // Speed breakers throw a wheel up by how fast it has to climb, in metres a second: from
+    // `leastClimb` on, and at `hardestClimb` as hard as can be. Lower ones than `fullHeight` do
+    // less. `breakerSpeedLoss` is a share of the speed.
+    leastClimb: 1.2,
+    hardestClimb: 4.2,
+    fullHeight: 0.07,
+    breakerKick: 1.4,
+    breakerSpeedLoss: 0.25
   },
   // How quickly it straightens up again after such a turn.
   turnRecovery: 5,
@@ -372,7 +414,9 @@ export const RICKSHAW = {
   bump: {
     bodyHalfLength: 0.75,
     bodyReach: 0.34,
-    bodyHeight: 0.19,
+    // How far a wheel is lifted, less than a body is thick because it gives way. A few centimetres
+    // more and one wheel would throw the rickshaw on its side.
+    bodyHeight: 0.11,
     // Share of its speed lost with each wheel that goes over.
     speedLost: 0.07,
     // How hard that feels and sounds, where 1 is a deep pothole at top speed.
@@ -393,6 +437,73 @@ export const PARKED_SCOOTER = {
   // Someone stands a scooter up again after this long, if the rickshaw is this far away.
   returnDelay: 20,
   returnDistance: 90
+};
+
+// Accidents between a rickshaw and the moving traffic. Metres, seconds and radians.
+export const ACCIDENT = {
+  // The speed at which they have to come together, in metres a second. Below it, a touch is only
+  // a nudge. At `hardestClosing` it cannot get any worse.
+  leastClosing: { scooter: 3, car: 3.5, tempo: 3.5, bus: 3.5 },
+  hardestClosing: 14,
+  // Share of that speed at which they bounce apart again.
+  rebound: 0.1,
+  // Seconds after an accident in which the same vehicle cannot have another one.
+  pause: 0.5,
+
+  rickshaw: {
+    // How much of the turn is left after the tyres have held on, and the fastest one.
+    turnShare: 0.35,
+    hardestTurn: 0.9
+  },
+  // How fast a body rocks on its springs for each metre a second that it is shoved, and at most.
+  jolt: { pitch: 0.24, roll: 0.45, hardest: 1.3 },
+
+  // What a car, tempo or bus does.
+  vehicle: {
+    turnShare: 0.6,
+    hardestTurn: 1.7,
+    furthestTurn: 0.45,
+    turnFriction: 5,
+    fastestSkid: 2.4,
+    skidFriction: 6,
+    braking: 5,
+    // How long it stands still, after a light hit and after the hardest one.
+    standTime: { least: 2.5, most: 5 }
+  },
+
+  // A scooter goes over at `tipRate` and slides on its side, away from the rickshaw's path.
+  scooter: {
+    fastest: 9,
+    tipRate: 3,
+    sideways: 1.1,
+    spin: 1.6,
+    friction: 0.6,
+    slowing: 0.35,
+    turnSlowing: 4,
+    // Kilograms times square metres, and how high up its weight is.
+    inertia: { pitch: 22, yaw: 20, roll: 12 },
+    massHeight: 0.35,
+    // It lies still for this long before it fades away, sooner if nobody is near.
+    lyingTime: 18,
+    fadeTime: 1.5
+  },
+  // Its riders keep most of its speed, and land to both sides of it.
+  rider: {
+    speedShare: 0.8,
+    slowest: 1.5,
+    fastest: 8,
+    sideways: 2.3,
+    // They go over head first, in radians a second, more quickly than somebody on foot, and are
+    // hardly thrown up. How fast they go limp decides how long they still look seated.
+    tumble: 3.2,
+    liftShare: 0.05,
+    limpRate: 5,
+    lyingTime: 12,
+    halfWidth: 0.35,
+    halfLength: 0.85
+  },
+  // What is left of an accident may vanish at once when the rickshaw is this far away.
+  goneDistance: 90
 };
 
 // Smoke when a rickshaw accelerates. Sizes are in metres and speeds in metres a second.

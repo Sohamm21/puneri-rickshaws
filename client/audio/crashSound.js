@@ -1,4 +1,5 @@
 import { createKnockPlayer } from './knockPlayer.js';
+import { addKnock, finishSamples } from './knockSamples.js';
 
 const LENGTH = 0.9;
 const SEED = 31;
@@ -9,41 +10,9 @@ const PANELS = { count: 9, lowest: 170, highest: 1300, decay: 0.022, volume: 0.2
 const METAL = { count: 3, lowest: 1500, highest: 2900, decay: 0.03, volume: 0.035 };
 const CRUNCH = { smoothing: 0.18, volume: 2.2, decay: 0.045 };
 const THUD = { pitch: 75, decay: 0.075 };
+const SCOOTER = { tones: [PANELS, METAL], crunch: CRUNCH, thud: THUD };
 // Seconds after the first knock at which mirrors, levers and the stand rattle on the road.
 const RATTLE_TIMES = [0, 0.07, 0.16, 0.3];
-
-// Adds one knock to `samples` from `start` seconds on: hollow panels, a little metal, cracking plastic and a thud.
-function addKnock(samples, sampleRate, { start, loudness, thud }, random) {
-  const first = Math.floor(start * sampleRate);
-  // Adds `getSound(time)` until it has died away, which is long before the end.
-  function addLayer(decay, getSound) {
-    const last = Math.min(samples.length, first + decay * 6 * sampleRate);
-    for (let i = first; i < last; i++) {
-      const time = Math.max(0, i / sampleRate - start);
-      const fade = Math.exp(-time / decay) * Math.min(1, time / 0.0015);
-      samples[i] += getSound(time) * fade * loudness;
-    }
-  }
-
-  for (const { count, lowest, highest, decay, volume } of [PANELS, METAL]) {
-    for (let i = 0; i < count; i++) {
-      // Pitches that do not fit together, unlike those of a bell.
-      const pitch = lowest * (highest / lowest) ** random();
-      const phase = random() * Math.PI * 2;
-      addLayer(
-        decay * (0.7 + random() * 0.6),
-        (time) => Math.sin(2 * Math.PI * pitch * time + phase) * volume
-      );
-    }
-  }
-  let crunch = 0;
-  addLayer(CRUNCH.decay, () => {
-    // Smoothed, because raw noise would hiss.
-    crunch += (random() * 2 - 1 - crunch) * CRUNCH.smoothing;
-    return crunch * CRUNCH.volume;
-  });
-  addLayer(THUD.decay, (time) => Math.sin(2 * Math.PI * THUD.pitch * time) * thud);
-}
 
 // One whole fall as samples between -1 and 1: a hard knock and a few weaker ones after it.
 export function createCrashSamples(sampleRate, random) {
@@ -51,14 +20,10 @@ export function createCrashSamples(sampleRate, random) {
   RATTLE_TIMES.forEach((time, i) => {
     const start = time * (0.8 + random() * 0.4);
     const loudness = i === 0 ? 1 : (0.5 / i) * (0.6 + random() * 0.6);
-    addKnock(samples, sampleRate, { start, loudness, thud: i === 0 ? 1 : 0.15 }, random);
+    const knock = { start, loudness, thud: i === 0 ? 1 : 0.15 };
+    addKnock(samples, sampleRate, knock, SCOOTER, random);
   });
-  const peak = samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
-  const fadeFrom = samples.length * 0.8;
-  return samples.map((sample, i) => {
-    const fade = Math.min(1, (samples.length - i) / (samples.length - fadeFrom));
-    return (sample / peak) * fade;
-  });
+  return finishSamples(samples);
 }
 
 // The clatter of scooters being hit and falling on the road.

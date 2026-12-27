@@ -176,7 +176,7 @@ export function createDriving(world, spawn = ORIGIN) {
 
   // Touching a vehicle: slides out of it, stops driving into it, and gets no more than a small
   // knock from it. `away` is { x, z, depth } from getPushOut, and `vehicleSpeed` is how fast the
-  // vehicle comes in that direction.
+  // vehicle comes in that direction, or below 0 to let the rickshaw keep up with one driving off.
   function leanAway(away, vehicleSpeed, dt) {
     const { x, y, z } = body.translation();
     const slide = Math.min(away.depth, RICKSHAW.slideOutSpeed * dt);
@@ -184,7 +184,7 @@ export function createDriving(world, spawn = ORIGIN) {
 
     const velocity = body.linvel();
     const speedAway = velocity.x * away.x + velocity.z * away.z;
-    const missing = clamp(vehicleSpeed, 0, RICKSHAW.maxKnock) - speedAway;
+    const missing = Math.min(vehicleSpeed, RICKSHAW.maxKnock) - speedAway;
     if (missing <= 0) return;
     body.setLinvel(
       {
@@ -194,6 +194,19 @@ export function createDriving(world, spawn = ORIGIN) {
       },
       true
     );
+  }
+
+  // An accident changes its velocity by `push` ({ x, z }) and turns it, as judged by impact.js.
+  function takeHit({ push, turn }) {
+    const { x, y, z } = body.linvel();
+    body.setLinvel({ x: x + push.x, y, z: z + push.z }, true);
+    knockedTurn += turn;
+  }
+
+  // Over the ground, in metres a second.
+  function getVelocity() {
+    const { x, z } = body.linvel();
+    return { x, z };
   }
 
   // Hitting something soft, such as a person, slows it down without stopping it dead.
@@ -221,5 +234,14 @@ export function createDriving(world, spawn = ORIGIN) {
     };
   }
 
-  return { update, returnToStart, leanAway, loseSpeed, hitBump, getState };
+  return {
+    update,
+    returnToStart,
+    leanAway,
+    takeHit,
+    loseSpeed,
+    hitBump,
+    getState,
+    getVelocity
+  };
 }

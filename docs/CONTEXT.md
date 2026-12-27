@@ -45,7 +45,7 @@ Mood drops with potholes, crashes and delays. It affects the tip, the payment an
 ## 5. Cops
 - [Soham] Cops stand at signals and other places. Two warnings = a 10-second punishment.
 - [Suggested] Offences count only inside a cop's visible zone: jumping a signal, wrong side, footpath, crashing into someone (attacker only).
-- [Suggested] Warnings reset after a punishment and fade after 60 clean seconds. Red lights last about 5 seconds.
+- [Suggested] Warnings reset after a punishment and fade after 60 clean seconds. Red lights last 12 seconds (Soham found 6 too short).
 - [Suggested] The clock runs during punishment and the passenger can be stolen. A good excuse saves 2-3 seconds; a bad one adds 2.
 
 ## 6. Dynamic city

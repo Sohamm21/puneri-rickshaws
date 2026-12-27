@@ -1,32 +1,46 @@
 import * as THREE from 'three';
-import { UPSTAIRS_BOARDS } from '../../../shared/map/fcRoadPlaces.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRandom } from '../../../shared/random.js';
-import { box, groupByArea, mergeParts } from '../../geometry.js';
-import { glowAtNight } from '../nightfall.js';
-import { hangGarments, mergeGarments } from './garments.js';
-import { SIGN_ASPECT } from './signs.js';
+import { box, groupByArea, mergeColoured } from '../../geometry.js';
+import { lightFromDoor } from '../nightfall.js';
+import { createAwningArms, createAwningSheet } from './awnings.js';
+import { hangGarments, mergeCloth, mergeGarments, stackGarments } from './garments.js';
+import { createRoomMaterial } from './roomShader.js';
+import {
+  chooseUpstairsBoards,
+  createProjectingFrame,
+  createUpstairsFrame,
+  placeProjectingSign,
+  placeShopSign,
+  placeUpstairsSign
+} from './shopBoards.js';
+import {
+  createShopfront,
+  createShopInside,
+  FRONT_DEPTH,
+  getFasciaColour,
+  SHOP_COLOURS,
+  STEP_HEIGHT
+} from './shopfronts.js';
+import { createShopGoods, GOODS_COLOURS } from './shopGoods.js';
+import { planShop } from './shopPlan.js';
+import { wallBox } from './wallBox.js';
 
-const SEED = 77;
-const SIGN_BOTTOM = 2.75;
-// Thick enough to stand clear of the air conditioners on the wall behind.
-const SIGN_THICKNESS = 0.42;
-const PROJECTING = { width: 3.6, reach: 2.1, y: 5.5 };
-const UPSTAIRS_WIDTH = 3.8;
-const UPSTAIRS_Y = 5.6;
-const UPSTAIRS_CHANCE = 0.45;
-const MIN_UPSTAIRS_WALL_TOP = 6.9;
+// Small things at the door are only drawn from this close, in stretches this long.
+const GOODS_DISTANCE = 55;
+const GOODS_AREA = 25;
+const DOOR_LIGHT = 0.45;
 const CLOTHES_SPACING = 0.5;
-const AWNINGS = ['awningBlue', 'awningGreen', 'awningCream', null];
+const AWNING_COLOURS = {
+  clothBlue: 0x44607c,
+  clothGreen: 0x4b6b52,
+  clothCream: 0xb5a684,
+  clothMaroon: 0x7b3f3c,
+  rustyTin: 0x857f76
+};
+const BENCH = { width: 1.5, height: 0.5, depth: 0.38 };
 
-function getSignY(width) {
-  return SIGN_BOTTOM + width / SIGN_ASPECT / 2;
-}
-
-function createSignBox(width, y) {
-  const height = width / SIGN_ASPECT;
-  return box(width + 0.12, height + 0.12, SIGN_THICKNESS, 0, y, SIGN_THICKNESS / 2);
-}
-
+// Turns something built around the origin to where its shop is.
 function turnPart(part, { x, z, yaw }) {
   for (const geometry of Object.values(part).flat()) {
     geometry.rotateY(yaw).translate(x, 0, z);
@@ -34,144 +48,129 @@ function turnPart(part, { x, z, yaw }) {
   return part;
 }
 
-// Kurtas and shirts hung outside, leaving the middle open as the doorway.
+// Kurtas and shirts hung outside, leaving the middle open as the doorway, and piles on a bench.
 function createHangingClothes(shop) {
+  const random = createRandom(Math.floor(shop.distance));
   const count = Math.floor(shop.width / CLOTHES_SPACING);
   const places = Array.from({ length: count }, (_, i) => i - (count - 1) / 2)
     .filter((step) => Math.abs(step) >= 2)
-    .map((step) => ({ x: (step * shop.width) / count, y: 2.4, z: 0.3 }));
-  const random = createRandom(Math.floor(shop.distance));
-  return hangGarments(places, random, 'far').map((garment) => turnPart(garment, shop));
+    .map((step) => ({ x: (step * shop.width) / count, y: 2.4, z: 0.42 }));
+  const piles = [-0.5, 0, 0.5].map((x) => ({
+    x: getBenchX(shop) + x,
+    y: STEP_HEIGHT + BENCH.height,
+    z: FRONT_DEPTH - 0.2
+  }));
+  return [
+    ...hangGarments(places, random, 'far'),
+    ...stackGarments(piles, random, 'far')
+  ].map((garment) => turnPart(garment, shop));
 }
 
-// Built facing +z around the origin, then turned to face the road.
-function createShopfront(shop, index) {
-  const { width } = shop;
-  const front = {
-    frame: [
-      createSignBox(width, getSignY(width)),
-      box(width, 0.18, 0.4, 0, 0.09, 0.2),
-      ...[-1, 1].map((side) => box(0.14, 2.7, 0.2, (side * width) / 2, 1.4, 0.1))
-    ],
-    interior: [box(width, 2.6, 0.06, 0, 1.4, 0.05)],
-    light: [box(width - 0.8, 0.07, 0.05, 0, 2.58, 0.1)]
-  };
-  const awning = AWNINGS[index % AWNINGS.length];
-  if (awning) {
-    front[awning] = [
-      new THREE.BoxGeometry(width, 0.05, 1.5).rotateX(0.3).translate(0, 2.5, 0.8)
-    ];
-  }
-  return turnPart(front, shop);
+function getBenchX({ width, doorSide }) {
+  return -doorSide * (width / 2 - 1.2);
 }
 
+function createBench(shop) {
+  const { width, height, depth } = BENCH;
+  const y = STEP_HEIGHT + height / 2;
+  return { wood: [wallBox(width, height, depth, getBenchX(shop), y, FRONT_DEPTH - 0.2)] };
+}
+
+// A famous place without a wall beside the road gets a board on two posts.
 function createBoard(shop) {
   const { width } = shop;
   const posts = [-1, 1].map((side) =>
     box(0.12, 3, 0.12, side * (width / 2 - 0.3), 1.5, 0)
   );
-  return turnPart({ frame: [createSignBox(width, getSignY(width)), ...posts] }, shop);
+  const front = createShopfront(shop);
+  return { frame: [...front.frame, ...posts] };
 }
 
-function placeSign(shop, sign, width, y) {
-  const forward = SIGN_THICKNESS + 0.01;
-  return {
-    ...sign,
-    isEnglishFirst: true,
-    x: shop.x + Math.sin(shop.yaw) * forward,
-    y,
-    z: shop.z + Math.cos(shop.yaw) * forward,
-    yaw: shop.yaw,
-    width
-  };
+const isTrading = ({ isBoard, front }) => !isBoard && front !== 'closed';
+
+function createGoods(shops) {
+  const group = new THREE.Group();
+  const fronts = shops.filter(({ isBoard }) => !isBoard);
+  if (fronts.length === 0) return group;
+  const clothing = fronts.filter((shop) => shop.hangsClothes && isTrading(shop));
+  const parts = [
+    ...fronts.map((shop) => turnPart(createShopGoods(shop), shop)),
+    ...fronts.map((shop) => turnPart({ rust: createAwningArms(shop) }, shop)),
+    ...clothing.map((shop) => turnPart(createBench(shop), shop))
+  ];
+  const goods = mergeColoured(GOODS_COLOURS, parts);
+  // Someone dusts them every morning.
+  for (const { material } of goods.children) material.userData.staysClean = true;
+  group.add(goods);
+  if (clothing.length > 0)
+    group.add(mergeGarments(clothing.flatMap(createHangingClothes)));
+  group.traverse(({ material }) => material && lightFromDoor(material, DOOR_LIGHT));
+  return group;
 }
 
-// Boards sticking out from the wall, so drivers can read the famous names from down the road.
-function createProjectingFrame(shop) {
-  const height = PROJECTING.width / SIGN_ASPECT;
-  const { reach, y, width } = PROJECTING;
-  return turnPart(
-    {
-      frame: [
-        box(0.1, height + 0.1, width + 0.1, 0, y, reach),
-        ...[-1, 1].map((side) =>
-          box(0.06, 0.06, reach, 0, y + (side * height) / 2, reach / 2)
-        )
-      ]
-    },
-    shop
+// Goods that disappear when the camera is far away.
+function createNearbyGoods(shops) {
+  const { x, z } = shops[0];
+  const goods = createGoods(shops);
+  goods.position.set(-x, 0, -z);
+  const detail = new THREE.LOD();
+  detail.position.set(x, 0, z);
+  detail.addLevel(new THREE.Group().add(goods), 0);
+  detail.addLevel(new THREE.Group(), GOODS_DISTANCE, 0.1);
+  return detail;
+}
+
+// The fronts, awnings and insides of the shops in one stretch of the street.
+function createStretch(shops, upstairs, insideMaterial) {
+  const group = new THREE.Group();
+  const boardColours = Object.fromEntries(
+    shops.map(({ colour }) => {
+      const shade = getFasciaColour(colour);
+      return [shade, shade];
+    })
   );
+  group.add(
+    mergeColoured({ ...SHOP_COLOURS, ...boardColours }, [
+      ...shops.map((shop) =>
+        turnPart(shop.isBoard ? createBoard(shop) : createShopfront(shop), shop)
+      ),
+      ...shops
+        .filter(hasProjectingBoard)
+        .map((shop) => turnPart(createProjectingFrame(), shop)),
+      ...upstairs.map(({ shop }) => turnPart(createUpstairsFrame(), shop))
+    ])
+  );
+  const awnings = shops
+    .filter(({ isBoard, awning }) => !isBoard && awning !== 'none')
+    .map((shop) => turnPart(createAwningSheet(shop), shop));
+  if (awnings.length > 0) group.add(mergeCloth(AWNING_COLOURS, awnings));
+  const insides = shops
+    .filter(({ isBoard }) => !isBoard)
+    .flatMap((shop) => turnPart({ inside: [createShopInside(shop)] }, shop).inside);
+  if (insides.length > 0) {
+    group.add(new THREE.Mesh(mergeGeometries(insides), insideMaterial));
+  }
+  return group;
 }
 
-function placeProjectingSign(shop) {
-  // Drivers come from the south, so it faces them on both sides of the road.
-  const yaw = shop.yaw + (shop.side === 'east' ? Math.PI / 2 : -Math.PI / 2);
-  const { reach, y, width } = PROJECTING;
-  return {
-    ...shop,
-    isEnglishFirst: true,
-    x: shop.x + Math.sin(shop.yaw) * reach + Math.sin(yaw) * 0.07,
-    y,
-    z: shop.z + Math.cos(shop.yaw) * reach + Math.cos(yaw) * 0.07,
-    yaw,
-    width
-  };
-}
-
-// Classes, clinics and tailors above the shops, but never invented ones above a real place.
-function chooseUpstairsBoards(shops) {
-  const random = createRandom(SEED);
-  return shops
-    .filter(
-      ({ isFamous, wallTop }) =>
-        !isFamous && wallTop > MIN_UPSTAIRS_WALL_TOP && random() < UPSTAIRS_CHANCE
-    )
-    .map((shop) => ({
-      shop,
-      sign: UPSTAIRS_BOARDS[Math.floor(random() * UPSTAIRS_BOARDS.length)]
-    }));
-}
-
-function createMaterials() {
-  const surface = (color, options) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
-  return {
-    frame: surface(0x3d3a37),
-    interior: glowAtNight(surface(0x4d3d2c, { emissive: 0x2e2110 }), 7),
-    light: glowAtNight(surface(0xffffff, { emissive: 0xffe2a8 }), 2.5),
-    awningBlue: surface(0x35618c),
-    awningGreen: surface(0x3c6a4a),
-    awningCream: surface(0xc9b78e)
-  };
-}
+const hasProjectingBoard = ({ isFamous, isBoard }) => isFamous && !isBoard;
 
 // Returns the shopfronts and the list of signs to paint on them.
-export function createShops(shops) {
-  const materials = createMaterials();
+export function createShops(places) {
+  const shops = places.map(planShop);
   const upstairs = chooseUpstairsBoards(shops);
+  const insideMaterial = createRoomMaterial();
   const group = new THREE.Group();
   for (const nearby of groupByArea(shops)) {
-    const parts = nearby.map((shop) =>
-      shop.isBoard ? createBoard(shop) : createShopfront(shop, Math.floor(shop.distance))
-    );
-    group.add(mergeParts(materials, parts));
-    const clothes = nearby
-      .filter(({ hangsClothes }) => hangsClothes)
-      .flatMap(createHangingClothes);
-    if (clothes.length > 0) group.add(mergeGarments(clothes));
+    const above = upstairs.filter(({ shop }) => nearby.includes(shop));
+    group.add(createStretch(nearby, above, insideMaterial));
   }
-  const backs = upstairs.map(({ shop }) =>
-    turnPart({ frame: [createSignBox(UPSTAIRS_WIDTH, UPSTAIRS_Y)] }, shop)
-  );
-  group.add(mergeParts(materials, backs));
-
-  const projecting = shops.filter(({ isFamous, isBoard }) => isFamous && !isBoard);
-  group.add(mergeParts(materials, projecting.map(createProjectingFrame)));
+  group.add(...groupByArea(shops, GOODS_AREA).map(createNearbyGoods));
 
   const signs = [
-    ...projecting.map(placeProjectingSign),
-    ...shops.map((shop) => placeSign(shop, shop, shop.width, getSignY(shop.width))),
-    ...upstairs.map(({ shop, sign }) => placeSign(shop, sign, UPSTAIRS_WIDTH, UPSTAIRS_Y))
+    ...shops.filter(hasProjectingBoard).map(placeProjectingSign),
+    ...shops.map(placeShopSign),
+    ...upstairs.map(placeUpstairsSign)
   ];
   return { group, signs };
 }

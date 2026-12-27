@@ -4,6 +4,7 @@ import { createCanvasTexture } from '../../canvasTexture.js';
 import { lightWindows } from './litWindows.js';
 import { addSpeckles } from '../groundTextures.js';
 import { chooseScan } from '../scans.js';
+import { showPaintedRooms } from './roomShader.js';
 
 export const UPPER_BAYS = 3;
 export const UPPER_FLOORS = 2;
@@ -76,28 +77,20 @@ function drawShutter(context, x, bottom) {
   for (let y = 66; y < bottom; y += 9) context.fillRect(x + 20, y, 216, 2);
 }
 
-// A dim interior with soft shapes. Sharp, bright shelves flicker when driving past.
-function drawOpenShop(context, x, goodsColours) {
-  const interior = context.createLinearGradient(0, 60, 0, GROUND);
-  interior.addColorStop(0, '#8d7450');
-  interior.addColorStop(1, '#3a3027');
-  context.fillStyle = interior;
+// Only the frame of an open shop. roomShader.js shows what is inside.
+function drawOpenShop(context, x) {
+  context.fillStyle = '#6b5c4a';
+  context.fillRect(x + 13, 52, 230, GROUND - 52);
+  context.fillStyle = '#4d3f33';
   context.fillRect(x + 20, 60, 216, GROUND - 60);
-  goodsColours.forEach((colour, i) => {
-    context.fillStyle = colour;
-    context.globalAlpha = 0.6;
-    context.fillRect(x + 32 + i * 66, 112, 56, 58);
-    context.fillRect(x + 32 + i * 66, 186, 56, 70);
-  });
-  context.globalAlpha = 1;
 }
 
 function drawGroundFloor(context) {
   drawPlaster(context, BAY * GROUND_BAYS, GROUND, 32);
   drawShutter(context, 0, GROUND);
-  drawOpenShop(context, BAY, ['#9a6a56', '#a08a5e', '#6d7f8a']);
+  drawOpenShop(context, BAY);
   drawShutter(context, BAY * 2, GROUND);
-  drawOpenShop(context, BAY * 3, ['#7d8a68', '#a87c70', '#94866c']);
+  drawOpenShop(context, BAY * 3);
 }
 
 // Red is height, for bumps. Green is roughness, so only the glass reflects the sky.
@@ -161,9 +154,9 @@ function createWallMaterial(width, height, draw, drawRelief) {
 
 export function createFacadeMaterials() {
   return {
-    ground: lightWindows(
+    ground: showPaintedRooms(
       createWallMaterial(BAY * GROUND_BAYS, GROUND, drawGroundFloor, drawGroundRelief),
-      { bays: GROUND_BAYS, floors: 1, kind: 'shops' }
+      GROUND_BAYS
     ),
     upper: lightWindows(
       createWallMaterial(
@@ -172,7 +165,7 @@ export function createFacadeMaterials() {
         drawUpperFloors,
         drawUpperRelief
       ),
-      { bays: UPPER_BAYS, floors: UPPER_FLOORS, kind: 'rooms' }
+      { bays: UPPER_BAYS, floors: UPPER_FLOORS }
     ),
     roof: chooseScan(
       new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),

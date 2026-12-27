@@ -1,7 +1,9 @@
-import { RICKSHAW, STREET, TRAFFIC } from '../config.js';
+import { ACCIDENT, RICKSHAW, STREET, TRAFFIC } from '../config.js';
 import { SIGNAL_DISTANCES } from '../map/fcRoadPlaces.js';
 import { angleDifference, clamp, lerp } from '../math.js';
 import { createRandom } from '../random.js';
+import { getBreakerAcceleration } from './breakerSpeed.js';
+import { recover, skid, startCrash } from './crashedVehicle.js';
 import { getAcceleration, getStoppingDistance } from './following.js';
 import { hearHorn, updateHornReaction } from './hornReaction.js';
 import { chooseOffset, getGap, isInLine, isMoveSafe } from './laneChoice.js';
@@ -14,6 +16,8 @@ const SOUTH_END = STREET.startDistance - TRAFFIC.runUp;
 const NORTH_END = STREET.endDistance + TRAFFIC.runUp;
 // Nobody starts this close to where the players do.
 const CLEAR_OF_SPAWN = 26;
+// Metres behind somebody that a driver needs to cross over to their other side.
+const CROSSING_ROOM = 5;
 const ENTRY_ROOM = 9;
 const TOUCHING_ROOM = 0.14;
 const SCRAPING_ROOM = 0.08;
@@ -81,6 +85,12 @@ function placeVehicle(vehicle, distance) {
     needsRoom: false,
     // The last horn they heard, from hornReaction.js.
     horn: null,
+    // What it does after an accident, from crashedVehicle.js.
+    crash: null,
+    // Its speed just before it ran into a rickshaw, only during the step in which it does.
+    impactSpeed: null,
+    // Knocked over in an accident, so it cannot come back before it is picked up.
+    isDown: false,
     // Left the road, waiting for room to come back at the other end.
     isAway: false
   });
@@ -119,8 +129,10 @@ function createVehicles(random) {
 }
 
 // All the moving traffic on FC Road. It has no graphics or physics in it, so a server can run it.
-export function createTraffic(road, { seed = SEED } = {}) {
+// Drivers slow down for the `speedBreakers` of the map.
+export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
   const random = createRandom(seed);
+  const breakers = speedBreakers.filter(({ lane }) => lane === null);
   const vehicles = createVehicles(random);
   let time = 0;
 
@@ -181,9 +193,20 @@ export function createTraffic(road, { seed = SEED } = {}) {
     return Math.max(following, creeping);
   }
 
+  // Whether somebody close in front is between a driver and the side they are moving to. They have
+  // to let that one get ahead first, or they would cut through them.
+  function isCuttingAcross(vehicle, other, gap) {
+    const { offset, wantedOffset } = vehicle;
+    const isBetween = (other.offset - offset) * (other.offset - wantedOffset) < 0;
+    return isBetween && !other.isPerson && gap > 0 && gap < CROSSING_ROOM;
+  }
+
   // Hardest braking or gentlest speeding up that everything in front allows.
   function reactToRoadAhead(vehicle, others) {
-    let acceleration = getAcceleration(vehicle, Infinity, 0);
+    let acceleration = Math.min(
+      getAcceleration(vehicle, Infinity, 0),
+      getBreakerAcceleration(vehicle, breakers)
+    );
     const stopGap = getStopGap(vehicle);
     if (stopGap < TRAFFIC.lookAhead) {
       acceleration = Math.min(acceleration, getAcceleration(vehicle, stopGap, 0));
@@ -199,7 +222,10 @@ export function createTraffic(road, { seed = SEED } = {}) {
       const isMovingOver = Math.abs(vehicle.wantedOffset - vehicle.offset) > 0.1;
       const isInTheWay =
         isInLine(vehicle, other, vehicle.offset, room) ||
-        (isMovingOver && gap > 0 && isInLine(vehicle, other, vehicle.wantedOffset, room));
+        (isMovingOver &&
+          gap > 0 &&
+          isInLine(vehicle, other, vehicle.wantedOffset, room)) ||
+        (isMovingOver && isCuttingAcross(vehicle, other, gap));
       if (!isInTheWay) continue;
       acceleration = Math.min(acceleration, reactToLeader(vehicle, other, gap, room));
     }
@@ -373,6 +399,7 @@ export function createTraffic(road, { seed = SEED } = {}) {
       roll(backedOff, -TRAFFIC.bumperDepth);
       // Somebody touching its side is not in its way.
       if (isTouchingAny(backedOff, [rickshaw])) continue;
+      vehicle.impactSpeed = vehicle.speed;
       vehicle.speed = rickshawSpeed;
       vehicle.pushLeft = 0;
     }
@@ -385,11 +412,26 @@ export function createTraffic(road, { seed = SEED } = {}) {
     const wasTouching = isTouchingAny(vehicle, blockers);
     roll(vehicle, metres);
     if (!wasTouching && isTouchingAny(vehicle, blockers)) {
+      if (isTouchingAny(vehicle, rickshaws)) vehicle.impactSpeed = vehicle.speed;
       Object.assign(vehicle, before, { speed: 0, turnRate: 0 });
     }
     brakeOnImpact(vehicle, rickshaws);
     vehicle.velocity = vehicle.speed * vehicle.direction;
     vehicle.travelled += vehicle.speed * dt;
+  }
+
+  // Brakes to a halt after an accident, without running into anybody else.
+  function driveCrashed(vehicle, others, rickshaws, dt) {
+    const blockers = findBlockers(vehicle, others).map(withFootprint);
+    const reaction = reactToRoadAhead(vehicle, others);
+    const braking = Math.min(reaction, -ACCIDENT.vehicle.braking);
+    vehicle.speed = Math.max(0, vehicle.speed + braking * dt);
+    skid(vehicle, dt, {
+      canMoveTo: (offset) => !wouldScrape(vehicle, others, offset),
+      isClearBehind: () => isClearBehind(vehicle, others)
+    });
+    moveForward(vehicle, blockers, rickshaws, dt);
+    recover(vehicle, dt);
   }
 
   function drive(vehicle, others, rickshaws, dt) {
@@ -422,8 +464,11 @@ export function createTraffic(road, { seed = SEED } = {}) {
     vehicle.speed = Math.max(0, vehicle.speed + acceleration * dt);
     steer(vehicle, blockers.length > 0 ? rest : others, blockers.length > 0, dt);
     moveForward(vehicle, blockers, rickshaws, dt);
-    vehicle.isAway =
-      vehicle.direction > 0 ? vehicle.distance > NORTH_END : vehicle.distance < SOUTH_END;
+  }
+
+  // Whether a vehicle has reached the end of the road.
+  function hasLeft({ direction, distance }) {
+    return direction > 0 ? distance > NORTH_END : distance < SOUTH_END;
   }
 
   // `rickshaws` are driving states with { x, z, yaw, speed }. `people` are those on the road, as
@@ -442,8 +487,9 @@ export function createTraffic(road, { seed = SEED } = {}) {
     }));
     for (const vehicle of vehicles) {
       rememberPlace(vehicle);
+      vehicle.impactSpeed = null;
       if (vehicle.isAway) {
-        comeBack(vehicle);
+        if (!vehicle.isDown) comeBack(vehicle);
         continue;
       }
       const nearby = [...vehicles, ...described, ...lying, ...walking].filter(
@@ -453,8 +499,28 @@ export function createTraffic(road, { seed = SEED } = {}) {
           Math.abs(other.distance - vehicle.distance) < TRAFFIC.lookAhead + 10
       );
       updateHornReaction(vehicle, dt);
-      drive(vehicle, nearby, described, dt);
+      if (vehicle.crash) driveCrashed(vehicle, nearby, described, dt);
+      else drive(vehicle, nearby, described, dt);
+      vehicle.isAway = hasLeft(vehicle);
     }
+  }
+
+  // Lets a vehicle have the accident `impact`, as judged by impact.js. A scooter falls over and is
+  // no longer part of the traffic until `bringBack`. Anything bigger stops for a while.
+  function crash(vehicle, impact) {
+    if (vehicle.kind === 'scooter') vehicle.isAway = vehicle.isDown = true;
+    else startCrash(vehicle, impact, road.at(vehicle.distance).yaw);
+  }
+
+  // Lets a scooter that fell over come back at the start of the road, as somebody else.
+  function bringBack(vehicle) {
+    vehicle.isDown = false;
+  }
+
+  // Forgets every accident, for a new game.
+  function clearAccidents() {
+    for (const vehicle of vehicles)
+      Object.assign(vehicle, { crash: null, isDown: false });
   }
 
   // Lets everyone in front of a rickshaw, given as a driving state, hear its horn.
@@ -482,5 +548,14 @@ export function createTraffic(road, { seed = SEED } = {}) {
 
   const getSignalColours = () => SIGNAL_DISTANCES.map((_, i) => getSignalColour(time, i));
 
-  return { vehicles, update, honk, getPlacement, getSignalColours };
+  return {
+    vehicles,
+    update,
+    honk,
+    crash,
+    bringBack,
+    clearAccidents,
+    getPlacement,
+    getSignalColours
+  };
 }

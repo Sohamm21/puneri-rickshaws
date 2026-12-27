@@ -6,6 +6,12 @@ export function lerp(from, to, amount) {
   return from + (to - from) * amount;
 }
 
+// Goes smoothly from 0 to 1 while `value` goes from one edge to the other.
+export function easeBetween(from, to, value) {
+  const share = clamp((value - from) / (to - from), 0, 1);
+  return share * share * (3 - 2 * share);
+}
+
 export function moveTowards(value, target, maxStep) {
   return value + clamp(target - value, -maxStep, maxStep);
 }

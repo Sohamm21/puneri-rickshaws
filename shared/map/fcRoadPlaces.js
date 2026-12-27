@@ -4,44 +4,45 @@
 // the real one instead of getting an ordinary shopfront.
 export const SHOPS = [
   { distance: 146, side: 'west', name: 'Cafe Goodluck', marathi: 'कॅफे गुडलक', colour: '#7d1010', hasOwnBuilding: true },
-  { distance: 244, side: 'west', name: 'Westside', marathi: 'वेस्टसाइड', colour: '#2a2a2a' },
-  { distance: 396, side: 'west', name: 'Joshi Wadewale', marathi: 'जोशी वडेवाले', colour: '#a81c14' },
-  { distance: 409, side: 'west', name: 'Cream California', marathi: 'क्रीम कॅलिफोर्निया', colour: '#b3202c' },
-  { distance: 24, side: 'east', name: 'Barbeque Nation', marathi: 'बार्बेक्यू नेशन', colour: '#4a1a14' },
-  { distance: 58, side: 'east', name: 'R Deccan Mall', marathi: 'आर डेक्कन मॉल', colour: '#23406b' },
-  { distance: 300, side: 'east', name: 'Wadeshwar', marathi: 'वाडेश्वर', colour: '#b8480c' },
-  { distance: 326, side: 'east', name: 'Kesari Tours', marathi: 'केसरी टूर्स', colour: '#a3161d' },
+  { distance: 244, side: 'west', name: 'Westside', marathi: 'वेस्टसाइड', colour: '#2a2a2a', stock: 'dresses' },
+  { distance: 396, side: 'west', name: 'Joshi Wadewale', marathi: 'जोशी वडेवाले', colour: '#a81c14', stock: 'snacks' },
+  { distance: 409, side: 'west', name: 'Cream California', marathi: 'क्रीम कॅलिफोर्निया', colour: '#b3202c', stock: 'dining' },
+  { distance: 24, side: 'east', name: 'Barbeque Nation', marathi: 'बार्बेक्यू नेशन', colour: '#4a1a14', stock: 'dining' },
+  { distance: 58, side: 'east', name: 'R Deccan Mall', marathi: 'आर डेक्कन मॉल', colour: '#23406b', stock: 'dresses' },
+  { distance: 300, side: 'east', name: 'Wadeshwar', marathi: 'वाडेश्वर', colour: '#b8480c', stock: 'dining' },
+  { distance: 326, side: 'east', name: 'Kesari Tours', marathi: 'केसरी टूर्स', colour: '#a3161d', stock: 'travel' },
   { distance: 384, side: 'east', name: 'Hotel Roopali', marathi: 'हॉटेल रुपाली', colour: '#0f5a4f', hasOwnBuilding: true },
   { distance: 536, side: 'east', name: 'Vaishali', marathi: 'वैशाली', colour: '#0f4d2a', hasOwnBuilding: true },
   { distance: 588, side: 'east', name: "Haldiram's", marathi: 'हल्दीराम', colour: '#a3161d', hasOwnBuilding: true },
-  { distance: 603, side: 'east', name: "Venky's Xprs", marathi: 'व्हेंकीज एक्स्प्रेस', colour: '#a32a10' },
-  { distance: 617, side: 'east', name: 'Subway', marathi: 'सबवे', colour: '#0c6138' },
-  { distance: 672, side: 'east', name: 'Pizza Hut', marathi: 'पिझ्झा हट', colour: '#9c1420' },
-  { distance: 685, side: 'east', name: 'Cafe Coffee Day', marathi: 'कॅफे कॉफी डे', colour: '#641a3c' },
-  { distance: 700, side: 'east', name: 'Reliance Digital', marathi: 'रिलायन्स डिजिटल', colour: '#173b7f' },
-  { distance: 721, side: 'east', name: 'Starbucks', marathi: 'स्टारबक्स', colour: '#0b5a3c' },
-  { distance: 867, side: 'east', name: 'Third Wave Coffee', marathi: 'थर्ड वेव्ह कॉफी', colour: '#3c342c' }
+  { distance: 603, side: 'east', name: "Venky's Xprs", marathi: 'व्हेंकीज एक्स्प्रेस', colour: '#a32a10', stock: 'dining' },
+  { distance: 617, side: 'east', name: 'Subway', marathi: 'सबवे', colour: '#0c6138', stock: 'dining' },
+  { distance: 672, side: 'east', name: 'Pizza Hut', marathi: 'पिझ्झा हट', colour: '#9c1420', stock: 'dining' },
+  { distance: 685, side: 'east', name: 'Cafe Coffee Day', marathi: 'कॅफे कॉफी डे', colour: '#641a3c', stock: 'dining' },
+  { distance: 700, side: 'east', name: 'Reliance Digital', marathi: 'रिलायन्स डिजिटल', colour: '#173b7f', stock: 'gadgets' },
+  { distance: 721, side: 'east', name: 'Starbucks', marathi: 'स्टारबक्स', colour: '#0b5a3c', stock: 'dining' },
+  { distance: 867, side: 'east', name: 'Third Wave Coffee', marathi: 'थर्ड वेव्ह कॉफी', colour: '#3c342c', stock: 'dining' }
 ];
 
 // Every other shopfront gets one of these made-up, unbranded boards.
+// `stock` says what is sold inside, by its name in shopShelves.js.
 // `hangsClothes` is for shops that display their stock outside the door.
 export const ORDINARY_SHOPS = [
-  { name: 'Ready-made Garments', marathi: 'तयार कपडे', colour: '#b3201c', hangsClothes: true },
-  { name: 'Mobile Repairing', marathi: 'मोबाईल दुरुस्ती', colour: '#1c4f9c' },
-  { name: 'Footwear', marathi: 'पादत्राणे', colour: '#e0a80c', textColour: '#7a1210' },
-  { name: 'Books & Stationery', marathi: 'पुस्तके व स्टेशनरी', colour: '#12613f' },
-  { name: 'Tea & Snacks', marathi: 'अमृततुल्य चहा', colour: '#8c3a10' },
-  { name: 'Xerox & Printing', marathi: 'झेरॉक्स', colour: '#e8e4d8', textColour: '#15326e' },
-  { name: 'Medical Store', marathi: 'औषधालय', colour: '#e9ece6', textColour: '#14713c' },
-  { name: 'Jeans Corner', marathi: 'जीन्स कॉर्नर', colour: '#1d2534', hangsClothes: true },
-  { name: 'Ladies Wear', marathi: 'लेडीज वेअर', colour: '#a3245e', hangsClothes: true },
-  { name: 'Ice Cream & Juice', marathi: 'आइस्क्रीम व ज्यूस', colour: '#c43f62' },
-  { name: 'Watches & Spectacles', marathi: 'घड्याळे व चष्मे', colour: '#2c2a28', textColour: '#e5bd55' },
-  { name: 'Travel Agency', marathi: 'सहल केंद्र', colour: '#d8611a' },
-  { name: 'Hair Salon', marathi: 'केश कर्तनालय', colour: '#1b6d78' },
-  { name: 'Bags & Luggage', marathi: 'बॅग हाऊस', colour: '#5a2468' },
-  { name: 'Sweets & Farsan', marathi: 'मिठाई व फरसाण', colour: '#ecc02e', textColour: '#8c1a12' },
-  { name: 'Sports Goods', marathi: 'क्रीडा साहित्य', colour: '#a11d1a' }
+  { name: 'Ready-made Garments', marathi: 'तयार कपडे', colour: '#b3201c', hangsClothes: true, stock: 'clothes' },
+  { name: 'Mobile Repairing', marathi: 'मोबाईल दुरुस्ती', colour: '#1c4f9c', stock: 'gadgets' },
+  { name: 'Footwear', marathi: 'पादत्राणे', colour: '#e0a80c', textColour: '#7a1210', stock: 'shoes' },
+  { name: 'Books & Stationery', marathi: 'पुस्तके व स्टेशनरी', colour: '#12613f', stock: 'books' },
+  { name: 'Tea & Snacks', marathi: 'अमृततुल्य चहा', colour: '#8c3a10', stock: 'snacks' },
+  { name: 'Xerox & Printing', marathi: 'झेरॉक्स', colour: '#e8e4d8', textColour: '#15326e', stock: 'copies' },
+  { name: 'Medical Store', marathi: 'औषधालय', colour: '#e9ece6', textColour: '#14713c', stock: 'medicines' },
+  { name: 'Jeans Corner', marathi: 'जीन्स कॉर्नर', colour: '#1d2534', hangsClothes: true, stock: 'clothes' },
+  { name: 'Ladies Wear', marathi: 'लेडीज वेअर', colour: '#a3245e', hangsClothes: true, stock: 'dresses' },
+  { name: 'Ice Cream & Juice', marathi: 'आइस्क्रीम व ज्यूस', colour: '#c43f62', stock: 'snacks' },
+  { name: 'Watches & Spectacles', marathi: 'घड्याळे व चष्मे', colour: '#2c2a28', textColour: '#e5bd55', stock: 'watches' },
+  { name: 'Travel Agency', marathi: 'सहल केंद्र', colour: '#d8611a', stock: 'travel' },
+  { name: 'Hair Salon', marathi: 'केश कर्तनालय', colour: '#1b6d78', stock: 'salon' },
+  { name: 'Bags & Luggage', marathi: 'बॅग हाऊस', colour: '#5a2468', stock: 'bags' },
+  { name: 'Sweets & Farsan', marathi: 'मिठाई व फरसाण', colour: '#ecc02e', textColour: '#8c1a12', stock: 'sweets' },
+  { name: 'Sports Goods', marathi: 'क्रीडा साहित्य', colour: '#a11d1a', stock: 'sports' }
 ];
 
 // Smaller boards on the first floor.

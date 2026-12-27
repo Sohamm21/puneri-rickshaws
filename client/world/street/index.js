@@ -31,6 +31,7 @@ import { createRoadWear } from './roadWear.js';
 import { createShops } from './shops.js';
 import { createSignals } from './signals.js';
 import { createSigns } from './signs.js';
+import { createBreakerSigns, createBreakerView } from './speedBreakers.js';
 import { createSurfaces } from './surfaces.js';
 import { createTrees } from './trees.js';
 import { createWires } from './wires.js';
@@ -85,7 +86,7 @@ function markHomes(buildings, road) {
 // Builds everything that stands on or beside the road. `scans` are the pictures from scans.js, and
 // without them the surfaces are plain.
 export function createStreet(map, { onKnockdown, scans = null } = {}) {
-  const { road, lanes, layout, buildings, crossings, potholes } = map;
+  const { road, lanes, layout, buildings, crossings, potholes, speedBreakers } = map;
   const frontBuildings = [
     ...markHomes(buildings, road),
     ...createInfillBuildings(buildings, road, layout.openings, lanes)
@@ -96,7 +97,8 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   ]);
   const streetSigns = [
     ...createStreetSigns(road, lanes, layout.openings),
-    ...createEndSigns(road)
+    ...createEndSigns(road),
+    ...createBreakerSigns(road)
   ];
   const famousShops = placeFamousShops(plans, road);
   const shops = createShops([
@@ -114,7 +116,8 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   const street = new THREE.Group();
   const surfaces = weatherGroup(
     new THREE.Group().add(
-      createSurfaces({ road, layout, lanes, crossings }),
+      createSurfaces({ road, layout, lanes, crossings, speedBreakers }),
+      createBreakerView(speedBreakers),
       createPotholeView(road, potholes)
     ),
     GROUND_WEAR
@@ -144,7 +147,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   );
   enableShadows(street);
   enableShadows(surfaces, { cast: false });
-  const roadWear = createRoadWear(road, lanes, potholes);
+  const roadWear = createRoadWear(road, lanes, potholes, speedBreakers);
   // Stains in the shade of a tree would glow without this.
   enableShadows(roadWear, { cast: false });
   street.add(surfaces, roadWear, lamps.pools.group);

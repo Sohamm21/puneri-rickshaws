@@ -1,3 +1,4 @@
+import { ACCIDENT } from '../../../shared/config.js';
 import { clamp } from '../../../shared/math.js';
 
 const STIFFNESS = 260;
@@ -35,12 +36,24 @@ function getStance({ x, z, yaw }, { halfWidth, halfLength }, getHoleDepth) {
 export function createVehicleBounce(getHoleDepth) {
   const body = { height: 0, pitch: 0, roll: 0 };
   const velocity = { height: 0, pitch: 0, roll: 0 };
+  let lastCrash = null;
+
+  // Rocks the body once when the vehicle has an accident.
+  function feelCrash({ crash }) {
+    if (crash && crash !== lastCrash) {
+      const { pitch, roll, hardest } = ACCIDENT.jolt;
+      velocity.pitch += clamp(crash.jolt.along * pitch, -hardest, hardest);
+      velocity.roll += clamp(crash.jolt.across * roll, -hardest, hardest);
+    }
+    lastCrash = crash;
+  }
 
   return function update(place, vehicle, frameTime) {
     // Both wheels of a scooter run in one line, so a hole cannot rock it sideways.
     const size = vehicle.kind === 'scooter' ? { ...vehicle, halfWidth: 0.01 } : vehicle;
     const stance = getStance(place, size, getHoleDepth);
     if (vehicle.kind === 'scooter') stance.roll = 0;
+    feelCrash(vehicle);
     let left = clamp(frameTime, 0, MAX_FRAME_TIME);
     while (left > 0) {
       const dt = Math.min(left, LONGEST_STEP);

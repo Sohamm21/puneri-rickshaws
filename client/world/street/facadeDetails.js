@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { box } from '../../geometry.js';
 import { chooseScan } from '../scans.js';
+import { wallBox } from './wallBox.js';
 
 const BALCONY_CHANCE = 0.2;
 const AIR_CONDITIONER_CHANCE = 0.18;
 const PARAPET_HEIGHT = 0.9;
 const MIN_ROOF_AREA = 80;
+const PILASTER = { width: 0.36, depth: 0.13, baysApart: 2 };
+const SLAB = { height: 0.26, depth: 0.2 };
 
 export function createDetailMaterials() {
   const surface = (color, roughness = 0.9) =>
@@ -28,7 +31,7 @@ function createWallPlacer([ax, az], [bx, bz]) {
   const yaw = Math.atan2(outwardX, outwardZ);
 
   function place(width, height, depth, along, y, out) {
-    return box(width, height, depth, 0, 0, 0)
+    return wallBox(width, height, depth, 0, 0, 0)
       .rotateY(yaw)
       .translate(
         ax + directionX * along + outwardX * out,
@@ -48,11 +51,29 @@ function createBalcony(place, along, floorY) {
   ];
 }
 
+// The edge of the slab over the shops, and flat pillars up the wall between some of the windows.
+function createRelief(place, length, bays, floors) {
+  const bottom = floors[0].floorY;
+  const height = floors.at(-1).ceilingY - bottom;
+  const { width, depth, baysApart } = PILASTER;
+  const relief = [
+    place(length, SLAB.height, SLAB.depth, length / 2, bottom, SLAB.depth / 2)
+  ];
+  for (let bay = baysApart; bay < bays; bay += baysApart) {
+    const along = (bay * length) / bays;
+    relief.push(place(width, height, depth, along, bottom + height / 2, depth / 2));
+  }
+  return relief;
+}
+
 // Ledges, balconies and air conditioners give walls real depth that catches the sun.
 export function createWallDetails(start, end, { floors, bayWidth, random }) {
   const { length, place } = createWallPlacer(start, end);
   const bays = Math.max(1, Math.round(length / bayWidth));
   const details = { concrete: [], metal: [], appliance: [] };
+  if (floors.length > 0) {
+    details.concrete.push(...createRelief(place, length, bays, floors));
+  }
 
   floors.forEach(({ floorY, ceilingY }, floor) => {
     details.concrete.push(place(length, 0.1, 0.5, length / 2, ceilingY - 0.52, 0.25));

@@ -26,7 +26,7 @@ export function createIndicatorLights(count) {
 
   // `signalling` lists the vehicles that want to turn, as { vehicle, place, lamps, side },
   // where `place` is how the vehicle is drawn, `lamps` are those of its model and `side` is 1 for
-  // right and -1 for left.
+  // right, -1 for left and 0 for both, as hazard lights.
   function update(signalling, frameTime) {
     time += frameTime;
     let drawn = 0;

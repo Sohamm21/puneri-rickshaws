@@ -42,6 +42,26 @@ export function glowAtNight(material, night, day = 1) {
   });
 }
 
+// Lights a whole material a little at night, in its own colours, for things that stand in the light
+// from a shop's door. Returns the material.
+export function lightFromDoor(material, strength) {
+  return changeShader(material, 'door light', (shader) => {
+    // Its own name, because finishes.js has a uniform called nightfall in the same shader.
+    shader.uniforms.doorNightfall = getNightfallFor(material);
+    shader.uniforms.doorLight = { value: new THREE.Color(1, 0.8, 0.56) };
+    shader.uniforms.doorLight.value.multiplyScalar(strength);
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float doorNightfall;\nuniform vec3 doorLight;'
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * doorLight * doorNightfall;'
+      );
+  });
+}
+
 // A painted board of a famous shop that only lights up at night.
 export function createLitSign(map, roughness) {
   const material = new THREE.MeshStandardMaterial({

@@ -55,9 +55,9 @@ export function isMoveSafe(vehicle, others, offset) {
       gap < margin && behind < 0.4 + Math.max(0, closing) * REAR_WARNING;
     if (!isAlongside) return true;
     const nearest = clamp(other.offset, from, to);
-    // Whoever is already this close can still be moved away from.
+    // Whoever is already this close can still be moved away from, but not crossed.
     const isCloser =
-      Math.abs(other.offset - offset) < Math.abs(other.offset - vehicle.offset);
+      Math.abs(other.offset - nearest) < Math.abs(other.offset - vehicle.offset);
     return !isCloser || !isInLine(vehicle, other, nearest, vehicle.size.sideRoom / 2);
   });
 }

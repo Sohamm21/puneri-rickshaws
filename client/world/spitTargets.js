@@ -1,5 +1,5 @@
 import { TRAFFIC } from '../../shared/config.js';
-import { carriesWoman } from './traffic/trafficView.js';
+import { carriesWoman } from './traffic/scooterLooks.js';
 
 // Gutka never flies further than this from the rickshaw, measured to the end of a vehicle.
 const REACH = 5;

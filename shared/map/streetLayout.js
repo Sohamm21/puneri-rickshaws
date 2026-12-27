@@ -1,4 +1,4 @@
-import { STREET } from '../config.js';
+import { SPEED_BREAKERS, STREET } from '../config.js';
 import { createRandom } from '../random.js';
 import { parkCars } from './carParking.js';
 import { createLaneParking } from './laneParking.js';
@@ -13,6 +13,7 @@ import {
   STALL_ZONES
 } from './fcRoadPlaces.js';
 import { parkScooters } from './scooterParking.js';
+import { isOnBreaker } from './speedBreakers.js';
 
 const SEED = 411004;
 const SCOOTER_SEED = 1212;
@@ -64,7 +65,7 @@ function scatter({ road, random, offset, minGap, maxGap, isAllowed }) {
 }
 
 // Decides where everything on the street stands. Used for both drawing and collisions.
-export function createStreetLayout(map, road, lanes) {
+export function createStreetLayout(map, road, lanes, speedBreakers) {
   const random = createRandom(SEED);
   const { openings, mouths } = findLaneOpenings(lanes, road);
   const laneParking = createLaneParking(lanes);
@@ -176,14 +177,18 @@ export function createStreetLayout(map, road, lanes) {
     }))
   );
 
+  // Left out afterwards, so that everyone else stays parked where they are.
+  const isOffBreakers = ({ x, z }) =>
+    !isOnBreaker(speedBreakers, x, z, SPEED_BREAKERS.parkingRoom);
+
   return {
     openings,
     mouths,
     trees,
     lamps,
     stalls,
-    parkedScooters: [...parkedScooters, ...laneParking.scooters],
-    parkedCars: [...parkedCars, ...laneParking.cars],
+    parkedScooters: [...parkedScooters, ...laneParking.scooters].filter(isOffBreakers),
+    parkedCars: [...parkedCars, ...laneParking.cars].filter(isOffBreakers),
     hedges,
     signals
   };

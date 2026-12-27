@@ -326,7 +326,8 @@ export const PERSON_KINDS = [
 ];
 
 // Stands about 1.7 m tall, facing -z. The plain version, for people far away, has fewer sides
-// to every shape and no face.
+// to every shape and no face. Riders who fell off have an `addHeadwear` instead of `hair`, and more
+// `colours` for it.
 export function createPersonModel(kind, { isDetailed }) {
   const { parts, add } = createParts();
   const shape = { add, isDetailed, rounded: createRounded(isDetailed ? 1 : 0.45) };
@@ -335,8 +336,12 @@ export function createPersonModel(kind, { isDetailed }) {
     add: (colour, ...rest) =>
       add(colour === 'hair' ? (kind.hairColour ?? 'hair') : colour, ...rest)
   };
-  addHead(hairShape);
-  HAIR[kind.hair](hairShape);
+  if (kind.addHeadwear) {
+    kind.addHeadwear(shape, hairShape);
+  } else {
+    addHead(hairShape);
+    HAIR[kind.hair](hairShape);
+  }
   addArms(shape, kind.isSaree ? 'maroon' : 'dyed', kind.sleeveEnd);
   if (kind.isSaree) {
     addSaree(shape);
@@ -348,10 +353,10 @@ export function createPersonModel(kind, { isDetailed }) {
   if (kind.hasCollar) addCollar(shape, 'dyed');
   if (kind.hasBackpack) addBackpack(shape);
 
-  const [{ geometry }] = mergeColoured(COLOURS, [parts]).children;
+  const [{ geometry }] = mergeColoured({ ...COLOURS, ...kind.colours }, [parts]).children;
   const legs = kind.isSaree
     ? { swing: SAREE_SWING, bend: 0 }
-    : { swing: LEG_SWING, bend: KNEE_BEND };
+    : { swing: LEG_SWING, bend: KNEE_BEND, isRider: kind.isRider };
   return {
     geometry,
     material: createWalkingMaterial(legs),

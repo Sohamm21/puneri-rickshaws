@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
-import { clamp, lerp } from '../../../shared/math.js';
+import { clamp, easeBetween, lerp } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
 import { createNoiseLayer } from '../../noise.js';
 
@@ -13,13 +13,8 @@ const WHEEL_TRACKS = [-2.85, -1.35, 1.35, 2.85];
 const TRACK_WIDTH = 0.38;
 const NOISE_SIZES = [43, 17];
 const CROSSING_ROOM = 5;
+const BREAKER_ROOM = 1.5;
 const CHANNELS = ['dust', 'freshTar', 'wear', 'concrete'];
-
-// Goes smoothly from 0 to 1 while `value` goes from one edge to the other.
-function easeBetween(from, to, value) {
-  const share = clamp((value - from) / (to - from), 0, 1);
-  return share * share * (3 - 2 * share);
-}
 
 // Uneven patches, a few metres wide, from 0 to 1.
 function createPatchiness(random) {
@@ -49,7 +44,7 @@ function createStretches(lengths, gaps, random) {
 
 // Repairs in newer tar, as rectangles of { from, to, left, right }: long trenches for pipes, some
 // straight across the road, and square patches.
-function createRepairs(crossings, random) {
+function createRepairs(crossings, speedBreakers, random) {
   const { edgeOffset } = STREET.tar;
   const trenches = createStretches([14, 46], [35, 90], random).map((stretch) => {
     const left = lerp(-3.9, 3, random());
@@ -64,10 +59,17 @@ function createRepairs(crossings, random) {
     const left = lerp(-4, 2, random());
     return { ...stretch, left, right: left + lerp(1.2, 2.2, random()) };
   });
-  // Zebra crossings are kept clear, so that they stay easy to see.
+  // Zebra crossings are kept clear, so that they stay easy to see. A repair right beside a speed
+  // breaker would look like a part of it.
+  const keptClear = [
+    ...crossings.map((distance) => ({ distance, room: CROSSING_ROOM })),
+    ...speedBreakers
+      .filter(({ lane }) => lane === null)
+      .map(({ distance, halfLength }) => ({ distance, room: halfLength + BREAKER_ROOM }))
+  ];
   return [...trenches, ...cuts, ...patches].filter(({ from, to }) =>
-    crossings.every(
-      (crossing) => crossing < from - CROSSING_ROOM || crossing > to + CROSSING_ROOM
+    keptClear.every(
+      ({ distance, room }) => distance < from - room || distance > to + room
     )
   );
 }
@@ -111,7 +113,7 @@ function getBaseMix({ openings, concrete, getPatchiness }, distance, offset) {
 // Paints what lies on the ground along the whole road. Returns { data, width, height }, with four
 // numbers from 0 to 255 per pixel: dust, fresh tar, wear and concrete. Rows go along the road and
 // columns across it, from west to east.
-export function paintGroundMix({ road, layout, crossings, potholes }) {
+export function paintGroundMix({ road, layout, crossings, potholes, speedBreakers }) {
   const random = createRandom(SEED);
   const length = road.length + 2 * STREET.overrun;
   const width = Math.round((2 * HALF_WIDTH) / PIXEL.across);
@@ -152,7 +154,7 @@ export function paintGroundMix({ road, layout, crossings, potholes }) {
       });
     }
   }
-  for (const repair of createRepairs(crossings, random)) {
+  for (const repair of createRepairs(crossings, speedBreakers, random)) {
     paint('freshTar', repair, () => 1);
     // Newer tar has neither been polished nor collected as much dust.
     paint('wear', repair, (wear) => wear * 0.3);

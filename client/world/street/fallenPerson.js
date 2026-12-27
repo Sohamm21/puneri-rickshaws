@@ -20,7 +20,16 @@ const LIMP_RATE = 9;
 
 // Starts a fall for someone thrown at `velocity` ({ x, z }, metres a second). `yaw` is the way
 // they were facing. `pose` from 0 to 1 decides how they end up; below 0.5 is on their back.
-export function startFall({ velocity, yaw, pose }) {
+// `tumble` is how fast they go over at first, in radians a second, `liftShare` how much of their
+// speed throws them up, and `limpRate` how quickly their body goes loose.
+export function startFall({
+  velocity,
+  yaw,
+  pose,
+  tumble = 1.5,
+  liftShare = ACCIDENT.liftShare,
+  limpRate = LIMP_RATE
+}) {
   const speed = Math.hypot(velocity.x, velocity.z);
   const direction = { x: velocity.x / speed, z: velocity.z / speed };
   const faceDownYaw = Math.atan2(-direction.x, -direction.z);
@@ -34,10 +43,11 @@ export function startFall({ velocity, yaw, pose }) {
     height: STANDING_CENTRE,
     // Where the middle of the body would be if it touched the road.
     lowest: STANDING_CENTRE,
-    rise: Math.min(ACCIDENT.maxLift, speed * ACCIDENT.liftShare),
+    rise: Math.min(ACCIDENT.maxLift, speed * liftShare),
     // 0 is upright and a quarter turn is flat on the road, head towards `direction`.
     lean: 0,
-    leanSpeed: 1.5 + speed * 0.05,
+    leanSpeed: tumble + speed * 0.05,
+    limpRate,
     stillFor: 0
   };
 }
@@ -101,15 +111,15 @@ export function isLying({ lean, height }) {
   return lean > 1.3 && height < LYING_CENTRE + AIRBORNE;
 }
 
-// 1 until they have lain still for a while, then fading to 0.
-export function getVisibility({ stillFor }) {
-  return clamp(1 - (stillFor - ACCIDENT.lyingTime) / ACCIDENT.fadeTime, 0, 1);
+// 1 until they have lain still for `lyingTime` seconds, then fading to 0.
+export function getVisibility({ stillFor }, lyingTime = ACCIDENT.lyingTime) {
+  return clamp(1 - (stillFor - lyingTime) / ACCIDENT.fadeTime, 0, 1);
 }
 
 // How loose the body has gone, and how much the arms and legs are still thrown about.
-export function getLooseness({ time }) {
+export function getLooseness({ time, limpRate }) {
   return {
-    limp: smoothingFactor(LIMP_RATE, time),
+    limp: smoothingFactor(limpRate, time),
     flail: Math.sin(time * 9) * Math.exp(-time * 5)
   };
 }

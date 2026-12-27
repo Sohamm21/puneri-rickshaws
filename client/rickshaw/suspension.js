@@ -1,4 +1,4 @@
-import { PHYSICS, RICKSHAW } from '../../shared/config.js';
+import { ACCIDENT, PHYSICS, RICKSHAW } from '../../shared/config.js';
 import { clamp, lerp } from '../../shared/math.js';
 import { interpolateState } from './interpolateState.js';
 
@@ -36,15 +36,26 @@ function placePoint({ x, z, yaw }, right, back) {
   };
 }
 
-const createWheel = () => ({ height: 0, fall: 0, hasStruck: false, isOnBody: false });
+const createWheel = () => ({
+  height: 0,
+  fall: 0,
+  hasStruck: false,
+  isOnBody: false,
+  breaker: 0,
+  climb: 0
+});
 const createRest = () => ({ height: 0, pitch: 0, roll: 0 });
 
 // The springs and dampers between the three wheels and the body. The physics engine keeps the
 // rickshaw flat on the ground, and this works out how it bounces, dives and rocks on top of that.
-// `getHoleDepth` says how deep a pothole is at x, z. `onHit` is called when a wheel strikes the far
+// `getHoleDepth` says how deep a pothole is at x, z, and `getBreakerHeight` how high a speed breaker. `onHit` is called when a wheel strikes the far
 // edge of one or climbs over somebody, with { hardness, speedLost, turn }: how hard it is from 0
 // to 1, the share of its speed that it loses, and how fast it is thrown to the left, in radians a second.
-export function createSuspension({ getHoleDepth = () => 0, onHit = () => {} } = {}) {
+export function createSuspension({
+  getHoleDepth = () => 0,
+  getBreakerHeight = () => 0,
+  onHit = () => {}
+} = {}) {
   let body;
   let velocity;
   let wheels;
@@ -113,6 +124,31 @@ export function createSuspension({ getHoleDepth = () => 0, onHit = () => {} } = 
     });
   }
 
+  // Notes how fast a wheel climbs a speed breaker. At the top it is thrown up, the harder the
+  // faster it came. It goes straight up, so nothing turns.
+  function climbBreaker(name, breaker, isTouching, dt) {
+    const wheel = WHEELS[name];
+    const rolling = wheels[name];
+    const before = rolling.breaker;
+    rolling.breaker = breaker;
+    if (breaker > before) {
+      if (isTouching) rolling.climb = Math.max(rolling.climb, (breaker - before) / dt);
+      return;
+    }
+    const { leastClimb, hardestClimb, fullHeight } = SPRINGS;
+    const hardness =
+      clamp((rolling.climb - leastClimb) / (hardestClimb - leastClimb), 0, 1) *
+      clamp(before / fullHeight, 0, 1);
+    rolling.climb = 0;
+    if (hardness === 0) return;
+    pushCorner(wheel, hardness * SPRINGS.breakerKick * wheel.share);
+    onHit({
+      hardness,
+      speedLost: hardness ** 2 * SPRINGS.breakerSpeedLoss * wheel.share,
+      turn: 0
+    });
+  }
+
   // Moves a wheel over the ground. It drops into holes, and hangs in the air when the body is
   // thrown up further than the springs can follow. Returns how fast it moves up.
   function rollWheel(name, state, people, dt) {
@@ -120,7 +156,8 @@ export function createSuspension({ getHoleDepth = () => 0, onHit = () => {} } = 
     const rolling = wheels[name];
     const { x, z } = placePoint(state, wheel.right, wheel.back);
     const person = Math.max(0, ...people.map((lying) => getBodyHeight(lying, x, z)));
-    const ground = person > 0 ? person : 0 - getHoleDepth(x, z);
+    const breaker = getBreakerHeight(x, z);
+    const ground = Math.max(person, breaker) || 0 - getHoleDepth(x, z);
     const before = rolling.height;
 
     rolling.fall += SPRINGS.wheelDrop * dt;
@@ -128,6 +165,8 @@ export function createSuspension({ getHoleDepth = () => 0, onHit = () => {} } = 
     const hanging = getCorner(wheel, body) - SPRINGS.droop;
     rolling.height = Math.max(dropped, hanging, ground);
     if (rolling.height > dropped) rolling.fall = 0;
+
+    climbBreaker(name, breaker, rolling.height === ground, dt);
 
     const isClimbingOut = before < -SPRINGS.leastDrop && ground > before;
     if (isClimbingOut && !rolling.hasStruck) {
@@ -164,6 +203,14 @@ export function createSuspension({ getHoleDepth = () => 0, onHit = () => {} } = 
     velocity.pitch += ((speeding * SPRINGS.diveHeight) / SPRINGS.pitchRadius ** 2) * dt;
     velocity.roll -= ((cornering * SPRINGS.leanHeight) / SPRINGS.rollRadius ** 2) * dt;
     for (const axis of Object.keys(body)) body[axis] += velocity[axis] * dt;
+  }
+
+  // An accident shoves the wheels from under the body, by metres a second `along` its nose and
+  // `across` to its right.
+  function jolt({ along, across }) {
+    const { pitch, roll, hardest } = ACCIDENT.jolt;
+    velocity.pitch += clamp(along * pitch, -hardest, hardest);
+    velocity.roll += clamp(across * roll, -hardest, hardest);
   }
 
   // Call once per physics step with the new state. `people` are those lying on the road.
@@ -217,5 +264,5 @@ export function createSuspension({ getHoleDepth = () => 0, onHit = () => {} } = 
   }
 
   reset();
-  return { update, read, reset };
+  return { update, jolt, read, reset };
 }

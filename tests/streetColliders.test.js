@@ -59,22 +59,28 @@ describe('street edges', () => {
   it('usually gets away from the street edge without reversing', async () => {
     const world = await createStreetWorld();
     const moved = [];
-    for (const distance of [100, 200, 300, 420, 560, 700]) {
-      for (const turn of [-1, -0.5, -0.2, 0.2, 0.5, 1]) {
-        const rickshaw = createDriving(world, spawnOn(map.road, distance, turn));
-        const drive = (seconds, steer) => {
-          for (let i = 0; i < seconds / PHYSICS.timestep; i++) {
+    for (const turn of [-1, -0.5, -0.2, 0.2, 0.5, 1]) {
+      // Too far apart to meet, so these can all drive at once.
+      const rickshaws = [100, 200, 300, 420, 560, 700].map((distance) =>
+        createDriving(world, spawnOn(map.road, distance, turn))
+      );
+      const drive = (seconds, steer) => {
+        for (let i = 0; i < seconds / PHYSICS.timestep; i++) {
+          for (const rickshaw of rickshaws) {
             rickshaw.update({ throttle: 1, steer }, PHYSICS.timestep);
-            world.step();
           }
-          return rickshaw.getState();
-        };
-        const against = drive(4, 0);
-        const after = drive(4, -Math.sign(turn));
-        moved.push(Math.hypot(after.x - against.x, after.z - against.z));
-      }
+          world.step();
+        }
+        return rickshaws.map((rickshaw) => rickshaw.getState());
+      };
+      const against = drive(4, 0);
+      const after = drive(4, -Math.sign(turn));
+      after.forEach(({ x, z }, i) =>
+        moved.push(Math.hypot(x - against[i].x, z - against[i].z))
+      );
     }
     world.free();
+    expect(moved).toHaveLength(36);
     // Some still end up wedged nose first between parked scooters, as in real life.
     const freed = moved.filter((metres) => metres > 3).length;
     expect(freed / moved.length).toBeGreaterThan(0.75);
