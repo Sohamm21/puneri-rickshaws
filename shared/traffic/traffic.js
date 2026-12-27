@@ -3,6 +3,7 @@ import { SIGNAL_DISTANCES } from '../map/fcRoadPlaces.js';
 import { angleDifference, clamp, lerp } from '../math.js';
 import { createRandom } from '../random.js';
 import { getAcceleration, getStoppingDistance } from './following.js';
+import { hearHorn, updateHornReaction } from './hornReaction.js';
 import { chooseOffset, getGap, isInLine, isMoveSafe } from './laneChoice.js';
 import { getSignalColour } from './signalTimer.js';
 import { steerTowards } from './steering.js';
@@ -78,6 +79,8 @@ function placeVehicle(vehicle, distance) {
     planIn: 0,
     reverseLeft: 0,
     needsRoom: false,
+    // The last horn they heard, from hornReaction.js.
+    horn: null,
     // Left the road, waiting for room to come back at the other end.
     isAway: false
   });
@@ -449,7 +452,17 @@ export function createTraffic(road, { seed = SEED } = {}) {
           !other.isAway &&
           Math.abs(other.distance - vehicle.distance) < TRAFFIC.lookAhead + 10
       );
+      updateHornReaction(vehicle, dt);
       drive(vehicle, nearby, described, dt);
+    }
+  }
+
+  // Lets everyone in front of a rickshaw, given as a driving state, hear its horn.
+  function honk(rickshaw) {
+    const source = describeObstacle(rickshaw, RICKSHAW_SIZE);
+    const direction = Math.cos(source.footprint.yaw) < 0 ? -1 : 1;
+    for (const vehicle of vehicles) {
+      if (!vehicle.isAway) hearHorn(vehicle, source, direction, random);
     }
   }
 
@@ -469,5 +482,5 @@ export function createTraffic(road, { seed = SEED } = {}) {
 
   const getSignalColours = () => SIGNAL_DISTANCES.map((_, i) => getSignalColour(time, i));
 
-  return { vehicles, update, getPlacement, getSignalColours };
+  return { vehicles, update, honk, getPlacement, getSignalColours };
 }

@@ -76,7 +76,17 @@ export const PEOPLE = {
     boldTrafficGap: 2,
     distractedTrafficGap: 1.1,
     // Below this speed a rickshaw is walked around, not waited for.
-    slowSpeed: 1
+    slowSpeed: 1,
+    // A horn makes people on the road ahead look up and hurry, and the ones at the kerb wait.
+    horn: {
+      reach: 22,
+      // How far to either side of the rickshaw's path it feels meant for them.
+      reachAcross: 5,
+      ignoredShare: 0.15,
+      memory: 3,
+      notice: 2.5,
+      wait: 2.5
+    }
   },
 
   // Anyone hit faster than `knockdownSpeed` is thrown, lies still, then fades away. Somebody
@@ -209,6 +219,19 @@ export const TRAFFIC = {
     straightening: 0.6,
     // Space made by whoever is behind somebody who has to reverse.
     roomToGive: 4
+  },
+  // What a rickshaw's horn does to drivers up to `reach` metres ahead: after a moment they clear
+  // its path, `room` metres wider than it is, and drive faster until they have.
+  horn: {
+    reach: 28,
+    ignoredShare: 0.2,
+    quickest: 0.15,
+    slowest: 0.7,
+    memory: 4,
+    room: 0.3,
+    // How many metres of clear road ahead they give up to get out of the way.
+    cost: 60,
+    hurry: 1.25
   },
   // Seconds a driver slows down for after being hit from the side or the front, how hard they
   // brake, and the speed difference below which they ignore it.

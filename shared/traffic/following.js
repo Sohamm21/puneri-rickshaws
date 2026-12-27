@@ -1,9 +1,11 @@
 import { TRAFFIC } from '../config.js';
+import { getWantedSpeed } from './hornReaction.js';
 
 // How hard to speed up or brake behind something `gap` metres ahead that moves at `leaderSpeed`.
 // This is the Intelligent Driver Model, which real traffic simulations use: it settles at a safe
 // distance without jerking.
-export function getAcceleration({ speed, cruiseSpeed, size }, gap, leaderSpeed) {
+export function getAcceleration(vehicle, gap, leaderSpeed) {
+  const { speed, size } = vehicle;
   const { acceleration, braking, minGap } = size;
   const closing = speed * (speed - leaderSpeed);
   const wantedGap =
@@ -12,7 +14,8 @@ export function getAcceleration({ speed, cruiseSpeed, size }, gap, leaderSpeed) 
       0,
       speed * TRAFFIC.headway + closing / (2 * Math.sqrt(acceleration * braking))
     );
-  const pull = 1 - (speed / cruiseSpeed) ** 4 - (wantedGap / Math.max(gap, 0.1)) ** 2;
+  const pull =
+    1 - (speed / getWantedSpeed(vehicle)) ** 4 - (wantedGap / Math.max(gap, 0.1)) ** 2;
   return Math.max(-TRAFFIC.hardestBraking, acceleration * pull);
 }
 

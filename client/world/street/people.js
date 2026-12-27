@@ -152,6 +152,6 @@ export function createPeople(map, buildings, onKnockdown) {
     return near;
   }
 
-  const { getPeopleOnRoad, getPeopleInTraffic } = roadCrossers;
-  return { group, update, getPeopleNear, getPeopleOnRoad, getPeopleInTraffic };
+  const { honk, getPeopleOnRoad, getPeopleInTraffic } = roadCrossers;
+  return { group, update, honk, getPeopleNear, getPeopleOnRoad, getPeopleInTraffic };
 }

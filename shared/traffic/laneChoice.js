@@ -1,5 +1,6 @@
 import { TRAFFIC } from '../config.js';
 import { clamp, lerp } from '../math.js';
+import { getHornCost } from './hornReaction.js';
 
 const PATHS_TO_TRY = 16;
 const SQUEEZING_ROOM = 0.12;
@@ -64,16 +65,18 @@ export function isMoveSafe(vehicle, others, offset) {
 // Sideways position on the road the driver should aim for. It may not be safe to move there yet.
 export function chooseOffset(vehicle, others) {
   // Riders going the wrong way hug the kerb and leave the dodging to everyone else, unless a
-  // rickshaw is standing or something is lying there.
+  // rickshaw is standing or something is lying there, or one honks at them.
   if (vehicle.isWrongWay) {
     const obstacles = others.filter(({ isObstacle }) => isObstacle);
     const clear = getClearAhead(vehicle, obstacles, vehicle.homeOffset);
-    if (clear > ROOM_AT_KERB) return vehicle.homeOffset;
+    const isHonkedAt = getHornCost(vehicle, vehicle.homeOffset) > 0;
+    if (clear > ROOM_AT_KERB && !isHonkedAt) return vehicle.homeOffset;
   }
   const furthest = TRAFFIC.halfWidth - vehicle.halfWidth;
   const score = (offset) =>
     getClearAhead(vehicle, others, offset) -
-    Math.abs(offset - vehicle.offset) * COST_OF_MOVING;
+    Math.abs(offset - vehicle.offset) * COST_OF_MOVING -
+    getHornCost(vehicle, offset);
 
   // Comes back from the kerb after squeezing past somebody.
   let best = clamp(vehicle.wantedOffset, -furthest, furthest);

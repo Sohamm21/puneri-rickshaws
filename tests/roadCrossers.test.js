@@ -103,6 +103,32 @@ describe('people crossing the road', () => {
     expect(crosser.distance).toBeCloseTo(crosser.home, 1);
   });
 
+  // Drives at everyone who is not looking, one at a time, and counts who gets hit.
+  function countHits(isHonking) {
+    const distracted = create()
+      .crossers.map(({ isDistracted }, i) => (isDistracted ? i : null))
+      .filter((i) => i !== null);
+    return distracted.filter((i) => {
+      const people = create();
+      const crosser = people.crossers[i];
+      startCrossing(crosser, -2);
+      const speed = 8;
+      const from = crosser.distance - 20;
+      const drive = (along) => ({ ...road.at(from + along, 0), speed });
+      if (isHonking) people.honk(drive(0));
+      for (let along = 0; along < 24; along += speed * FRAME) {
+        people.update(drive(along), FRAME);
+      }
+      return crosser.fall !== null;
+    }).length;
+  }
+
+  it('look up when a rickshaw honks, and get out of the way', () => {
+    const hitInSilence = countHits(false);
+    expect(hitInSilence).toBeGreaterThan(2);
+    expect(countHits(true)).toBeLessThan(hitInSilence / 2);
+  });
+
   it('are only nudged aside by a slow rickshaw', () => {
     const { crossers, update } = create();
     const [crosser] = crossers;

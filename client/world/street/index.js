@@ -136,6 +136,7 @@ export function createStreet(map, { onKnockdown } = {}) {
   return {
     group: street,
     update: people.update,
+    honk: people.honk,
     getPeopleNear: people.getPeopleNear,
     getPeopleOnRoad: people.getPeopleOnRoad,
     getPeopleInTraffic: people.getPeopleInTraffic,

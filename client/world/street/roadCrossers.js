@@ -67,6 +67,8 @@ function createCrosser(home, isBold, random) {
     direction: -side,
     isWaiting: true,
     waitLeft: random() * CROSSING.maxWait,
+    // Seconds for which they still mind a horn.
+    hornLeft: 0,
     // Set once a rickshaw has knocked them over.
     fall: null,
     speed: lerp(CROSSING.minSpeed, CROSSING.maxSpeed, random()),
@@ -189,7 +191,8 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     crosser.turn = moveTowards(crosser.turn, wanted, CROSSING.turnRate * dt);
   }
 
-  function chooseNotice({ isDistracted, isBold }) {
+  function chooseNotice({ isDistracted, isBold, hornLeft }) {
+    if (hornLeft > 0) return CROSSING.carefulNotice;
     if (isDistracted) return CROSSING.distractedReactionTime;
     return isBold ? CROSSING.boldNotice : CROSSING.carefulNotice;
   }
@@ -238,13 +241,16 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     step(crosser, canWalk ? { along } : {}, dt);
   }
 
+  // How many seconds ahead someone in the middle of the road sees a rickshaw coming.
+  function getReactionTime({ isDistracted, hornLeft }) {
+    if (hornLeft > 0) return CROSSING.horn.notice;
+    return isDistracted ? CROSSING.distractedReactionTime : CROSSING.reactionTime;
+  }
+
   function cross(crosser, rickshaw, vehicles, dt) {
-    const danger = judgeDanger(
-      crosser,
-      rickshaw,
-      crosser.isDistracted ? CROSSING.distractedReactionTime : CROSSING.reactionTime
-    );
-    let across = crosser.direction * crosser.speed;
+    const danger = judgeDanger(crosser, rickshaw, getReactionTime(crosser));
+    const isHurried = crosser.hornLeft > 0;
+    let across = crosser.direction * (isHurried ? CROSSING.hurrySpeed : crosser.speed);
     if (danger.isInPath) {
       across = crosser.direction * danger.escape * CROSSING.hurrySpeed;
     } else if (danger.willMeet) {
@@ -311,7 +317,8 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
       distance: crosser.home,
       offset: -crosser.direction * CROSSING.waitOffset,
       isWaiting: true,
-      waitLeft: CROSSING.minWait
+      waitLeft: CROSSING.minWait,
+      hornLeft: 0
     });
   }
 
@@ -336,9 +343,26 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
         lieOnRoad(crosser, rickshaw, dt);
         continue;
       }
+      crosser.hornLeft = Math.max(0, crosser.hornLeft - dt);
       if (crosser.isWaiting) wait(crosser, rickshaw, vehicles, dt);
       else cross(crosser, rickshaw, vehicles, dt);
       meetRickshaw(crosser, rickshaw);
+    }
+  }
+
+  // Lets everyone in front of a rickshaw, given as a driving state, hear its horn. The odd one
+  // carries on regardless.
+  function honk(rickshawState) {
+    const rickshaw = describeRickshaw(road, rickshawState);
+    const { reach, reachAcross, ignoredShare, memory, wait: holdBack } = CROSSING.horn;
+    for (const crosser of crossers) {
+      if (crosser.fall) continue;
+      const place = road.at(crosser.distance, crosser.offset);
+      const { ahead, across } = seenFrom(rickshaw, place);
+      const isMeant = ahead > 0 && ahead < reach && Math.abs(across) < reachAcross;
+      if (!isMeant || crosser.random() < ignoredShare) continue;
+      crosser.hornLeft = memory;
+      if (crosser.isWaiting) crosser.waitLeft = Math.max(crosser.waitLeft, holdBack);
     }
   }
 
@@ -366,5 +390,5 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     );
   }
 
-  return { crossers, update, getPlacement, getPeopleOnRoad, getPeopleInTraffic };
+  return { crossers, update, honk, getPlacement, getPeopleOnRoad, getPeopleInTraffic };
 }

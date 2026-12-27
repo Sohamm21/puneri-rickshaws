@@ -65,7 +65,7 @@ export async function createGame(
     getTargets: createSpitTargets(traffic, street.getPeopleNear)
   });
   const spitView = createSpitView(gutka);
-  const keyboard = createKeyboard({ onHorn, onSpit: gutka.start });
+  const keyboard = createKeyboard({ onHorn: honk, onSpit: gutka.start });
   const cameraDrag = createCameraDrag(renderer.domElement);
   const driving = createDriving(world, spawn);
   const keepOutOfTraffic = createTrafficContact(traffic, driving);
@@ -85,6 +85,13 @@ export async function createGame(
 
   let previousState = driving.getState();
   let currentState = previousState;
+
+  // Sounds the horn, and lets everyone in front of the rickshaw react to it.
+  function honk() {
+    onHorn();
+    traffic.honk(currentState);
+    street.honk(currentState);
+  }
 
   const advancePhysics = createFixedTimestep({
     timestep: PHYSICS.timestep,
