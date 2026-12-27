@@ -321,9 +321,11 @@ export const RICKSHAW = {
   steerResponse: 8,
   grip: 9,
 
-  tiltThreshold: 7,
-  tiltGain: 0.09,
-  maxTilt: 0.5,
+  // It goes up on two wheels only when it is this fast, in metres a second, and the handlebar is
+  // turned this far, where 1 is all the way. Both reach their full effect at `to`.
+  tiltSpeed: { from: 9.5, to: 13 },
+  tiltSteer: { from: 0.85, to: 1 },
+  maxTilt: 0.4,
   tiltStiffness: 40,
   tiltDamping: 9,
 
@@ -351,7 +353,7 @@ export const RICKSHAW = {
     pitchRadius: 0.8,
     rollRadius: 0.5,
     diveHeight: 0.45,
-    leanHeight: 0.15,
+    leanHeight: 0.05,
     hardestBend: 10,
     // Hitting the far edge of a hole this deep at top speed: how hard the body is thrown up,
     // the share of the speed that is lost, and how fast it turns the rickshaw.

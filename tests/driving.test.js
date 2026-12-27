@@ -76,6 +76,20 @@ describe('driving', () => {
     expect(Math.abs(drive(0.3, 0, 1).tilt)).toBeLessThan(0.02);
   });
 
+  it('keeps three wheels down in a sharp turn at half speed', () => {
+    drive(1.2, 1, 0);
+    expect(Math.abs(drive(1, 0, 1).tilt)).toBeLessThan(0.02);
+  });
+
+  it('keeps three wheels down when only steering a little at top speed', () => {
+    drive(4, 1, 0);
+    // Taps to change lanes, first left and then right.
+    for (const steer of [1, 0, -1, 0]) {
+      expect(Math.abs(drive(0.2, 1, steer).tilt)).toBeLessThan(0.02);
+    }
+    expect(Math.abs(drive(1, 1, 0.6).tilt)).toBeLessThan(0.02);
+  });
+
   it('settles level after the turn ends', () => {
     drive(3, 1, 0);
     drive(1, 1, -1);

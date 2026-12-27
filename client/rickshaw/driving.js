@@ -86,11 +86,16 @@ function turnRate(speed, steer) {
   return (speed / RICKSHAW.wheelbase) * Math.tan(steerAngle);
 }
 
-function tiltFromCornering(corneringForce) {
-  const excess = Math.max(0, Math.abs(corneringForce) - RICKSHAW.tiltThreshold);
-  return (
-    Math.sign(corneringForce) * Math.min(RICKSHAW.maxTilt, excess * RICKSHAW.tiltGain)
-  );
+// How far a value has come from `from` to `to`, as a share from 0 to 1.
+function getShare(value, { from, to }) {
+  return clamp((value - from) / (to - from), 0, 1);
+}
+
+// How far the rickshaw goes up on two wheels, which takes both a high speed and a sharp turn.
+function getWantedTilt(speed, steer) {
+  const tooFast = getShare(speed, RICKSHAW.tiltSpeed);
+  const tooSharp = getShare(Math.abs(steer), RICKSHAW.tiltSteer);
+  return Math.sign(steer) * RICKSHAW.maxTilt * tooFast * tooSharp;
 }
 
 // The physics body only turns left and right. Tilt is a separate spring, which keeps
@@ -138,8 +143,8 @@ export function createDriving(world, spawn = ORIGIN) {
     knockedTurn = 0;
   }
 
-  function updateTilt(corneringForce, dt) {
-    const pull = (tiltFromCornering(corneringForce) - tilt) * RICKSHAW.tiltStiffness;
+  function updateTilt(speed, dt) {
+    const pull = (getWantedTilt(speed, steer) - tilt) * RICKSHAW.tiltStiffness;
     tiltVelocity += (pull - tiltVelocity * RICKSHAW.tiltDamping) * dt;
     tilt += tiltVelocity * dt;
   }
@@ -166,7 +171,7 @@ export function createDriving(world, spawn = ORIGIN) {
       true
     );
     body.setAngvel({ x: 0, y: yawRate, z: 0 }, true);
-    updateTilt(speed * yawRate, dt);
+    updateTilt(speed, dt);
   }
 
   // Touching a vehicle: slides out of it, stops driving into it, and gets no more than a small
