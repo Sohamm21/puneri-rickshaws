@@ -6,11 +6,118 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
+    <meta name="theme-color" content="#16140f" />
+    <meta
+      name="description"
+      content="Race your friends as rickshawalas on FC Road, Pune. Free in the browser, on mobile and PC."
+    />
     <title>Puneri Rickshaws</title>
     <link rel="stylesheet" href="/client/ui/styles.css" />
+    <link rel="stylesheet" href="/client/ui/menu.css" />
   </head>
   <body>
     <div id="app"></div>
+    <p id="loading" class="loading" role="status">Loading FC Road…</p>
+
+    <main>
+      <section id="home" class="board" aria-labelledby="home-title">
+        <header class="board-top">
+          <h1 id="home-title">Puneri Rickshaws</h1>
+          <p lang="mr">पुणेरी रिक्षा</p>
+        </header>
+        <div class="board-body home-body">
+          <div class="driver">
+            <label class="field-label" for="player-name">Your name</label>
+            <input
+              id="player-name"
+              class="text-input"
+              type="text"
+              autocomplete="nickname"
+              enterkeyhint="done"
+              spellcheck="false"
+              aria-describedby="name-error"
+            />
+            <p id="name-error" class="problem" role="alert"></p>
+            <fieldset class="horn-set">
+              <legend class="field-label">Your horn</legend>
+              <div id="horns" class="horns"></div>
+            </fieldset>
+          </div>
+          <div class="rooms">
+            <button id="open-room" class="button is-main" type="button">
+              Create room
+            </button>
+            <form id="join-form" class="join">
+              <label class="field-label" for="room-code">Or join with a code</label>
+              <div class="join-row">
+                <input
+                  id="room-code"
+                  class="meter"
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  enterkeyhint="go"
+                  spellcheck="false"
+                  placeholder="––––"
+                  aria-describedby="room-error"
+                />
+                <button class="button" type="submit">Join room</button>
+              </div>
+            </form>
+            <p id="room-error" class="problem" role="alert"></p>
+            <button id="drive-alone" class="link-button" type="button">
+              Drive alone to practise
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="lobby" class="board" aria-labelledby="lobby-title" hidden>
+        <header class="board-top">
+          <h2 id="lobby-title">Room code</h2>
+          <p id="lobby-count"></p>
+        </header>
+        <div class="board-body lobby-body">
+          <div class="lobby-code">
+            <output id="lobby-code" class="meter"></output>
+            <button id="copy-link" class="button" type="button">Copy link</button>
+          </div>
+          <ol id="lobby-players" class="seats"></ol>
+          <p class="note">For now everyone drives on their own copy of FC Road.</p>
+          <div class="lobby-actions">
+            <p id="lobby-status" role="status"></p>
+            <button id="start-match" class="button is-main" type="button">
+              Start driving
+            </button>
+            <button id="leave-room" class="link-button" type="button">Leave room</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="driving-bar" class="driving-bar" hidden>
+      <button id="leave-street" class="button" type="button">Leave</button>
+      <div class="keys">
+        <div class="key-group">
+          <div class="key-cluster">
+            <kbd class="key-up">W</kbd>
+            <kbd>A</kbd>
+            <kbd>S</kbd>
+            <kbd>D</kbd>
+          </div>
+          <span>Drive (or arrow keys)</span>
+        </div>
+        <div class="key-group">
+          <kbd class="key-wide">Space</kbd>
+          <span>Brake</span>
+        </div>
+        <div class="key-group">
+          <kbd>E</kbd>
+          <span>Horn</span>
+        </div>
+      </div>
+    </div>
+
     <a
       class="map-credit"
       href="https://www.openstreetmap.org/copyright"

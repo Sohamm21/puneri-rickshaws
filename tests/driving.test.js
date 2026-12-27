@@ -34,9 +34,25 @@ describe('driving', () => {
     expect(driving.getState().speed).toBeCloseTo(speed / 2, 1);
   });
 
+  it('returns to where it started, standing still and upright', () => {
+    drive(3, 1, 1);
+    driving.returnToStart();
+    const { x, z, yaw, speed, tilt } = driving.getState();
+    for (const value of [x, z, yaw, speed, tilt]) expect(value).toBeCloseTo(0);
+  });
+
   it('brakes to a stop, then reverses', () => {
     drive(4, 1, 0);
     expect(drive(3, -1, 0).speed).toBeCloseTo(-RICKSHAW.maxReverseSpeed, 1);
+  });
+
+  it('stops on the brake without reversing, even with the throttle held', () => {
+    drive(4, 1, 0);
+    for (let i = 0; i < Math.round(3 / PHYSICS.timestep); i++) {
+      driving.update({ throttle: 1, steer: 0, brake: 1 }, PHYSICS.timestep);
+      world.step();
+    }
+    expect(driving.getState().speed).toBeCloseTo(0, 1);
   });
 
   it('turns left and lifts onto two wheels, leaning right, at speed', () => {

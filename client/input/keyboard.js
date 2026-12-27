@@ -6,27 +6,48 @@ const KEY_ACTIONS = {
   KeyA: 'left',
   ArrowLeft: 'left',
   KeyD: 'right',
-  ArrowRight: 'right'
+  ArrowRight: 'right',
+  Space: 'brake',
+  KeyE: 'horn'
 };
 
-export function createKeyboard() {
+// Which of two opposite actions wins: the one pressed last. Returns 1, -1 or 0.
+function getDirection(actions, positive, negative) {
+  return Math.sign(actions.lastIndexOf(positive) - actions.lastIndexOf(negative));
+}
+
+// Driving with the keyboard. It starts switched off, so keys typed into a menu do not drive.
+export function createKeyboard({ onHorn }) {
   const pressed = new Set();
-  const isActive = (action) =>
-    [...pressed].some((code) => KEY_ACTIONS[code] === action) ? 1 : 0;
+  let isEnabled = false;
+  // Oldest press first.
+  const getActions = () => [...pressed].map((code) => KEY_ACTIONS[code]);
 
   window.addEventListener('keydown', (event) => {
-    if (!KEY_ACTIONS[event.code]) return;
+    const action = KEY_ACTIONS[event.code];
+    // Shortcuts such as Ctrl+D belong to the browser.
+    if (!isEnabled || !action || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
+    if (action === 'horn' && !event.repeat) onHorn();
     pressed.add(event.code);
   });
   window.addEventListener('keyup', (event) => pressed.delete(event.code));
   // Keyup never arrives if focus is lost mid-press, which would leave the key stuck.
   window.addEventListener('blur', () => pressed.clear());
+  window.addEventListener('contextmenu', () => pressed.clear());
 
   return {
-    read: () => ({
-      throttle: isActive('forward') - isActive('back'),
-      steer: isActive('left') - isActive('right')
-    })
+    read() {
+      const actions = getActions();
+      return {
+        throttle: getDirection(actions, 'forward', 'back'),
+        brake: actions.includes('brake') ? 1 : 0,
+        steer: getDirection(actions, 'left', 'right')
+      };
+    },
+    setEnabled(isOn) {
+      isEnabled = isOn;
+      pressed.clear();
+    }
   };
 }

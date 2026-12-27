@@ -6,6 +6,7 @@ body {
 #app {
   position: fixed;
   inset: 0;
+  background: #59636a;
   touch-action: none;
 }
 
@@ -19,7 +20,8 @@ canvas:active {
 }
 
 .startup-error {
-  margin: 20vh auto 0;
+  margin: 4vh auto 0;
+  color: #fff;
   max-width: 28rem;
   padding: 0 1.5rem;
   font:

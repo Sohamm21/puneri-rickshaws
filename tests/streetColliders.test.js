@@ -48,6 +48,31 @@ describe('street edges', () => {
     expect(Math.max(...offsets)).toBeGreaterThan(STREET.boundaryOffset - 1.5);
   });
 
+  it('usually gets away from the street edge without reversing', async () => {
+    const world = await createPhysicsWorld();
+    addStreetColliders(world, map);
+    const moved = [];
+    for (const distance of [100, 200, 300, 420, 560, 700]) {
+      for (const turn of [-1, -0.5, -0.2, 0.2, 0.5, 1]) {
+        const rickshaw = createDriving(world, spawnOn(map.road, distance, turn));
+        const drive = (seconds, steer) => {
+          for (let i = 0; i < seconds / PHYSICS.timestep; i++) {
+            rickshaw.update({ throttle: 1, steer }, PHYSICS.timestep);
+            world.step();
+          }
+          return rickshaw.getState();
+        };
+        const against = drive(4, 0);
+        const after = drive(4, -Math.sign(turn));
+        moved.push(Math.hypot(after.x - against.x, after.z - against.z));
+      }
+    }
+    world.free();
+    // Some still end up wedged nose first between parked scooters, as in real life.
+    const freed = moved.filter((metres) => metres > 3).length;
+    expect(freed / moved.length).toBeGreaterThan(0.75);
+  });
+
   // Steers towards a point a little way ahead on the lane, as a player would.
   function steerAlong(path, { x, z, yaw }) {
     const { distance } = path.nearest(x, z);

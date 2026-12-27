@@ -11,6 +11,7 @@ export default [
       'prefer-const': 'error'
     }
   },
+  { files: ['tests/**/*.js'], languageOptions: { globals: globals.node } },
   { files: ['client/**/*.js'], languageOptions: { globals: globals.browser } },
   {
     files: ['server/**/*.js', 'tools/**/*.js', '*.config.js'],

@@ -5,7 +5,8 @@ Multiplayer browser game set in Pune, for mobile and PC. Each player is a ricksh
 Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to the owner)
 
 ## Status
-Step 1, the driving test, is in progress. Done: driving, FC Road with its side lanes, walking people, moving traffic with signals. Left: potholes, horn, touch controls, phone testing.
+Step 1, the driving test, is in progress. Done: driving, FC Road with its side lanes, walking people, moving traffic with signals, horn sounds. Left: horn moving traffic, potholes, touch controls, phone testing.
+Part of step 3 is done early: the landing page (name, horn, create or join a room by code) and the room server. Rivals do not see each other yet; each player drives on their own copy of the street.
 
 ## Stack
 - JavaScript only. No TypeScript, no React.
@@ -28,6 +29,11 @@ Step 1, the driving test, is in progress. Done: driving, FC Road with its side l
 - Each driver is paid their own fare for the share of the trip they drove. No stealing in the last 20% of a trip, a 10-second cooldown on a stolen passenger, and one attempt per rival per passenger.
 - Cops: 2 warnings = 10 seconds pulled over, then reset. A warning fades after 60 clean seconds. Offences count only inside a cop's visible zone. In a crash only the attacker is warned.
 - A passenger still on board when time ends pays nothing.
+
+## Running
+- Needs Node 22.12 or newer.
+- `npm run dev` starts the page (port 5173) and the room server (port 2567). `npm start` runs the server alone.
+- A hosted page finds its server through `VITE_SERVER_URL` at build time.
 
 ## Architecture
 - `client/` draws and handles the player's own driving. `server/` decides clock, passengers, fares, steals, crashes and warnings. `shared/` holds config, rules and map data used by both.

@@ -1,104 +1,90 @@
-import { PHYSICS, RICKSHAW, STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { createTraffic } from '../shared/traffic/traffic.js';
-import { createFixedTimestep } from './fixedTimestep.js';
-import { createCameraDrag } from './input/cameraDrag.js';
-import { createKeyboard } from './input/keyboard.js';
-import { createDriving } from './rickshaw/driving.js';
-import { createExhaustSmoke } from './rickshaw/exhaustSmoke.js';
-import { interpolateState } from './rickshaw/interpolateState.js';
-import { createRickshawModel } from './rickshaw/model.js';
-import { createRideHeight } from './rickshaw/rideHeight.js';
-import { createSmokeView } from './rickshaw/smokeView.js';
-import { createWheelBumps } from './rickshaw/wheelBumps.js';
+import { PHASES } from '../shared/room.js';
+import { createHornSound } from './audio/hornSound.js';
+import { createGame } from './game.js';
+import { describeError, joinRoom, openRoom } from './network/roomConnection.js';
+import { loadPlayer, savePlayer } from './playerSettings.js';
+import { createHomeScreen } from './ui/homeScreen.js';
+import { createLobbyScreen } from './ui/lobbyScreen.js';
 import { showStartupError } from './ui/startupError.js';
-import { createChaseCamera } from './world/chaseCamera.js';
-import { createPhysicsWorld } from './world/physics.js';
-import { createScene } from './world/scene.js';
-import { enableShadows } from './world/sun.js';
-import { createStreet } from './world/street/index.js';
-import { addStreetColliders } from './world/streetColliders.js';
-import { createTrafficContact } from './world/traffic/trafficContact.js';
-import { createTrafficView } from './world/traffic/trafficView.js';
-
-async function startGame(container) {
-  const { scene, camera, renderer, sun } = createScene(container);
-  const world = await createPhysicsWorld();
-  const map = loadFcRoad();
-  addStreetColliders(world, map);
-  const street = createStreet(map, {
-    onKnockdown: () => driving.loseSpeed(RICKSHAW.speedAfterHit)
-  });
-  const traffic = createTraffic(map.road);
-  const trafficView = createTrafficView(traffic);
-  scene.add(street.group, trafficView.group);
-
-  const spawn = map.road.at(STREET.spawnDistance);
-  const keyboard = createKeyboard();
-  const cameraDrag = createCameraDrag(renderer.domElement);
-  const driving = createDriving(world, spawn);
-  const keepOutOfTraffic = createTrafficContact(traffic, driving);
-  const rickshaw = createRickshawModel();
-  const chaseCamera = createChaseCamera(camera, spawn.yaw);
-  const applyRideHeight = createRideHeight(map.surfaceHeightAt);
-  const updateWheelBumps = createWheelBumps(() =>
-    driving.loseSpeed(RICKSHAW.bump.speedAfterWheel)
-  );
-  enableShadows(rickshaw.root);
-  const smoke = createExhaustSmoke();
-  const smokeView = createSmokeView(smoke.puffs);
-  scene.add(rickshaw.root, smokeView.mesh);
-
-  let previousState = driving.getState();
-  let currentState = previousState;
-
-  const advancePhysics = createFixedTimestep({
-    timestep: PHYSICS.timestep,
-    maxFrameTime: PHYSICS.maxFrameTime,
-    step(dt) {
-      driving.update(keyboard.read(), dt);
-      traffic.update(dt, {
-        rickshaws: [currentState],
-        people: street.getPeopleInTraffic()
-      });
-      world.step();
-      keepOutOfTraffic(dt);
-      previousState = currentState;
-      currentState = driving.getState();
-    }
-  });
-
-  let lastTime = null;
-  // The browser's own frame time is steadier than reading the clock, which avoids judder.
-  renderer.setAnimationLoop((now) => {
-    const frameTime = lastTime === null ? 0 : (now - lastTime) / 1000;
-    lastTime = now;
-
-    const progress = advancePhysics(frameTime);
-    const visibleState = interpolateState(previousState, currentState, progress);
-    const bump = updateWheelBumps(visibleState, street.getPeopleOnRoad(), frameTime);
-    const drawnState = applyRideHeight(visibleState, frameTime);
-    rickshaw.update(drawnState, bump, frameTime);
-    smoke.update(drawnState, frameTime);
-    smokeView.update();
-    // The camera ignores kerbs and most of each bump, so the whole view does not bounce.
-    const cameraY = visibleState.y + bump.lift * RICKSHAW.bump.cameraShare;
-    chaseCamera.update(
-      { ...visibleState, y: cameraY },
-      cameraDrag.read(),
-      frameTime,
-      street.getClearDistance
-    );
-    sun.follow(visibleState);
-    street.update(visibleState, frameTime, traffic.vehicles);
-    street.showSignals(traffic.getSignalColours());
-    trafficView.update(progress, frameTime);
-    renderer.render(scene, camera);
-  });
-}
 
 const container = document.getElementById('app');
-startGame(container).catch((error) => {
-  console.error('The game failed to start:', error);
-  showStartupError(container);
+const drivingBar = document.getElementById('driving-bar');
+const loadingNote = document.getElementById('loading');
+const hornSound = createHornSound();
+let player = loadPlayer();
+let room = null;
+// Set once the street is built, which takes a moment.
+let game = null;
+let currentScreen = 'home';
+
+const home = createHomeScreen({
+  player,
+  invitedTo: new URLSearchParams(window.location.search).get('room'),
+  onHorn: (horn) => hornSound.play(horn, { isInterrupting: true }),
+  onOpen: (chosen) => enterRoom(chosen, (handlers) => openRoom(chosen, handlers)),
+  onJoin: (code, chosen) =>
+    enterRoom(chosen, (handlers) => joinRoom(code, chosen, handlers), code),
+  onAlone(chosen) {
+    remember(chosen);
+    showScreen('driving');
+  }
 });
+const lobby = createLobbyScreen({ onStart: () => room.start(), onLeave: goHome });
+document.getElementById('leave-street').addEventListener('click', goHome);
+
+// Shows one of 'home', 'lobby' or 'driving'.
+function showScreen(name) {
+  currentScreen = name;
+  home.setVisible(name === 'home');
+  lobby.setVisible(name === 'lobby');
+  drivingBar.hidden = name !== 'driving';
+  // A focused button would react to keys meant for driving.
+  if (name === 'driving') document.activeElement?.blur();
+  game?.setDriving(name === 'driving');
+}
+
+function remember(chosen) {
+  player = chosen;
+  savePlayer(player);
+}
+
+function goHome() {
+  room?.leave();
+  room = null;
+  showScreen('home');
+}
+
+function handleRoomChange(state) {
+  lobby.show(state);
+  const wanted = state.phase === PHASES.driving ? 'driving' : 'lobby';
+  if (wanted !== currentScreen) showScreen(wanted);
+}
+
+function handleRoomClosed() {
+  goHome();
+  home.showRoomProblem('The connection to the room was lost. Join again with the code.');
+}
+
+// Opens or joins a room, and stays on the home page with a message if that fails.
+async function enterRoom(chosen, getRoom, code) {
+  remember(chosen);
+  home.setBusy(true);
+  try {
+    room = await getRoom({ onChange: handleRoomChange, onClosed: handleRoomClosed });
+  } catch (error) {
+    home.showRoomProblem(describeError(error, code));
+  } finally {
+    home.setBusy(false);
+  }
+}
+
+createGame(container, { onHorn: () => hornSound.play(player.horn) })
+  .then((created) => {
+    game = created;
+    game.setDriving(currentScreen === 'driving');
+  })
+  .catch((error) => {
+    console.error('The game failed to start:', error);
+    showStartupError(container);
+  })
+  .finally(() => loadingNote.remove());

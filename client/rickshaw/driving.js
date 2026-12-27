@@ -9,6 +9,39 @@ function rotationFromYaw(yaw) {
   return { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
 }
 
+// How far the shaped body floats above the road. The skid below it carries the weight.
+const CLEARANCE = 0.1;
+
+// A box with its corners cut off, more at the nose, so it slides past things instead of catching
+// on them.
+function createBodyShape() {
+  const { halfWidth, halfHeight, halfLength, noseCut, tailCut } = RICKSHAW;
+  const outline = [
+    [halfWidth - noseCut.across, -halfLength],
+    [halfWidth, -halfLength + noseCut.along],
+    [halfWidth, halfLength - tailCut],
+    [halfWidth - tailCut, halfLength]
+  ];
+  const corners = outline.flatMap(([x, z]) =>
+    [-1, 1].flatMap((side) => [
+      ...[side * x, -halfHeight + CLEARANCE, z],
+      ...[side * x, halfHeight, z]
+    ])
+  );
+  return RAPIER.ColliderDesc.convexHull(new Float32Array(corners)).setDensity(0);
+}
+
+// A narrow box that stands on the road. The physics engine slides a plain box over the ground
+// exactly straight, but lets the shaped body drift to one side.
+function createSkidShape() {
+  const { halfWidth, halfHeight, halfLength, noseCut } = RICKSHAW;
+  return RAPIER.ColliderDesc.cuboid(
+    halfWidth - noseCut.across,
+    halfHeight,
+    halfLength - noseCut.across
+  );
+}
+
 function createBody(world, spawn) {
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
@@ -17,19 +50,17 @@ function createBody(world, spawn) {
       .enabledRotations(false, true, false)
       .setCanSleep(false)
   );
-  // Zero friction because grip is simulated below, not by the box dragging on the road.
-  const collider = RAPIER.ColliderDesc.cuboid(
-    RICKSHAW.halfWidth,
-    RICKSHAW.halfHeight,
-    RICKSHAW.halfLength
-  )
-    .setFriction(0)
-    .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
-  world.createCollider(collider, body);
+  for (const shape of [createBodyShape(), createSkidShape()]) {
+    // Zero friction because grip is simulated below, not by the box dragging on the road.
+    shape.setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
+    world.createCollider(shape, body);
+  }
   return body;
 }
 
-function nextSpeed(speed, throttle, dt) {
+// Speed after one step. The brake wins over the throttle and never reverses.
+function nextSpeed(speed, { throttle, brake = 0 }, dt) {
+  if (brake) return moveTowards(speed, 0, RICKSHAW.braking * dt);
   if (throttle === 0) return moveTowards(speed, 0, RICKSHAW.coasting * dt);
 
   const isBraking = speed * throttle < 0;
@@ -37,6 +68,14 @@ function nextSpeed(speed, throttle, dt) {
 
   const topSpeed = throttle > 0 ? RICKSHAW.maxSpeed : -RICKSHAW.maxReverseSpeed;
   return moveTowards(speed, topSpeed, RICKSHAW.acceleration * dt);
+}
+
+// Speed the engine keeps pushing with while something holds the rickshaw back. Without it, the
+// speed would start from zero every step, too little to scrape along a wall or steer away from it.
+// It builds up like normal driving, so nothing changes on an open road.
+function nextPush(push, { throttle, brake = 0 }, dt) {
+  if (brake || throttle === 0 || push * throttle < 0) return 0;
+  return moveTowards(push, throttle * RICKSHAW.pushSpeed, RICKSHAW.acceleration * dt);
 }
 
 function turnRate(speed, steer) {
@@ -58,6 +97,7 @@ function tiltFromCornering(corneringForce) {
 // Forward is -Z at yaw 0. Positive steer is left; positive tilt leans right.
 export function createDriving(world, spawn = ORIGIN) {
   const body = createBody(world, spawn);
+  let push = 0;
   let steer = 0;
   let tilt = 0;
   let tiltVelocity = 0;
@@ -82,11 +122,16 @@ export function createDriving(world, spawn = ORIGIN) {
     };
   }
 
-  function respawnIfFallen() {
-    if (body.translation().y >= FALL_LIMIT) return;
+  // Puts the rickshaw back where it started, standing still.
+  function returnToStart() {
     body.setTranslation({ x: spawn.x, y: RICKSHAW.halfHeight, z: spawn.z }, true);
     body.setRotation(rotationFromYaw(spawn.yaw), true);
     body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    push = 0;
+    steer = 0;
+    tilt = 0;
+    tiltVelocity = 0;
   }
 
   function updateTilt(corneringForce, dt) {
@@ -97,10 +142,14 @@ export function createDriving(world, spawn = ORIGIN) {
 
   // Call once per physics step, before world.step().
   function update(input, dt) {
-    respawnIfFallen();
+    if (body.translation().y < FALL_LIMIT) returnToStart();
 
     const { forward, right, vertical, ...motion } = getMotion();
-    const speed = nextSpeed(motion.speed, input.throttle, dt);
+    let speed = nextSpeed(motion.speed, input, dt);
+    push = nextPush(push, input, dt);
+    // Still rolling the other way means braking, which the push must not cut short.
+    const isHeldBack = speed * push >= 0 && Math.abs(speed) < Math.abs(push);
+    if (isHeldBack) speed = push;
     const slip = motion.slip * (1 - smoothingFactor(RICKSHAW.grip, dt));
     steer = lerp(steer, input.steer, smoothingFactor(RICKSHAW.steerResponse, dt));
     const yawRate = turnRate(speed, steer);
@@ -158,5 +207,5 @@ export function createDriving(world, spawn = ORIGIN) {
     };
   }
 
-  return { update, leanAway, loseSpeed, getState };
+  return { update, returnToStart, leanAway, loseSpeed, getState };
 }

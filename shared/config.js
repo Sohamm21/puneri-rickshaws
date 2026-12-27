@@ -4,6 +4,17 @@ export const PHYSICS = {
   maxFrameTime: 0.1
 };
 
+// Private rooms that friends join with a code. Times are in seconds.
+export const ROOM = {
+  minPlayers: 2,
+  maxPlayers: 6,
+  codeLength: 4,
+  maxNameLength: 14,
+  // How long a seat is kept for somebody whose connection dropped.
+  reconnectTime: 20,
+  serverPort: 2567
+};
+
 export const WORLD = {
   groundSize: 2600
 };
@@ -222,6 +233,9 @@ export const RICKSHAW = {
   halfWidth: 0.65,
   halfHeight: 0.8,
   halfLength: 1.3,
+  // How much of each corner is cut off for collisions.
+  noseCut: { across: 0.55, along: 0.9 },
+  tailCut: 0.3,
   wheelbase: 2,
   wheelRadius: 0.22,
   rearWheelX: 0.55,
@@ -231,6 +245,8 @@ export const RICKSHAW = {
   acceleration: 6,
   braking: 14,
   coasting: 2.5,
+  // How fast the engine still pushes when a wall or a vehicle is in the way.
+  pushSpeed: 2,
 
   steerAngleSlow: 0.55,
   steerAngleFast: 0.12,
@@ -311,4 +327,17 @@ export const CAMERA = {
   closestToWall: 3,
   moveInRate: 14,
   moveOutRate: 1.8
+};
+
+// The view behind the menus. Angles are in radians and distances in metres.
+export const MENU_CAMERA = {
+  angle: -0.55,
+  sway: 0.16,
+  swaySpeed: 0.16,
+  distance: 5.6,
+  tallDistance: 11,
+  height: 1.75,
+  lookHeight: 1.15,
+  tallLookHeight: -3,
+  turnAside: 0.24
 };

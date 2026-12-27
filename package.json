@@ -5,7 +5,8 @@
   "description": "Multiplayer Pune-themed rickshaw game for mobile and PC browsers.",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node tools/dev.js",
+    "start": "node server/index.js",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
@@ -16,7 +17,12 @@
     "import-map": "node tools/importMap.js"
   },
   "dependencies": {
+    "@colyseus/core": "^0.18.31",
+    "@colyseus/schema": "^5.0.53",
+    "@colyseus/sdk": "^0.18.11",
+    "@colyseus/ws-transport": "^0.18.5",
     "@dimforge/rapier3d-compat": "^0.14.0",
+    "express": "^5.3.0",
     "three": "^0.170.0"
   },
   "devDependencies": {
