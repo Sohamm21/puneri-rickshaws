@@ -51,10 +51,11 @@ Production-grade, maintainable and easy to understand.
 - `npm run check` (lint, formatting, tests, build) must pass before every commit.
 
 ## Agents
-Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehicles`, `roads`, `physics`, `people`, `ideas` (suggests what is next) and `judge` (reviews the running game). Menus, sounds, sky and light, the server and rooms belong to the main session.
+Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehicles`, `roads`, `physics`, `people`, `ideas` (suggests what is next) and `judge` (scores the running game on looks, movement, physics and its numbers). Menus, sounds, sky and light, the server and rooms belong to the main session.
 - Give a task to the agent whose part it is. Small changes can be done directly.
 - Agents that change files stay within their own. If something else has to change, they say so in their report. Two agents never work on the same file at once.
-- `ideas` and `judge` change nothing. After a visible change, `judge` looks at it, and its problems go to the agent it names.
+- `ideas` and `judge` change nothing. After a change that can be seen or felt, `judge` checks it. The main session passes its feedback to the agents it names, and they fix what must be fixed, once. `judge` looks again only at those fixes, and only if they were big. Then stop, whatever the scores are, and tell Soham what is still open. More rounds only if Soham asks.
+- Save tokens: no agent for small changes, one check for several finished parts together, and never the same check twice. An agent that fails twice at the same thing stops and reports it.
 - Agents never commit, push, download anything, or start or stop the dev server. The main session runs `npm run check` on the combined result.
 - Reports are short: what changed, what was tested, and what is still wrong.
 

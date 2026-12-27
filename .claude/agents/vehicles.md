@@ -18,7 +18,7 @@ You look after the vehicles in Puneri Rickshaws.
 - Models face -z. Each has simpler versions for further away, which must not visibly pop.
 - Vehicles must not flicker, jitter, tilt for no reason, drive through each other, or wait and reverse when there is room to pass.
 - Indicators, head lamps and tail lamps glow exactly where the lamps are (`vehicleLamps.js`). Parked vehicles stay dark.
-- Known problem: with random seed 5 a bus and a car overlap by about 0.4 m.
+- Known problem: a car waiting at an angle can stick out, so that one passing it overlaps by up to 0.5 m.
 
 ## Tests to run while you work
 `traffic`, `trafficContact`, `hornReaction`, `vehicleLamps`, `vehicleBounce`, `carParking`, `scooterParking`, `detailedInstances`.
