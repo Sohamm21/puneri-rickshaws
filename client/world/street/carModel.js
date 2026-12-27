@@ -27,8 +27,8 @@ function createShell(slices, roundness, segments) {
   );
 }
 
-function wheelDisc(radius, width, x, z, height = radius) {
-  return new THREE.CylinderGeometry(radius, radius, width, 14)
+function wheelDisc(radius, width, x, z, height = radius, sides = 14) {
+  return new THREE.CylinderGeometry(radius, radius, width, sides)
     .rotateZ(Math.PI / 2)
     .translate(x, height, z);
 }
@@ -43,7 +43,7 @@ function createWheels() {
   };
 }
 
-function createBody(segments = 14) {
+function createBody() {
   const lower = createShell(
     [
       [-1.88, 0.6, 0.32, 0.33],
@@ -59,7 +59,7 @@ function createBody(segments = 14) {
       [1.88, 0.62, 0.26, 0.27]
     ],
     0.34,
-    segments
+    14
   );
   const roof = createShell(
     [
@@ -149,13 +149,49 @@ export function createCar(colour) {
   return car;
 }
 
-// Fewer curves and no small parts, for cars far down the street.
+// The same outline with a tenth of the triangles, for cars down the street.
 export function createDistantCar(colour) {
-  const { dark, tyre } = createWheels();
-  const { tailLamp, lamp } = createTrim();
-  return mergeColoured(
-    { ...COLOURS, body: colour },
-    [createBody(6), { glass: [createWindows()] }, { dark, tyre, tailLamp, lamp }],
-    0.4
-  );
+  const segments = 4;
+  const car = {
+    body: [
+      createShell(
+        [
+          [-1.87, 0.64, 0.3, 0.58],
+          [-1.5, 0.81, 0.2, 0.84],
+          [-1, 0.825, 0.2, 0.94],
+          [1.2, 0.825, 0.2, 1.01],
+          [1.87, 0.7, 0.26, 0.84]
+        ],
+        0.34,
+        segments
+      ),
+      createShell(
+        [
+          [-0.5, 0.52, 1.36, 1.4],
+          [0.2, 0.56, 1.36, 1.5],
+          [1.4, 0.5, 1.34, 1.38]
+        ],
+        0.5,
+        segments
+      )
+    ],
+    glass: [
+      createShell(
+        [
+          [-1.06, 0.66, 0.88, 0.89],
+          [-0.44, 0.67, 0.88, 1.39],
+          [1.2, 0.66, 0.88, 1.43],
+          [1.66, 0.62, 0.88, 0.98]
+        ],
+        0.5,
+        segments
+      )
+    ],
+    tyre: SIDES.flatMap((side) =>
+      AXLES.map((z) => wheelDisc(0.3, 0.14, side * 0.77, z, 0.3, 6))
+    ),
+    lamp: SIDES.map((side) => box(0.26, 0.12, 0.06, side * 0.52, 0.66, -1.84)),
+    tailLamp: SIDES.map((side) => box(0.14, 0.26, 0.08, side * 0.62, 0.8, 1.84))
+  };
+  return mergeColoured({ ...COLOURS, body: colour }, [car], 0.4);
 }

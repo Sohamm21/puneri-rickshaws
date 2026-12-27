@@ -206,9 +206,10 @@ function createInstancedMesh(
 ) {
   const mesh = new THREE.InstancedMesh(geometry, material, placements.length);
   const transform = new THREE.Object3D();
-  placements.forEach(({ x, y = 0, z, yaw = 0, scale = 1 }, i) => {
+  transform.rotation.order = 'YXZ';
+  placements.forEach(({ x, y = 0, z, yaw = 0, roll = 0, scale = 1 }, i) => {
     transform.position.set(x - origin.x, y, z - origin.z);
-    transform.rotation.y = yaw;
+    transform.rotation.set(0, yaw, roll);
     transform.scale.setScalar(scale);
     transform.updateMatrix();
     mesh.setMatrixAt(i, transform.matrix);
@@ -216,7 +217,7 @@ function createInstancedMesh(
   return mesh;
 }
 
-// Draws every mesh in `group` once per placement of { x, y, z, yaw, scale }.
+// Draws every mesh in `group` once per placement of { x, y, z, yaw, roll, scale }.
 // Split by area so parts of the street that are out of view cost nothing.
 export function createInstances(group, placements) {
   const instances = new THREE.Group();
@@ -232,13 +233,14 @@ const DETAIL_AREA_SIZE = 40;
 const DETAIL_DISTANCE = 60;
 
 // Like `createInstances`, but swaps to the simpler `far` model beyond `detailDistance` metres.
+// A whole area swaps at once, so a smaller `areaSize` keeps fewer of them detailed.
 export function createDetailedInstances(
   { near, far },
   placements,
-  detailDistance = DETAIL_DISTANCE
+  { detailDistance = DETAIL_DISTANCE, areaSize = DETAIL_AREA_SIZE } = {}
 ) {
   const instances = new THREE.Group();
-  for (const areaPlacements of groupByArea(placements, DETAIL_AREA_SIZE)) {
+  for (const areaPlacements of groupByArea(placements, areaSize)) {
     const [origin] = areaPlacements;
     const createLevel = (model) => {
       const level = new THREE.Group();

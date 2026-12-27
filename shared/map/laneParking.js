@@ -1,5 +1,6 @@
 import { createRandom } from '../random.js';
 import { isNearLane } from './lanes.js';
+import { parkScooters } from './scooterParking.js';
 
 const SEED = 2468;
 const START = 18;
@@ -26,12 +27,16 @@ export function createLaneParking(lanes) {
       if (isFree(place)) cars.push({ ...describe('west'), ...place });
     }
     if (halfWidth < WIDTH_FOR_BOTH_SIDES) continue;
-    for (let along = START; along < end - 6; along += 0.95 + random() * 0.3) {
-      const isRow = Math.sin(along / 5 + end) > 0.35;
-      if (!isRow) continue;
-      const place = path.at(along, halfWidth - FROM_WALL.scooter);
-      if (isFree(place)) scooters.push({ ...describe('east'), ...place });
-    }
+    const row = parkScooters({
+      placeAt: path.at,
+      from: START,
+      to: end - 6,
+      offset: halfWidth - FROM_WALL.scooter,
+      random,
+      isFree: (place, along) => Math.sin(along / 5 + end) > 0.35 && isFree(place)
+    });
+    // Distances along a lane mean nothing on FC Road.
+    scooters.push(...row.map((scooter) => ({ ...scooter, distance: undefined })));
   }
   return { cars, scooters };
 }

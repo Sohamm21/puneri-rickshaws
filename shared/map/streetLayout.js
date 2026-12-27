@@ -11,8 +11,10 @@ import {
   SIGNAL_DISTANCES,
   STALL_ZONES
 } from './fcRoadPlaces.js';
+import { parkScooters } from './scooterParking.js';
 
 const SEED = 411004;
+const SCOOTER_SEED = 1212;
 const SIDES = ['west', 'east'];
 const PARKING_OFFSET = 5.45;
 const KERB_OFFSET = STREET.roadHalfWidth + 0.55;
@@ -126,18 +128,22 @@ export function createStreetLayout(map, road, lanes) {
     isAllowed: (side, distance) =>
       isInZone(STALL_ZONES, side, distance) && isClear(side, distance, 2)
   });
-  const parkedScooters = scatter({
-    road,
-    random,
-    offset: PARKING_OFFSET,
-    minGap: 0.9,
-    maxGap: 1.2,
-    // Long sine waves leave stretches of free kerb between the rows.
-    isAllowed: (side, distance) =>
-      Math.sin(distance / 11 + (side === 'east' ? 2 : 0)) > -0.45 &&
-      !isInZone(CAR_ZONES, side, distance) &&
-      canPark(side, distance)
-  });
+  const scooterRandom = createRandom(SCOOTER_SEED);
+  const parkedScooters = SIDES.flatMap((side) =>
+    parkScooters({
+      placeAt: road.at,
+      from: STREET.startDistance,
+      to: STREET.endDistance,
+      offset: signedOffset(side, PARKING_OFFSET),
+      random: scooterRandom,
+      allowsDoubleParking: true,
+      // Long sine waves leave stretches of free kerb between the rows.
+      isFree: (place, distance) =>
+        Math.sin(distance / 11 + (side === 'east' ? 2 : 0)) > -0.45 &&
+        !isInZone(CAR_ZONES, side, distance) &&
+        canPark(side, distance)
+    })
+  );
   const parkedCars = scatter({
     road,
     random,

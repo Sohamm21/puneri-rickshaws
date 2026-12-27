@@ -110,7 +110,7 @@ export function createStalls(stalls) {
       createDetailedInstances(
         { near: createStall(colour, 'near'), far: createStall(colour, 'far') },
         sameColour,
-        DETAIL_DISTANCE
+        { detailDistance: DETAIL_DISTANCE }
       )
     )
   );
