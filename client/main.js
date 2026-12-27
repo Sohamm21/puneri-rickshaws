@@ -1,5 +1,6 @@
 import { PHASES } from '../shared/room.js';
 import { createHornSound } from './audio/hornSound.js';
+import { createStartSound } from './audio/startSound.js';
 import { createGame } from './game.js';
 import { describeError, joinRoom, openRoom } from './network/roomConnection.js';
 import { loadPlayer, savePlayer } from './playerSettings.js';
@@ -9,8 +10,10 @@ import { showStartupError } from './ui/startupError.js';
 
 const container = document.getElementById('app');
 const drivingBar = document.getElementById('driving-bar');
+const ignitionNote = document.getElementById('ignition');
 const loadingNote = document.getElementById('loading');
 const hornSound = createHornSound();
+const startSound = createStartSound();
 let player = loadPlayer();
 let room = null;
 // Set once the street is built, which takes a moment.
@@ -40,7 +43,18 @@ function showScreen(name) {
   drivingBar.hidden = name !== 'driving';
   // A focused button would react to keys meant for driving.
   if (name === 'driving') document.activeElement?.blur();
-  game?.setDriving(name === 'driving');
+  updateGame();
+}
+
+// Tells the game whether somebody is driving. The street may still be loading when they choose
+// to, and the engine only starts once it is there.
+function updateGame() {
+  if (!game) return;
+  const isDriving = currentScreen === 'driving';
+  ignitionNote.hidden = !isDriving;
+  if (isDriving) startSound.play();
+  else startSound.stop();
+  game.setDriving(isDriving);
 }
 
 function remember(chosen) {
@@ -78,10 +92,13 @@ async function enterRoom(chosen, getRoom, code) {
   }
 }
 
-createGame(container, { onHorn: () => hornSound.play(player.horn) })
+createGame(container, {
+  onHorn: () => hornSound.play(player.horn),
+  onEngineStarted: () => (ignitionNote.hidden = true)
+})
   .then((created) => {
     game = created;
-    game.setDriving(currentScreen === 'driving');
+    updateGame();
   })
   .catch((error) => {
     console.error('The game failed to start:', error);

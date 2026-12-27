@@ -17,7 +17,7 @@ function getPipeEnd({ x, y, z, yaw }) {
   };
 }
 
-// Puffs of smoke behind one rickshaw, thicker the harder it accelerates. It only does the sums:
+// Puffs of smoke behind one rickshaw, thicker the harder the engine works. It only does the sums:
 // smokeView.js draws the `puffs`.
 export function createExhaustSmoke(random = Math.random) {
   const puffs = [];
@@ -59,10 +59,14 @@ export function createExhaustSmoke(random = Math.random) {
     puff.opacity = EXHAUST.opacity * puff.thickness * arrival * (1 - grown) ** 1.4;
   }
 
-  // `state` is where the rickshaw is drawn, as { x, y, z, yaw, speed }.
-  function update(state, dt) {
+  // `state` is where the rickshaw is drawn, as { x, y, z, yaw, speed }. `cranking` is how hard
+  // the engine coughs while it is being started, where 1 is like accelerating flat out.
+  function update(state, dt, cranking = 0) {
     if (dt === 0) return;
-    const pull = getEffort(state.speed, previousSpeed ?? state.speed, dt);
+    const pull = Math.max(
+      cranking,
+      getEffort(state.speed, previousSpeed ?? state.speed, dt)
+    );
     previousSpeed = state.speed;
     // Evens out frames that fall between two physics steps.
     effort = lerp(effort, pull, smoothingFactor(EXHAUST.response, dt));

@@ -300,6 +300,17 @@ export const EXHAUST = {
   airDrag: 1.6
 };
 
+// Starting the engine before driving off, in seconds.
+export const IGNITION = {
+  // Matches the recording, which only fades out after this.
+  length: 5.2,
+  // Time from one cough of smoke to the next.
+  coughGap: 0.65,
+  // Thickness of the first and last cough, where 1 is the smoke of accelerating flat out.
+  firstCough: 0.9,
+  lastCough: 1.7
+};
+
 export const CAMERA = {
   // A wide view stretches the screen edges and causes motion sickness, so it is capped.
   maxHorizontalFov: 72,

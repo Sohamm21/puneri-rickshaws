@@ -6,6 +6,7 @@ import { createCameraDrag } from './input/cameraDrag.js';
 import { createKeyboard } from './input/keyboard.js';
 import { createDriving } from './rickshaw/driving.js';
 import { createExhaustSmoke } from './rickshaw/exhaustSmoke.js';
+import { createIgnition } from './rickshaw/ignition.js';
 import { interpolateState } from './rickshaw/interpolateState.js';
 import { createRickshawModel } from './rickshaw/model.js';
 import { createRideHeight } from './rickshaw/rideHeight.js';
@@ -21,9 +22,12 @@ import { addStreetColliders } from './world/streetColliders.js';
 import { createTrafficContact } from './world/traffic/trafficContact.js';
 import { createTrafficView } from './world/traffic/trafficView.js';
 
+const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
+
 // Builds the street and keeps it running. Until somebody drives, it is the moving picture behind
-// the menus. `onHorn` is called each time the driver presses the horn.
-export async function createGame(container, { onHorn }) {
+// the menus. `onHorn` is called each time the driver presses the horn, and
+// `onEngineStarted` when the engine runs and the rickshaw can move.
+export async function createGame(container, { onHorn, onEngineStarted }) {
   let isDriving = false;
   const { scene, camera, renderer, sun } = createScene(container);
   const world = await createPhysicsWorld();
@@ -49,6 +53,7 @@ export async function createGame(container, { onHorn }) {
     driving.loseSpeed(RICKSHAW.bump.speedAfterWheel)
   );
   enableShadows(rickshaw.root);
+  const ignition = createIgnition(onEngineStarted);
   const smoke = createExhaustSmoke();
   const smokeView = createSmokeView(smoke.puffs);
   scene.add(rickshaw.root, smokeView.mesh);
@@ -60,7 +65,7 @@ export async function createGame(container, { onHorn }) {
     timestep: PHYSICS.timestep,
     maxFrameTime: PHYSICS.maxFrameTime,
     step(dt) {
-      driving.update(keyboard.read(), dt);
+      driving.update(ignition.isCranking() ? HANDS_OFF : keyboard.read(), dt);
       traffic.update(dt, {
         rickshaws: [currentState],
         people: street.getPeopleInTraffic()
@@ -78,12 +83,13 @@ export async function createGame(container, { onHorn }) {
     const frameTime = lastTime === null ? 0 : (now - lastTime) / 1000;
     lastTime = now;
 
+    ignition.update(frameTime);
     const progress = advancePhysics(frameTime);
     const visibleState = interpolateState(previousState, currentState, progress);
     const bump = updateWheelBumps(visibleState, street.getPeopleOnRoad(), frameTime);
     const drawnState = applyRideHeight(visibleState, frameTime);
     rickshaw.update(drawnState, bump, frameTime);
-    smoke.update(drawnState, frameTime);
+    smoke.update(drawnState, frameTime, ignition.getSmoke());
     smokeView.update();
     // The camera ignores kerbs and most of each bump, so the whole view does not bounce.
     const cameraY = visibleState.y + bump.lift * RICKSHAW.bump.cameraShare;
@@ -105,11 +111,15 @@ export async function createGame(container, { onHorn }) {
     renderer.render(scene, camera);
   });
 
-  // Hands the controls to the driver, or takes them back and parks the rickshaw for the menus.
+  // Starts the engine and hands the controls to the driver, or takes them back and parks the rickshaw for the menus.
   function setDriving(isOn) {
     isDriving = isOn;
     keyboard.setEnabled(isOn);
-    if (isOn) return;
+    if (isOn) {
+      ignition.start();
+      return;
+    }
+    ignition.cancel();
     driving.returnToStart();
     // Both states move, or the rickshaw would be drawn sliding across the street.
     currentState = driving.getState();
