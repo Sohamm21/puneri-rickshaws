@@ -3,6 +3,7 @@ import { createEngineSound } from './audio/engineSound.js';
 import { createHornSound } from './audio/hornSound.js';
 import { playSpitSound } from './audio/spitSound.js';
 import { createStartSound } from './audio/startSound.js';
+import { createVictimSound } from './audio/victimSound.js';
 import { createGame } from './game.js';
 import { describeError, joinRoom, openRoom } from './network/roomConnection.js';
 import { loadPlayer, savePlayer } from './playerSettings.js';
@@ -17,6 +18,7 @@ const loadingNote = document.getElementById('loading');
 const hornSound = createHornSound();
 const startSound = createStartSound();
 const engineSound = createEngineSound();
+const victimSound = createVictimSound();
 let player = loadPlayer();
 let room = null;
 // Set once the street is built, which takes a moment.
@@ -59,6 +61,7 @@ function updateGame() {
   if (isDriving) {
     startSound.play();
     hornSound.prepare(player.horn);
+    victimSound.prepare();
   } else startSound.stop();
   game.setDriving(isDriving);
 }
@@ -101,6 +104,7 @@ async function enterRoom(chosen, getRoom, code) {
 createGame(container, {
   onHorn: () => hornSound.play(player.horn),
   onSpit: playSpitSound,
+  onSpitHit: victimSound.play,
   onEngineStarted: () => (ignitionNote.hidden = true),
   onEngineTurn: engineSound.update
 })

@@ -28,6 +28,17 @@ export function areTouching(first, second, size = null) {
   });
 }
 
+// Whether the point { x, z } is within a vehicle's shadow.
+export function isInside({ x, z }, vehicle) {
+  const [nose, right] = getAxes(vehicle);
+  const dx = x - vehicle.x;
+  const dz = z - vehicle.z;
+  return (
+    Math.abs(dx * nose.x + dz * nose.z) <= vehicle.halfLength &&
+    Math.abs(dx * right.x + dz * right.z) <= vehicle.halfWidth
+  );
+}
+
 // The shortest way to move `first` out of `second`: a direction { x, z } and a `depth` in metres.
 // Returns null if they do not touch. Each one has its own { x, z, yaw, halfWidth, halfLength }.
 export function getPushOut(first, second) {

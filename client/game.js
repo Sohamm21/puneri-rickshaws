@@ -20,6 +20,7 @@ import { createMenuCamera } from './world/menuCamera.js';
 import { createPhysicsWorld } from './world/physics.js';
 import { createScene } from './world/scene.js';
 import { enableShadows } from './world/sun.js';
+import { createSpitTargets } from './world/spitTargets.js';
 import { createStreet } from './world/street/index.js';
 import { addStreetColliders } from './world/streetColliders.js';
 import { createTrafficContact } from './world/traffic/trafficContact.js';
@@ -28,12 +29,13 @@ import { createTrafficView } from './world/traffic/trafficView.js';
 const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 
 // Builds the street and keeps it running. Until somebody drives, it is the moving picture behind
-// the menus. `onHorn` is called each time the driver presses the horn, `onSpit` when he spits, and
+// the menus. `onHorn` is called each time the driver presses the horn, `onSpit` when he spits,
+// `onSpitHit` with the person or vehicle that it lands on, as in spitTargets.js, and
 // `onEngineStarted` when the engine runs and the rickshaw can move. From then on `onEngineTurn`
 // gets the engine's { revs, load } every frame.
 export async function createGame(
   container,
-  { onHorn, onSpit, onEngineStarted, onEngineTurn }
+  { onHorn, onSpit, onSpitHit, onEngineStarted, onEngineTurn }
 ) {
   let isDriving = false;
   const { scene, camera, renderer, sun } = createScene(container);
@@ -48,7 +50,11 @@ export async function createGame(
   scene.add(street.group, trafficView.group);
 
   const spawn = map.road.at(STREET.spawnDistance);
-  const gutka = createGutkaSpit(map.surfaceHeightAt, { onSpit });
+  const gutka = createGutkaSpit(map.surfaceHeightAt, {
+    onSpit,
+    onHit: onSpitHit,
+    getTargets: createSpitTargets(traffic, street.getPeopleNear)
+  });
   const spitView = createSpitView(gutka);
   const keyboard = createKeyboard({ onHorn, onSpit: gutka.start });
   const cameraDrag = createCameraDrag(renderer.domElement);

@@ -1,17 +1,24 @@
 import { PHYSICS, SPIT } from '../../shared/config.js';
+import { isInside } from '../../shared/map/footprint.js';
 import { clamp, lerp } from '../../shared/math.js';
 
 // Starts and ends gently, as a body does.
 const ease = (share) => share * share * (3 - 2 * share);
 
-// The driver leaning out of the right side to spit gutka: a stream of drops that flies in an arc, and
-// the stains it leaves on the road. `onSpit` is called as it leaves his mouth. It only does the sums:
-// spitView.js draws the `drops` and `stains`, and driver.js the leaning.
-export function createGutkaSpit(surfaceHeightAt, { onSpit, random = Math.random }) {
+// The driver leaning out of the right side to spit gutka: a stream of drops that flies in an
+// arc, and the stains it leaves on the road. `onSpit` is called as it leaves his mouth, and
+// `onHit` with the first target that each spit lands on. `getTargets` returns the people and
+// vehicles near a place, as in spitTargets.js. It only does the sums: spitView.js draws the
+// `drops` and `stains`, and driver.js the leaning.
+export function createGutkaSpit(
+  surfaceHeightAt,
+  { onSpit, onHit, getTargets, random = Math.random }
+) {
   const drops = [];
   const stains = [];
   // Seconds since he began to lean out, or null while he sits up.
   let time = null;
+  let hasHit = false;
 
   const vary = (amount) => (random() * 2 - 1) * amount;
 
@@ -74,7 +81,10 @@ export function createGutkaSpit(surfaceHeightAt, { onSpit, random = Math.random 
     const before = time - SPIT.leanOutTime;
     time += dt;
     const after = time - SPIT.leanOutTime;
-    if (before < 0 && after >= 0) onSpit();
+    if (before < 0 && after >= 0) {
+      hasHit = false;
+      onSpit();
+    }
     const getCount = (moment) =>
       Math.round(clamp(moment / SPIT.streamTime, 0, 1) * SPIT.drops);
     // Spread evenly over the frame, or the stream would come out in clumps.
@@ -96,12 +106,22 @@ export function createGutkaSpit(surfaceHeightAt, { onSpit, random = Math.random 
   // `state` is how the rickshaw is drawn, as { yaw, speed }, and `mouth` where his mouth is.
   function update(state, mouth, dt) {
     updateDriver(state, mouth, dt);
+    const targets = drops.length > 0 ? getTargets(mouth) : [];
     for (let i = drops.length - 1; i >= 0; i--) {
       const drop = drops[i];
       drop.velocityY += PHYSICS.gravity * dt;
       drop.x += (drop.velocityX + drop.carriedX) * dt;
       drop.y += drop.velocityY * dt;
       drop.z += (drop.velocityZ + drop.carriedZ) * dt;
+      const hit = targets.find(
+        (target) => drop.y < target.height && isInside(drop, target)
+      );
+      if (hit) {
+        drops.splice(i, 1);
+        if (!hasHit) onHit(hit);
+        hasHit = true;
+        continue;
+      }
       const ground = surfaceHeightAt(drop.x, drop.z);
       if (drop.y > ground) continue;
       drops.splice(i, 1);

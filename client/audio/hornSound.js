@@ -1,10 +1,11 @@
 import { cleanHorn } from '../../shared/horns.js';
 import { getAudioContext } from './audioContext.js';
-import { createHornRecordings, RECORDINGS } from './hornRecordings.js';
+import { RECORDINGS } from './hornRecordings.js';
+import { createRecordings } from './recordings.js';
 
 // The horn button: one horn at a time, however often it is pressed.
 export function createHornSound() {
-  const recordings = createHornRecordings();
+  const recordings = createRecordings('/sounds/horns', RECORDINGS);
   let busyUntil = 0;
   let stopCurrent = () => {};
   // Counts the presses, so a recording that arrives after a newer press stays silent.

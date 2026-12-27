@@ -20,10 +20,16 @@ function wait(gutka, seconds) {
 describe('spitting gutka', () => {
   const WHOLE_SPIT = SPIT.leanOutTime + SPIT.holdTime + SPIT.sitUpTime;
 
-  function create(heightAt = () => 0) {
+  function create(heightAt = () => 0, targets = []) {
     const onSpit = vi.fn();
-    const gutka = createGutkaSpit(heightAt, { onSpit, random: createRandom(4) });
-    return { gutka, onSpit };
+    const onHit = vi.fn();
+    const gutka = createGutkaSpit(heightAt, {
+      onSpit,
+      onHit,
+      getTargets: () => targets,
+      random: createRandom(4)
+    });
+    return { gutka, onSpit, onHit };
   }
 
   it('leans out first, spits once his head is out, and sits up again', () => {
@@ -51,6 +57,34 @@ describe('spitting gutka', () => {
       expect(x).toBeLessThan(4);
       expect(y).toBe(0);
     }
+  });
+
+  it('lands on a scooter alongside, and they notice once per spit', () => {
+    const scooter = {
+      x: 1.9,
+      z: -0.6,
+      yaw: 0,
+      halfWidth: 0.36,
+      halfLength: 0.9,
+      height: 1.65
+    };
+    const { gutka, onHit } = create(undefined, [scooter]);
+    gutka.start();
+    wait(gutka, 2);
+    expect(onHit).toHaveBeenCalledOnce();
+    expect(onHit).toHaveBeenCalledWith(scooter);
+    expect(gutka.stains.length).toBeLessThan(SPIT.drops);
+    gutka.start();
+    wait(gutka, 2);
+    expect(onHit).toHaveBeenCalledTimes(2);
+  });
+
+  it('misses a car that is too far away', () => {
+    const car = { x: 7, z: 0, yaw: 0, halfWidth: 0.83, halfLength: 1.92, height: 1.45 };
+    const { gutka, onHit } = create(undefined, [car]);
+    gutka.start();
+    wait(gutka, 2);
+    expect(onHit).not.toHaveBeenCalled();
   });
 
   it('stains the footpath at its own height', () => {

@@ -3,7 +3,7 @@ import { clamp } from '../../../shared/math.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
 import { createCar, createDistantCar } from '../street/carModel.js';
 import { createScooter } from '../street/scooterModel.js';
-import { createVariants } from '../street/variants.js';
+import { createVariants, pickVariant } from '../street/variants.js';
 import { enableShadows } from '../sun.js';
 import { createBus } from './busModel.js';
 import { createBusPaint } from './busPaint.js';
@@ -27,7 +27,15 @@ const SCOOTERS = [
   },
   {
     colour: 0x7a1a1f,
-    riders: [{ shirt: 0xc77f8c, trousers: DENIM, wearing: 'scarf', cloth: 0x4a6f8f }]
+    riders: [
+      {
+        shirt: 0xc77f8c,
+        trousers: DENIM,
+        isWoman: true,
+        wearing: 'scarf',
+        cloth: 0x4a6f8f
+      }
+    ]
   },
   {
     colour: 0x1d1f23,
@@ -44,12 +52,26 @@ const SCOOTERS = [
     colour: 0x7f8488,
     riders: [
       { shirt: 0x3f7d6d, trousers: CHARCOAL, wearing: 'helmet', cloth: 0x8a1f22 },
-      { shirt: 0x7a4a76, trousers: CHARCOAL, wearing: 'scarf', cloth: 0x8a2f4f }
+      {
+        shirt: 0x7a4a76,
+        trousers: CHARCOAL,
+        isWoman: true,
+        wearing: 'scarf',
+        cloth: 0x8a2f4f
+      }
     ]
   },
   {
     colour: 0x1f3a66,
-    riders: [{ shirt: 0xe0ddd2, trousers: DENIM, wearing: 'scarf', cloth: 0xa83a6a }]
+    riders: [
+      {
+        shirt: 0xe0ddd2,
+        trousers: DENIM,
+        isWoman: true,
+        wearing: 'scarf',
+        cloth: 0xa83a6a
+      }
+    ]
   }
 ];
 const CARS = [
@@ -116,6 +138,12 @@ function createRiddenScooter({ colour, riders }, detail) {
     { colour, steering: 0, riders: createRiders(riders, detail === 'near') },
     detail
   );
+}
+
+// Whether a woman can be seen riding a vehicle. Nobody shows inside the closed ones.
+export function carriesWoman({ kind, look }) {
+  if (kind !== 'scooter') return false;
+  return pickVariant(SCOOTERS, look).riders.some(({ isWoman }) => isWoman);
 }
 
 // Balances a two-wheeler in a turn, leaning into it.

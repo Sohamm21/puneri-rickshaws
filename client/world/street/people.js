@@ -4,7 +4,7 @@ import { getLooseness, STANDING_CENTRE } from './fallenPerson.js';
 import { createPedestrians } from './pedestrians.js';
 import { createRoadCrossers } from './roadCrossers.js';
 import { createPersonModel, PERSON_KINDS } from './personModel.js';
-import { createVariants } from './variants.js';
+import { createVariants, pickVariant } from './variants.js';
 import { createWalkingShadowMaterial } from './walkCycle.js';
 
 const CLOTHES_COLOURS = [
@@ -13,6 +13,8 @@ const CLOTHES_COLOURS = [
 const UP = new THREE.Vector3(0, 1, 0);
 // Radians of the walk cycle per metre, so feet do not slide.
 const STRIDE = 4.2;
+// Metres, for someone whose `height` is 1.
+const MODEL_HEIGHT = 1.7;
 const DETAIL_LEVELS = [
   { isDetailed: true, from: 0, to: PEOPLE.detailDistance },
   { isDetailed: false, from: PEOPLE.detailDistance, to: PEOPLE.viewDistance }
@@ -133,6 +135,23 @@ export function createPeople(map, buildings, onKnockdown) {
     for (const crowd of crowds) crowd.update(rickshaw);
   }
 
+  // Everyone on their feet within `reach` metres of a place, and how high their head is.
+  function getPeopleNear({ x, z }, reach) {
+    const near = [];
+    for (const { person, variant, getPlacement } of everyone) {
+      const place = getPlacement(person);
+      if (place.fall || Math.hypot(place.x - x, place.z - z) > reach) continue;
+      near.push({
+        x: place.x,
+        z: place.z,
+        yaw: place.yaw,
+        height: (place.y ?? 0) + person.height * MODEL_HEIGHT,
+        isWoman: Boolean(pickVariant(PERSON_KINDS, variant).isWoman)
+      });
+    }
+    return near;
+  }
+
   const { getPeopleOnRoad, getPeopleInTraffic } = roadCrossers;
-  return { group, update, getPeopleOnRoad, getPeopleInTraffic };
+  return { group, update, getPeopleNear, getPeopleOnRoad, getPeopleInTraffic };
 }

@@ -109,6 +109,8 @@ export const TRAFFIC = {
     scooter: {
       halfWidth: 0.36,
       halfLength: 0.9,
+      // Up to the rider's head.
+      height: 1.65,
       minSpeed: 7.5,
       maxSpeed: 10.5,
       acceleration: 2.6,
@@ -122,6 +124,7 @@ export const TRAFFIC = {
     car: {
       halfWidth: 0.83,
       halfLength: 1.92,
+      height: 1.45,
       minSpeed: 6.5,
       maxSpeed: 9,
       acceleration: 1.9,
@@ -134,6 +137,7 @@ export const TRAFFIC = {
     tempo: {
       halfWidth: 0.76,
       halfLength: 1.95,
+      height: 1.8,
       minSpeed: 5.5,
       maxSpeed: 7.5,
       acceleration: 1.4,
@@ -146,6 +150,7 @@ export const TRAFFIC = {
     bus: {
       halfWidth: 1.2,
       halfLength: 4.9,
+      height: 3,
       minSpeed: 5.5,
       maxSpeed: 6.5,
       acceleration: 1,

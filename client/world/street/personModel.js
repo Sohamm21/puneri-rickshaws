@@ -287,6 +287,7 @@ export const PERSON_KINDS = [
   },
   {
     hair: 'long',
+    isWoman: true,
     trousers: 'charcoal',
     shoes: 'sandals',
     sleeveEnd: 1.17,
@@ -294,6 +295,7 @@ export const PERSON_KINDS = [
   },
   {
     hair: 'long',
+    isWoman: true,
     trousers: 'denim',
     shoes: 'sneakers',
     sleeveEnd: 1.22,
@@ -306,7 +308,7 @@ export const PERSON_KINDS = [
     sleeveEnd: 0.93,
     hasCollar: true
   },
-  { hair: 'bun', isSaree: true, sleeveEnd: 1.24 },
+  { hair: 'bun', isWoman: true, isSaree: true, sleeveEnd: 1.24 },
   {
     hair: 'topi',
     hairColour: 'grey',

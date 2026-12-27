@@ -1,0 +1,42 @@
+import { getAudioContext } from './audioContext.js';
+
+const FADE = 0.03;
+
+// Plays recordings from `folder`. `parts` says for each file name which part to play, as
+// { from, to, volume } in seconds. Each file is only fetched when it is first needed.
+export function createRecordings(folder, parts) {
+  const loading = new Map();
+
+  async function fetchRecording(name) {
+    const response = await fetch(`${folder}/${name}.mp3`);
+    return getAudioContext().decodeAudioData(await response.arrayBuffer());
+  }
+
+  // Fetches a recording once. Later calls get the same one.
+  function load(name) {
+    if (!loading.has(name)) loading.set(name, fetchRecording(name));
+    return loading.get(name);
+  }
+
+  // Starts a recording and returns a function that cuts it short.
+  async function play(name) {
+    const recording = await load(name);
+    const context = getAudioContext();
+    const { from, to, volume } = parts[name];
+    const now = context.currentTime;
+    const end = now + to - from;
+    const loudness = context.createGain();
+    loudness.gain.setValueAtTime(volume, now);
+    // The cut may fall in the middle of a sound, which would click.
+    loudness.gain.setValueAtTime(volume, end - FADE);
+    loudness.gain.linearRampToValueAtTime(0, end);
+    loudness.connect(context.destination);
+    const source = context.createBufferSource();
+    source.buffer = recording;
+    source.connect(loudness);
+    source.start(now, from, to - from);
+    return () => source.stop();
+  }
+
+  return { load, play };
+}
