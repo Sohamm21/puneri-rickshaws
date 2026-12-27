@@ -60,7 +60,8 @@ export const SPEED_BREAKERS = {
   kinds: {
     wide: { height: 0.1, bumpLength: 3, bumps: 1, spacing: 0 },
     narrow: { height: 0.07, bumpLength: 0.85, bumps: 1, spacing: 0 },
-    rumble: { height: 0.018, bumpLength: 0.3, bumps: 5, spacing: 0.8 }
+    // Higher than real strips, which could be heard but not seen in the game.
+    rumble: { height: 0.027, bumpLength: 0.3, bumps: 5, spacing: 0.8 }
   },
   // From the middle of FC Road to the ends beside the kerb, and how much of that they slope down.
   halfWidth: 6.1,
@@ -401,10 +402,10 @@ export const RICKSHAW = {
     // Speed breakers throw a wheel up by how fast it has to climb, in metres a second: from
     // `leastClimb` on, and at `hardestClimb` as hard as can be. Lower ones than `fullHeight` do
     // less. `breakerSpeedLoss` is a share of the speed.
-    leastClimb: 1.2,
+    leastClimb: 0.4,
     hardestClimb: 4.2,
     fullHeight: 0.07,
-    breakerKick: 1.4,
+    breakerKick: 1.5,
     breakerSpeedLoss: 0.25
   },
   // How quickly it straightens up again after such a turn.

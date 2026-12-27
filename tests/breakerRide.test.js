@@ -19,12 +19,16 @@ function rideOver(kind, speed) {
     getBreakerHeight: heightAt,
     onHit: (hit) => hits.push(hit)
   });
-  const result = { hits, lift: 0, roll: 0, deepest: 0 };
+  const result = { hits, lift: 0, roll: 0, deepest: 0, lowest: 0, highest: 0 };
   for (let along = -6; along < 14; along += speed * dt) {
     const place = { ...road.at(distance + along), y: 0, speed };
     suspension.update(place, [], dt);
     const { lift, pitch, roll, wheels } = suspension.read(1);
     result.lift = Math.max(result.lift, lift);
+    // The back of the body, which is what the player looks at.
+    const tail = lift - (pitch * RICKSHAW.wheelbase) / 2;
+    result.lowest = Math.min(result.lowest, tail);
+    result.highest = Math.max(result.highest, tail);
     result.roll = Math.max(result.roll, Math.abs(roll));
     const back = -RICKSHAW.wheelbase / 2;
     const ground = heightAt(
@@ -35,6 +39,7 @@ function rideOver(kind, speed) {
     result.deepest = Math.max(result.deepest, ground - wheel);
   }
   result.speedLost = 1 - hits.reduce((left, hit) => left * (1 - hit.speedLost), 1);
+  result.shaking = result.highest - result.lowest;
   return result;
 }
 
@@ -44,9 +49,17 @@ describe('driving the rickshaw over speed breakers', () => {
     const fast = rideOver('narrow', RICKSHAW.maxSpeed);
     expect(slow.lift).toBeGreaterThan(0.03);
     expect(slow.lift).toBeLessThan(0.08);
-    expect(slow.hits).toHaveLength(0);
+    expect(slow.speedLost).toBeLessThan(0.01);
     expect(fast.lift).toBeGreaterThan(0.11);
     expect(fast.lift).toBeLessThan(0.25);
+  });
+
+  it('bounces harder the faster it goes', () => {
+    const [crawling, normal, fast] = [5, 8, 14].map(
+      (speed) => rideOver('narrow', speed).shaking
+    );
+    expect(normal).toBeGreaterThan(crawling * 1.3);
+    expect(fast).toBeGreaterThan(normal * 1.5);
   });
 
   it('costs a little speed, most over a narrow one', () => {
@@ -59,11 +72,12 @@ describe('driving the rickshaw over speed breakers', () => {
     expect(rumble).toBeLessThan(narrow / 2);
   });
 
-  it('rattles lightly over rumble strips', () => {
-    const { hits, lift } = rideOver('rumble', 10);
+  it('rattles over rumble strips, enough to be seen', () => {
+    const { hits, lift, shaking } = rideOver('rumble', 10);
     expect(hits.length).toBeGreaterThan(5);
-    expect(Math.max(...hits.map(({ hardness }) => hardness))).toBeLessThan(0.25);
-    expect(lift).toBeLessThan(0.05);
+    expect(Math.max(...hits.map(({ hardness }) => hardness))).toBeLessThan(0.35);
+    expect(shaking).toBeGreaterThan(0.05);
+    expect(lift).toBeLessThan(0.12);
   });
 
   it('never turns or rolls it, nor lets a wheel sink in', () => {
