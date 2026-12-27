@@ -7,6 +7,7 @@ import { createVariants, pickVariant } from '../street/variants.js';
 import { enableShadows } from '../sun.js';
 import { createBus } from './busModel.js';
 import { createBusPaint } from './busPaint.js';
+import { createIndicatorLights } from './indicatorLights.js';
 import { createRiders } from './riderModel.js';
 import { makeWheelsRoll } from './rollingWheels.js';
 import { createTempo } from './tempoModel.js';
@@ -168,10 +169,13 @@ export function createTrafficView(traffic) {
       });
       group.add(instances);
       const wheels = places.map(({ travelled }) => ({ travelled, turned: 0 }));
-      return { instances, members, wheels };
+      const lamps = levels[0].model.userData.indicators;
+      return { instances, members, wheels, lamps };
     });
   });
   enableShadows(group);
+  const indicators = createIndicatorLights(traffic.vehicles.length);
+  group.add(indicators.points);
 
   // How far the wheels of a vehicle have visibly rolled.
   function rollWheels(wheel, travelled, frameTime) {
@@ -182,17 +186,24 @@ export function createTrafficView(traffic) {
   }
 
   function update(progress, frameTime) {
-    for (const { instances, members, wheels } of fleets) {
+    const signalling = [];
+    for (const { instances, members, wheels, lamps } of fleets) {
       members.forEach(({ vehicle }, i) => {
-        const place = traffic.getPlacement(vehicle, progress);
+        const placement = traffic.getPlacement(vehicle, progress);
+        const roll = vehicle.kind === 'scooter' ? getLean(placement) : 0;
+        const place = { ...placement, roll };
+        const side = vehicle.horn?.signal ?? 0;
+        if (side !== 0 && !vehicle.isAway) {
+          signalling.push({ vehicle, place, lamps, side });
+        }
         instances.moveCopy(i, {
           ...place,
-          roll: vehicle.kind === 'scooter' ? getLean(place) : 0,
           travelled: rollWheels(wheels[i], place.travelled, frameTime),
           isHidden: vehicle.isAway
         });
       });
     }
+    indicators.update(signalling, frameTime);
   }
 
   update(1, 0);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { arch, box, loft, mergeColoured } from '../../geometry.js';
+import { findLamps, setIndicators } from '../traffic/indicatorLamps.js';
 import { markWheel } from '../traffic/rollingWheels.js';
 import { pole } from './pole.js';
 
@@ -307,6 +308,7 @@ function assembleScooter(parts, colour, riders = []) {
       roughness
     ).children;
   const scooter = new THREE.Group();
+  setIndicators(scooter, findLamps(parts));
   scooter.add(...merge('shiny', 0.3), ...merge('dull', 0.7));
   if (riders.length > 0) {
     const names = riders.flatMap((rider) => Object.keys(rider));

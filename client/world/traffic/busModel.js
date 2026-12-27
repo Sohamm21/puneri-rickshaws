@@ -7,6 +7,7 @@ import { pole } from '../street/pole.js';
 import { BUS_GREEN, getPaintPosition } from './busPaint.js';
 import { BUS, getFrontAt, getLean, getRearAt, getRing } from './busShape.js';
 import { createHeavyWheel } from './heavyWheel.js';
+import { setIndicators } from './indicatorLamps.js';
 import { createTextBoard } from './textBoard.js';
 
 const SIDES = [-1, 1];
@@ -128,6 +129,16 @@ function createDetails() {
   };
 }
 
+// The amber lamps that busPaint.js paints on the front and the back.
+function findPaintedLamps() {
+  const front = { x: 1.1, y: 0.82 };
+  const rear = { x: 1.05, y: 0.94 };
+  return SIDES.flatMap((side) => [
+    [side * front.x, front.y, getFrontAt(side * front.x, front.y) - PAINT_GAP],
+    [side * rear.x, rear.y, getRearAt(side * rear.x) + PAINT_GAP]
+  ]);
+}
+
 // Low-floor city bus heading for -z, green with a black window band like the buses of Pune.
 // `paint` comes from createBusPaint and can be shared by every bus.
 export function createBus({ route, name, marathi, paint }, isNear = true) {
@@ -141,6 +152,7 @@ export function createBus({ route, name, marathi, paint }, isNear = true) {
   );
   const parts = [createShell(isNear), createDetails(), ...wheels];
   const bus = new THREE.Group();
+  setIndicators(bus, findPaintedLamps());
   bus.add(
     ...mergeColoured(COLOURS, parts, ROUGHNESS).children,
     createPaintedPanels(paint),

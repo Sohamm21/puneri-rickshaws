@@ -35,6 +35,37 @@ describe('drivers who hear a horn', () => {
     expect(cleared).toBeGreaterThan(SEEDS.length / 2);
   });
 
+  it.each([
+    ['north', 1],
+    ['south', -1]
+  ])('indicate the side they move to, then stop, heading %s', (_, direction) => {
+    let moves = 0;
+    for (const seed of SEEDS) {
+      const traffic = createTraffic(road, { seed });
+      const vehicle = traffic.vehicles.find(
+        ({ kind, isWrongWay }) => kind === 'scooter' && isWrongWay === direction < 0
+      );
+      traffic.vehicles.splice(0, traffic.vehicles.length, vehicle);
+      const place = { distance: 300, offset: 0, wantedOffset: 0, homeOffset: 0 };
+      Object.assign(vehicle, { isAway: false, ...place });
+      const { yaw, ...behind } = road.at(300 - 10 * direction);
+      const facing = yaw + (direction > 0 ? 0 : Math.PI);
+      traffic.honk({ ...behind, yaw: facing, speed: 5 });
+      const signals = new Set();
+      for (let time = 0; time < 6; time += dt) {
+        traffic.update(dt);
+        if (vehicle.horn?.signal) signals.add(vehicle.horn.signal);
+      }
+      expect(vehicle.horn?.signal ?? 0).toBe(0);
+      if (signals.size === 0) continue;
+      moves++;
+      expect(signals.size).toBe(1);
+      // Their right is towards the east only when they head north.
+      if (direction > 0) expect([...signals][0]).toBe(Math.sign(vehicle.offset));
+    }
+    expect(moves).toBeGreaterThan(SEEDS.length / 2);
+  });
+
   it('do not mind one that points the other way', () => {
     expect(countCleared('car', { isHonking: true, isFacingAway: true })).toBe(0);
   });

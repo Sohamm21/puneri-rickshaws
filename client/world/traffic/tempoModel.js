@@ -5,6 +5,7 @@ import { createContactShadow } from '../contactShadow.js';
 import { reflectSky } from '../street/glass.js';
 import { pole } from '../street/pole.js';
 import { createHeavyWheel } from './heavyWheel.js';
+import { findLamps, setIndicators } from './indicatorLamps.js';
 import { createTextBoard } from './textBoard.js';
 
 const SIDES = [-1, 1];
@@ -19,6 +20,7 @@ const COLOURS = {
   rim: 0x8b8f92,
   lamp: 0xe3e6e6,
   tailLamp: 0x9a1712,
+  indicator: 0xc8660f,
   plate: 0xe2d27a,
   sackcloth: 0xa88a5c,
   sackPale: 0xc9b58d,
@@ -71,6 +73,7 @@ function createCab() {
       ])
     ],
     lamp: SIDES.map((side) => box(0.22, 0.15, 0.03, side * 0.54, 0.74, -1.955)),
+    indicator: SIDES.map((side) => box(0.06, 0.12, 0.03, side * 0.69, 0.74, -1.955)),
     plate: [box(0.4, 0.1, 0.01, 0, 0.5, -1.995)]
   };
 }
@@ -91,6 +94,7 @@ function createBed() {
     ],
     dark: [box(0.9, 0.22, 3.3, 0, 0.46, 0.1)],
     tailLamp: SIDES.map((side) => box(0.2, 0.09, 0.03, side * 0.58, 0.55, to)),
+    indicator: SIDES.map((side) => box(0.08, 0.09, 0.03, side * 0.43, 0.55, to)),
     plate: [box(0.4, 0.1, 0.01, 0, 0.54, to + 0.01)]
   };
 }
@@ -144,13 +148,11 @@ export function createTempo({ colour, seed }, isNear = true) {
   const load = isNear
     ? createLoad(seed)
     : { sackcloth: [box(1.4, 0.75, 2.3, 0, 1.08, 0.62)] };
+  const parts = [createCab(), createBed(), load, ...wheels];
   const tempo = new THREE.Group();
+  setIndicators(tempo, findLamps(parts));
   tempo.add(
-    ...mergeColoured(
-      { ...COLOURS, body: colour },
-      [createCab(), createBed(), load, ...wheels],
-      0.5
-    ).children,
+    ...mergeColoured({ ...COLOURS, body: colour }, parts, 0.5).children,
     createContactShadow(2.4, 4.9, { y: 0.045, strength: 0.75 })
   );
   if (isNear) {

@@ -231,7 +231,10 @@ export const TRAFFIC = {
     room: 0.3,
     // How many metres of clear road ahead they give up to get out of the way.
     cost: 60,
-    hurry: 1.25
+    hurry: 1.25,
+    // They indicate from this many metres to the side of where they want to be, until this few.
+    signalFrom: 0.3,
+    signalUntil: 0.1
   },
   // Seconds a driver slows down for after being hit from the side or the front, how hard they
   // brake, and the speed difference below which they ignore it.

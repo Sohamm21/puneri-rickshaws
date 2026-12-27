@@ -3,6 +3,7 @@ import { clamp, lerp } from '../../../shared/math.js';
 import { box, loft, mergeColoured } from '../../geometry.js';
 import { createContactShadow } from '../contactShadow.js';
 import { CAR_SHAPES } from './carShapes.js';
+import { findLamps, setIndicators } from '../traffic/indicatorLamps.js';
 import { markWheel } from '../traffic/rollingWheels.js';
 import { reflectSky } from './glass.js';
 import { pole } from './pole.js';
@@ -363,7 +364,17 @@ function createFaces(shape) {
       )
     ],
     tailLamp: createPatchPair(shape, false, tailLamp.x, tailLamp.y),
-    indicator: createPatchPair(shape, true, [0.5, 0.6], [0.36, 0.41]),
+    indicator: [
+      ...createPatchPair(shape, true, [0.5, 0.6], [0.36, 0.41]),
+      // The top of the tail lamp.
+      ...createPatchPair(
+        shape,
+        false,
+        shrink(tailLamp.x, 0.03),
+        [tailLamp.y[1] - 0.065, tailLamp.y[1] - 0.02],
+        { lift: 0.022 }
+      )
+    ],
     dark: [
       ...createPatchPair(shape, true, headlamp.x, headlamp.y),
       createPatch(shape, true, [-grille.halfWidth, grille.halfWidth], grille.y, {
@@ -423,6 +434,7 @@ function chooseFinish(parts, isShiny) {
 function assembleCar(parts, colour) {
   const colours = { ...COLOURS, body: colour };
   const car = new THREE.Group();
+  setIndicators(car, findLamps(parts));
   car.add(
     ...mergeColoured(colours, chooseFinish(parts, true), 0.25).children,
     ...mergeColoured(colours, chooseFinish(parts, false), 0.8).children,

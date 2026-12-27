@@ -21,8 +21,17 @@ export function hearHorn(vehicle, { distance, offset, halfWidth }, direction, ra
     halfWidth,
     // Somebody already moving over does not start thinking again.
     reactIn: vehicle.horn ? 0 : lerp(HORN.quickest, HORN.slowest, random()),
-    left: HORN.memory
+    left: HORN.memory,
+    signal: vehicle.horn?.signal ?? 0
   };
+}
+
+// Which way a driver who makes room indicates: 1 for their right, -1 for their left, 0 for not at
+// all.
+function chooseSignal({ horn, offset, wantedOffset, direction }) {
+  const missing = (wantedOffset - offset) * direction;
+  if (Math.abs(missing) > HORN.signalFrom) return Math.sign(missing);
+  return Math.abs(missing) < HORN.signalUntil ? 0 : horn.signal;
 }
 
 // Lets time pass for a driver who heard a horn.
@@ -35,6 +44,7 @@ export function updateHornReaction(vehicle, dt) {
     if (horn.reactIn <= 0) vehicle.decideIn = 0;
     return;
   }
+  horn.signal = chooseSignal(vehicle);
   horn.left -= dt;
   if (horn.left <= 0) vehicle.horn = null;
 }
