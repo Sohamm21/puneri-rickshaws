@@ -4,6 +4,7 @@ import { invertRanges, signedOffset } from '../../../shared/map/streetLayout.js'
 import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
 import { box, createInstances, mergeColoured } from '../../geometry.js';
 import { pole } from './pole.js';
+import { SIGN_ASPECT } from './signs.js';
 import { createStalls } from './stalls.js';
 
 const BOLLARD_SPACING = 4;
@@ -80,9 +81,16 @@ export function createFurniture(road, { mouths, stalls }, lanes) {
   return group;
 }
 
+// The two posts and the metal sheet that hold up a street sign. signs.js only draws the front, so
+// without the sheet the board could not be seen from behind. All the signs are the same size.
 export function createSignPosts(signs) {
-  const posts = mergeColoured({ metal: 0x6d7276 }, [
-    { metal: [-1, 1].map((side) => pole([side, 0, -0.06], [side, 2.85, -0.06], 0.04)) }
+  const [{ y, width }] = signs;
+  const height = width / SIGN_ASPECT;
+  const posts = mergeColoured({ metal: 0x6d7276, sheet: 0x8b9094 }, [
+    {
+      metal: [-1, 1].map((side) => pole([side, 0, -0.06], [side, 2.85, -0.06], 0.04)),
+      sheet: [box(width, height, 0.02, 0, y, -0.03)]
+    }
   ]);
   return createInstances(
     posts,
