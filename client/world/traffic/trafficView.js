@@ -6,6 +6,7 @@ import { createScooter } from '../street/scooterModel.js';
 import { createVariants } from '../street/variants.js';
 import { enableShadows } from '../sun.js';
 import { createBus } from './busModel.js';
+import { createBusPaint } from './busPaint.js';
 import { createRiders } from './riderModel.js';
 import { makeWheelsRoll } from './rollingWheels.js';
 import { createTempo } from './tempoModel.js';
@@ -62,9 +63,17 @@ const TEMPOS = [
   { colour: 0xc08a1e, seed: 9 }
 ];
 const BUSES = [
-  { colour: 0xa3231f, roof: 0xd9d2bd, name: 'SHIVAJINAGAR', marathi: 'शिवाजीनगर' },
-  { colour: 0x2f6d4a, roof: 0xd9d8cf, name: 'NIGDI', marathi: 'निगडी' }
+  { route: '98', name: 'SHIVAJINAGAR', marathi: 'शिवाजीनगर' },
+  { route: '42', name: 'NIGDI', marathi: 'निगडी' }
 ];
+
+let busPaint = null;
+
+// One picture is enough for all buses. It is drawn the first time a bus needs it.
+function getBusPaint() {
+  busPaint ??= createBusPaint();
+  return busPaint;
+}
 
 // A model for each distance, in the order of createDetailedInstances.
 const LEVELS = {
@@ -91,10 +100,13 @@ const LEVELS = {
   },
   bus: {
     looks: BUSES,
-    create: (look) => [
-      { model: createBus(look), upTo: 60 },
-      { model: createBus(look, false) }
-    ]
+    create: (look) => {
+      const painted = { ...look, paint: getBusPaint() };
+      return [
+        { model: createBus(painted), upTo: 60 },
+        { model: createBus(painted, false) }
+      ];
+    }
   }
 };
 

@@ -1,168 +1,161 @@
 import * as THREE from 'three';
-import { box, loft, mergeColoured, sideProfile } from '../../geometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { lerp } from '../../../shared/math.js';
+import { box, loft, mergeColoured } from '../../geometry.js';
 import { createContactShadow } from '../contactShadow.js';
-import { reflectSky } from '../street/glass.js';
 import { pole } from '../street/pole.js';
-import { createTextBoard } from './textBoard.js';
+import { BUS_GREEN, getPaintPosition } from './busPaint.js';
+import { BUS, getFrontAt, getLean, getRearAt, getRing } from './busShape.js';
 import { createHeavyWheel } from './heavyWheel.js';
+import { createTextBoard } from './textBoard.js';
 
 const SIDES = [-1, 1];
-const FRONT = -4.9;
-const REAR = 4.9;
-const HALF_WIDTH = 1.2;
-const WHEEL_RADIUS = 0.48;
-const AXLES = [-2.9, 2.5];
-// Height where the lower colour meets the upper one.
-const PAINT_LINE = 1.11;
-const WINDOW = { bottom: 1.35, top: 2.3, from: -3.9, to: 4.5 };
+// The paint sits this far off the bodywork, so the two never flicker.
+const PAINT_GAP = 0.008;
+const ROUGHNESS = 0.45;
 const COLOURS = {
-  glass: 0x1b252b,
+  body: BUS_GREEN,
+  roof: 0xb7cfa6,
   dark: 0x18191b,
-  tyre: 0x1b1b1c,
+  rail: 0x26292b,
+  arch: 0x0e0f0f,
+  tyre: 0x2c2c2d,
   rim: 0x8b8f92,
-  lamp: 0xe3e6e6,
-  tailLamp: 0x9a1712,
-  indicator: 0xc8660f,
-  rail: 0xd0a51e,
-  plate: 0xe2d27a
+  lamp: 0xe3e6e6
 };
+// Positions across the front and back. They are closer together at the round corners.
+const ACROSS = [-1, -0.98, -0.93, -0.85, -0.73, 0, 0.73, 0.85, 0.93, 0.98, 1];
+const BOARD = { width: 1.72, height: 0.27, y: 2.45 };
 
-// Upright sheet of glass between two corners. `points` run left to right as seen from outside.
-function createPane([from, to], bottom, top) {
-  return reflectSky(
-    loft([bottom, top].map((y) => [from, to].map(([x, z]) => [x, y, z]))),
-    0.9,
-    2.6
-  );
-}
-
-// Windows along one side, split by body-coloured posts, with doorways on the left.
-function createSide(side) {
-  const x = side * (HALF_WIDTH + 0.006);
-  const ends = [
-    [x, WINDOW.from],
-    [x, WINDOW.to]
-  ];
-  const posts = [-2.75, -1.55, -0.35, 0.85, 2.05, 3.25].map((z) =>
-    box(0.02, WINDOW.top - WINDOW.bottom, 0.09, side * (HALF_WIDTH + 0.004), 1.825, z)
-  );
-  const doors = side > 0 ? [] : [-3.72, 3.75];
-  return {
-    // The left side is seen from the other direction.
-    glass: [createPane(side > 0 ? ends : ends.reverse(), WINDOW.bottom, WINDOW.top)],
-    body: posts,
-    dark: doors.map((z) => box(0.03, 1.95, 0.95, x, 1.4, z)),
-    rail: doors.map((z) => box(0.03, 1.5, 0.035, x - 0.02, 1.4, z))
-  };
-}
-
-// Lamps, windscreen, bumpers and mirrors.
-function createEnds() {
-  const front = FRONT - 0.008;
-  const rear = REAR + 0.008;
-  return {
-    glass: [
-      createPane(
-        [
-          [-1.08, front],
-          [1.08, front]
-        ],
-        1.15,
-        2.42
-      ),
-      createPane(
-        [
-          [0.95, rear],
-          [-0.95, rear]
-        ],
-        1.5,
-        2.35
-      )
-    ],
-    dark: [
-      box(2.3, 0.3, 0.12, 0, 0.45, FRONT),
-      box(2.3, 0.26, 0.12, 0, 0.45, REAR),
-      box(0.05, 1.27, 0.02, 0, 1.78, front),
-      box(1.9, 0.36, 0.03, 0, 2.66, FRONT),
-      box(1.3, 0.35, 0.03, 0, 0.92, rear),
-      ...SIDES.flatMap((side) => [
-        pole([side * 1.12, 2.45, FRONT], [side * 1.36, 2.35, FRONT - 0.22], 0.016),
-        box(0.17, 0.34, 0.05, side * 1.36, 2.15, FRONT - 0.22),
-        pole([side * 0.15, 1.17, FRONT - 0.03], [side * 0.8, 1.32, FRONT - 0.03], 0.012)
-      ]),
-      box(1.9, 0.5, 7.6, 0, 0.42, 0)
-    ],
-    lamp: SIDES.map((side) => box(0.34, 0.17, 0.04, side * 0.85, 0.8, FRONT)),
-    tailLamp: SIDES.map((side) => box(0.15, 0.36, 0.04, side * 1.03, 0.98, REAR)),
-    indicator: SIDES.flatMap((side) => [
-      box(0.14, 0.1, 0.04, side * 1.06, 0.98, FRONT),
-      box(0.15, 0.13, 0.04, side * 1.03, 1.26, REAR)
-    ]),
-    plate: [FRONT - 0.07, REAR + 0.07].map((z) => box(0.55, 0.13, 0.01, 0, 0.45, z))
-  };
-}
-
-// Body as two painted halves, seen from the side as a tall box with a sloping front.
+// Bodywork with round corners, and a roof that curves in from the shoulder.
 function createShell(isNear) {
-  const bevel = isNear ? 0.05 : 0;
-  const width = HALF_WIDTH * 2 - bevel * 2;
-  const inset = bevel;
+  const steps = isNear ? 5 : 2;
+  const rings = (levels) => loft(levels.map(([y, inset]) => getRing(y, inset, steps)));
+  const roofEdge = [2.94, 0.2];
   return {
     body: [
-      sideProfile(
-        [
-          [FRONT + inset, 0.4],
-          [FRONT + inset, PAINT_LINE - bevel],
-          [REAR - inset, PAINT_LINE - bevel],
-          [REAR - inset, 0.4]
-        ],
-        width + bevel * 2,
-        bevel
-      )
+      rings([
+        [BUS.bottom, 0],
+        [1.1, 0],
+        [2.55, 0],
+        [BUS.shoulder, 0.005],
+        [2.82, 0.06],
+        roofEdge
+      ])
     ],
-    roof: [
-      sideProfile(
-        [
-          [FRONT + inset, PAINT_LINE + bevel],
-          [FRONT + inset, 2.8],
-          [FRONT + 0.3, 3.0],
-          [REAR - 0.25, 3.0],
-          [REAR - inset, 2.85],
-          [REAR - inset, PAINT_LINE + bevel]
-        ],
-        width + bevel * 2,
-        bevel
-      )
-    ]
+    roof: [rings([roofEdge, [3.01, 0.45], [3.03, 1.1]])]
   };
 }
 
-// City bus heading for -z, in ordinary colours and with no operator's name on it.
-export function createBus({ colour, roof, name, marathi }, isNear = true) {
-  const colours = { ...COLOURS, body: colour, roof };
-  const parts = [createShell(isNear), createEnds(), ...SIDES.map(createSide)];
+// One painted panel. `getPoint(across, y)` places it, with `across` from 0 to 1 as seen from
+// outside.
+function createPanel(name, columns, heights, getPoint) {
+  const rows = heights.map((y) => columns.map((across) => getPoint(across, y)));
+  const panel = loft(rows);
+  const positions = heights.flatMap((y) =>
+    columns.flatMap((across) => getPaintPosition(name, across, y))
+  );
+  return panel.setAttribute('uv', new THREE.Float32BufferAttribute(positions, 2));
+}
+
+// The four painted panels as one mesh.
+function createPaintedPanels(map) {
+  const { bottom, shoulder, halfWidth, side } = BUS;
+  // From the top down, so the paint faces outwards.
+  const heights = [shoulder, 1.1, bottom];
+  const ends = ACROSS.map((x) => (x + 1) / 2);
+  const x = halfWidth + PAINT_GAP;
+  const panels = [
+    createPanel('left', [0, 1], heights, (across, y) => [
+      -x,
+      y,
+      lerp(side.from, side.to, across)
+    ]),
+    createPanel('right', [0, 1], heights, (across, y) => [
+      x,
+      y,
+      lerp(side.to, side.from, across)
+    ]),
+    createPanel('front', ends, heights, (across, y) => {
+      const at = lerp(halfWidth, -halfWidth, across);
+      return [at, y, getFrontAt(at, y) - PAINT_GAP];
+    }),
+    createPanel('rear', ends, heights, (across, y) => {
+      const at = lerp(-halfWidth, halfWidth, across);
+      return [at, y, getRearAt(at) + PAINT_GAP];
+    })
+  ];
+  return new THREE.Mesh(
+    mergeGeometries(panels),
+    new THREE.MeshStandardMaterial({ map, roughness: ROUGHNESS })
+  );
+}
+
+// Bars across the windows, mirrors, wipers, bumpers and the boxes on the roof.
+function createDetails() {
+  const { front, rear, halfWidth, wheelRadius } = BUS;
+  const bars = [
+    { side: -1, from: -3.42, to: 3.12 },
+    { side: 1, from: -3.42, to: -0.98 },
+    { side: 1, from: 0.68, to: 4.6 }
+  ];
+  const wiperZ = (y) => front + getLean(y) - 0.03;
+  return {
+    rail: bars.flatMap(({ side, from, to }) =>
+      [1.5, 1.62].map((y) =>
+        box(0.02, 0.022, to - from, side * (halfWidth + 0.03), y, (from + to) / 2)
+      )
+    ),
+    body: [
+      box(1.74, 0.1, 0.06, 0, 0.42, front - 0.01),
+      box(1.94, 0.12, 0.06, 0, 0.44, rear + 0.01),
+      box(1.5, 0.12, 1.5, 0, 3.05, -2.9),
+      box(1.1, 0.1, 1.1, 0, 3.05, 1.6),
+      // Fins on the back corners of the roof.
+      ...SIDES.map((side) => box(0.05, 0.1, 0.4, side * 0.93, 2.97, rear - 0.45))
+    ],
+    dark: [
+      box(1.9, 0.4, 9, 0, 0.42, 0),
+      box(0.9, 0.02, 0.9, 0, 3.12, -2.9),
+      ...SIDES.flatMap((side) => [
+        pole([side * 1.1, 2.5, front + 0.2], [side * 1.38, 2.42, front - 0.12], 0.018),
+        box(0.18, 0.36, 0.06, side * 1.38, 2.2, front - 0.12),
+        pole([side * 0.1, 1.2, wiperZ(1.2)], [side * 0.72, 1.36, wiperZ(1.36)], 0.012)
+      ])
+    ],
+    // The inside of the wheel arches never shows more than a dark gap.
+    arch: BUS.axles.map((z) => box(1.9, 0.5, wheelRadius * 2, 0, 0.6, z))
+  };
+}
+
+// Low-floor city bus heading for -z, green with a black window band like the buses of Pune.
+// `paint` comes from createBusPaint and can be shared by every bus.
+export function createBus({ route, name, marathi, paint }, isNear = true) {
   const wheels = SIDES.flatMap((side) =>
-    AXLES.map((z) =>
+    BUS.axles.map((z) =>
       createHeavyWheel(
-        { radius: WHEEL_RADIUS, width: 0.3, x: side * 1.07, side, z },
+        { radius: BUS.wheelRadius, width: 0.3, x: side * 1.072, side, z },
         isNear
       )
     )
   );
+  const parts = [createShell(isNear), createDetails(), ...wheels];
   const bus = new THREE.Group();
   bus.add(
-    ...mergeColoured(colours, [...parts, ...wheels], 0.45).children,
+    ...mergeColoured(COLOURS, parts, ROUGHNESS).children,
+    createPaintedPanels(paint),
     createContactShadow(3.3, 11.2, { y: 0.045, strength: 0.75 })
   );
   if (isNear) {
+    const { width, height, y } = BOARD;
     bus.add(
       createTextBoard({
-        text: `${name}  ${marathi}`,
-        width: 1.8,
-        height: 0.3,
-        colour: '#ffb52e',
-        background: '#15130f',
-        place: [0, 2.66, FRONT - 0.025],
+        text: `${route}  ${name}  ${marathi}`,
+        width,
+        height,
+        colour: '#ff8f2a',
+        background: '#120d0a',
+        place: [0, y, BUS.front + getLean(y - height / 2) - 0.02],
         isFacingBack: false
       })
     );
