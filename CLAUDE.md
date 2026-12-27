@@ -53,7 +53,7 @@ Production-grade, maintainable and easy to understand.
 6. Launch
 
 ## Tone
-Jokes target everyone: drivers, passengers, cops and roads. Original voice lines only; no film clips. Only famous places (Vaishali, Roopali, Goodluck and the like) keep their real names, as plain text; every other shop gets a generic sign (Soham's decision, 27 December 2026); no real logos or copied sign designs. Never joke at a real shop's expense.
+Jokes target everyone: drivers, passengers, cops and roads. Original voice lines only; no film clips. Only famous places (Vaishali, Roopali, Goodluck and the like) keep their real names, as plain text; every other shop gets a generic sign (Soham's decision, 27 December 2026); no real logos or copied sign designs. Vaishali, Roopali, Haldiram's and Goodluck are modelled on photos of the real buildings (`client/world/street/landmarks.js`). Never joke at a real shop's expense.
 
 ## Still open
 Final name, first area (FC Road and Deccan suggested), language mix, swearing.

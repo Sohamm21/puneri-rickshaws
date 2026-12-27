@@ -1,8 +1,9 @@
 // Only the well-known places on FC Road keep their real names, as plain text: never copy a
 // logo or a brand's sign design. `distance` is metres along the road, read from Google Maps,
-// Street View and OpenStreetMap in December 2026.
+// Street View and OpenStreetMap in December 2026. A place with `hasOwnBuilding` is modelled on
+// the real one instead of getting an ordinary shopfront.
 export const SHOPS = [
-  { distance: 146, side: 'west', name: 'Cafe Goodluck', marathi: 'कॅफे गुडलक', colour: '#7d1010' },
+  { distance: 146, side: 'west', name: 'Cafe Goodluck', marathi: 'कॅफे गुडलक', colour: '#7d1010', hasOwnBuilding: true },
   { distance: 244, side: 'west', name: 'Westside', marathi: 'वेस्टसाइड', colour: '#2a2a2a' },
   { distance: 396, side: 'west', name: 'Joshi Wadewale', marathi: 'जोशी वडेवाले', colour: '#a81c14' },
   { distance: 409, side: 'west', name: 'Cream California', marathi: 'क्रीम कॅलिफोर्निया', colour: '#b3202c' },
@@ -10,9 +11,9 @@ export const SHOPS = [
   { distance: 58, side: 'east', name: 'R Deccan Mall', marathi: 'आर डेक्कन मॉल', colour: '#23406b' },
   { distance: 300, side: 'east', name: 'Wadeshwar', marathi: 'वाडेश्वर', colour: '#b8480c' },
   { distance: 326, side: 'east', name: 'Kesari Tours', marathi: 'केसरी टूर्स', colour: '#a3161d' },
-  { distance: 384, side: 'east', name: 'Hotel Roopali', marathi: 'हॉटेल रुपाली', colour: '#0f5a4f' },
-  { distance: 536, side: 'east', name: 'Vaishali', marathi: 'वैशाली', colour: '#0f4d2a' },
-  { distance: 588, side: 'east', name: "Haldiram's", marathi: 'हल्दीराम', colour: '#a3161d' },
+  { distance: 384, side: 'east', name: 'Hotel Roopali', marathi: 'हॉटेल रुपाली', colour: '#0f5a4f', hasOwnBuilding: true },
+  { distance: 536, side: 'east', name: 'Vaishali', marathi: 'वैशाली', colour: '#0f4d2a', hasOwnBuilding: true },
+  { distance: 588, side: 'east', name: "Haldiram's", marathi: 'हल्दीराम', colour: '#a3161d', hasOwnBuilding: true },
   { distance: 603, side: 'east', name: "Venky's Xprs", marathi: 'व्हेंकीज एक्स्प्रेस', colour: '#a32a10' },
   { distance: 617, side: 'east', name: 'Subway', marathi: 'सबवे', colour: '#0c6138' },
   { distance: 672, side: 'east', name: 'Pizza Hut', marathi: 'पिझ्झा हट', colour: '#9c1420' },
@@ -78,7 +79,8 @@ export const STALL_ZONES = [
   { side: 'east', from: 184, to: 250 },
   { side: 'east', from: 312, to: 350 },
   { side: 'east', from: 396, to: 426 },
-  { side: 'east', from: 575, to: 625 }
+  { side: 'east', from: 575, to: 583 },
+  { side: 'east', from: 600, to: 625 }
 ];
 
 // Hedges behind the kerb. Nobody parks beside them.

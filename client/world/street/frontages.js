@@ -106,6 +106,8 @@ function placeOnWall({ a, b, position, building, towardsRoadX, towardsRoadZ }, w
     yaw: Math.atan2(normalX, normalZ),
     width,
     wallLength,
+    wallMiddle: { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2 },
+    building,
     wallTop: building.top,
     facing,
     isBoard: false

@@ -19,6 +19,7 @@ import { createHedges } from './hedges.js';
 import { createLaneBuildings, createLanePoles } from './laneScenery.js';
 import { createLaneWalls } from './laneWalls.js';
 import { createLamps } from './lamps.js';
+import { createLandmarks } from './landmarks.js';
 import { createParkedVehicles } from './parked.js';
 import { createPeople } from './people.js';
 import { createRoadWear } from './roadWear.js';
@@ -38,6 +39,7 @@ const END_SIGN = {
 const SHOP_BUILDING_OFFSET = 25;
 const GROUND_WEAR = { grime: 0.6, bump: 0.008 };
 const WALL_WEAR = { grime: 0.5, splash: 0.5, bump: 0.01 };
+const CLEAN_WALL_WEAR = { grime: 0.28, splash: 0.3, bump: 0.003 };
 const BARK_WEAR = { grime: 0.9, splash: 0.2, bump: 0.05 };
 const VEHICLE_WEAR = { grime: 0.16, splash: 0.4, bump: 0 };
 
@@ -91,10 +93,11 @@ export function createStreet(map, { onKnockdown } = {}) {
   ];
   const famousShops = placeFamousShops(plans, road);
   const shops = createShops([
-    ...famousShops,
+    ...famousShops.filter(({ hasOwnBuilding }) => !hasOwnBuilding),
     ...placeOrdinaryShops(plans, road, layout.openings, famousShops)
   ]);
   const leafTexture = createLeafTexture();
+  const landmarks = createLandmarks(famousShops, road, leafTexture);
   const people = createPeople(map, plans, onKnockdown);
   const signals = createSignals(layout.signals);
 
@@ -105,7 +108,7 @@ export function createStreet(map, { onKnockdown } = {}) {
   );
   const structures = new THREE.Group();
   structures.add(
-    createBuildings(plans, road, lanes),
+    createBuildings(plans, road, lanes, landmarks.replaced),
     shops.group,
     createCampuses(road, layout.openings),
     createLaneWalls(lanes),
@@ -113,9 +116,10 @@ export function createStreet(map, { onKnockdown } = {}) {
   );
   street.add(
     weatherGroup(structures, WALL_WEAR),
+    weatherGroup(landmarks.group, CLEAN_WALL_WEAR),
     createBillboards(road),
     weatherGroup(createTrees(road, layout.trees, lanes, leafTexture), BARK_WEAR),
-    createHedges(road, layout.hedges, lanes, leafTexture),
+    createHedges(road, [...layout.hedges, ...landmarks.hedges], lanes, leafTexture),
     createLanePoles(lanes),
     createLamps(layout.lamps),
     signals.group,

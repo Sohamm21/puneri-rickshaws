@@ -1,4 +1,4 @@
-import { Frustum, Group, Matrix4, PerspectiveCamera } from 'three';
+import { Frustum, Group, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createStreet } from '../client/world/street/index.js';
 import {
@@ -7,7 +7,10 @@ import {
   placeFamousShops,
   placeOrdinaryShops
 } from '../client/world/street/frontages.js';
+import { createLeafTexture } from '../client/world/street/foliage.js';
+import { createLandmarks } from '../client/world/street/landmarks.js';
 import { createLaneBuildings } from '../client/world/street/laneScenery.js';
+import { isNearLane } from '../shared/map/lanes.js';
 import { isInsideOutline } from '../shared/map/outlines.js';
 import { createTrafficView } from '../client/world/traffic/trafficView.js';
 import { loadFcRoad } from '../shared/map/fcRoad.js';
@@ -65,6 +68,27 @@ describe('street', () => {
       expect(triangles).toBeGreaterThan(10_000);
       expect(triangles).toBeLessThan(MAX_TRIANGLES_IN_VIEW);
     }
+  });
+
+  it('keeps the modelled famous places off the footpath and the lanes', () => {
+    const famous = placeFamousShops(map.buildings, map.road);
+    const { group } = createLandmarks(famous, map.road, createLeafTexture());
+    const modelled = famous.filter(({ hasOwnBuilding }) => hasOwnBuilding);
+    expect(group.children).toHaveLength(modelled.length);
+    group.updateMatrixWorld(true);
+    const corner = new Vector3();
+    group.traverse(({ isMesh, geometry, matrixWorld }) => {
+      if (!isMesh) return;
+      const { position } = geometry.attributes;
+      for (let i = 0; i < position.count; i += 7) {
+        corner.fromBufferAttribute(position, i).applyMatrix4(matrixWorld);
+        // Signs and roofs may hang over people's heads.
+        if (corner.y > 2.4) continue;
+        const { offset } = map.road.nearest(corner.x, corner.z);
+        expect(Math.abs(offset)).toBeGreaterThan(10.3);
+        expect(isNearLane(map.lanes, corner.x, corner.z, 0)).toBe(false);
+      }
+    });
   });
 
   it('turns every shop to face the road, outside the drivable area', () => {

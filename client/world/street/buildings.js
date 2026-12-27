@@ -184,7 +184,8 @@ function createDetails(plan, isNearStreet, random) {
   return details;
 }
 
-export function createBuildings(plans, road, lanes) {
+// `replaced` lists the plans that have a model of their own, so they are not drawn here.
+export function createBuildings(plans, road, lanes, replaced = []) {
   const random = createRandom(DETAIL_SEED);
   const facadeMaterials = createFacadeMaterials();
   const detailMaterials = createDetailMaterials();
@@ -195,9 +196,14 @@ export function createBuildings(plans, road, lanes) {
 
   const group = new THREE.Group();
   for (const nearby of groupByArea(plans)) {
-    const details = nearby.flatMap((plan) => createDetails(plan, isNearStreet, random));
+    const isDrawn = (plan) => !replaced.includes(plan);
+    // Skipped plans still use up their random numbers, or every building after them would change.
+    const details = nearby.flatMap((plan) => {
+      const planDetails = createDetails(plan, isNearStreet, random);
+      return isDrawn(plan) ? planDetails : [];
+    });
     group.add(
-      ...createShells(nearby, facadeMaterials),
+      ...createShells(nearby.filter(isDrawn), facadeMaterials),
       mergeParts(detailMaterials, details)
     );
   }
