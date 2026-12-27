@@ -50,6 +50,14 @@ Production-grade, maintainable and easy to understand.
 - Keep game logic free of rendering code so it can be tested. Add tests for new logic.
 - `npm run check` (lint, formatting, tests, build) must pass before every commit.
 
+## Agents
+Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehicles`, `roads`, `physics`, `people`, `ideas` (suggests what is next) and `judge` (reviews the running game). Menus, sounds, sky and light, the server and rooms belong to the main session.
+- Give a task to the agent whose part it is. Small changes can be done directly.
+- Agents that change files stay within their own. If something else has to change, they say so in their report. Two agents never work on the same file at once.
+- `ideas` and `judge` change nothing. After a visible change, `judge` looks at it, and its problems go to the agent it names.
+- Agents never commit, push, download anything, or start or stop the dev server. The main session runs `npm run check` on the combined result.
+- Reports are short: what changed, what was tested, and what is still wrong.
+
 ## Build order
 1. Driving test: FC Road-style stretch, one rickshaw, two-wheel tilt, traffic, potholes, horn, keyboard and touch
 2. Trips and fares
