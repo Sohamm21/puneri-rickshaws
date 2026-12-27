@@ -30,6 +30,19 @@ describe('detailed instances', () => {
     expect(countDrawn(createDetailedInstances(levels, places))).toEqual([2, 2, 1, 3]);
   });
 
+  it('does not switch to and fro when a copy hovers around the limit', () => {
+    const levels = [{ model: createModel(), upTo: 20 }, { model: createModel() }];
+    const instances = createDetailedInstances(levels, [ahead(21)], { isMoving: true });
+    const getDrawn = (metres) => {
+      instances.moveCopy(0, ahead(metres));
+      return countDrawn(instances);
+    };
+    expect(getDrawn(21)).toEqual([0, 1]);
+    expect(getDrawn(19)).toEqual([0, 1]);
+    expect(getDrawn(15)).toEqual([1, 0]);
+    expect(getDrawn(19)).toEqual([1, 0]);
+  });
+
   it('leaves out copies behind the camera, unless their shadow could reach the view', () => {
     const levels = [{ model: createModel() }];
     const places = [ahead(10), ahead(-10)];

@@ -56,9 +56,8 @@ function placeEdges(road, mouths, lanes) {
     }
   }
   for (const distance of [STREET.startDistance, STREET.endDistance]) {
-    for (let offset = -8.2; offset < 9; offset += BARRICADE_SPACING) {
-      barricades.push(road.at(distance, offset));
-    }
+    // Traffic passes through the middle. Players are turned back by the signs beside it.
+    for (const offset of [-8, -5.7, 5.7, 8]) barricades.push(road.at(distance, offset));
   }
   for (const { path, end, halfWidth } of lanes) {
     if (end === null) continue;

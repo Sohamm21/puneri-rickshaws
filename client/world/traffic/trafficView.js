@@ -1,0 +1,160 @@
+import * as THREE from 'three';
+import { clamp } from '../../../shared/math.js';
+import { createDetailedInstances } from '../../detailedInstances.js';
+import { createCar, createDistantCar } from '../street/carModel.js';
+import { createScooter } from '../street/scooterModel.js';
+import { createVariants } from '../street/variants.js';
+import { enableShadows } from '../sun.js';
+import { createBus } from './busModel.js';
+import { createRiders } from './riderModel.js';
+import { makeWheelsRoll } from './rollingWheels.js';
+import { createTempo } from './tempoModel.js';
+
+const GRAVITY = 9.8;
+const MAX_LEAN = 0.25;
+// Metres a second that wheels seem to turn at, at most. Any faster and the spokes flicker,
+// because they pass each other between two pictures.
+const FASTEST_WHEELS = 4;
+
+const DENIM = 0x2f3e59;
+const CHARCOAL = 0x2b2b2e;
+const KHAKI = 0x7d6c52;
+const SCOOTERS = [
+  {
+    colour: 0xd9d8d2,
+    riders: [{ shirt: 0x35618a, trousers: CHARCOAL, wearing: 'helmet', cloth: 0x1f2226 }]
+  },
+  {
+    colour: 0x7a1a1f,
+    riders: [{ shirt: 0xc77f8c, trousers: DENIM, wearing: 'scarf', cloth: 0x4a6f8f }]
+  },
+  {
+    colour: 0x1d1f23,
+    riders: [
+      { shirt: 0xd8d3c6, trousers: KHAKI, wearing: 'nothing' },
+      { shirt: 0xb5483f, trousers: DENIM, wearing: 'nothing' }
+    ]
+  },
+  {
+    colour: 0x2f6470,
+    riders: [{ shirt: 0x6f8248, trousers: DENIM, wearing: 'nothing' }]
+  },
+  {
+    colour: 0x7f8488,
+    riders: [
+      { shirt: 0x3f7d6d, trousers: CHARCOAL, wearing: 'helmet', cloth: 0x8a1f22 },
+      { shirt: 0x7a4a76, trousers: CHARCOAL, wearing: 'scarf', cloth: 0x8a2f4f }
+    ]
+  },
+  {
+    colour: 0x1f3a66,
+    riders: [{ shirt: 0xe0ddd2, trousers: DENIM, wearing: 'scarf', cloth: 0xa83a6a }]
+  }
+];
+const CARS = [
+  { shape: 'hatchback', colour: 0xdddcd6, steering: 0 },
+  { shape: 'suv', colour: 0x8e9397, steering: 0 },
+  { shape: 'sedan', colour: 0x2b2f34, steering: 0 },
+  { shape: 'hatchback', colour: 0x74191c, steering: 0 }
+];
+const TEMPOS = [
+  { colour: 0xd8d5c8, seed: 4 },
+  { colour: 0xc08a1e, seed: 9 }
+];
+const BUSES = [
+  { colour: 0xa3231f, roof: 0xd9d2bd, name: 'SHIVAJINAGAR', marathi: 'शिवाजीनगर' },
+  { colour: 0x2f6d4a, roof: 0xd9d8cf, name: 'NIGDI', marathi: 'निगडी' }
+];
+
+// A model for each distance, in the order of createDetailedInstances.
+const LEVELS = {
+  scooter: {
+    looks: SCOOTERS,
+    create: (look) => [
+      { model: createRiddenScooter(look, 'near'), upTo: 24 },
+      { model: createRiddenScooter(look, 'middle') }
+    ]
+  },
+  car: {
+    looks: CARS,
+    create: (look) => [
+      { model: createCar(look), upTo: 60 },
+      { model: createDistantCar(look) }
+    ]
+  },
+  tempo: {
+    looks: TEMPOS,
+    create: (look) => [
+      { model: createTempo(look), upTo: 45 },
+      { model: createTempo(look, false) }
+    ]
+  },
+  bus: {
+    looks: BUSES,
+    create: (look) => [
+      { model: createBus(look), upTo: 60 },
+      { model: createBus(look, false) }
+    ]
+  }
+};
+
+// Scooter with its riders merged into the same meshes.
+function createRiddenScooter({ colour, riders }, detail) {
+  return createScooter(
+    { colour, steering: 0, riders: createRiders(riders, detail === 'near') },
+    detail
+  );
+}
+
+// Balances a two-wheeler in a turn, leaning into it.
+function getLean({ cornering }) {
+  return clamp(-Math.atan(cornering / GRAVITY), -MAX_LEAN, MAX_LEAN);
+}
+
+// Draws the moving vehicles. `update` shows them part of the way between two physics steps.
+export function createTrafficView(traffic) {
+  const group = new THREE.Group();
+  const fleets = Object.entries(LEVELS).flatMap(([kind, { looks, create }]) => {
+    const vehicles = traffic.vehicles
+      .filter((vehicle) => vehicle.kind === kind)
+      .map((vehicle) => ({ vehicle, variant: vehicle.look }));
+    return createVariants(looks, vehicles, (look, members) => {
+      const levels = create(look);
+      for (const { model } of levels) makeWheelsRoll(model);
+      const places = members.map(({ vehicle }) => traffic.getPlacement(vehicle));
+      const instances = createDetailedInstances(levels, places, {
+        isMoving: true,
+        reach: members[0]?.vehicle.halfLength + 2
+      });
+      group.add(instances);
+      const wheels = places.map(({ travelled }) => ({ travelled, turned: 0 }));
+      return { instances, members, wheels };
+    });
+  });
+  enableShadows(group);
+
+  // How far the wheels of a vehicle have visibly rolled.
+  function rollWheels(wheel, travelled, frameTime) {
+    const moved = Math.max(0, travelled - wheel.travelled);
+    wheel.travelled = travelled;
+    wheel.turned += Math.min(moved, FASTEST_WHEELS * frameTime);
+    return wheel.turned;
+  }
+
+  function update(progress, frameTime) {
+    for (const { instances, members, wheels } of fleets) {
+      members.forEach(({ vehicle }, i) => {
+        const place = traffic.getPlacement(vehicle, progress);
+        instances.moveCopy(i, {
+          ...place,
+          roll: vehicle.kind === 'scooter' ? getLean(place) : 0,
+          travelled: rollWheels(wheels[i], place.travelled, frameTime),
+          isHidden: vehicle.isAway
+        });
+      });
+    }
+  }
+
+  update(1, 0);
+  return { group, update };
+}

@@ -1,5 +1,6 @@
 import { PHYSICS, RICKSHAW, STREET } from '../shared/config.js';
 import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { createTraffic } from '../shared/traffic/traffic.js';
 import { createFixedTimestep } from './fixedTimestep.js';
 import { createCameraDrag } from './input/cameraDrag.js';
 import { createKeyboard } from './input/keyboard.js';
@@ -15,6 +16,8 @@ import { createScene } from './world/scene.js';
 import { enableShadows } from './world/sun.js';
 import { createStreet } from './world/street/index.js';
 import { addStreetColliders } from './world/streetColliders.js';
+import { createTrafficColliders } from './world/traffic/trafficColliders.js';
+import { createTrafficView } from './world/traffic/trafficView.js';
 
 async function startGame(container) {
   const { scene, camera, renderer, sun } = createScene(container);
@@ -24,7 +27,10 @@ async function startGame(container) {
   const street = createStreet(map, {
     onKnockdown: () => driving.loseSpeed(RICKSHAW.speedAfterHit)
   });
-  scene.add(street.group);
+  const traffic = createTraffic(map.road);
+  const updateTrafficColliders = createTrafficColliders(world, traffic);
+  const trafficView = createTrafficView(traffic);
+  scene.add(street.group, trafficView.group);
 
   const spawn = map.road.at(STREET.spawnDistance);
   const keyboard = createKeyboard();
@@ -47,6 +53,11 @@ async function startGame(container) {
     maxFrameTime: PHYSICS.maxFrameTime,
     step(dt) {
       driving.update(keyboard.read(), dt);
+      traffic.update(dt, {
+        rickshaws: [currentState],
+        people: street.getPeopleInTraffic()
+      });
+      updateTrafficColliders();
       world.step();
       previousState = currentState;
       currentState = driving.getState();
@@ -72,7 +83,9 @@ async function startGame(container) {
       street.getClearDistance
     );
     sun.follow(visibleState);
-    street.update(visibleState, frameTime);
+    street.update(visibleState, frameTime, traffic.vehicles);
+    street.showSignals(traffic.getSignalColours());
+    trafficView.update(progress, frameTime);
     renderer.render(scene, camera);
   });
 }

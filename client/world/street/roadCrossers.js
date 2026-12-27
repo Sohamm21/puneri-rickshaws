@@ -143,6 +143,32 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     };
   }
 
+  // Whether a moving vehicle will reach the crosser too soon for stepping out.
+  function isTrafficComing({ distance, isDistracted, isBold }, vehicles) {
+    let safeGap = isBold ? CROSSING.boldTrafficGap : CROSSING.carefulTrafficGap;
+    if (isDistracted) safeGap = CROSSING.distractedTrafficGap;
+    return vehicles.some((vehicle) => {
+      if (vehicle.isAway || vehicle.speed < 0.5) return false;
+      const ahead = (distance - vehicle.distance) * vehicle.direction;
+      return (
+        ahead > -vehicle.halfLength - BODY_ROOM &&
+        ahead - vehicle.halfLength < vehicle.speed * safeGap
+      );
+    });
+  }
+
+  // The vehicle that the next step would walk into the side of, if any.
+  function findVehicleInTheWay({ distance, offset }, vehicles, across, dt) {
+    const next = offset + across * dt;
+    return vehicles.find(
+      (vehicle) =>
+        !vehicle.isAway &&
+        Math.abs(vehicle.distance - distance) < vehicle.halfLength + BODY_ROOM &&
+        Math.abs(vehicle.offset - next) < vehicle.halfWidth + BODY_ROOM &&
+        Math.abs(vehicle.offset - next) < Math.abs(vehicle.offset - offset)
+    );
+  }
+
   function step(crosser, { across = 0, along = 0 }, dt) {
     crosser.offset = clamp(
       crosser.offset + across * dt,
@@ -168,7 +194,7 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     return isBold ? CROSSING.boldNotice : CROSSING.carefulNotice;
   }
 
-  function wait(crosser, rickshaw, dt) {
+  function wait(crosser, rickshaw, vehicles, dt) {
     const fromHome = crosser.home - crosser.distance;
     if (Math.abs(fromHome) > 0.2) {
       // They had to walk round something on the way over.
@@ -182,7 +208,10 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     crosser.turn = moveTowards(crosser.turn, facingRoad, CROSSING.turnRate * dt);
     if (crosser.waitLeft > 0) return;
     const notice = chooseNotice(crosser);
-    if (!judgeDanger(crosser, rickshaw, notice).willMeet) crosser.isWaiting = false;
+    const isSafe =
+      !judgeDanger(crosser, rickshaw, notice).willMeet &&
+      !isTrafficComing(crosser, vehicles);
+    if (isSafe) crosser.isWaiting = false;
   }
 
   function isBlockedByRickshaw(crosser, rickshaw, across, dt) {
@@ -193,7 +222,23 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     return isCloser && isTouching(then, BODY_ROOM + 0.15);
   }
 
-  function cross(crosser, rickshaw, dt) {
+  // Goes to the nearer end of a vehicle that has stopped, or waits for a moving one to pass.
+  function walkRound(crosser, vehicle, vehicles, dt) {
+    const along = (crosser.distance < vehicle.distance ? -1 : 1) * crosser.speed;
+    const next = crosser.distance + along * dt;
+    const isSqueezedIn = vehicles.some(
+      (other) =>
+        other !== vehicle &&
+        !other.isAway &&
+        Math.abs(other.offset - crosser.offset) < other.halfWidth + BODY_ROOM / 2 &&
+        Math.abs(other.distance - next) < other.halfLength + BODY_ROOM &&
+        Math.abs(other.distance - next) < Math.abs(other.distance - crosser.distance)
+    );
+    const canWalk = vehicle.speed < 0.3 && !isSqueezedIn;
+    step(crosser, canWalk ? { along } : {}, dt);
+  }
+
+  function cross(crosser, rickshaw, vehicles, dt) {
     const danger = judgeDanger(
       crosser,
       rickshaw,
@@ -205,7 +250,10 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     } else if (danger.willMeet) {
       across = 0;
     }
-    if (across !== 0 && isBlockedByRickshaw(crosser, rickshaw, across, dt)) {
+    const vehicle = findVehicleInTheWay(crosser, vehicles, across, dt);
+    if (vehicle) {
+      walkRound(crosser, vehicle, vehicles, dt);
+    } else if (across !== 0 && isBlockedByRickshaw(crosser, rickshaw, across, dt)) {
       const away = crosser.distance < rickshaw.roadDistance ? -1 : 1;
       step(crosser, { along: away * crosser.speed }, dt);
     } else {
@@ -280,15 +328,16 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     moveOnRoad(crosser, rickshaw.right.x * push, rickshaw.right.z * push);
   }
 
-  function update(rickshawState, dt) {
+  // `vehicles` are the moving ones from shared/traffic.
+  function update(rickshawState, dt, vehicles = []) {
     const rickshaw = describeRickshaw(road, rickshawState);
     for (const crosser of crossers) {
       if (crosser.fall) {
         lieOnRoad(crosser, rickshaw, dt);
         continue;
       }
-      if (crosser.isWaiting) wait(crosser, rickshaw, dt);
-      else cross(crosser, rickshaw, dt);
+      if (crosser.isWaiting) wait(crosser, rickshaw, vehicles, dt);
+      else cross(crosser, rickshaw, vehicles, dt);
       meetRickshaw(crosser, rickshaw);
     }
   }
@@ -309,5 +358,13 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
       });
   }
 
-  return { crossers, update, getPlacement, getPeopleOnRoad };
+  // Everyone standing, walking or lying where traffic has to stop for them.
+  function getPeopleInTraffic() {
+    return crossers.filter(
+      ({ offset, fall }) =>
+        Math.abs(offset) < STREET.drivingHalfWidth && !(fall && getVisibility(fall) < 0.5)
+    );
+  }
+
+  return { crossers, update, getPlacement, getPeopleOnRoad, getPeopleInTraffic };
 }

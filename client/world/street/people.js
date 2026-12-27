@@ -127,11 +127,12 @@ export function createPeople(map, buildings, onKnockdown) {
   const group = new THREE.Group();
   group.add(...crowds.map(({ mesh }) => mesh));
 
-  function update(rickshaw, dt) {
+  function update(rickshaw, dt, vehicles) {
     walkers.update(dt);
-    roadCrossers.update(rickshaw, dt);
+    roadCrossers.update(rickshaw, dt, vehicles);
     for (const crowd of crowds) crowd.update(rickshaw);
   }
 
-  return { group, update, getPeopleOnRoad: roadCrossers.getPeopleOnRoad };
+  const { getPeopleOnRoad, getPeopleInTraffic } = roadCrossers;
+  return { group, update, getPeopleOnRoad, getPeopleInTraffic };
 }

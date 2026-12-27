@@ -3,6 +3,8 @@ import { clamp, lerp } from '../../../shared/math.js';
 import { box, loft, mergeColoured } from '../../geometry.js';
 import { createContactShadow } from '../contactShadow.js';
 import { CAR_SHAPES } from './carShapes.js';
+import { markWheel } from '../traffic/rollingWheels.js';
+import { reflectSky } from './glass.js';
 import { pole } from './pole.js';
 
 const SIDES = [-1, 1];
@@ -132,17 +134,6 @@ function createPatchPair(shape, isFront, [inner, outer], heights, options) {
     createPatch(shape, isFront, [-outer, -inner], heights, options),
     createPatch(shape, isFront, [inner, outer], heights, options)
   ];
-}
-
-// Brightens glass towards the top, where it reflects the sky instead of the street.
-function reflectSky(geometry, bottomShade, topShade) {
-  const { position } = geometry.attributes;
-  geometry.computeBoundingBox();
-  const { min, max } = geometry.boundingBox;
-  const shade = Array.from({ length: position.count }, (_, i) =>
-    lerp(bottomShade, topShade, (position.getY(i) - min.y) / (max.y - min.y))
-  );
-  return geometry.setAttribute('shade', new THREE.Float32BufferAttribute(shade, 1));
 }
 
 // Windscreen, back window and side windows as four sheets of glass.
@@ -286,6 +277,7 @@ function createWheels({ axles, wheelRadius }, steering) {
       const wheel = createWheel(wheelRadius, side);
       for (const geometry of Object.values(wheel).flat()) {
         geometry.rotateY(i === 0 ? steering : 0).translate(side * 0.7, wheelRadius, z);
+        markWheel(geometry, wheelRadius, z);
       }
       return wheel;
     })

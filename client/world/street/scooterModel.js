@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { arch, box, loft, mergeColoured } from '../../geometry.js';
+import { markWheel } from '../traffic/rollingWheels.js';
 import { pole } from './pole.js';
 
 const SIDES = [-1, 1];
@@ -78,7 +79,7 @@ function createFlatSpokes(place) {
 
 // Tyre with rounded shoulders, a dark drum and three crossed bars that read as six spokes.
 function createWheel({ y, z }, isNear) {
-  const place = (geometry) => geometry.translate(0, y, z);
+  const place = (geometry) => markWheel(geometry.translate(0, y, z), y, z);
   const drum = (radius, width, sides) =>
     place(new THREE.CylinderGeometry(radius, radius, width, sides).rotateZ(Math.PI / 2));
   const shoulder = isNear ? [0.205, 0.045] : null;
@@ -218,7 +219,7 @@ const SEAT = [
 ];
 
 // Panels, floor, seat and engine, which stay straight whichever way the handlebars point.
-function createChassis(isNear) {
+function createChassis(isNear, isParked) {
   const [front] = TAIL;
   const flat = { ...front, hem: 0.01, waist: 0.01, crown: 0.01 };
   const rear = TAIL.at(-1);
@@ -264,8 +265,8 @@ function createChassis(isNear) {
         pole([side * 0.13, 0.81, 0.68], [side * 0.09, 0.87, 0.93], 0.01)
       ),
       pole([-0.09, 0.87, 0.93], [0.09, 0.87, 0.93], 0.01),
-      // Side stand.
-      pole([-0.1, 0.27, 0.1], [-0.2, 0.02, 0.16], 0.012)
+      // Side stand, folded back while riding.
+      pole([-0.1, 0.27, 0.1], isParked ? [-0.2, 0.02, 0.16] : [-0.12, 0.25, 0.36], 0.012)
     ],
     silencer: [
       pole([0.1, 0.2, 0.2], [0.125, 0.24, 0.42], 0.014),
@@ -296,7 +297,7 @@ function splitByFinish(parts) {
 
 // Merges parts into a shiny mesh and a dull one. Every level of detail uses this, so a scooter
 // keeps its look when it swaps.
-function assembleScooter(parts, colour) {
+function assembleScooter(parts, colour, riders = []) {
   const finishes = parts.map(splitByFinish);
   const colours = { ...COLOURS, body: colour };
   const merge = (name, roughness) =>
@@ -307,16 +308,22 @@ function assembleScooter(parts, colour) {
     ).children;
   const scooter = new THREE.Group();
   scooter.add(...merge('shiny', 0.3), ...merge('dull', 0.7));
+  if (riders.length > 0) {
+    const names = riders.flatMap((rider) => Object.keys(rider));
+    const clothes = Object.fromEntries(names.map((name) => [name, Number(name)]));
+    scooter.add(...mergeColoured(clothes, riders, 0.9).children);
+  }
   return scooter;
 }
 
 // Scooter facing -z, with its handlebars turned left by `steering` radians. The 'middle' detail
-// has the same parts with fewer sides.
-export function createScooter({ colour, steering }, detail = 'near') {
+// has the same parts with fewer sides. `riders` are geometries listed by colour number.
+export function createScooter({ colour, steering, riders = [] }, detail = 'near') {
   const isNear = detail === 'near';
   return assembleScooter(
-    [createChassis(isNear), steer(createSteering(isNear), steering)],
-    colour
+    [createChassis(isNear, riders.length === 0), steer(createSteering(isNear), steering)],
+    colour,
+    riders
   );
 }
 

@@ -30,6 +30,11 @@ import { createTrees } from './trees.js';
 import { createWires } from './wires.js';
 
 const STREET_SIGN_COLOUR = '#0b5a34';
+const END_SIGN = {
+  name: 'Rickshaws turn back',
+  marathi: 'रिक्षा परत फिरवा',
+  colour: '#9a1f1a'
+};
 const SHOP_BUILDING_OFFSET = 25;
 const GROUND_WEAR = { grime: 0.6, bump: 0.008 };
 const WALL_WEAR = { grime: 0.5, splash: 0.5, bump: 0.01 };
@@ -47,6 +52,19 @@ function createStreetSigns(road, lanes, openings) {
     );
     return { ...label, colour: STREET_SIGN_COLOUR, x, y: 2.6, z, yaw, width: 2.6 };
   });
+}
+
+// Boards at both ends of the playable road, where only the traffic may carry on.
+function createEndSigns(road) {
+  return [
+    { distance: STREET.startDistance, turn: Math.PI },
+    { distance: STREET.endDistance, turn: 0 }
+  ].flatMap(({ distance, turn }) =>
+    [-5.7, 5.7].map((offset) => {
+      const { x, z, yaw } = road.at(distance, offset);
+      return { ...END_SIGN, x, y: 2.6, z, yaw: yaw + turn, width: 2.6 };
+    })
+  );
 }
 
 // Buildings that do not face FC Road are homes.
@@ -67,7 +85,10 @@ export function createStreet(map, { onKnockdown } = {}) {
     ...frontBuildings,
     ...createLaneBuildings(lanes, frontBuildings)
   ]);
-  const streetSigns = createStreetSigns(road, lanes, layout.openings);
+  const streetSigns = [
+    ...createStreetSigns(road, lanes, layout.openings),
+    ...createEndSigns(road)
+  ];
   const famousShops = placeFamousShops(plans, road);
   const shops = createShops([
     ...famousShops,
@@ -75,6 +96,7 @@ export function createStreet(map, { onKnockdown } = {}) {
   ]);
   const leafTexture = createLeafTexture();
   const people = createPeople(map, plans, onKnockdown);
+  const signals = createSignals(layout.signals);
 
   const street = new THREE.Group();
   const surfaces = weatherGroup(
@@ -96,7 +118,7 @@ export function createStreet(map, { onKnockdown } = {}) {
     createHedges(road, layout.hedges, lanes, leafTexture),
     createLanePoles(lanes),
     createLamps(layout.lamps),
-    createSignals(layout.signals),
+    signals.group,
     weatherGroup(createParkedVehicles(layout), VEHICLE_WEAR),
     people.group,
     createWires(road),
@@ -110,6 +132,8 @@ export function createStreet(map, { onKnockdown } = {}) {
     group: street,
     update: people.update,
     getPeopleOnRoad: people.getPeopleOnRoad,
+    getPeopleInTraffic: people.getPeopleInTraffic,
+    showSignals: signals.show,
     getClearDistance: createClearDistance(plans)
   };
 }

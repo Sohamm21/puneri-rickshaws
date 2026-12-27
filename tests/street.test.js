@@ -1,4 +1,4 @@
-import { Frustum, Matrix4, PerspectiveCamera } from 'three';
+import { Frustum, Group, Matrix4, PerspectiveCamera } from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createStreet } from '../client/world/street/index.js';
 import {
@@ -9,7 +9,9 @@ import {
 } from '../client/world/street/frontages.js';
 import { createLaneBuildings } from '../client/world/street/laneScenery.js';
 import { isInsideOutline } from '../shared/map/outlines.js';
+import { createTrafficView } from '../client/world/traffic/trafficView.js';
 import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { createTraffic } from '../shared/traffic/traffic.js';
 
 const MAX_TRIANGLES_IN_VIEW = 400_000;
 const VIEW_DISTANCE = 320;
@@ -51,10 +53,15 @@ describe('street', () => {
 
   it('stays within the triangle budget for phones all along the road', () => {
     const street = createStreet(map);
+    const traffic = createTraffic(map.road);
+    const trafficView = createTrafficView(traffic);
+    const everything = new Group().add(street.group, trafficView.group);
     for (let distance = 30; distance < map.road.length; distance += 20) {
       const viewer = map.road.at(distance);
       street.update(viewer, 0.1);
-      const triangles = countTrianglesInView(street.group, viewer);
+      traffic.update(0.1);
+      trafficView.update(1, 0.1);
+      const triangles = countTrianglesInView(everything, viewer);
       expect(triangles).toBeGreaterThan(10_000);
       expect(triangles).toBeLessThan(MAX_TRIANGLES_IN_VIEW);
     }

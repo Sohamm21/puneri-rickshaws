@@ -60,6 +60,10 @@ export const PEOPLE = {
     distractedReactionTime: 0.08,
     // Room they keep from the middle of a rickshaw's path.
     safeGap: 1.4,
+    // Seconds before a moving vehicle arrives that still feel safe enough to step out.
+    carefulTrafficGap: 3.2,
+    boldTrafficGap: 2,
+    distractedTrafficGap: 1.1,
     // Below this speed a rickshaw is walked around, not waited for.
     slowSpeed: 1
   },
@@ -75,6 +79,143 @@ export const PEOPLE = {
     lyingTime: 5,
     fadeTime: 1.5,
     returnDelay: 20
+  }
+};
+
+// Moving vehicles. FC Road is one-way, so everyone heads north except the wrong-side riders.
+// Speeds are in metres a second, and room is in metres.
+export const TRAFFIC = {
+  counts: { scooter: 17, car: 9, tempo: 3, bus: 2 },
+  wrongWayScooters: 3,
+  // They appear and leave this far beyond the ends of the playable road.
+  runUp: 78,
+  // Badly parked scooters stick out to here, so nobody drives closer to the kerb.
+  halfWidth: 3.5,
+  wrongWayOffset: 3.05,
+  wrongWaySpeed: 5,
+
+  kinds: {
+    scooter: {
+      halfWidth: 0.36,
+      halfHeight: 0.8,
+      halfLength: 0.9,
+      minSpeed: 7.5,
+      maxSpeed: 10.5,
+      acceleration: 2.6,
+      braking: 3.5,
+      sideRoom: 0.25,
+      // Steepest angle to the road, in radians, at normal speed and when creeping round something.
+      maxHeading: 0.35,
+      creepHeading: 0.9,
+      minGap: 0.9
+    },
+    car: {
+      halfWidth: 0.83,
+      halfHeight: 0.75,
+      halfLength: 1.92,
+      minSpeed: 6.5,
+      maxSpeed: 9,
+      acceleration: 1.9,
+      braking: 3,
+      sideRoom: 0.35,
+      maxHeading: 0.28,
+      creepHeading: 0.6,
+      minGap: 1.3
+    },
+    tempo: {
+      halfWidth: 0.76,
+      halfHeight: 0.95,
+      halfLength: 1.95,
+      minSpeed: 5.5,
+      maxSpeed: 7.5,
+      acceleration: 1.4,
+      braking: 2.8,
+      sideRoom: 0.35,
+      maxHeading: 0.28,
+      creepHeading: 0.6,
+      minGap: 1.3
+    },
+    bus: {
+      halfWidth: 1.2,
+      halfHeight: 1.5,
+      halfLength: 4.9,
+      minSpeed: 5.5,
+      maxSpeed: 6.5,
+      acceleration: 1,
+      braking: 2.4,
+      sideRoom: 0.4,
+      maxHeading: 0.16,
+      creepHeading: 0.22,
+      minGap: 1.6
+    }
+  },
+
+  // Seconds they stay behind whoever is in front, and the hardest they can brake.
+  headway: 0.8,
+  hardestBraking: 9,
+  // How far ahead they look for a clearer path, and how often.
+  lookAhead: 45,
+  decisionInterval: 0.4,
+  // Seconds a driver sticks to a path before looking for a better one.
+  commitment: 1.6,
+  // How they turn towards a new path.
+  steering: {
+    eagerness: 0.8,
+    creepEagerness: 2.5,
+    maxSideSpeed: 1.6,
+    response: 2.4,
+    creepResponse: 6,
+    turnPerMetre: 0.45,
+    // How quickly they start turning, and how hard they corner in metres per second squared.
+    maxTurnChange: 0.8,
+    creepTurnChange: 4,
+    maxCornering: 1.6,
+    // Metres a second above which they no longer turn as sharply as when creeping.
+    creepUpTo: 5
+  },
+  // Speed for easing out from behind something, and the space left before a stopped rickshaw or
+  // someone coming the wrong way, so there is room to do it.
+  creepSpeed: 1.8,
+  // Closest they creep up to whatever they are steering round.
+  creepGap: 0.45,
+  roomBehindStopped: 4,
+  // Getting past somebody who has stopped. Drivers think about it from `notice` metres away,
+  // `margin` metres is the closest they pass, and they reverse only if nothing else works.
+  wayAround: {
+    notice: 16,
+    // They go closer to the kerb than usual, where only the worst parked scooters stick out.
+    halfWidth: 4.1,
+    interval: 0.3,
+    // Wait before looking again when there was no way at all.
+    retryInterval: 1.2,
+    margin: 0.08,
+    braking: 4,
+    reverseSpeed: 1.1,
+    reverseStep: 1,
+    furthestBack: 5,
+    // How many radians they straighten up for each metre they reverse.
+    straightening: 0.6,
+    // Space made by whoever is behind somebody who has to reverse.
+    roomToGive: 4
+  },
+  // Seconds a driver slows down for after being hit from the side or the front, how hard they
+  // brake, and the speed difference below which they ignore it.
+  shockTime: 1,
+  shockBraking: 4,
+  shockSpeed: 2,
+  // Being pushed along lasts this long after each touch, so it is one steady shove.
+  pushTime: 0.4,
+  pushAcceleration: 7,
+  pushFirmness: 5,
+
+  signal: {
+    green: 15,
+    amber: 2,
+    red: 6,
+    // Vehicles stop this far before the signal post, clear of the zebra crossing.
+    stopBefore: 4.5,
+    // Share of scooters that jump a red light when nobody is in the way.
+    jumperShare: 0.2
   }
 };
 

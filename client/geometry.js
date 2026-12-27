@@ -24,12 +24,12 @@ export function disc(radius, depth, x, y, z) {
     .translate(x, y, z);
 }
 
-export function limb(from, to, radius) {
+export function limb(from, to, radius, { capSegments = 3, sides = 8 } = {}) {
   const start = new THREE.Vector3(...from);
   const direction = new THREE.Vector3(...to).sub(start);
   const length = direction.length();
   const middle = start.addScaledVector(direction, 0.5);
-  return new THREE.CapsuleGeometry(radius, length, 3, 8)
+  return new THREE.CapsuleGeometry(radius, length, capSegments, sides)
     .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, direction.normalize()))
     .translate(middle.x, middle.y, middle.z);
 }
@@ -155,6 +155,21 @@ export function mergeParts(materials, parts) {
   return group;
 }
 
+// Merging needs the same attributes everywhere, so geometries without `axle` get zeros if any
+// other one has it. Those are the parts of a vehicle that do not turn.
+function fillInAxles(geometries) {
+  if (!geometries.some(({ attributes }) => attributes.axle)) return geometries;
+  for (const geometry of geometries) {
+    if (geometry.attributes.axle) continue;
+    const { count } = geometry.attributes.position;
+    geometry.setAttribute(
+      'axle',
+      new THREE.BufferAttribute(new Float32Array(count * 2), 2)
+    );
+  }
+  return geometries;
+}
+
 // Like `mergeParts`, but bakes plain colours into one mesh. Best for small things repeated many
 // times, because each one then costs a single draw call. A geometry can carry a `shade` attribute
 // that darkens its colour from point to point.
@@ -179,7 +194,7 @@ export function mergeColoured(colours, parts, roughness = 0.85) {
   });
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(mergeGeometries(geometries), material));
+  group.add(new THREE.Mesh(mergeGeometries(fillInAxles(geometries)), material));
   return group;
 }
 

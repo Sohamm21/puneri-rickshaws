@@ -13,6 +13,8 @@ const CAMPUS_TREE_SEED = 1931;
 const TRUNK_HEIGHT = 3.2;
 // Tall trees throw their shadows a long way across the road.
 const TREE_REACH = 18;
+// Past this many metres trees have fewer, larger sprigs and plainer branches.
+const FAR_AWAY = 85;
 const CANOPY_CENTRE = { x: 0, y: 6, z: 0 };
 const TREE_KINDS = [
   { seed: 12, tint: 0xa8ac96, cardsPerClump: 6 },
@@ -48,7 +50,7 @@ function growLimb(start, angle, random) {
 }
 
 // An old spreading street tree with painted lower trunk. Its canopy arches over the road.
-function createTree({ seed, tint, cardsPerClump }, leafTexture) {
+function createTree({ seed, tint, cardsPerClump }, leafTexture, isNear = true) {
   const random = createRandom(seed);
   const trunkTop = [0.25, TRUNK_HEIGHT, 0.1];
   const limbCount = 5;
@@ -69,7 +71,8 @@ function createTree({ seed, tint, cardsPerClump }, leafTexture) {
     {
       bark: [
         pole([0, 0, 0], trunkTop, 0.34, 0.24),
-        ...limbs.flatMap((limb) => limb.branches)
+        // The thin ends are lost among the leaves from far away.
+        ...limbs.flatMap(({ branches }) => (isNear ? branches : branches.slice(0, 2)))
       ],
       red: [pole([0, 0, 0], [0.04, 0.55, 0.02], 0.37, 0.36)],
       white: [pole([0.04, 0.55, 0.02], [0.09, 1.1, 0.03], 0.36, 0.34)]
@@ -77,7 +80,7 @@ function createTree({ seed, tint, cardsPerClump }, leafTexture) {
   ]);
   tree.add(
     new THREE.Mesh(
-      createLeafCards(cards, CANOPY_CENTRE, random),
+      createLeafCards(cards, CANOPY_CENTRE, random, isNear ? 1 : 2),
       createLeafMaterial(leafTexture, tint)
     )
   );
@@ -125,8 +128,11 @@ export function createTrees(road, trees, lanes, leafTexture) {
     const chosen = placements.filter(
       ({ variant }) => Math.floor(variant * TREE_KINDS.length) === i
     );
-    const model = createTree(kind, leafTexture);
-    group.add(createDetailedInstances([{ model }], chosen, { reach: TREE_REACH }));
+    const levels = [
+      { model: createTree(kind, leafTexture), upTo: FAR_AWAY },
+      { model: createTree(kind, leafTexture, false) }
+    ];
+    group.add(createDetailedInstances(levels, chosen, { reach: TREE_REACH }));
   });
   return group;
 }
