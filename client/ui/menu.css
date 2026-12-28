@@ -257,6 +257,14 @@
   display: none;
 }
 
+.wait {
+  margin: 0.6rem 0;
+}
+
+.wait:empty {
+  display: none;
+}
+
 .rooms .link-button {
   margin-top: 0.4rem;
 }
@@ -303,7 +311,7 @@
   white-space: nowrap;
 }
 
-.seat-horn {
+.seat-notes {
   color: var(--chalk-dim);
   font-size: 0.875rem;
 }

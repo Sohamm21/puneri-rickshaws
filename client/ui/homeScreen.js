@@ -12,6 +12,9 @@ const TIME_CHOICES = [
 
 const find = (id) => document.getElementById(id);
 
+// Scrolls just far enough to show an element, because a small phone cannot show the whole page.
+const reveal = (element) => element.scrollIntoView({ block: 'nearest' });
+
 // One of a `group` to choose from, as a radio button that looks like a push button.
 function createChoice(group, { id, name }, chosen) {
   const label = document.createElement('label');
@@ -28,12 +31,14 @@ function createChoice(group, { id, name }, chosen) {
 // The landing page: name, horn, and ways to start. `player` fills in the last visit's choices.
 // The actions get { name, horn }, and `onJoin` also gets the room code first. `timeChoice` is one of
 // TIME_CHOICES, and `onTimeChoice` gets each new one at once, so the street behind can show it.
+// `invitedTo` is the code in the invite link, which may be incomplete, or null without one.
 export function createHomeScreen({
   player,
   timeChoice,
   invitedTo,
   onOpen,
   onJoin,
+  onStopWaiting,
   onAlone,
   onHorn,
   onTimeChoice
@@ -43,11 +48,20 @@ export function createHomeScreen({
   const codeInput = find('room-code');
   const nameError = find('name-error');
   const roomError = find('room-error');
-  const buttons = [...screen.querySelectorAll('button')];
+  const waitNote = find('room-wait');
+  const stopButton = find('stop-waiting');
+  const aloneButton = find('drive-alone');
+  const buttons = [...screen.querySelectorAll('button')].filter(
+    (button) => button !== stopButton
+  );
 
   nameInput.value = player.name;
   nameInput.maxLength = ROOM.maxNameLength;
-  codeInput.value = cleanCode(invitedTo);
+  codeInput.value = invitedTo ?? '';
+  if (invitedTo !== null && invitedTo.length < ROOM.codeLength) {
+    roomError.textContent =
+      'This invite link is not complete. Ask your friend for the room code.';
+  }
   find('horns').append(...HORNS.map((horn) => createChoice('horn', horn, player.horn)));
   find('times').append(
     ...TIME_CHOICES.map((time) => createChoice('time', time, timeChoice))
@@ -59,7 +73,9 @@ export function createHomeScreen({
   function showProblem(output, input, message) {
     output.textContent = message;
     input.setAttribute('aria-invalid', String(message !== ''));
-    if (message) input.focus();
+    if (!message) return;
+    input.focus();
+    reveal(output);
   }
 
   function clearProblems() {
@@ -94,7 +110,8 @@ export function createHomeScreen({
     const chosen = readPlayer();
     if (chosen) onOpen(chosen);
   });
-  find('drive-alone').addEventListener('click', () => {
+  stopButton.addEventListener('click', onStopWaiting);
+  aloneButton.addEventListener('click', () => {
     clearProblems();
     onAlone({ name: cleanName(nameInput.value), horn: getHorn() });
   });
@@ -112,11 +129,21 @@ export function createHomeScreen({
 
   return {
     setVisible: (isVisible) => (screen.hidden = !isVisible),
-    // Nothing can be pressed twice while the server is being asked.
-    setBusy(isBusy) {
-      screen.setAttribute('aria-busy', String(isBusy));
-      for (const button of buttons) button.disabled = isBusy;
+    // Says what the player is waiting for, or ends the wait without a message. Nothing can be
+    // pressed twice in the meantime.
+    setWaiting(message) {
+      const isWaiting = Boolean(message);
+      if (isWaiting) clearProblems();
+      waitNote.textContent = message ?? '';
+      stopButton.hidden = !isWaiting;
+      aloneButton.hidden = isWaiting;
+      for (const button of buttons) button.disabled = isWaiting;
+      if (isWaiting) reveal(stopButton);
     },
-    showRoomProblem: (message) => (roomError.textContent = message)
+    showCode: (code) => (codeInput.value = code),
+    showRoomProblem(message) {
+      roomError.textContent = message;
+      reveal(roomError);
+    }
   };
 }

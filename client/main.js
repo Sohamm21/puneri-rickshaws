@@ -10,7 +10,14 @@ import { playSpitSound } from './audio/spitSound.js';
 import { createStartSound } from './audio/startSound.js';
 import { createVictimSound } from './audio/victimSound.js';
 import { createGame } from './game.js';
-import { describeError, joinRoom, openRoom } from './network/roomConnection.js';
+import { getInvitedCode, showCodeInAddress } from './network/inviteLink.js';
+import { joinRoom, openRoom, returnToRoom } from './network/roomConnection.js';
+import {
+  describeError,
+  describeLostRoom,
+  describeReturnError
+} from './network/roomErrors.js';
+import { keepSeatOverReload, takeSavedSeat } from './network/savedSeat.js';
 import { loadPlayer, savePlayer } from './playerSettings.js';
 import { getLoudness, loadSound, saveSound } from './soundSettings.js';
 import { getNextTime, loadTimes, saveTimes } from './timeSettings.js';
@@ -22,6 +29,7 @@ import { createVolumeControl } from './ui/volumeControl.js';
 const container = document.getElementById('app');
 const drivingBar = document.getElementById('driving-bar');
 const ignitionNote = document.getElementById('ignition');
+const reconnectingNote = document.getElementById('reconnecting');
 const loadingNote = document.getElementById('loading');
 const hornSound = createHornSound();
 const startSound = createStartSound();
@@ -34,6 +42,8 @@ const carAlarmSound = createCarAlarmSound();
 const sound = loadSound();
 let player = loadPlayer();
 let room = null;
+// Stops the wait for the room server. Only set during that wait.
+let waiting = null;
 let times = loadTimes();
 let timeOfDay = null;
 // Set once the street is built, which takes a moment.
@@ -43,23 +53,34 @@ let currentScreen = 'home';
 const home = createHomeScreen({
   player,
   timeChoice: times.choice,
-  invitedTo: new URLSearchParams(window.location.search).get('room'),
+  invitedTo: getInvitedCode(),
   onHorn: (horn) => hornSound.play(horn, { isInterrupting: true }),
   onTimeChoice(choice) {
     times = { ...times, choice };
     showNextTime();
   },
   // The room gets the time of day that its host sees.
-  onOpen: (chosen) =>
-    enterRoom(chosen, (handlers) => openRoom({ ...chosen, timeOfDay }, handlers)),
-  onJoin: (code, chosen) =>
-    enterRoom(chosen, (handlers) => joinRoom(code, chosen, handlers), code),
+  onOpen(chosen) {
+    remember(chosen);
+    enterRoom((options) => openRoom({ ...chosen, timeOfDay }, options), {
+      message: 'Opening your room…',
+      explain: describeError
+    });
+  },
+  onJoin(code, chosen) {
+    remember(chosen);
+    enterRoom((options) => joinRoom(code, chosen, options), {
+      message: `Joining room ${code}…`,
+      explain: (error) => describeError(error, code)
+    });
+  },
+  onStopWaiting: () => waiting?.abort(),
   onAlone(chosen) {
     remember(chosen);
     showScreen('driving');
   }
 });
-const lobby = createLobbyScreen({ onStart: () => room.start(), onLeave: goHome });
+const lobby = createLobbyScreen({ onStart: () => room?.start(), onLeave: goHome });
 document.getElementById('leave-street').addEventListener('click', goHome);
 setLoudness(getLoudness(sound));
 createVolumeControl({
@@ -122,12 +143,15 @@ function showNextTime() {
 function goHome() {
   room?.leave();
   room = null;
+  reconnectingNote.hidden = true;
+  showCodeInAddress(null);
   showScreen('home');
   showNextTime();
 }
 
 function handleRoomChange(state) {
   lobby.show(state);
+  reconnectingNote.hidden = !state.isReconnecting;
   // The same for everybody in the room.
   setTimeOfDay(state.timeOfDay);
   const wanted = state.phase === PHASES.driving ? 'driving' : 'lobby';
@@ -135,24 +159,50 @@ function handleRoomChange(state) {
 }
 
 function handleRoomClosed() {
+  const { code } = room.getSeat();
+  const isDriving = currentScreen === 'driving';
   goHome();
-  home.showRoomProblem('The connection to the room was lost. Join again with the code.');
+  home.showCode(isDriving ? '' : code);
+  home.showRoomProblem(describeLostRoom({ code, isDriving }));
 }
 
-// Opens or joins a room, and stays on the home page with a message if that fails.
-async function enterRoom(chosen, getRoom, code) {
-  remember(chosen);
-  home.setBusy(true);
+// Gets into a room with `getRoom`, and stays on the home page if that fails. `message` says what
+// the player is waiting for, and `explain` turns an error into words.
+async function enterRoom(getRoom, { message, explain }) {
+  if (waiting || room) return;
+  waiting = new AbortController();
+  const { signal } = waiting;
+  home.setWaiting(message);
   try {
-    room = await getRoom({ onChange: handleRoomChange, onClosed: handleRoomClosed });
+    room = await getRoom({
+      signal,
+      onSlow: () =>
+        home.setWaiting('The room server is waking up. This can take about a minute.'),
+      onChange: handleRoomChange,
+      onClosed: handleRoomClosed
+    });
+    showCodeInAddress(room.getSeat().code);
   } catch (error) {
-    home.showRoomProblem(describeError(error, code));
+    if (!signal.aborted) home.showRoomProblem(explain(error));
   } finally {
-    home.setBusy(false);
+    waiting = null;
+    home.setWaiting(null);
   }
 }
 
+// Goes back into the room that this tab was in before a reload, unless its link names another one.
+function returnAfterReload() {
+  const seat = takeSavedSeat();
+  if (!seat || seat.code !== getInvitedCode()) return;
+  enterRoom((options) => returnToRoom(seat, options), {
+    message: `Getting you back into room ${seat.code}…`,
+    explain: (error) => describeReturnError(error, seat.code)
+  });
+}
+
 showNextTime();
+keepSeatOverReload(() => room?.getSeat() ?? null);
+returnAfterReload();
 createGame(
   container,
   { timeOfDay },

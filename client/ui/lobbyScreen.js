@@ -1,17 +1,9 @@
 import { ROOM } from '../../shared/config.js';
-import { HORNS } from '../../shared/horns.js';
-import { canStart } from '../../shared/room.js';
+import { canStart, countConnected } from '../../shared/room.js';
+import { getInviteLink } from '../network/inviteLink.js';
 
 const COPIED_TIME = 2000;
 const find = (id) => document.getElementById(id);
-
-function getInviteLink(code) {
-  const link = new URL(window.location.href);
-  link.search = '';
-  link.hash = '';
-  link.searchParams.set('room', code);
-  return link.href;
-}
 
 function createText(className, text) {
   const span = document.createElement('span');
@@ -20,7 +12,7 @@ function createText(className, text) {
   return span;
 }
 
-// One line of the list: number, name, horn, and what is special about them.
+// One line of the list: number, name, and what is special about them.
 function createSeat(player, number, { hostId, myId }) {
   const seat = document.createElement('li');
   if (!player) {
@@ -34,18 +26,22 @@ function createSeat(player, number, { hostId, myId }) {
     player.id === hostId && 'Host',
     !player.isConnected && 'Reconnecting'
   ].filter(Boolean);
-  const horn = HORNS.find(({ id }) => id === player.horn).name;
   seat.append(
     createText('seat-number', number),
     createText('seat-name', player.name),
-    createText('seat-horn', [horn, ...notes].join(', '))
+    createText('seat-notes', notes.join(', '))
   );
   return seat;
 }
 
-function describeWait({ players, hostId, myId }) {
+// What everybody is waiting for, or what the player can do now.
+function describeWait({ players, hostId, myId, isReconnecting }) {
+  if (isReconnecting) return 'Connection lost. Getting you back into the room…';
   if (players.length < ROOM.minPlayers) {
     return 'Waiting for a friend. Send them the code or the link.';
+  }
+  if (countConnected(players) < ROOM.minPlayers) {
+    return 'Your friend lost the connection. Their seat is kept for a while.';
   }
   if (hostId === myId) return 'Everybody here? Start when you are ready.';
   const host = players.find(({ id }) => id === hostId);
@@ -87,10 +83,9 @@ export function createLobbyScreen({ onStart, onLeave }) {
       );
       find('lobby-status').textContent = describeWait(room);
       startButton.hidden = room.hostId !== room.myId;
-      startButton.disabled = !canStart(
-        { ...room, playerCount: room.players.length },
-        room.myId
-      );
+      startButton.disabled =
+        room.isReconnecting ||
+        !canStart({ ...room, connectedCount: countConnected(room.players) }, room.myId);
     }
   };
 }

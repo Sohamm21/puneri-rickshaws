@@ -70,6 +70,10 @@
               </div>
             </form>
             <p id="room-error" class="problem" role="alert"></p>
+            <p id="room-wait" class="wait" role="status"></p>
+            <button id="stop-waiting" class="button" type="button" hidden>
+              Stop waiting
+            </button>
             <button id="drive-alone" class="link-button" type="button">
               Drive alone to practise
             </button>
@@ -103,6 +107,9 @@
     <div id="driving-bar" class="driving-bar" hidden>
       <button id="leave-street" class="button" type="button">Leave</button>
       <p id="ignition" class="ignition" role="status" hidden>Starting the engine…</p>
+      <p id="reconnecting" class="ignition" role="status" hidden>
+        Connection lost. Getting you back into the room…
+      </p>
       <div class="keys">
         <div class="key-group">
           <div class="key-cluster">

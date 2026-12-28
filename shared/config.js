@@ -10,8 +10,22 @@ export const ROOM = {
   maxPlayers: 6,
   codeLength: 4,
   maxNameLength: 14,
-  // How long a seat is kept for somebody whose connection dropped.
+  // How often the server looks for a free code before it gives up.
+  codeTries: 50,
+  // How long a seat is kept for somebody whose connection dropped, while driving and in the lobby.
+  // The lobby waits longer, because phones drop a page while its link is being sent to friends.
   reconnectTime: 20,
+  lobbyReconnectTime: 120,
+  // The longest pause between two tries to get back into the room.
+  reconnectPause: 2,
+  // Free hosting sleeps and needs about a minute to wake up. How long to wait for that, how long one
+  // try may take, the pause between two, and when to tell the player about it.
+  wakeTime: 90,
+  wakeTryTime: 30,
+  wakePause: 2,
+  wakeNoticeTime: 3,
+  // How long opening or joining may take once the server is awake.
+  enterTime: 15,
   serverPort: 2567
 };
 

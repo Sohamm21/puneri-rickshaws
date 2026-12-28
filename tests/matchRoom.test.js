@@ -1,9 +1,11 @@
 import { ColyseusSDK } from '@colyseus/sdk';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { describeError } from '../client/network/roomConnection.js';
+import { matchMaker } from '@colyseus/core';
+import { joinRoom, openRoom, returnToRoom } from '../client/network/roomConnection.js';
+import { describeError, describeReturnError } from '../client/network/roomErrors.js';
 import { createGameServer } from '../server/createGameServer.js';
 import { ROOM } from '../shared/config.js';
-import { PHASES } from '../shared/room.js';
+import { countConnected, PHASES } from '../shared/room.js';
 import { DEFAULT_HORN } from '../shared/horns.js';
 
 // Away from the usual port, so a running game does not get in the way.
@@ -19,7 +21,13 @@ describe('match room', () => {
   const open = (name = 'Raju') =>
     client.create('match', { name, horn: 'truck', timeOfDay: 'blue' });
   const join = (room, name = 'Asha') => client.joinById(room.roomId, { name });
-  const getNames = (room) => [...room.state.players.values()].map(({ name }) => name);
+  const getPlayers = (room) => [...room.state.players.values()];
+  const getNames = (room) => getPlayers(room).map(({ name }) => name);
+  // Cuts the connection, as a phone does in a tunnel or a page when it is reloaded.
+  const drop = (room) => {
+    room.reconnection.enabled = false;
+    return room.leave(false);
+  };
 
   it('lets a friend join with the code, and shows both everybody', async () => {
     const host = await open();
@@ -46,7 +54,7 @@ describe('match room', () => {
     host.send('start');
     await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
     const error = await join(host).catch((reason) => reason);
-    expect(describeError(error, 'ABCD')).toMatch(/full or already driving/);
+    expect(describeError(error, 'ABCD')).toMatch(/already driving/);
     await Promise.all([host.leave(), friend.leave()]);
   });
 
@@ -65,6 +73,12 @@ describe('match room', () => {
     while (friends.length < ROOM.maxPlayers - 1) friends.push(await join(host));
     const full = await join(host).catch((reason) => reason);
     expect(describeError(full, 'ABCD')).toMatch(/full/);
+
+    // Somebody who dropped out keeps their seat.
+    await drop(friends[0]);
+    await vi.waitFor(() => expect(countConnected(getPlayers(host))).toBe(5));
+    const stillFull = await join(host).catch((reason) => reason);
+    expect(describeError(stillFull, 'ABCD')).toMatch(/full/);
     const wrong = await client.joinById('ZZZZ', {}).catch((reason) => reason);
     expect(describeError(wrong, 'ZZZZ')).toMatch(/no room ZZZZ/);
     await Promise.all([host, ...friends].map((room) => room.leave()));
@@ -75,5 +89,158 @@ describe('match room', () => {
     await vi.waitFor(() => expect(getNames(host)).toEqual(['Rickshawala']));
     expect(host.state.players.get(host.sessionId).horn).toBe(DEFAULT_HORN);
     await host.leave();
+  });
+
+  it('gives the last seat to only one of two', async () => {
+    const host = await open();
+    const friends = [];
+    while (friends.length < ROOM.maxPlayers - 2) friends.push(await join(host));
+    const race = await Promise.allSettled([join(host), join(host)]);
+    const joined = race.filter(({ status }) => status === 'fulfilled');
+    const refused = race.find(({ status }) => status === 'rejected');
+    expect(joined).toHaveLength(1);
+    expect(describeError(refused.reason, 'ABCD')).toMatch(/is full/);
+    const everybody = [host, ...friends, joined[0].value];
+    await Promise.all(everybody.map((room) => room.leave()));
+  });
+
+  it('opens many rooms at once with codes of their own, and frees them again', async () => {
+    const rooms = await Promise.all(Array.from({ length: 12 }, () => open()));
+    const codes = rooms.map(({ roomId }) => roomId);
+    expect(new Set(codes).size).toBe(rooms.length);
+    await Promise.all(rooms.map((room) => room.leave()));
+    await vi.waitFor(async () =>
+      expect(await matchMaker.query({ roomId: codes[0] })).toHaveLength(0)
+    );
+  });
+
+  it('numbers players with the same name', async () => {
+    const host = await open('Raju');
+    const friend = await join(host, 'Raju');
+    await vi.waitFor(() => expect(getNames(host)).toEqual(['Raju', 'Raju 2']));
+    await Promise.all([host.leave(), friend.leave()]);
+  });
+
+  it('hands over when the host drops, and gives the seat back after a reload', async () => {
+    const host = await open();
+    const friend = await join(host);
+    const { reconnectionToken, sessionId } = host;
+    await drop(host);
+    await vi.waitFor(() => expect(friend.state.hostId).toBe(friend.sessionId));
+    expect(getNames(friend)).toEqual(['Raju', 'Asha']);
+
+    // Nobody can start alone while the other one is away.
+    friend.send('start');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(friend.state.phase).toBe(PHASES.lobby);
+
+    const returned = await client.reconnect(reconnectionToken);
+    expect(returned.sessionId).toBe(sessionId);
+    await vi.waitFor(() => expect(countConnected(getPlayers(friend))).toBe(2));
+    expect(friend.state.hostId).toBe(friend.sessionId);
+
+    friend.send('start');
+    await vi.waitFor(() => expect(returned.state.phase).toBe(PHASES.driving));
+    const drivingToken = returned.reconnectionToken;
+    await drop(returned);
+    const back = await client.reconnect(drivingToken);
+    await vi.waitFor(() => expect(back.state?.phase).toBe(PHASES.driving));
+    await Promise.all([back.leave(), friend.leave()]);
+  });
+
+  it('frees the seat when the time to come back is up', async () => {
+    const usualTime = ROOM.lobbyReconnectTime;
+    ROOM.lobbyReconnectTime = 0.2;
+    try {
+      const host = await open();
+      const friend = await join(host);
+      const { reconnectionToken } = friend;
+      await vi.waitFor(() => expect(getNames(host)).toEqual(['Raju', 'Asha']));
+      await drop(friend);
+      await vi.waitFor(() => expect(getNames(host)).toEqual(['Raju']));
+      const late = await client.reconnect(reconnectionToken).catch((reason) => reason);
+      expect(describeReturnError(late, 'ABCD')).toMatch(/away too long/);
+      await host.leave();
+    } finally {
+      ROOM.lobbyReconnectTime = usualTime;
+    }
+  });
+
+  it('goes on when somebody sends nonsense or far too much', async () => {
+    const host = await open();
+    const [nonsense, flood] = [await join(host), await join(host)];
+    await vi.waitFor(() => expect(getNames(host)).toHaveLength(3));
+    nonsense.send('money', { amount: 1e9 });
+    for (let i = 0; i < 200; i++) flood.send('start', { deep: [i] });
+    await vi.waitFor(() => expect(countConnected(getPlayers(host))).toBe(1));
+    expect(host.state.phase).toBe(PHASES.lobby);
+    const friend = await join(host, 'Mina');
+    await vi.waitFor(() => expect(getNames(host)).toContain('Mina'));
+    await Promise.all([host.leave(), friend.leave()]);
+  });
+
+  describe('from the page', () => {
+    // What the page around the connection would do.
+    const createOptions = (signal = new AbortController().signal) => ({
+      signal,
+      onSlow: vi.fn(),
+      onChange: vi.fn(),
+      onClosed: vi.fn()
+    });
+    const usualPort = ROOM.serverPort;
+
+    beforeAll(() => {
+      vi.stubGlobal('window', { location: { protocol: 'http:', hostname: '127.0.0.1' } });
+      ROOM.serverPort = PORT;
+    });
+    afterAll(() => {
+      ROOM.serverPort = usualPort;
+      vi.unstubAllGlobals();
+    });
+
+    it('opens, joins and returns to a room', async () => {
+      const host = await openRoom({ name: 'Raju' }, createOptions());
+      const options = createOptions();
+      const friend = await joinRoom(host.getSeat().code, { name: 'Asha' }, options);
+      await vi.waitFor(() => expect(options.onChange).toHaveBeenCalled());
+      expect(options.onChange.mock.lastCall[0]).toMatchObject({ isReconnecting: false });
+
+      // The same seat opened again, as after a quick reload, takes over from the old page.
+      const again = createOptions();
+      const returned = await returnToRoom(friend.getSeat(), again);
+      await vi.waitFor(() => expect(again.onChange).toHaveBeenCalled());
+      expect(again.onChange.mock.lastCall[0].players).toHaveLength(2);
+      host.leave();
+      returned.leave();
+    });
+
+    it('leaves nobody in a room after the player stopped waiting', async () => {
+      const before = (await matchMaker.query({})).map(({ roomId }) => roomId);
+      const stopper = new AbortController();
+      const opening = openRoom({ name: 'Raju' }, createOptions(stopper.signal));
+      setTimeout(() => stopper.abort(), 5);
+      await expect(opening).rejects.toBeTruthy();
+      await vi.waitFor(
+        async () => {
+          const rooms = (await matchMaker.query({})).map(({ roomId }) => roomId);
+          expect(rooms.filter((code) => !before.includes(code))).toEqual([]);
+        },
+        { timeout: 3000 }
+      );
+    });
+
+    it('says that a sleeping server takes longer, and gives up in the end', async () => {
+      const usual = { ...ROOM };
+      Object.assign(ROOM, { serverPort: 1, wakeTime: 0.4, wakePause: 0.1 });
+      ROOM.wakeNoticeTime = 0.1;
+      try {
+        const options = createOptions();
+        const error = await openRoom({ name: 'Raju' }, options).catch((reason) => reason);
+        expect(options.onSlow).toHaveBeenCalledOnce();
+        expect(describeError(error)).toMatch(/not answering/);
+      } finally {
+        Object.assign(ROOM, usual);
+      }
+    });
   });
 });
