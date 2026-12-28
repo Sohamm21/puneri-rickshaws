@@ -11,7 +11,7 @@ import { applySplats } from '../splatting.js';
 import { enableShadows } from '../sun.js';
 import { weatherGroup } from '../weathering.js';
 import { createBillboards } from './billboards.js';
-import { createBuildings, planBuildings } from './buildings.js';
+import { createBuildings, findOpenFronts, planBuildings } from './buildings.js';
 import { createArchGates, createCampuses, createCampusSigns } from './campuses.js';
 import {
   createInfillBuildings,
@@ -20,6 +20,7 @@ import {
 } from './frontages.js';
 import { createCornerPosts, createFurniture, createSignPosts } from './furniture.js';
 import { createGarbageHeaps } from './garbageHeaps.js';
+import { createGutkaStains } from './gutkaStains.js';
 import { createGroundMix } from './groundMix.js';
 import { createHedges } from './hedges.js';
 import { createLaneBuildings, createLanePoles } from './laneScenery.js';
@@ -171,6 +172,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
     people.group,
     createWires(road),
     litter.group,
+    createGutkaStains(map, plans, [...ordinaryShops, ...findOpenFronts(plans)]),
     createLitterBins(garbage.bins, getHeight),
     weatherGroup(createPatiWall(garbage.wall), PATI_WEAR),
     weatherGroup(createLanePati(placeLanePati(map)), PATI_WEAR),

@@ -77,6 +77,29 @@ export function planBuildings(buildings) {
   return buildings.map((building) => planBuilding(building, random));
 }
 
+// The bays that addWalls and drawGroundFloor show as an open shop, as { x, z, width } of their
+// middle. Homes have none.
+export function findOpenFronts(plans) {
+  return plans
+    .filter(({ isResidential }) => !isResidential)
+    .flatMap(({ corners }) =>
+      getWalls(corners).flatMap(([[ax, az], [bx, bz]], wall) => {
+        const length = Math.hypot(bx - ax, bz - az);
+        const bays = Math.max(1, Math.round(length / BAY_WIDTH));
+        return Array.from({ length: bays }, (_, bay) => bay)
+          .filter((bay) => (wall + bay) % 2 === 1)
+          .map((bay) => {
+            const share = (bay + 0.5) / bays;
+            return {
+              x: ax + (bx - ax) * share,
+              z: az + (bz - az) * share,
+              width: length / bays
+            };
+          });
+      })
+    );
+}
+
 function createMeshData() {
   return { positions: [], uvs: [], colours: [] };
 }

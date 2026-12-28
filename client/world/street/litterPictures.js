@@ -204,32 +204,6 @@ function drawCoconut(context, random) {
   context.fillRect(0, 0, TILE, 52);
 }
 
-// A splash of gutka that has run down and dried.
-function drawStain(context, drips, random) {
-  const blot = (x, y, radius) => {
-    context.beginPath();
-    context.ellipse(x, y, radius, radius * (0.7 + random() * 0.5), 0, 0, Math.PI * 2);
-    context.fill();
-  };
-  context.fillStyle = '#5a1d12';
-  for (let i = 0; i < 22; i++) {
-    const reach = random() ** 1.6 * 92;
-    const angle = random() * Math.PI * 2;
-    blot(
-      MIDDLE + Math.cos(angle) * reach,
-      86 + Math.sin(angle) * reach * 0.6,
-      lerp(24, 4, reach / 92)
-    );
-  }
-  context.fillStyle = '#67241a';
-  for (let i = 0; i < drips; i++) {
-    const x = MIDDLE + (random() - 0.5) * 100;
-    const length = 40 + random() * 100;
-    context.fillRect(x, 86, 4 + random() * 5, length);
-    blot(x + 3, 86 + length, 6);
-  }
-}
-
 // What is on each tile, with the colour of its edges.
 const PICTURES = {
   newspaper: { edge: '181,173,152', draw: drawNewspaper },
@@ -260,9 +234,7 @@ const PICTURES = {
   butts: { edge: '165,140,110', draw: drawButts },
   cup: { edge: '194,187,169', draw: drawCup },
   bottle: { edge: '143,160,166', draw: drawBottle },
-  coconut: { edge: '106,106,53', draw: drawCoconut },
-  stain: { edge: '90,29,18', draw: (context, random) => drawStain(context, 5, random) },
-  splash: { edge: '90,29,18', draw: (context, random) => drawStain(context, 1, random) }
+  coconut: { edge: '106,106,53', draw: drawCoconut }
 };
 const NAMES = Object.keys(PICTURES);
 

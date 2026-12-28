@@ -732,7 +732,24 @@ export const LITTER = {
   parkedShare: 0.22,
   heapPieces: 16,
   heapReach: [0.6, 1.9],
-  stains: { kerbGap: [7, 26], wallGap: [5, 17], lampShare: 0.5 },
+  stains: {
+    kerbGap: [7, 26],
+    wallGap: [5, 17],
+    lampShare: 0.5,
+    // Metres from the camera at which they are left out.
+    range: 60,
+    // `share` of the corners within `reach` of a street are spat on, up to `height` and as far as
+    // the first of `widths` for which there is room. `start` is where the wall begins behind the
+    // pillar at its end.
+    corners: {
+      share: 0.8,
+      reach: 5,
+      leastWall: 1.5,
+      building: { start: 0, widths: [1.5, 1, 0.6], height: 1.5 },
+      // Below the top of nearly all of them.
+      laneWall: { start: 0.21, widths: [1.4], height: 1.1 }
+    }
+  },
   // Pieces fade out between these distances from the camera.
   fade: [31, 40],
   // A vehicle drags light pieces along within `reach`, and by at most `push`, once it goes at

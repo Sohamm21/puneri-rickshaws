@@ -183,37 +183,3 @@ export function buildPiece({ kind, size, shape }) {
   }));
   return { corners, light };
 }
-
-const KERB_FACE = { bottom: 0.035, top: 0.155 };
-const OFF_WALL = 0.025;
-const LAMP_WRAP = { radius: 0.125, reach: 1.1, bottom: 0.2, height: 0.42 };
-
-// A stain that bends around the foot of a lamp post.
-function wrapStain(picture) {
-  const { radius, reach, bottom, height } = LAMP_WRAP;
-  const row = (up) =>
-    Array.from({ length: 4 }, (_, i) => {
-      const angle = lerp(-reach, reach, i / 3);
-      return {
-        at: [Math.sin(angle) * radius, bottom + up * height, Math.cos(angle) * radius],
-        uv: [i / 3, up]
-      };
-    });
-  return stitch([row(0), row(1)], picture);
-}
-
-// The shape of one stain from litter.js, facing +z, with its foot on the ground.
-export function buildStain({ surface, size, shape }) {
-  const picture = shape < 0.6 ? 'stain' : 'splash';
-  if (surface === 'lamp') return { corners: wrapStain(picture), light: 0 };
-  const isKerb = surface === 'kerb';
-  const width = isKerb ? lerp(0.25, 0.5, size) : lerp(0.35, 0.6, size);
-  const bottom = isKerb ? KERB_FACE.bottom : 0.03;
-  const top = isKerb ? KERB_FACE.top : bottom + width * 0.62;
-  const row = (up) =>
-    [0, 1].map((across) => ({
-      at: [(across - 0.5) * width, lerp(bottom, top, up), OFF_WALL],
-      uv: [across, up]
-    }));
-  return { corners: stitch([row(0), row(1)], picture), light: 0 };
-}

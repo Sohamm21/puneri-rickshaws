@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { LITTER, STREET } from '../../../shared/config.js';
-import { placeLitter, placeStains } from '../../../shared/map/litter.js';
+import { placeLitter } from '../../../shared/map/litter.js';
 import { createNearbyOnly } from './nearbyOnly.js';
 import { createLitterTexture } from './litterPictures.js';
-import { buildPiece, buildStain } from './litterShapes.js';
+import { buildPiece } from './litterShapes.js';
 import { addLitterWind } from './litterWind.js';
 import { HEIGHTS } from './surfaces.js';
 
@@ -59,7 +59,7 @@ function groupByCell(pieces) {
   return [...cells.values()];
 }
 
-// All the small litter and the gutka stains. `garbage` comes from garbage.js, and `snackShops` are
+// All the small litter. `garbage` comes from garbage.js, and `snackShops` are
 // the shops that sell tea and snacks. `update` lets passing vehicles blow light pieces about.
 export function createLitter(map, garbage, snackShops) {
   const material = new THREE.MeshStandardMaterial({
@@ -76,13 +76,6 @@ export function createLitter(map, garbage, snackShops) {
     ...buildPiece(piece),
     y: getDrawnHeight(map, piece.x, piece.z) + LIFT
   }));
-  const stains = placeStains(map).map((stain) => ({
-    ...stain,
-    ...buildStain(stain),
-    y: stain.surface === 'lamp' ? STREET.footpathHeight : 0
-  }));
-  const meshes = groupByCell([...pieces, ...stains]).map((cell) =>
-    createCell(cell, material)
-  );
+  const meshes = groupByCell(pieces).map((cell) => createCell(cell, material));
   return { group: createNearbyOnly(meshes, LITTER.fade[1]), update };
 }

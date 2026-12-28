@@ -22,6 +22,10 @@ const STYLES = [
   { material: 'stone', base: 0.45, top: 'sheets' },
   { material: 'brick', base: 1.3 }
 ];
+// Both ends of a run are pale and high enough for the gutka stains in their corners to show.
+const END_STYLES = STYLES.filter(({ material }) =>
+  ['cream', 'whitewash'].includes(material)
+);
 const GATES = ['gateGreen', 'gateBrown', 'gateGrey'];
 
 function measure(points) {
@@ -120,8 +124,10 @@ function buildRun(points, random, parts, sheets) {
   while (total - from > 0.5) {
     let to = from + MIN_PIECE + random() * (MAX_PIECE - MIN_PIECE);
     if (total - to < MIN_PIECE / 2) to = total;
-    const style = STYLES[Math.floor(random() * STYLES.length)];
-    const hasGate = to - from > GATE_WIDTH + 3 && random() < GATE_CHANCE;
+    const isLast = to === total;
+    const styles = from === 0 || isLast ? END_STYLES : STYLES;
+    const style = styles[Math.floor(random() * styles.length)];
+    const hasGate = to - from > GATE_WIDTH + 3 && random() < GATE_CHANCE && !isLast;
     const wallEnd = hasGate ? to - GATE_WIDTH : to;
 
     const wall = cut(points, lengths, from, wallEnd);
