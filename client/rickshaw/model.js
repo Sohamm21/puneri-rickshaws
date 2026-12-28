@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { RICKSHAW } from '../../shared/config.js';
 import { createBody } from './body.js';
 import { createContactShadow } from '../world/contactShadow.js';
-import { createCockpit, HANDLEBAR } from './cockpit.js';
+import { createCockpit } from './cockpit.js';
 import { createDecals } from './decals.js';
 import { createDriver } from './driver.js';
+import { HANDLEBAR } from './handlebar.js';
 import { createHornPress } from './hornPress.js';
 import { createHeadlight } from './headlight.js';
 import { createRickshawMaterials } from './materials.js';
@@ -24,7 +25,8 @@ function createWheelMount(materials, x, z) {
   return { mount, wheel };
 }
 
-// The whole rickshaw. `driverDetail` is how finely its driver is made, as in personModel.js.
+// The whole rickshaw. `driverDetail` is how finely its driver is made, as in personModel.js. Only one
+// with a `close` driver has a cockpit, because nobody looks out of the others.
 export function createRickshawModel({ driverDetail = 'close' } = {}) {
   const materials = createRickshawMaterials();
   const front = createWheelMount(materials, 0, FRONT_WHEEL_Z);
@@ -35,18 +37,19 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
 
   const driver = createDriver(driverDetail);
   const headlight = createHeadlight();
-  const cockpit = createCockpit(materials);
+  const cockpit = driverDetail === 'close' ? createCockpit(materials) : null;
   const hornPress = createHornPress();
   let isSeenFromInside = false;
   const chassis = new THREE.Group();
   chassis.add(
     createBody(materials),
-    cockpit.group,
     driver.root,
     headlight.group,
     createDecals(['MH 12', 'PR 0000']),
     ...wheels.map(({ mount }) => mount)
   );
+
+  if (cockpit) chassis.add(cockpit.group);
 
   // The shadow sits outside the chassis so it stays flat on the road during a tilt.
   const root = new THREE.Group();

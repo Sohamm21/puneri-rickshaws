@@ -8,7 +8,7 @@ import {
   getPointInHand,
   poseArm
 } from '../world/street/personPose.js';
-import { getHornTouch, HANDLEBAR } from './cockpit.js';
+import { getHornTouch, HANDLEBAR } from './handlebar.js';
 
 // A middle-aged autowala in khaki, as one of the PERSON_KINDS of personModel.js.
 const DRIVER = {

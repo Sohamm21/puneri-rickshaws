@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getNeedleTurn } from '../client/rickshaw/cockpit.js';
+import { getNeedleTurn } from '../client/rickshaw/dials.js';
 
 describe('speedometer', () => {
   it('turns its needle clockwise with the speed, in reverse too', () => {

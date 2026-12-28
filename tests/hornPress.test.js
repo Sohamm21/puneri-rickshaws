@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { getHornTouch, HANDLEBAR } from '../client/rickshaw/cockpit.js';
+import { getHornTouch, HANDLEBAR } from '../client/rickshaw/handlebar.js';
 import { createDriver } from '../client/rickshaw/driver.js';
 import { createHornPress } from '../client/rickshaw/hornPress.js';
 
