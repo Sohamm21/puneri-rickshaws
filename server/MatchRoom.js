@@ -16,6 +16,7 @@ import {
   chooseHost,
   cleanName,
   countConnected,
+  isEverybodyReady,
   makeNameUnique,
   PHASES,
   ROOM_ERRORS
@@ -54,6 +55,8 @@ export class MatchRoom extends Room {
   street = null;
   // The passengers and the money, until everybody goes back to the lobby.
   match = null;
+  // Ends the wait for somebody who loads for too long. Only set while the room is loading.
+  loadLimit = null;
 
   async onCreate(options) {
     this.reservedCode = await reserveCode(isCodeInUse);
@@ -67,6 +70,7 @@ export class MatchRoom extends Room {
     this.state.timeOfDay = cleanTimeOfDay(options?.timeOfDay);
     await this.setPrivate(true);
     this.onMessage('start', (client) => this.startMatch(client));
+    this.onMessage('ready', (client) => this.setReady(client));
     this.onMessage('move', (client, message) => this.movePlayer(client, message));
     this.onMessage('horn', (client) => this.soundHorn(client));
     this.onMessage('crash', (client, message) => this.crashInto(client, message));
@@ -93,6 +97,7 @@ export class MatchRoom extends Room {
     player.name = makeNameUnique(cleanName(options?.name) || DEFAULT_NAME, takenNames);
     player.horn = cleanHorn(options?.horn);
     player.isConnected = true;
+    player.isReady = false;
     player.horns = 0;
     players.set(client.sessionId, player);
     this.updateHost();
@@ -102,12 +107,16 @@ export class MatchRoom extends Room {
   // full room, but not for the players needed to start.
   onDrop(client) {
     if (!this.setConnected(client, false)) return;
+    const player = this.state.players.get(client.sessionId);
     // Everybody sees them stand where they were last.
-    this.state.players.get(client.sessionId).speed = 0;
-    const isDriving = this.state.phase === PHASES.driving;
+    player.speed = 0;
+    // They may have reloaded the page, and then the street has to load again.
+    player.isReady = false;
+    const { phase } = this.state;
+    const isOnTheWay = phase === PHASES.loading || phase === PHASES.driving;
     this.allowReconnection(
       client,
-      isDriving ? ROOM.reconnectTime : ROOM.lobbyReconnectTime
+      isOnTheWay ? ROOM.reconnectTime : ROOM.lobbyReconnectTime
       // Fails when the time is up or the room closes. Colyseus then calls onLeave.
     ).catch(() => {});
   }
@@ -123,6 +132,7 @@ export class MatchRoom extends Room {
     // They stay in the result of a match that is over.
     if (this.state.phase === PHASES.driving) this.match.leave(client.sessionId);
     this.updateHost();
+    this.driveWhenReady();
   }
 
   // Also called when opening the room failed, so its code is never lost.
@@ -144,12 +154,42 @@ export class MatchRoom extends Room {
     this.state.hostId = chooseHost(this.state.players.entries(), this.state.hostId);
   }
 
-  // Sends everybody onto the road, each to a place of their own.
+  // Notes that somebody's page has loaded the street, which can be long before the match.
+  setReady(client) {
+    const player = this.state.players.get(client.sessionId);
+    if (!player) return;
+    player.isReady = true;
+    this.driveWhenReady();
+  }
+
+  // Gets the match going when the host says so. It waits for everybody to load the street, but not
+  // for ever.
   startMatch(client) {
     const { hostId, phase, players } = this.state;
     const connectedCount = countConnected(players.values());
     if (!canStart({ hostId, phase, connectedCount }, client.sessionId)) return;
-    [...players].forEach(([id, player], i) => {
+    // Nobody waits for a player who was away already.
+    for (const player of players.values()) if (!player.isConnected) player.isReady = true;
+    this.state.phase = PHASES.loading;
+    this.loadLimit = this.clock.setTimeout(
+      () => this.startDriving(),
+      ROOM.loadTime * 1000
+    );
+    this.driveWhenReady();
+  }
+
+  // Ends the loading as soon as nobody has to be waited for.
+  driveWhenReady() {
+    const { phase, players } = this.state;
+    if (phase === PHASES.loading && isEverybodyReady(players.values()))
+      this.startDriving();
+  }
+
+  // Sends everybody onto the road, each to a place of their own.
+  startDriving() {
+    this.loadLimit.clear();
+    this.loadLimit = null;
+    [...this.state.players].forEach(([id, player], i) => {
       player.assign(packPlace(startSlots[i]));
       const travel = createTravelCheck(map, getNow());
       this.drivers.set(id, {

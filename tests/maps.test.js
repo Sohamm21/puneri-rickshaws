@@ -75,7 +75,7 @@ describe('a new map that names no places', () => {
     expect(map.layout.signals).toEqual([]);
     expect(map.speedBreakers).toEqual([]);
     expect(placeGarbage(map).wall).toBeNull();
-    const street = createStreet(map);
+    const street = await createStreet(map);
     street.update(map.road.at(map.road.spawn), 0.1);
     expect(street.group.children.length).toBeGreaterThan(10);
 

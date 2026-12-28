@@ -11,7 +11,14 @@ const NARROWEST = 5;
 // Pixels, for a map with a radius of FULL_RADIUS. Smaller maps get smaller signs, but not by as much.
 const FULL_RADIUS = 85;
 const SMALLEST_SIGNS = 0.8;
-const SIZES = { passenger: 7.5, drop: 8, rival: 5, arrow: 11, north: 7 };
+const SIZES = {
+  passenger: 7.5,
+  farPassenger: 5.5,
+  drop: 8,
+  rival: 5,
+  arrow: 11,
+  north: 7
+};
 // The line to the drop-off, and the dark rim that sets it off from the roads.
 const WAY_WIDTH = 4.5;
 const WAY_RIM = 1.75;
@@ -173,6 +180,17 @@ export function createMiniMap() {
     drawText('₹', dot, radius * 1.5, colours.body);
   }
 
+  // Everybody who waits. Those beyond the map are smaller and wait at its edge, under the near ones.
+  function drawPassengers(spots, player, radius, signs) {
+    const near = SIZES.passenger * signs;
+    const far = SIZES.farPassenger * signs;
+    const isNear = (spot) => isOnMap(spot, radius - near);
+    for (const spot of spots.filter((one) => !isNear(one))) {
+      drawPassenger(stickToEdge(spot, player, radius - far - 1), far);
+    }
+    for (const spot of spots.filter(isNear)) drawPassenger(spot, near);
+  }
+
   function drawGround(matrix, radius, signs) {
     context.clearRect(-radius, -radius, 2 * radius, 2 * radius);
     context.save();
@@ -203,11 +221,7 @@ export function createMiniMap() {
     const place = (thing) => stickToEdge(toMap(thing), player, reach);
     context.setTransform(ratio, 0, 0, ratio, radius * ratio, radius * ratio);
     drawGround(matrix, radius, signs);
-    // Only those whose sign fits on the map. Nothing points to the others.
-    const passengerSize = SIZES.passenger * signs;
-    for (const spot of passengers.map(toMap)) {
-      if (isOnMap(spot, radius - passengerSize)) drawPassenger(spot, passengerSize);
-    }
+    drawPassengers(passengers.map(toMap), player, radius, signs);
     // After the passengers, so that none of them covers it.
     const north = findNorth(state, radius - NORTH_ROOM * signs);
     drawDot(north, SIZES.north * signs, colours.body);

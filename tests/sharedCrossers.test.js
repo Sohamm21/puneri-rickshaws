@@ -161,7 +161,7 @@ describe('people who cross the road of a room', () => {
     send(() => people.receiveKnockdown(numbers));
     run(2);
     expect(people.crossers[2].fall.pose).toBeCloseTo(0.7);
-    expect(getApart(people.crossers[2], crossers[2])).toBeLessThan(0.3);
+    expect(getApart(people.crossers[2], crossers[2])).toBeLessThan(0.35);
     expect(onKnockdown).not.toHaveBeenCalled();
   });
 

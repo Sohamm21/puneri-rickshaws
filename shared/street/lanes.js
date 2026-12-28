@@ -74,7 +74,7 @@ function resample(path, length, shift) {
 }
 
 function isInsideLane({ path, halfWidth }, x, z) {
-  return Math.abs(path.nearest(x, z).offset) < halfWidth - 0.05;
+  return path.isWithin(x, z, halfWidth - 0.05);
 }
 
 // Walls along both sides, as lists of [x, z] points. They break where another road joins.
@@ -157,7 +157,5 @@ export function findLaneOpenings(lanes, road) {
 }
 
 export function isNearLane(lanes, x, z, margin) {
-  return lanes.some(
-    ({ path, halfWidth }) => Math.abs(path.nearest(x, z).offset) < halfWidth + margin
-  );
+  return lanes.some(({ path, halfWidth }) => path.isWithin(x, z, halfWidth + margin));
 }

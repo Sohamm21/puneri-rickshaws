@@ -7,15 +7,6 @@ import { ROUTE_LANDMARKS, ROUTE_PLACES, ROUTE_THINGS } from './routePlaces.js';
 // shared/config.js. They start and end inside whatever they join, so that no wall is left between.
 export const ROUTE_PLANS = [
   {
-    id: 'garwareChowk',
-    kind: 'main',
-    name: null,
-    through: [
-      [0, 0],
-      [8, 41]
-    ]
-  },
-  {
     id: 'fcRoadNorth',
     kind: 'main',
     name: 'FC Road',
@@ -23,55 +14,7 @@ export const ROUTE_PLANS = [
     through: [
       [-65, -940],
       [-22, -1102],
-      [23, -1197],
-      [96, -1341],
-      [279, -1692],
-      [299, -1713]
-    ]
-  },
-  {
-    id: 'jmRoad',
-    kind: 'avenue',
-    name: 'JM Road',
-    marathi: 'जंगली महाराज रस्ता',
-    through: [
-      [1117, -1453],
-      [1113, -1428],
-      [983, -1256],
-      [891, -1126],
-      [758, -912],
-      [612, -693],
-      [270, -262],
-      [47, 14],
-      [9, 20]
-    ]
-  },
-  {
-    id: 'universityRoad',
-    kind: 'highway',
-    name: 'Pune University Road',
-    marathi: 'पुणे विद्यापीठ रस्ता',
-    through: [
-      [299, -1713],
-      [525, -1651],
-      [710, -1599],
-      [827, -1569],
-      [905, -1544],
-      [985, -1519],
-      [1117, -1453]
-    ]
-  },
-  {
-    id: 'shivajiRoad',
-    kind: 'avenue',
-    name: 'Shivaji Road',
-    marathi: 'शिवाजी रस्ता',
-    through: [
-      [827, -1569],
-      [833, -1500],
-      [844, -1426],
-      [906, -1293],
-      [983, -1256]
+      [23, -1197]
     ]
   },
   {
@@ -83,8 +26,7 @@ export const ROUTE_PLANS = [
       [23, -1197],
       [92, -1178],
       [383, -1136],
-      [695, -1028],
-      [819, -1010]
+      [613, -1069]
     ]
   },
   {
@@ -98,20 +40,7 @@ export const ROUTE_PLANS = [
       [151, -913],
       [202, -902],
       [414, -848],
-      [490, -817],
-      [578, -775],
-      [657, -743]
-    ]
-  },
-  {
-    id: 'shiroleRoad',
-    kind: 'street',
-    name: 'Shirole Road',
-    marathi: 'शिरोळे रस्ता',
-    through: [
-      [-5, -722],
-      [215, -681],
-      [509, -567]
+      [490, -817]
     ]
   },
   {
@@ -158,16 +87,6 @@ export const ROUTE_PLANS = [
     ]
   },
   {
-    id: 'balgandharvaLane',
-    kind: 'lane',
-    name: null,
-    through: [
-      [369, -797],
-      [570, -705],
-      [607, -688]
-    ]
-  },
-  {
     id: 'kanitkarPath',
     kind: 'lane',
     name: 'Shankarrao Kanitkar Path',
@@ -176,17 +95,6 @@ export const ROUTE_PLANS = [
       [490, -817],
       [582, -1005],
       [613, -1069]
-    ]
-  },
-  {
-    id: 'joglekarPath',
-    kind: 'lane',
-    name: 'Dadasaheb Joglekar Path',
-    marathi: 'दादासाहेब जोगळेकर पथ',
-    through: [
-      [552, -943],
-      [708, -871],
-      [728, -862]
     ]
   }
 ];

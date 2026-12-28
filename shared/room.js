@@ -4,8 +4,14 @@ import { ROOM } from './config.js';
 const CODE_LETTERS = 'ACDEFHJKMNPRTUWXY';
 // Counts as a letter or a sign, but shows nothing.
 const BLANK_LETTERS = /[\u115f\u1160\u2800\u3164\uffa0]/g;
-// A room goes from the lobby to driving to the results, and back to the lobby.
-export const PHASES = { lobby: 'lobby', driving: 'driving', results: 'results' };
+// A room goes from the lobby to loading, driving and the results, and back to the lobby. Loading
+// lasts until everybody has the street, so that nobody loses time of the match.
+export const PHASES = {
+  lobby: 'lobby',
+  loading: 'loading',
+  driving: 'driving',
+  results: 'results'
+};
 // Numbers that the server sends when it turns somebody away. Colyseus uses lower ones itself.
 export const ROOM_ERRORS = { driving: 4301, noFreeCode: 4302 };
 
@@ -57,6 +63,12 @@ export function createCode(random = Math.random) {
 // How many players are there right now. `players` is anything that lists { isConnected }.
 export function countConnected(players) {
   return [...players].filter(({ isConnected }) => isConnected).length;
+}
+
+// Whether nobody has to be waited for. `players` lists { isReady }.
+export function isEverybodyReady(players) {
+  const seats = [...players];
+  return seats.length > 0 && seats.every(({ isReady }) => isReady);
 }
 
 // Who should be the host. `players` lists [id, { isConnected }] in the order that they joined.

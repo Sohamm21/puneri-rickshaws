@@ -24,7 +24,8 @@ function createSeat(player, number, { hostId, myId }) {
   const notes = [
     player.id === myId && 'You',
     player.id === hostId && 'Host',
-    !player.isConnected && 'Reconnecting'
+    !player.isConnected && 'Reconnecting',
+    player.isConnected && !player.isReady && 'Loading'
   ].filter(Boolean);
   seat.append(
     createText('seat-number', number),

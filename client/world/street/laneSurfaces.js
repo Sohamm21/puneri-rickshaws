@@ -3,11 +3,15 @@ import { STREET } from '../../../shared/config.js';
 import { findMeeting } from '../../../shared/street/laneCorners.js';
 import { getTarHeight } from '../../../shared/street/roadSurface.js';
 import { signedOffset } from '../../../shared/street/streetLayout.js';
+import { clamp, lerp } from '../../../shared/math.js';
 import { loft } from '../../geometry.js';
 import { getLaneMixSpot, getMixSpot } from './groundMix.js';
 import { HEIGHTS } from './heights.js';
 
 const ROW_LENGTH = 5;
+// Metres before its end over which a lane sinks below the route that carries it on, and how far from the end
+// it is all the way down. The route begins a little before the end of the lane.
+const SINK = { from: 32, to: 20 };
 const { edgeOffset, shoulderWidth } = STREET.tar;
 const APRON = {
   rowLength: 1.5,
@@ -51,11 +55,26 @@ function getLaneSpot(road, lane, index, { x, z }) {
   return getLaneMixSpot(road, index, distance, offset);
 }
 
+// Returns the height of the tar of a lane for the metres along it. No two roads may have theirs at one height
+// where they overlap, or they flicker. A lane that runs into another one lies below it all the way, as they can
+// meet at a sharp angle. One that a route carries on only sinks at its end.
+function createLaneHeight(lane, lanes) {
+  const { path, end } = lane;
+  if (end !== null) return () => HEIGHTS.sideStreet;
+  const { x, z } = path.at(path.length);
+  const isIntoLane = lanes.some(
+    (other) => other !== lane && other.path.isWithin(x, z, other.halfWidth)
+  );
+  if (isIntoLane) return () => HEIGHTS.joinedLane;
+  return (along) => {
+    const share = clamp((path.length - along - SINK.to) / (SINK.from - SINK.to), 0, 1);
+    return lerp(HEIGHTS.joinedLane, HEIGHTS.sideStreet, share);
+  };
+}
+
 // The tar of a lane, from the edge of the main road to its end.
-function createLaneTar(road, lane, index) {
-  const { path, kerbHalfWidth, end } = lane;
-  // A lane that runs into another one ends below its tar.
-  const y = end === null ? HEIGHTS.joinedLane : HEIGHTS.sideStreet;
+function createLaneTar(road, lane, index, heightAt) {
+  const { path, kerbHalfWidth } = lane;
   const offsets = [-kerbHalfWidth, kerbHalfWidth];
   const mouth = offsets.map((offset) =>
     findOnLane(road, lane, offset, STREET.roadHalfWidth)
@@ -69,7 +88,12 @@ function createLaneTar(road, lane, index) {
   ];
   return createSplatSurface(
     rows.map((row) =>
-      row.map(({ x, z }) => ({ x, y, z, spot: getLaneSpot(road, lane, index, { x, z }) }))
+      row.map(({ x, z }) => ({
+        x,
+        y: heightAt(path.nearest(x, z).distance),
+        z,
+        spot: getLaneSpot(road, lane, index, { x, z })
+      }))
     )
   );
 }
@@ -108,7 +132,9 @@ function createApron(road, side, { from, to }, kerbs) {
 // All tar of the lanes and their mouths.
 export function createLaneSurfaces({ road, lanes, kerbs }) {
   return [
-    ...lanes.map((lane, index) => createLaneTar(road, lane, index)),
+    ...lanes.map((lane, index) =>
+      createLaneTar(road, lane, index, createLaneHeight(lane, lanes))
+    ),
     ...kerbs.corners.map((corner) => createCornerTar(road, lanes, corner)),
     ...Object.entries(kerbs.openings).flatMap(([side, openings]) =>
       openings.map((opening) => createApron(road, side, opening, kerbs))

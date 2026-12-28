@@ -1,0 +1,73 @@
+/* What covers the street until it can be driven on: a painted board, and a road that fills up. */
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  box-sizing: border-box;
+  padding: 1rem;
+  background: radial-gradient(circle at 50% 40%, #3a3222, var(--body) 70%);
+  color: var(--chalk);
+  font: 1rem/1.4 var(--text-font);
+  text-align: center;
+}
+
+.loading[hidden] {
+  display: none;
+}
+
+.loading-sign {
+  box-sizing: border-box;
+  width: min(34rem, 100%);
+  padding: 1.25rem 1.5rem 1.4rem;
+  border: 0.3rem solid var(--body);
+  outline: 0.3rem solid var(--hood);
+  background: var(--hood);
+  color: var(--body);
+}
+
+.loading-sign h2 {
+  margin: 0 0 0.35rem;
+  font: 400 clamp(2rem, 7vw, 3.2rem) / 1 var(--sign-font);
+  text-transform: uppercase;
+}
+
+.loading-line {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+/* Tar with a white line down the middle. */
+.loading-bar {
+  width: min(34rem, 100%);
+  height: 1.5rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: var(--body-raised);
+  overflow: hidden;
+  appearance: none;
+}
+
+.loading-bar::-webkit-progress-bar {
+  background: var(--body-raised);
+}
+
+.loading-bar::-webkit-progress-value {
+  background:
+    repeating-linear-gradient(90deg, var(--chalk) 0 1.5rem, transparent 1.5rem 3rem) 0
+      50% / 100% 0.2rem no-repeat,
+    var(--hood-dark);
+  transition: width 0.3s;
+}
+
+.loading-bar::-moz-progress-bar {
+  background: var(--hood-dark);
+}
+
+.loading p {
+  margin: 0;
+}

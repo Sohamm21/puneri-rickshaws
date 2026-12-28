@@ -14,76 +14,199 @@
     <title>Puneri Rickshaws</title>
     <link rel="stylesheet" href="/client/ui/styles.css" />
     <link rel="stylesheet" href="/client/ui/menu.css" />
+    <link rel="stylesheet" href="/client/ui/landing.css" />
+    <link rel="stylesheet" href="/client/ui/loading.css" />
     <link rel="stylesheet" href="/client/ui/volume.css" />
     <link rel="stylesheet" href="/client/ui/match.css" />
     <link rel="stylesheet" href="/client/ui/miniMap.css" />
   </head>
   <body>
     <div id="app"></div>
-    <p id="loading" class="loading" role="status">Loading FC Road…</p>
 
     <main>
-      <section id="home" class="board" aria-labelledby="home-title">
-        <header class="board-top">
-          <h1 id="home-title">Puneri Rickshaws</h1>
-          <p lang="mr">पुणेरी रिक्षा</p>
-        </header>
-        <div class="board-body home-body">
-          <div class="driver">
-            <label class="field-label" for="player-name">Your name</label>
-            <input
-              id="player-name"
-              class="text-input"
-              type="text"
-              autocomplete="nickname"
-              enterkeyhint="done"
-              spellcheck="false"
-              aria-describedby="name-error"
+      <section id="home" class="landing" aria-labelledby="home-title">
+        <div class="poster">
+          <img class="poster-street" src="/client/ui/landing/street.svg" alt="" />
+          <div
+            class="poster-rickshaw"
+            role="img"
+            aria-label="A rickshawala leaning out of his auto on two wheels, waving no"
+          >
+            <img src="/client/ui/landing/rickshaw/ground.svg" alt="" />
+            <div class="rickshaw-car">
+              <img
+                class="rickshaw-back"
+                src="/client/ui/landing/rickshaw/back.svg"
+                alt=""
+              />
+              <div
+                class="rickshaw-wheel"
+                style="
+                  left: 52.3306%;
+                  top: 72.9862%;
+                  transform: translate(-50%, -50%)
+                    matrix(-0.4903, 0.0942, -0.1552, -0.6642, 0, 0);
+                "
+              >
+                <img src="/client/ui/landing/rickshaw/spokes.svg" alt="" />
+              </div>
+              <img
+                class="rickshaw-middle"
+                src="/client/ui/landing/rickshaw/middle.svg"
+                alt=""
+              />
+              <div
+                class="rickshaw-wheel"
+                style="
+                  left: 20.0935%;
+                  top: 79.8%;
+                  transform: translate(-50%, -50%)
+                    matrix(-0.6765, 0.1063, -0.1942, -0.9575, 0, 0);
+                "
+              >
+                <img src="/client/ui/landing/rickshaw/spokes.svg" alt="" />
+              </div>
+              <img
+                class="rickshaw-side"
+                src="/client/ui/landing/rickshaw/side.svg"
+                alt=""
+              />
+              <div
+                class="rickshaw-wheel"
+                style="
+                  left: 76.2102%;
+                  top: 64.1275%;
+                  transform: translate(-50%, -50%)
+                    matrix(-0.4883, 0.0862, -0.2003, -0.7777, 0, 0);
+                "
+              >
+                <img src="/client/ui/landing/rickshaw/spokes.svg" alt="" />
+              </div>
+              <img
+                class="rickshaw-driver"
+                src="/client/ui/landing/rickshaw/driver.svg"
+                alt=""
+              />
+              <img
+                class="rickshaw-scarf"
+                src="/client/ui/landing/rickshaw/scarf.svg"
+                alt=""
+              />
+              <img
+                class="rickshaw-gesture"
+                src="/client/ui/landing/rickshaw/gesture.svg"
+                alt=""
+              />
+              <img
+                class="rickshaw-front"
+                src="/client/ui/landing/rickshaw/front.svg"
+                alt=""
+              />
+            </div>
+            <img
+              class="puff"
+              src="/client/ui/landing/rickshaw/dust.svg"
+              alt=""
+              style="left: 55.2963%; top: 75.6%; width: 15.3333%"
             />
-            <p id="name-error" class="problem" role="alert"></p>
-            <fieldset class="choice-set horn-set">
+            <img
+              class="puff"
+              src="/client/ui/landing/rickshaw/dust-dark.svg"
+              alt=""
+              style="left: 61.8889%; top: 75.7%; width: 20.6667%"
+            />
+            <img
+              class="puff"
+              src="/client/ui/landing/rickshaw/dust.svg"
+              alt=""
+              style="left: 71.9259%; top: 71.15%; width: 24.6667%"
+            />
+            <img
+              class="puff"
+              src="/client/ui/landing/rickshaw/dust-dark.svg"
+              alt=""
+              style="left: 26.7407%; top: 86.9%; width: 11.3333%"
+            />
+            <img
+              class="puff"
+              src="/client/ui/landing/rickshaw/dust-dark.svg"
+              alt=""
+              style="left: 85.5185%; top: 69.05%; width: 16%"
+            />
+          </div>
+          <p class="pati is-love" lang="mr">
+            दोघांत रिक्षा केल्यास जसे <span class="pati-heart">प्रेम</span> वाढते तसेच
+            <strong>३० ₹ एक्स्ट्रा</strong>
+            वाढतात
+          </p>
+          <p class="pati is-directions" lang="mr">
+            <strong>पत्ता विचारू नये.</strong>
+            आम्हीही शोधतोय.
+          </p>
+          <p class="pati is-change" lang="mr">
+            <strong>सुट्टे नाहीत.</strong>
+            सल्ला फुकट मिळेल.
+          </p>
+        </div>
+        <header class="lockup">
+          <h1 id="home-title"><span>Puneri</span> <span>Rickshaws</span></h1>
+        </header>
+        <div class="panel">
+          <div class="driver">
+            <div class="driver-name">
+              <label class="field-label" for="player-name">Your name</label>
+              <input
+                id="player-name"
+                class="text-input"
+                type="text"
+                autocomplete="nickname"
+                enterkeyhint="done"
+                spellcheck="false"
+                aria-describedby="name-error"
+              />
+              <p id="name-error" class="problem" role="alert"></p>
+            </div>
+            <fieldset class="choice-set">
               <legend class="field-label">Your horn</legend>
               <div id="horns" class="choices"></div>
             </fieldset>
+            <fieldset class="choice-set">
+              <legend class="field-label">Time of day</legend>
+              <div id="times" class="choices"></div>
+            </fieldset>
           </div>
-          <fieldset class="choice-set time-set">
-            <legend class="field-label">Time of day</legend>
-            <div id="times" class="choices"></div>
-          </fieldset>
           <div class="rooms">
             <button id="open-room" class="button is-main" type="button">
               Create room
             </button>
             <form id="join-form" class="join">
-              <label class="field-label" for="room-code">Or join with a code</label>
-              <div class="join-row">
-                <input
-                  id="room-code"
-                  class="meter"
-                  type="text"
-                  autocomplete="off"
-                  autocapitalize="characters"
-                  enterkeyhint="go"
-                  spellcheck="false"
-                  placeholder="––––"
-                  aria-describedby="room-error"
-                />
-                <button class="button" type="submit">Join room</button>
-              </div>
+              <label class="hidden-text" for="room-code">Room code from a friend</label>
+              <input
+                id="room-code"
+                class="meter"
+                type="text"
+                autocomplete="off"
+                autocapitalize="characters"
+                enterkeyhint="go"
+                spellcheck="false"
+                placeholder="Friend’s code"
+                aria-describedby="room-error"
+              />
+              <button class="button" type="submit">Join</button>
             </form>
             <p id="room-error" class="problem" role="alert"></p>
             <p id="room-wait" class="wait" role="status"></p>
             <button id="stop-waiting" class="button" type="button" hidden>
               Stop waiting
             </button>
-            <fieldset class="choice-set practice">
-              <legend class="field-label">Practise alone</legend>
-              <div class="practice-row">
-                <div id="vehicles" class="choices"></div>
-                <button id="drive-alone" class="button" type="button">Drive</button>
-              </div>
-            </fieldset>
           </div>
+          <fieldset class="choice-set practice">
+            <legend class="field-label">Or practise alone</legend>
+            <div class="practice-row">
+              <div id="vehicles" class="choices"></div>
+              <button id="drive-alone" class="button" type="button">Drive</button>
+            </div>
+          </fieldset>
         </div>
       </section>
 
@@ -141,6 +264,16 @@
             </button>
           </div>
         </div>
+      </section>
+
+      <section id="loading" class="loading" aria-labelledby="loading-title" hidden>
+        <div class="loading-sign">
+          <h2 id="loading-title">Loading FC Road</h2>
+          <p id="loading-line" class="loading-line"></p>
+        </div>
+        <progress id="loading-bar" class="loading-bar" max="1" value="0"></progress>
+        <p id="loading-status" role="status"></p>
+        <button id="leave-loading" class="link-button" type="button">Leave</button>
       </section>
     </main>
 

@@ -75,9 +75,8 @@ export const SIGNAL_DISTANCES = [148, 722];
 export const LANE_JOINS = [
   { side: 'east', distance: 135.1, length: 38 },
   { side: 'west', distance: 162.9, length: 15 },
-  // These two carry on as routes, see routes.js.
-  { side: 'east', distance: 171.7, length: 100 },
-  { side: 'east', distance: 740.7, length: 104 }
+  // This one carries on as a route, see routes.js.
+  { side: 'east', distance: 171.7, length: 100 }
 ];
 
 // The Puneri pati that asks drivers to slow down, at the lane on `side` that leaves the road at

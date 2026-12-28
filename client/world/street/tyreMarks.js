@@ -4,7 +4,10 @@ import { loft } from '../../geometry.js';
 import { HEIGHTS } from './heights.js';
 
 const PIECES = 14;
-const LIFT = 0.012;
+// As high as the pieces in roadWear.js, which is above the painted lines.
+const LIFT = 0.017;
+// A mark this close to the middle of a pothole would flicker through the edge of its picture.
+const POTHOLE_ROOM = 2.9;
 const MARK_WIDTH = 0.34;
 // From the middle of the path of a turning vehicle to its tyres.
 const HALF_TRACK = 0.62;
@@ -62,7 +65,7 @@ function createMark(turn, shift, getHeight) {
 
 // The dark bands that tyres have left at every corner where vehicles turn between the main road and a
 // lane.
-export function createTyreMarks({ kerbs, road, surfaceHeightAt }) {
+export function createTyreMarks({ kerbs, road, potholes, surfaceHeightAt }) {
   const getHeight = (x, z) => HEIGHTS.road + surfaceHeightAt(x, z);
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -71,11 +74,14 @@ export function createTyreMarks({ kerbs, road, surfaceHeightAt }) {
     roughness: 0.7,
     side: THREE.DoubleSide
   });
+  const isClear = ({ point }) =>
+    potholes.every(({ x, z }) => Math.hypot(point.x - x, point.y - z) > POTHOLE_ROOM);
   const marks = kerbs.corners
     .filter(({ ends }) => ends[1].path === road)
-    .flatMap(({ ends }) => {
-      const turn = createTurn(ends);
-      return [-HALF_TRACK, HALF_TRACK].map((shift) => createMark(turn, shift, getHeight));
-    });
+    .map(({ ends }) => createTurn(ends))
+    .filter((turn) => turn.every(isClear))
+    .flatMap((turn) =>
+      [-HALF_TRACK, HALF_TRACK].map((shift) => createMark(turn, shift, getHeight))
+    );
   return new THREE.Mesh(mergeGeometries(marks), material);
 }

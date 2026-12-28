@@ -1,6 +1,6 @@
 import { Group, InstancedMesh, LOD, Mesh, Scene, SpotLight } from 'three';
 import { describe, expect, it } from 'vitest';
-import { warmUp } from '../client/world/warmUp.js';
+import { prepareShaders, warmUp, warmUpSlowly } from '../client/world/warmUp.js';
 
 // Draws nothing, but remembers how things looked at that moment.
 function createFakeRenderer(look) {
@@ -35,5 +35,29 @@ describe('warming up the graphics card', () => {
     const renderer = createFakeRenderer(() => lamp.visible);
     warmUp(renderer, new Scene().add(lamp), null);
     expect(renderer.seen).toEqual([false]);
+  });
+
+  it('draws a big street in parts, each thing once', async () => {
+    const things = Array.from({ length: 60 }, () => new Mesh());
+    const scene = new Scene().add(...things);
+    const shown = () => things.filter(({ layers }) => layers.mask !== 0);
+    const renderer = createFakeRenderer(shown);
+    const progress = [];
+    await warmUpSlowly(renderer, scene, null, (share) => progress.push(share));
+    expect(renderer.seen.length).toBeGreaterThan(1);
+    expect(renderer.seen.flat()).toEqual(things);
+    expect(progress.at(-1)).toBe(1);
+    expect(shown()).toHaveLength(60);
+  });
+
+  it('waits until every shader is ready', async () => {
+    let looks = 0;
+    const programs = [{ isReady: () => true }, { isReady: () => ++looks > 2 }];
+    const renderer = { compile: () => {}, info: { programs } };
+    const progress = [];
+    await prepareShaders(renderer, new Scene(), null, {
+      onProgress: (share) => progress.push(share)
+    });
+    expect(progress).toEqual([0.5, 0.5]);
   });
 });

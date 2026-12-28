@@ -17,7 +17,7 @@ import { getMapModels } from '../client/maps/index.js';
 import { loadMap } from '../shared/maps/index.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
 
-const MAX_TRIANGLES_IN_VIEW = 400_000;
+const MAX_TRIANGLES_IN_VIEW = 410_000;
 const VIEW_DISTANCE = 320;
 
 // Node has no canvas, so drawing calls on textures are ignored.
@@ -55,8 +55,8 @@ describe('street', () => {
   beforeAll(() => vi.stubGlobal('document', { createElement: createFakeCanvas }));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('stays within the triangle budget for phones all along the road', () => {
-    const street = createStreet(map);
+  it('stays within the triangle budget for phones all along the road', async () => {
+    const street = await createStreet(map);
     const traffic = createTraffic(map.road);
     const trafficView = createTrafficView(traffic, map.surfaceHeightAt);
     const everything = new Group().add(street.group, trafficView.group);

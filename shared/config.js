@@ -26,6 +26,8 @@ export const ROOM = {
   wakeNoticeTime: 3,
   // How long opening or joining may take once the server is awake.
   enterTime: 15,
+  // How long the others wait at most for somebody whose street is still loading.
+  loadTime: 60,
   serverPort: 2567,
   // More than this and somebody is cut off. It has to be far above what a page sends, because after
   // a bad moment on a phone everything from the last seconds arrives at once.
@@ -1384,6 +1386,10 @@ export const CAMERA = {
 
   returnDelay: 1.5,
   returnRate: 3,
+  // Whoever looks around has the vehicle in the middle of the picture: how high its own middle is, and
+  // how quickly it gets there.
+  centreHeight: 0.85,
+  centreRate: 10,
   returnMinSpeed: 1,
 
   // The camera moves in when a building is behind it, quickly in and gently back out.

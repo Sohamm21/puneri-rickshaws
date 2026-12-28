@@ -70,7 +70,7 @@ describe('trips', () => {
 
 describe('traffic on trips', () => {
   const SECONDS = 90;
-  const spots = ['jmRoad', 'gholeRoad'].map((id) => {
+  const spots = ['modernCollegeRoad', 'gholeRoad'].map((id) => {
     const { path } = network.routes.find((route) => route.id === id);
     return { ...path.at(path.length / 2, 30), speed: 0 };
   });

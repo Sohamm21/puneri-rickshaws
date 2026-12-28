@@ -3,6 +3,7 @@ import { HORNS } from '../../shared/horns.js';
 import { cleanCode, cleanName } from '../../shared/room.js';
 import { VEHICLES } from '../../shared/vehicles.js';
 import { RANDOM_TIME } from '../timeSettings.js';
+import { addStepper } from './stepper.js';
 
 const TIME_CHOICES = [
   { id: RANDOM_TIME, name: 'Random' },
@@ -31,7 +32,7 @@ function createChoice(group, { id, name }, chosen) {
 
 // The landing page: name, horn, and ways to start. `player` fills in the last visit's choices.
 // The actions get { name, horn, vehicle }, and `onJoin` also gets the room code first. `timeChoice` is one of
-// TIME_CHOICES, and `onTimeChoice` gets each new one at once, so the street behind can show it.
+// TIME_CHOICES, and `onTimeChoice` gets each new one at once, so the street can get ready for it.
 // `onVehicleChoice` does the same with the vehicle for practising.
 // `invitedTo` is the code in the invite link, which may be incomplete, or null without one.
 export function createHomeScreen({
@@ -73,6 +74,9 @@ export function createHomeScreen({
   find('vehicles').append(
     ...VEHICLES.map((vehicle) => createChoice('vehicle', vehicle, player.vehicle))
   );
+
+  addStepper(find('horns'));
+  addStepper(find('times'));
 
   const getChosen = (group) =>
     screen.querySelector(`input[name="${group}"]:checked`).value;

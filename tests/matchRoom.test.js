@@ -26,9 +26,15 @@ describe('match room', () => {
   beforeAll(() => server.listen(PORT));
   afterAll(() => server.gracefullyShutdown(false));
 
-  const open = (name = 'Raju') =>
-    client.create('match', { name, horn: 'truck', timeOfDay: 'blue' });
-  const join = (room, name = 'Asha') => client.joinById(room.roomId, { name });
+  // Says at once that the page has loaded the street.
+  const getReady = (room) => {
+    room.send('ready');
+    return room;
+  };
+  const open = async (name = 'Raju') =>
+    getReady(await client.create('match', { name, horn: 'truck', timeOfDay: 'blue' }));
+  const join = async (room, name = 'Asha') =>
+    getReady(await client.joinById(room.roomId, { name }));
   const getPlayers = (room) => [...room.state.players.values()];
   const getNames = (room) => getPlayers(room).map(({ name }) => name);
   // Cuts the connection, as a phone does in a tunnel or a page when it is reloaded.
@@ -64,6 +70,58 @@ describe('match room', () => {
     const error = await join(host).catch((reason) => reason);
     expect(describeError(error, 'ABCD')).toMatch(/already driving/);
     await Promise.all([host.leave(), friend.leave()]);
+  });
+
+  it('waits for somebody who is still loading, and nobody drives off before', async () => {
+    const host = await open();
+    const friend = await client.joinById(host.roomId, { name: 'Asha' });
+    await vi.waitFor(() => expect(getNames(host)).toHaveLength(2));
+    host.send('start');
+    await vi.waitFor(() => expect(host.state.phase).toBe(PHASES.loading));
+    const before = { ...unpackMove(host.state.players.get(host.sessionId)) };
+    host.send('move', packMove({ ...before, x: before.x + 0.5 }, 1));
+    const late = await join(host).catch((reason) => reason);
+    expect(describeError(late, 'ABCD')).toMatch(/already driving/);
+    expect(unpackMove(host.state.players.get(host.sessionId))).toEqual(before);
+    expect(host.state.phase).toBe(PHASES.loading);
+
+    // Reloading the page while everybody waits starts the loading again.
+    const { reconnectionToken } = host;
+    await drop(host);
+    await vi.waitFor(() => expect(countConnected(getPlayers(friend))).toBe(1));
+    getReady(friend);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(friend.state.phase).toBe(PHASES.loading);
+    const back = getReady(await client.reconnect(reconnectionToken));
+    await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
+    await Promise.all([back.leave(), friend.leave()]);
+  });
+
+  it('does not wait for ever, nor for somebody who leaves', async () => {
+    const usualTime = ROOM.loadTime;
+    const host = await open();
+    const [friend, slow] = [
+      await join(host),
+      await client.joinById(host.roomId, { name: 'Mina' })
+    ];
+    await vi.waitFor(() => expect(getNames(host)).toHaveLength(3));
+    host.send('start');
+    await vi.waitFor(() => expect(host.state.phase).toBe(PHASES.loading));
+    await slow.leave();
+    await vi.waitFor(() => expect(host.state.phase).toBe(PHASES.driving));
+    await Promise.all([host.leave(), friend.leave()]);
+
+    ROOM.loadTime = 0.3;
+    try {
+      const other = await open();
+      const stuck = await client.joinById(other.roomId, { name: 'Mina' });
+      await vi.waitFor(() => expect(getNames(other)).toHaveLength(2));
+      other.send('start');
+      await vi.waitFor(() => expect(stuck.state.phase).toBe(PHASES.driving));
+      await Promise.all([other.leave(), stuck.leave()]);
+    } finally {
+      ROOM.loadTime = usualTime;
+    }
   });
 
   it('hands the room over when the host leaves', async () => {
@@ -142,7 +200,7 @@ describe('match room', () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(friend.state.phase).toBe(PHASES.lobby);
 
-    const returned = await client.reconnect(reconnectionToken);
+    const returned = getReady(await client.reconnect(reconnectionToken));
     expect(returned.sessionId).toBe(sessionId);
     await vi.waitFor(() => expect(countConnected(getPlayers(friend))).toBe(2));
     expect(friend.state.hostId).toBe(friend.sessionId);
@@ -308,7 +366,7 @@ describe('match room', () => {
       // A page that was reloaded hears everything again.
       const { reconnectionToken } = host;
       await drop(host);
-      const back = await client.reconnect(reconnectionToken);
+      const back = getReady(await client.reconnect(reconnectionToken));
       const again = follow(back);
       await vi.waitFor(() => expect(again.view.players).toHaveLength(2));
       expect(again.view.trip !== null).toBe(hasTrip);

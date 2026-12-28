@@ -26,11 +26,12 @@ function describeRoom(room) {
     timeOfDay: cleanTimeOfDay(timeOfDay),
     myId: room.sessionId,
     isReconnecting: room.reconnection.isReconnecting,
-    players: [...players.entries()].map(([id, { name, horn, isConnected }]) => ({
+    players: [...players.entries()].map(([id, { name, horn, isConnected, isReady }]) => ({
       id,
       name,
       horn,
-      isConnected
+      isConnected,
+      isReady
     }))
   };
 }
@@ -85,6 +86,7 @@ function wrapRoom(
   }
 ) {
   let hasLeft = false;
+  let isReady = false;
   let shown = null;
   const showChange = () => {
     if (hasLeft || !room.state?.players) return;
@@ -108,7 +110,10 @@ function wrapRoom(
   room.onReconnect(() => {
     showChange();
     // Colyseus still has to tell the server that this page is back.
-    queueMicrotask(() => room.send('sync'));
+    queueMicrotask(() => {
+      room.send('sync');
+      if (isReady) room.send('ready');
+    });
   });
   room.onMessage('putBack', () => {
     if (!hasLeft) onPutBack?.(getOwnPlace(room));
@@ -137,6 +142,12 @@ function wrapRoom(
   room.send('sync');
   return {
     start: () => room.send('start'),
+    // Says that this page has loaded the street. Telling it again does nothing.
+    setReady() {
+      if (isReady) return;
+      isReady = true;
+      if (isOpen()) room.send('ready');
+    },
     // Takes everybody back to the lobby after a match, if this player is the host.
     playAgain: () => room.send('again'),
     // Asks the passenger for the quote numbered `option`.

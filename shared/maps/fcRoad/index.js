@@ -23,12 +23,12 @@ export const FC_ROAD = {
   id: 'fcRoad',
   name: 'FC Road',
   // The playable part of the road, and where the rickshaw begins.
-  start: 12,
+  start: 100,
   end: 942,
-  spawn: 24,
+  spawn: 110,
   data,
-  // The roads around it carry on where it starts and ends.
-  openEnds: { start: true, end: true },
+  // One of the roads around it carries on where it ends.
+  openEnds: { end: true },
   routes: ROUTES,
   routeBuildings: ROUTE_BUILDINGS,
   trips: TRIPS,

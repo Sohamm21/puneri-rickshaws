@@ -24,6 +24,12 @@ export function createRoadPath(points) {
   const segments = createSegments(points);
   const last = segments.at(-1);
   const length = last.start + last.length;
+  const box = {
+    minX: Math.min(...points.map(([x]) => x)),
+    maxX: Math.max(...points.map(([x]) => x)),
+    minZ: Math.min(...points.map(([, z]) => z)),
+    maxZ: Math.max(...points.map(([, z]) => z))
+  };
 
   function segmentIndexAt(distance) {
     const index = segments.findIndex(
@@ -57,20 +63,38 @@ export function createRoadPath(points) {
     };
   }
 
+  // Whether the path comes closer than `reach` metres to a place. Quicker than `nearest` for whatever is
+  // far away.
+  function isWithin(x, z, reach) {
+    const isInBox =
+      x > box.minX - reach &&
+      x < box.maxX + reach &&
+      z > box.minZ - reach &&
+      z < box.maxZ + reach;
+    return isInBox && Math.abs(nearest(x, z).offset) < reach;
+  }
+
   function nearest(x, z) {
-    let best = { gap: Infinity };
+    let least = Infinity;
+    let best = null;
+    let bestAlong = 0;
     for (const segment of segments) {
       const { directionX, directionZ } = segment;
       const deltaX = x - segment.x;
       const deltaZ = z - segment.z;
       const along = clamp(deltaX * directionX + deltaZ * directionZ, 0, segment.length);
-      const gap = Math.hypot(deltaX - directionX * along, deltaZ - directionZ * along);
-      if (gap >= best.gap) continue;
-      const isRight = deltaZ * directionX - deltaX * directionZ >= 0;
-      best = { gap, distance: segment.start + along, offset: isRight ? gap : -gap };
+      const gapX = deltaX - directionX * along;
+      const gapZ = deltaZ - directionZ * along;
+      const squared = gapX * gapX + gapZ * gapZ;
+      if (squared >= least) continue;
+      least = squared;
+      best = segment;
+      bestAlong = along;
     }
-    return { distance: best.distance, offset: best.offset };
+    const gap = Math.sqrt(least);
+    const isRight = (z - best.z) * best.directionX - (x - best.x) * best.directionZ >= 0;
+    return { distance: best.start + bestAlong, offset: isRight ? gap : -gap };
   }
 
-  return { length, at, nearest };
+  return { length, at, nearest, isWithin };
 }

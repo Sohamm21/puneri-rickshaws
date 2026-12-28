@@ -24,6 +24,7 @@ import { loadPlayer, savePlayer } from './playerSettings.js';
 import { getLoudness, loadSound, saveSound } from './soundSettings.js';
 import { getNextTime, loadTimes, saveTimes } from './timeSettings.js';
 import { createHomeScreen } from './ui/homeScreen.js';
+import { createLoadingScreen } from './ui/loadingScreen.js';
 import { createLobbyScreen } from './ui/lobbyScreen.js';
 import { createMiniMap } from './ui/miniMap.js';
 import { createResultScreen } from './ui/resultScreen.js';
@@ -34,6 +35,7 @@ import { createVolumeControl } from './ui/volumeControl.js';
 // What a page shows in each phase of its room.
 const SCREENS = {
   [PHASES.lobby]: 'lobby',
+  [PHASES.loading]: 'loading',
   [PHASES.driving]: 'driving',
   [PHASES.results]: 'results'
 };
@@ -41,7 +43,6 @@ const container = document.getElementById('app');
 const drivingBar = document.getElementById('driving-bar');
 const ignitionNote = document.getElementById('ignition');
 const reconnectingNote = document.getElementById('reconnecting');
-const loadingNote = document.getElementById('loading');
 const hornSound = createHornSound();
 const rivalHorns = createRivalHorns();
 const startSound = createStartSound();
@@ -63,6 +64,10 @@ let timeOfDay = null;
 // Set once the street is built, which takes a moment.
 let game = null;
 let currentScreen = 'home';
+// Counts what the street had to get ready for, so that only the latest goes on.
+let preparations = 0;
+// Whether the street and the rickshaws of the others are there.
+let isReadyForRoom = false;
 
 const home = createHomeScreen({
   player,
@@ -75,7 +80,7 @@ const home = createHomeScreen({
   },
   onVehicleChoice(vehicle) {
     remember({ ...player, vehicle });
-    updateVehicle();
+    updateGame();
   },
   // The room gets the time of day that its host sees.
   onOpen(chosen) {
@@ -98,6 +103,7 @@ const home = createHomeScreen({
     showScreen('driving');
   }
 });
+const loading = createLoadingScreen({ onLeave: goHome });
 const lobby = createLobbyScreen({ onStart: () => room?.start(), onLeave: goHome });
 const results = createResultScreen({
   onAgain: () => (room ? room.playAgain() : showScreen('driving')),
@@ -123,17 +129,14 @@ createVolumeControl({
   }
 });
 
-// Shows one of 'home', 'lobby', 'driving' or 'results'.
+// Shows one of 'home', 'lobby', 'loading', 'driving' or 'results'.
 function showScreen(name) {
   currentScreen = name;
   home.setVisible(name === 'home');
   lobby.setVisible(name === 'lobby');
   results.setVisible(name === 'results');
-  match.setVisible(name === 'driving');
-  miniMap.setVisible(name === 'driving');
   if (name === 'lobby') match.stop();
   if (name === 'results') showResult(room?.describe() ?? null);
-  drivingBar.hidden = name !== 'driving';
   // A focused button would react to keys meant for driving.
   if (name === 'driving') document.activeElement?.blur();
   updateGame();
@@ -145,12 +148,50 @@ function showResult(state) {
   results.showRoom(state);
 }
 
-// Tells the game whether somebody is driving. The street may still be loading when they choose
-// to, and the engine only starts once it is there.
-function updateGame() {
+// Shows the loading screen, or what belongs to driving, or neither.
+function showLoading(isLoading) {
+  const isOnTheRoad = currentScreen === 'driving' && !isLoading;
+  loading.setVisible(isLoading);
+  match.setVisible(isOnTheRoad);
+  miniMap.setVisible(isOnTheRoad);
+  drivingBar.hidden = !isOnTheRoad;
+}
+
+// Whether the player shares the street, or will do so soon.
+function isWithOthers() {
+  return room !== null || place !== null || ['lobby', 'loading'].includes(currentScreen);
+}
+
+// Gets the street ready for the screen of now, and then tells it whether somebody is driving. It
+// may still be loading when they choose to, and the engine only starts once it is there.
+async function updateGame() {
+  const turn = ++preparations;
+  showLoading(['loading', 'driving'].includes(currentScreen));
   if (!game) return;
+  game.setCovered(currentScreen === 'home');
+  const hasRivals = isWithOthers();
+  // In a room everybody drives a rickshaw.
+  await game.prepare({
+    vehicle: hasRivals ? DEFAULT_VEHICLE : player.vehicle,
+    hasRivals
+  });
+  if (turn !== preparations) return;
+  isReadyForRoom = hasRivals;
+  tellReady();
+  // The server ends this once everybody is ready.
+  if (currentScreen === 'loading') return;
+  showLoading(false);
+  startGame();
+}
+
+// Tells the room that this page is ready. The street may be ready before or after getting in.
+function tellReady() {
+  if (isReadyForRoom) room?.setReady();
+}
+
+// Lets the player drive, or parks the vehicle for the menus.
+function startGame() {
   const isDriving = currentScreen === 'driving';
-  updateVehicle();
   ignitionNote.hidden = !isDriving;
   engineSound.stop();
   if (isDriving) {
@@ -162,17 +203,11 @@ function updateGame() {
     potholeSound.prepare();
     carAlarmSound.prepare();
   } else startSound.stop();
-  if (place || currentScreen === 'lobby') game.prepareRivals();
   game.shareStreet(isDriving && place !== null);
   game.setDriving(isDriving, place);
   // In a room the server runs the match.
   if (isDriving && !room) match.startAlone(game.map, player.name);
   else if (!isDriving) game.showMatch(null);
-}
-
-// Shows the vehicle that the player chose for practising. In a room everybody drives a rickshaw.
-function updateVehicle() {
-  game?.setVehicle(room ? DEFAULT_VEHICLE : player.vehicle);
 }
 
 function remember(chosen) {
@@ -204,6 +239,7 @@ function goHome() {
   room?.leave();
   room = null;
   place = null;
+  loading.showRoom(null);
   match.stop();
   showRivals([]);
   reconnectingNote.hidden = true;
@@ -216,6 +252,7 @@ function handleRoomChange(state, ownPlace) {
   place = ownPlace;
   match.enterRoom(state.myId);
   lobby.show(state);
+  loading.showRoom(state);
   reconnectingNote.hidden = !state.isReconnecting;
   // The same for everybody in the room.
   setTimeOfDay(state.timeOfDay);
@@ -226,7 +263,8 @@ function handleRoomChange(state, ownPlace) {
 
 function handleRoomClosed() {
   const { code } = room.getSeat();
-  const isDriving = currentScreen === 'driving';
+  // Nobody gets back in once the host has started the match.
+  const isDriving = ['loading', 'driving'].includes(currentScreen);
   goHome();
   home.showCode(isDriving ? '' : code);
   home.showRoomProblem(describeLostRoom({ code, isDriving }));
@@ -255,7 +293,7 @@ async function enterRoom(getRoom, { message, explain }) {
       onClosed: handleRoomClosed
     });
     showCodeInAddress(room.getSeat().code);
-    updateVehicle();
+    tellReady();
   } catch (error) {
     if (!signal.aborted) home.showRoomProblem(explain(error));
   } finally {
@@ -310,7 +348,8 @@ createGame(
       // The recording is that of a rickshaw, which takes longer to start than a bike.
       if (!room && player.vehicle === 'bike') startSound.stop();
     },
-    onEngineTurn: engineSound.update
+    onEngineTurn: engineSound.update,
+    onLoading: loading.showProgress
   }
 )
   .then((created) => {
@@ -323,6 +362,7 @@ createGame(
   })
   .catch((error) => {
     console.error('The game failed to start:', error);
+    // Nothing can be played, so no menu may cover the message.
+    document.querySelector('main').hidden = true;
     showStartupError(container);
-  })
-  .finally(() => loadingNote.remove());
+  });

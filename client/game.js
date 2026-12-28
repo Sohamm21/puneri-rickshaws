@@ -22,6 +22,7 @@ import { createCameraDrag } from './input/cameraDrag.js';
 import { createKeyboard } from './input/keyboard.js';
 import { createCrosserSource } from './network/crosserSource.js';
 import { createTrafficSource } from './network/trafficSource.js';
+import { pause } from './pause.js';
 import { createDriving } from './rickshaw/driving.js';
 import { createExhaustSmoke } from './rickshaw/exhaustSmoke.js';
 import { createGutkaSpit } from './rickshaw/gutkaSpit.js';
@@ -52,7 +53,7 @@ import { createAccidents } from './world/traffic/accidents.js';
 import { createAccidentView } from './world/traffic/accidentView.js';
 import { createTrafficContact } from './world/traffic/trafficContact.js';
 import { createTrafficView, getLean } from './world/traffic/trafficView.js';
-import { warmUp } from './world/warmUp.js';
+import { prepareShaders, warmUp, warmUpSlowly } from './world/warmUp.js';
 
 const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 
@@ -92,10 +93,13 @@ export async function createGame(
     onEngineStarted,
     onEngineTurn,
     onMove,
-    onRivalHorn
+    onRivalHorn,
+    onLoading
   }
 ) {
   let isDriving = false;
+  // Nothing is drawn while a page covers the street.
+  let isCovered = true;
   // Kept while the menus are open, so the next drive starts in the same view.
   let isInCabin = false;
   const { scene, camera, renderer, sun, ...sky } = createScene(container);
@@ -104,7 +108,11 @@ export async function createGame(
     loadScans(),
     sky.prepareTimeOfDay(timeOfDay)
   ]);
+  onLoading(0.1);
+  await pause();
   const map = loadMap(mapId);
+  onLoading(0.15);
+  await pause();
   const streetColliders = addStreetColliders(world, map);
   addGarbageColliders(world, placeGarbage(map));
   const parkedScooters = createParkedScooters(
@@ -125,11 +133,14 @@ export async function createGame(
     },
     getTiming: traffic.getTiming
   });
-  const street = createStreet(map, {
+  await pause();
+  const street = await createStreet(map, {
     crossers,
     scans,
     onWalkerKnockdown: feelKnockdown
   });
+  onLoading(0.3);
+  await pause();
   const getHoleDepth = (x, z) => getPotholeDepth(map.potholes, x, z);
   const getBreaker = (x, z) => getBreakerHeight(map.speedBreakers, x, z);
   const getDepth = (x, z) => getHoleDepth(x, z) - getBreaker(x, z);
@@ -186,9 +197,10 @@ export async function createGame(
     onOwnKnockdown();
   }
 
+  await pause();
   // The vehicles that the player has driven, by their kind, and the one of now.
   const rides = {};
-  let ride = prepareRide(DEFAULT_VEHICLE);
+  let ride = buildRide(DEFAULT_VEHICLE);
   const smoke = createExhaustSmoke();
   const smokeView = createSmokeView(smoke.puffs);
   scene.add(smokeView.mesh, spitView.group);
@@ -199,7 +211,14 @@ export async function createGame(
   let shownTime = null;
   // The other players. Only built for a room, so driving alone costs nothing extra.
   let rivals = null;
+  // When they can be shown.
+  let rivalsReady = null;
 
+  // When each kind of vehicle can be shown, and which ones have been drawn before.
+  const vehiclesReady = { [DEFAULT_VEHICLE]: Promise.resolve() };
+  const seenVehicles = new Set([DEFAULT_VEHICLE]);
+  // The kind of vehicle that was asked for last.
+  let wantedVehicle = DEFAULT_VEHICLE;
   // The time of day that was asked for last, which is shown as soon as it is ready.
   let wantedTime = timeOfDay;
 
@@ -212,7 +231,10 @@ export async function createGame(
     rivals?.setNightfall(nightfall);
   }
   showTimeOfDay(timeOfDay, firstSky);
-  warmUp(renderer, scene, camera);
+  await prepareShaders(renderer, scene, camera, {
+    onProgress: (share) => onLoading(0.3 + 0.5 * share)
+  });
+  await warmUpSlowly(renderer, scene, camera, (share) => onLoading(0.8 + 0.2 * share));
 
   // Goes on with the old time of day until everything for the new one is ready, so that nothing stops.
   async function setTimeOfDay(name) {
@@ -223,9 +245,9 @@ export async function createGame(
     if (wantedTime === name && shownTime !== name) showTimeOfDay(name, background);
   }
 
-  // Builds a vehicle for the player when it is first needed, which stops the picture for a moment.
-  function prepareRide(kind) {
-    rides[kind] ??= createRide(kind, {
+  // Builds a vehicle for the player when it is first needed.
+  function buildRide(kind) {
+    rides[kind] = createRide(kind, {
       surfaceHeightAt: map.surfaceHeightAt,
       ground: { getHoleDepth, getBreakerHeight: getBreaker },
       onHit(hit) {
@@ -264,19 +286,31 @@ export async function createGame(
     return Object.values(rides).map(({ model }) => model);
   }
 
+  // Builds another vehicle, and keeps it hidden until the graphics card is ready for it.
+  async function addVehicle(kind) {
+    const { root } = buildRide(kind).model;
+    root.visible = false;
+    await prepareShaders(renderer, scene, camera, { root });
+  }
+
   // Lets the player drive another kind of vehicle, one of shared/vehicles.js. Only while parked.
-  function setVehicle(kind) {
-    if (rides[kind] === ride) return;
-    const isNew = !rides[kind];
+  async function setVehicle(kind) {
+    wantedVehicle = kind;
+    vehiclesReady[kind] ??= addVehicle(kind);
+    await vehiclesReady[kind];
+    // By now another one may have been chosen.
+    if (wantedVehicle !== kind || rides[kind] === ride) return;
+    const isNew = !seenVehicles.has(kind);
+    seenVehicles.add(kind);
     ride.ignition.cancel();
-    ride = prepareRide(kind);
+    ride = rides[kind];
     ride.reset();
     ride.model.setNightfall(DAYLIGHT[shownTime].nightfall);
     for (const other of Object.values(rides)) other.model.root.visible = other === ride;
     driving.changeVehicle(ride.numbers);
     putBack(spawn);
     prepareView();
-    if (isNew) warmUp(renderer, scene, camera);
+    if (isNew) warmUp(renderer, scene, camera, ride.model.root);
   }
 
   // Shows a match of matchControl.js, or none. A bike has its passenger behind the rider.
@@ -287,22 +321,30 @@ export async function createGame(
     for (const model of getModels()) model.setPassenger?.(onBoard);
   }
 
-  // Builds the rickshaws of the other players ahead of time, because it stops the picture for a
-  // moment.
-  function prepareRivals() {
-    if (rivals) return;
+  // Builds the rickshaws of the other players ahead of time.
+  async function addRivals() {
     rivals = createRivals({
       getRoadHeight: (x, z) => map.surfaceHeightAt(x, z) + getBreaker(x, z),
       onHorn: onRivalHorn
     });
     rivals.setNightfall(DAYLIGHT[shownTime].nightfall);
+    rivals.group.visible = false;
     scene.add(rivals.group);
-    warmUp(renderer, scene, camera);
+    await prepareShaders(renderer, scene, camera, { root: rivals.group });
+    rivals.group.visible = true;
+    warmUp(renderer, scene, camera, rivals.group);
+  }
+
+  // Gets everything ready that the player needs: their vehicle, and in a room the other players.
+  // Does nothing more if that has been done.
+  async function prepare({ vehicle, hasRivals }) {
+    if (hasRivals) rivalsReady ??= addRivals();
+    await Promise.all([setVehicle(vehicle), rivalsReady]);
   }
 
   // Shows the other players as listed by roomConnection.js, or nobody.
   function showRivals(players) {
-    if (players.length > 0) prepareRivals();
+    if (players.length > 0) rivalsReady ??= addRivals();
     rivals?.receive(players, performance.now() / 1000, currentState);
   }
 
@@ -477,6 +519,10 @@ export async function createGame(
   let lastTime = null;
   // The browser's own frame time is steadier than reading the clock, which avoids judder.
   renderer.setAnimationLoop((now) => {
+    if (isCovered) {
+      lastTime = null;
+      return;
+    }
     const frameTime = lastTime === null ? 0 : (now - lastTime) / 1000;
     lastTime = now;
 
@@ -580,11 +626,11 @@ export async function createGame(
     map,
     showMatch,
     setDriving,
-    setVehicle,
+    prepare,
     setTimeOfDay,
-    prepareRivals,
     showRivals,
     putBack,
+    setCovered: (isOn) => (isCovered = isOn),
     shareStreet,
     showStreet,
     showCrash,

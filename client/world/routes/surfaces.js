@@ -38,8 +38,9 @@ const WEAR = {
 };
 const NO_WEAR = [0, 0];
 // Metres from an opening in the kerb over which the wear of a road fades out, so that two roads agree
-// about the tar they share.
+// about the tar they share. Up to WEAR_ROOM from it there is none, as their tar can overlap beside a corner.
 const WEAR_FADE = 4;
+const WEAR_ROOM = 4;
 
 // Sorted places along a road without those that are almost the same.
 function sortPlaces(places) {
@@ -95,7 +96,7 @@ function addTar({ path, kerbs, kerbHalfWidth, kind, leads }, pieces) {
       ...kerbs
         .filter((kerb) => kerb.side === side)
         .map(({ from, to }) =>
-          clamp(Math.min(along - from, to - along) / WEAR_FADE, 0, 1)
+          clamp((Math.min(along - from, to - along) - WEAR_ROOM) / WEAR_FADE, 0, 1)
         )
     );
   const places = sortPlaces([
@@ -104,7 +105,9 @@ function addTar({ path, kerbs, kerbHalfWidth, kind, leads }, pieces) {
     ...divide(0, path.length, TAR_ROW),
     ...pieces.ends,
     ...kerbs
-      .flatMap(({ from, to }) => [from, from + WEAR_FADE, to - WEAR_FADE, to])
+      .flatMap(({ from, to }) =>
+        [0, WEAR_ROOM, WEAR_ROOM + WEAR_FADE].flatMap((room) => [from + room, to - room])
+      )
       .filter((along) => along > 0 && along < path.length)
   ]);
   const inner = kerbHalfWidth - dustWidth;

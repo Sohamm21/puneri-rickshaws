@@ -93,7 +93,7 @@ describe('people on the footpaths of the routes', () => {
   it('are knocked over at speed, lie on the ground and stay down', () => {
     const hit = [];
     const people = create({ onKnockdown: (walker) => hit.push(walker) });
-    const walker = findWalker(people, 'jmRoad');
+    const walker = findWalker(people, 'apteRoad');
     people.update(aimAt(walker, 0.5, 9), FRAME);
     expect(hit).toContain(walker);
     run(people, aimAt(walker, 30, 0), 3);
@@ -107,7 +107,7 @@ describe('people on the footpaths of the routes', () => {
       const people = create({ onKnockdown: () => hits++ });
       const chosen = people.walkers.filter(
         ({ footpath: { routeId, from, to }, distance }) =>
-          routeId === 'jmRoad' && distance > from + 30 && distance < to - 30
+          routeId === 'apteRoad' && distance > from + 30 && distance < to - 30
       );
       for (const walker of chosen.slice(0, 40)) {
         if (walker.fall) continue;

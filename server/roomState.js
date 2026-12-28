@@ -5,6 +5,8 @@ export const PlayerState = schema({
   name: t.string(),
   horn: t.string(),
   isConnected: t.boolean(),
+  // Whether their page has loaded the street.
+  isReady: t.boolean(),
   // Where they drive, in the whole numbers of shared/moves.js, and by whose clock.
   time: t.uint32(),
   x: t.int32(),

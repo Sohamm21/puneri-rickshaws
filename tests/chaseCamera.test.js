@@ -1,7 +1,7 @@
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChaseCamera } from '../client/world/chaseCamera.js';
-import { CAMERA } from '../shared/config.js';
+import { BIKE, CAMERA } from '../shared/config.js';
 
 const NO_INPUT = { isDragging: false, dragX: 0, dragY: 0, scroll: 0 };
 const PARKED = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
@@ -54,6 +54,35 @@ describe('chase camera', () => {
     run(DRIVING, CAMERA.returnDelay + 4);
     expect(camera.position.z).toBeGreaterThan(5);
   });
+
+  it.each([
+    ['an auto', CAMERA],
+    ['a bike', { ...CAMERA, ...BIKE.camera }]
+  ])(
+    'keeps %s in the middle from every side while the player looks around',
+    (name, view) => {
+      chaseCamera.setView(view);
+      // Where the middle of the vehicle is in the picture, from -1 to 1.
+      const getSpot = ({ x, y, z }) => {
+        camera.updateMatrixWorld();
+        return new Vector3(x, y + CAMERA.centreHeight, z).project(camera);
+      };
+      const place = { ...DRIVING };
+      for (const movement of [{ dragX: 3 }, { dragY: 2 }, { dragX: -4, dragY: -1 }]) {
+        for (let i = 0; i < 240; i++) {
+          place.x += 0.05;
+          place.z -= 0.15;
+          drag(place, movement);
+          if (i < 60) continue;
+          const { x, y } = getSpot(place);
+          expect(Math.hypot(x, y)).toBeLessThan(0.02);
+        }
+      }
+      // The road ahead is what counts again once they drive on.
+      run(place, CAMERA.returnDelay + 4);
+      expect(getSpot(place).y).toBeLessThan(-0.1);
+    }
+  );
 
   it('never goes below the road or past the zoom limits', () => {
     drag(PARKED, { dragY: -10000, scroll: 100000 });

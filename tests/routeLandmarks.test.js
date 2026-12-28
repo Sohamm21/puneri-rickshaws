@@ -1,16 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { getMapModels } from '../client/maps/index.js';
-import {
-  createRouteLandmarks,
-  placeLandmarkSigns
-} from '../client/world/routes/landmarks.js';
+import { placeLandmarkSigns } from '../client/world/routes/landmarks.js';
 import { planRouteBuildings } from '../client/world/routes/plots.js';
 import { createRoadCheck } from '../client/world/routes/roadCheck.js';
 import { loadMap } from '../shared/maps/index.js';
 import { ROUTE_LANDMARKS } from '../shared/maps/fcRoad/routePlaces.js';
 import { isInsideOutline, samplePlot } from '../shared/street/outlines.js';
 import { isAtGate, traceGrounds } from '../shared/street/routeLandmarks.js';
-import { Box3 } from 'three';
 
 // Node has no canvas, so drawing calls on textures are ignored.
 function createFakeCanvas() {
@@ -64,31 +59,10 @@ describe('the famous places along the routes', () => {
     }
   });
 
-  it('each show their name, and have a model if they need one', () => {
+  it('each show their name', () => {
     const signs = placeLandmarkSigns(map, plans);
     expect(signs.map(({ name }) => name)).toEqual(
       places.map(({ landmark }) => landmark.name)
     );
-    const { routeLandmarks } = getMapModels(map.id);
-    for (const { landmark } of places) {
-      if (landmark.hasOwnBuilding) expect(routeLandmarks).toHaveProperty([landmark.name]);
-    }
-  });
-
-  it('are modelled within their own grounds', () => {
-    const { routeLandmarks } = getMapModels(map.id);
-    for (const { landmark } of places.filter((place) => place.landmark.hasOwnBuilding)) {
-      const { side, along, grounds } = landmark;
-      const { min, max } = new Box3().setFromObject(
-        routeLandmarks[landmark.name].create()
-      );
-      // Somebody who looks at a place on the left has the end of the road on the right.
-      const ends = [min.x, max.x].map((x) => along - side * x).sort((a, b) => a - b);
-      expect(ends[0]).toBeGreaterThan(grounds.from);
-      expect(ends[1]).toBeLessThan(grounds.to);
-      expect(-min.z).toBeLessThan(grounds.depth);
-      expect(max.z).toBeLessThan(0.45);
-    }
-    expect(createRouteLandmarks(map, plans).children.length).toBeGreaterThan(5);
   });
 });

@@ -5,6 +5,7 @@ import { placeGarbage } from '../../../shared/street/garbage.js';
 import { createClearDistance } from '../../../shared/street/outlines.js';
 import { signedOffset } from '../../../shared/street/streetLayout.js';
 import { getMapModels } from '../../maps/index.js';
+import { pause } from '../../pause.js';
 import { keepDark } from '../nightfall.js';
 import { createRoutesView } from '../routes/index.js';
 import { applyScans } from '../scans.js';
@@ -104,8 +105,9 @@ function markHomes(buildings, road) {
 
 // Builds everything that stands on or beside the road. `scans` are the pictures from scans.js, and
 // without them the surfaces are plain. `crossers` are the people who cross, as in people.js, and
-// `onWalkerKnockdown` is called when the player knocks over somebody on a footpath.
-export function createStreet(
+// `onWalkerKnockdown` is called when the player knocks over somebody on a footpath. It pauses now and
+// then, so that the page does not freeze.
+export async function createStreet(
   map,
   {
     crossers = createRoadCrossers(map.road, map.layout, map.crossings),
@@ -131,6 +133,7 @@ export function createStreet(
     ...famousShops.filter(({ hasOwnBuilding }) => !hasOwnBuilding),
     ...ordinaryShops
   ]);
+  await pause();
   const garbage = placeGarbage(map);
   const litter = createLitter(
     map,
@@ -140,6 +143,7 @@ export function createStreet(
   const getHeight = (x, z) => getDrawnHeight(map, x, z);
   const leafTexture = createLeafTexture();
   const landmarks = createLandmarks(famousShops, models.landmarks, road, leafTexture);
+  await pause();
   const people = createPeople(
     map,
     garbage.wall ? [...plans, garbage.wall] : plans,
@@ -155,6 +159,7 @@ export function createStreet(
   for (const board of models.createBoards(map)) boards.add(board);
   if (garbage.wall) boards.add(createPatiWall(garbage.wall));
 
+  await pause();
   const street = new THREE.Group();
   const surfaces = weatherGroup(
     new THREE.Group().add(
@@ -164,6 +169,7 @@ export function createStreet(
     ),
     GROUND_WEAR
   );
+  await pause();
   const structures = new THREE.Group();
   structures.add(
     createBuildings(plans, road, lanes, landmarks.replaced),
@@ -173,6 +179,7 @@ export function createStreet(
     createFurniture(map),
     createCornerPosts(layout.cornerPosts)
   );
+  await pause();
   street.add(
     weatherGroup(structures, WALL_WEAR),
     weatherGroup(landmarks.group, CLEAN_WALL_WEAR),
@@ -194,6 +201,7 @@ export function createStreet(
     createSignPosts(streetSigns),
     createSigns([...shops.signs, ...createCampusSigns(map), ...streetSigns])
   );
+  await pause();
   enableShadows(street);
   enableShadows(surfaces, { cast: false });
   const roadWear = createRoadWear(road, lanes, potholes, speedBreakers);
@@ -201,7 +209,9 @@ export function createStreet(
   roadWear.add(createTyreMarks(map));
   enableShadows(roadWear, { cast: false });
   street.add(surfaces, roadWear);
+  await pause();
   if (network.routes.length > 0) street.add(createRoutesView(map));
+  await pause();
   if (scans) {
     applyScans(street, scans);
     applySplats(surfaces, createGroundMix(map), scans);

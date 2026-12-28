@@ -38,8 +38,8 @@ describe('what stands beside the roads around the main road', () => {
   ];
 
   it('stands on the footpath of its own road', () => {
-    expect(onRoutes.trees.length).toBeGreaterThan(200);
-    expect(onRoutes.lamps.length).toBeGreaterThan(150);
+    expect(onRoutes.trees.length).toBeGreaterThan(80);
+    expect(onRoutes.lamps.length).toBeGreaterThan(50);
     for (const { x, z, routeId, scale = 0 } of [...onRoutes.trees, ...onRoutes.lamps]) {
       const { path, kerbHalfWidth, halfWidth } = findRoute(routeId);
       const outward = Math.abs(path.nearest(x, z).offset);
@@ -115,11 +115,11 @@ describe('what stands beside the roads around the main road', () => {
       for (const { x, z, name } of boards) {
         expect(map.surfaceHeightAt(x, z), name).toBe(STREET.footpathHeight);
       }
-      expect(placeBigBoards(map)).toHaveLength(4);
+      expect(placeBigBoards(map)).toEqual([]);
     });
 
     it('are drawn with the poles', () => {
-      expect(createRouteFurniture(map).children.length).toBe(4);
+      expect(createRouteFurniture(map).children.length).toBe(3);
     });
   });
 });

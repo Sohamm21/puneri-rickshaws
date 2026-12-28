@@ -46,7 +46,7 @@ function findOverlaps(vehicles) {
 }
 
 describe('traffic', () => {
-  const { road, layout, crossings } = loadMap();
+  const { road, layout, crossings, trips, speedBreakers } = loadMap();
 
   it('keeps flowing without vehicles driving through each other', () => {
     const traffic = createTraffic(road);
@@ -117,7 +117,8 @@ describe('traffic', () => {
   });
 
   it('never gets stuck for good with people crossing', () => {
-    const traffic = createTraffic(road);
+    // With the round trips, as in the game.
+    const traffic = createTraffic(road, { trips, speedBreakers });
     const crossers = createRoadCrossers(road, layout, crossings);
     const farAway = { x: 5000, z: 5000, yaw: 0, speed: 0 };
     const surroundings = { people: [] };
