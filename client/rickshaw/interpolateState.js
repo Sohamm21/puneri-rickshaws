@@ -2,6 +2,7 @@ import { angleDifference, lerp } from '../../shared/math.js';
 
 export function interpolateState(from, to, amount) {
   return {
+    ...to,
     x: lerp(from.x, to.x, amount),
     y: lerp(from.y, to.y, amount),
     z: lerp(from.z, to.z, amount),

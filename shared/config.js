@@ -32,6 +32,129 @@ export const ROOM = {
   mostMessagesPerSecond: 150
 };
 
+// The match that most money wins. Seconds and metres.
+export const MATCH = {
+  length: 300,
+  // The last part of it, when every fare counts `rushDemand` times.
+  rushLength: 60,
+  rushDemand: 1.5,
+  // A rickshaw that stays within `within` metres for this long has stopped.
+  stopped: { within: 0.4, time: 0.4 },
+  // How often everybody hears how much time is left, even if nothing else happens.
+  clockPause: 5
+};
+
+// What a trip costs, in rupees. The street is short, so a kilometre of the game has fewer metres.
+export const FARES = {
+  base: 30,
+  perKilometre: 20,
+  metresPerKilometre: 110,
+  // What a driver can ask for, as a share of the right fare.
+  quotes: [1, 1.25, 1.5, 2],
+  quoteTime: 4,
+  // After this many refusals the passenger walks off.
+  mostRefusals: 2,
+  tip: {
+    // The most, as a share of the fare, and the mood from which on there is any.
+    mostShare: 0.25,
+    leastMood: 50
+  }
+};
+
+// Who takes a rickshaw, and how likely they pay each of FARES.quotes.
+export const PASSENGER_KINDS = {
+  kaku: { accepts: [0.95, 0.4, 0.1, 0] },
+  office: { accepts: [0.95, 0.9, 0.75, 0.45] },
+  tourist: { accepts: [0.95, 0.9, 0.85, 0.65] }
+};
+
+// Where passengers wait and what they put up with. Seconds and metres.
+export const PASSENGERS = {
+  // More of them than there are players.
+  extraWaiting: 2,
+  // The next one comes this long after somebody was picked up or walked off.
+  returnDelay: 2,
+  // How near a rickshaw has to stop, and how far it has to go before the talking is over.
+  pickupReach: 5,
+  leaveReach: 7,
+  dropReach: 7,
+  // Between two who wait, and between a new one and all rickshaws.
+  spacing: 24,
+  rickshawRoom: 35,
+  // How far from the start the first ones wait, one for each player.
+  firstFrom: 50,
+  firstGap: 40,
+  trip: { shortest: 250, longest: 420 },
+  // Share of the trips that go to a place with a name, if there is one.
+  namedShare: 0.6,
+
+  // Somebody who fell off a bike walks to the footpath, metres and metres a second. They go round
+  // parked vehicles, looking for a gap of `enoughRoom` within `search` metres, up to `beforeParked`
+  // from the middle of the road. Then they walk `along` the footpath, and fade within `fading` more,
+  // or as soon as they are `goneDistance` from the player.
+  walkAway: {
+    speed: 1.35,
+    turnRate: 4,
+    closeEnough: 0.35,
+    search: 12,
+    enoughRoom: 0.35,
+    parkedReach: { scooter: 0.4, car: 2.2 },
+    beforeParked: 4.7,
+    footpathFrom: 7.6,
+    along: 7,
+    fading: 5,
+    goneDistance: 70
+  },
+
+  // Free places at the kerb, `offset` from the middle of the road, or down on the road beside a
+  // hedge. The rest is the room that they keep from other things along the road.
+  spots: {
+    offset: 6.75,
+    besideHedge: 6.1,
+    step: 2.5,
+    endRoom: 16,
+    openingRoom: 1.5,
+    crossingRoom: 5,
+    signalRoom: 6,
+    // Scooters leave more of the kerb free than cars, which climb it.
+    rooms: {
+      parkedCars: 2.3,
+      parkedScooters: 0.5,
+      trees: 1.3,
+      lamps: 0.9,
+      stalls: 1.7,
+      cornerPosts: 0.9
+    },
+    hedgeRoom: 1.5,
+    // How near a known place or a lane has to be to give a spot its name.
+    nameReach: 16
+  },
+
+  // From 100 for happy to 0.
+  mood: {
+    pothole: 14,
+    // The lightest and the hardest crash with a vehicle.
+    crash: [12, 35],
+    // How fast a trip should go, in metres a second, the time for getting going, and what each
+    // second after that costs.
+    tripSpeed: 8,
+    spareTime: 8,
+    delay: 1.5
+  },
+  potholes: {
+    // How hard a wheel has to hit one, where 1 is a deep one at top speed.
+    leastHardness: 0.6,
+    // They get off at this one.
+    most: 3,
+    // Wheels of one rickshaw hit the same hole within this time.
+    sameHitTime: 2,
+    // How far apart the places of the page and the server may be.
+    slack: 6,
+    mostInLimitTime: 8,
+    limitTime: 4
+  }
+};
+
 // Where each player begins, in metres: rows of rickshaws, the first one at the start of the map.
 export const START_GRID = {
   rowGap: 4.5,
@@ -180,8 +303,8 @@ export const STREET = {
 // Holes in the road, in metres. Pairs are the least and the most.
 export const POTHOLES = {
   seed: 2026,
-  gap: [9, 34],
-  mostTogether: 3,
+  gap: [36, 52],
+  mostTogether: 2,
   maxOffset: 3.1,
   halfWidth: [0.6, 1.3],
   halfLength: [0.45, 1],
@@ -204,7 +327,9 @@ export const POTHOLES = {
   // No part of a pothole is further than this from its middle.
   furthestReach: 1.4,
   crossingGap: 5,
-  spawnGap: 9
+  spawnGap: 9,
+  // From the foot of a speed breaker to the middle of a pothole.
+  breakerGap: 5
 };
 
 // Metres. A bump is as long as `bumpLength` and `height` high in its middle, and rumble strips are
@@ -688,6 +813,201 @@ export const RICKSHAW = {
   }
 };
 
+// The bike taxi of a player. Metres, seconds, radians and kilograms, with the same names as RICKSHAW
+// where both have them, so that the same driving code runs either one.
+export const BIKE = {
+  // With the rider. A bike of the traffic is heavier, because it also carries a passenger.
+  mass: 215,
+  halfWidth: 0.38,
+  halfHeight: 0.8,
+  halfLength: 1,
+  noseCut: { across: 0.28, along: 0.5 },
+  tailCut: 0.15,
+  wheelbase: 1.35,
+  wheelRadius: 0.3,
+  // Its wheels are in one line. That is also how the driving code knows a bike.
+  rearWheelX: 0,
+
+  maxSpeed: 17.5,
+  maxReverseSpeed: 2.5,
+  acceleration: 8,
+  // Share of its acceleration that is left at top speed.
+  topPull: 0.4,
+  braking: 12,
+  coasting: 2.5,
+  pushSpeed: 2,
+
+  steerAngleSlow: 0.435,
+  // The hardest turn, in metres per second squared. The faster it goes, the wider it turns.
+  hardestTurn: 11.5,
+  steerResponse: 11,
+  // A bike turns by leaning, so the turn itself follows this much later than the lean begins.
+  turnResponse: 10,
+  grip: 10,
+  turnRecovery: 5,
+
+  maxKnock: 1.4,
+  // Meeting another two-wheeler, which weighs about the same, so both feel it alike. From
+  // `leastClosing` on they shove each other, by up to `maxKnock`, and `fall` below decides which of
+  // them goes over. The other one slides sideways until `sideFriction` stops it, is turned by `swerve`
+  // for each metre a second of that, and holds its new speed for `holdTime`.
+  meeting: {
+    leastClosing: 2,
+    maxKnock: 9,
+    sideFriction: 5,
+    swerve: 0.07,
+    hardestSwerve: 0.25,
+    holdTime: 0.6
+  },
+  slideOutSpeed: 2,
+  speedAfterHit: 0.4,
+
+  // Leaning into a turn, as worked out by client/bike/lean.js.
+  lean: {
+    most: 0.58,
+    // Turns in the game are sharper than real tyres can hold, so only this share of one counts.
+    heldShare: 0.7,
+    // How quickly the lean follows, as a spring that never swings past.
+    follow: { swings: 1.5, calming: 1 },
+    // Standing still, it rests on the rider's left foot. The foot is down below the first speed and
+    // on its peg above the second.
+    standing: -0.06,
+    footSpeed: { down: 0.4, up: 1.8 },
+    // At walking pace the rider keeps correcting his balance: how far, how many times a second, and
+    // between which speeds that fades out.
+    balancing: { most: 0.035, swings: 0.55, fade: { from: 2.5, to: 7 } },
+    // How the rider moves on his seat: his share of the lean of the bike on top of it, and how far he
+    // goes forward for each metre per second squared, up to `mostAhead`. `rate` is how quickly.
+    rider: { leanShare: 0.35, aheadShare: 0.02, mostAhead: 0.16, rate: 6 }
+  },
+
+  suspension: {
+    ...RICKSHAW.suspension,
+    travel: 0.11,
+    pitchRadius: 0.6,
+    diveHeight: 0.6,
+    // It leans into a bend instead of rolling out of it.
+    leanHeight: 0,
+    edgeKick: 3.2,
+    edgeTurn: 1.15,
+    edgeSpeedLoss: 0.12,
+    // How the rider keeps it upright, for each radian that it is off, and how fast the edge of a
+    // deep hole throws it to the side at top speed.
+    balance: { stiffness: 260, damping: 7, wobble: 2 }
+  },
+  handlebarShake: {
+    lift: { swings: 6, calming: 0.2, most: 0.05, kick: 2.2, wheelShare: 0.25 },
+    turn: { swings: 5.5, calming: 0.22, most: 0.26, kick: 15, wobble: 3 },
+    rearShare: 0.35
+  },
+  bump: { ...RICKSHAW.bump, cameraShare: 0.25 },
+
+  // Being hit, as judged by shared/bikeFall.js.
+  fall: {
+    // How much its speed has to change at once, in metres a second, for a wobble and for a fall. It
+    // stands firmest against a hit from the front or back, and goes over easily from the side.
+    leastWobble: 0.8,
+    // Walls and buses pass on nearly all of the speed of a hit, so below about 20 km/h nothing fells it.
+    leastFall: { along: 7, across: 5.4 },
+    // Seconds that it is down, with going over and getting up inside them. It stands again `upBefore`
+    // the end, for the rider to climb on. `protectedTime` is how long nothing can
+    // knock it down after that.
+    downTime: 3,
+    overTime: 0.4,
+    // It bounces once by this share as it hits the road, for this many seconds.
+    bounce: { share: 0.07, time: 0.24 },
+    upTime: 0.5,
+    upBefore: 0.35,
+    protectedTime: 3,
+    // How far over it lies.
+    lieAngle: 1.35,
+    // How far the handlebar flops over when it lies, as a share of a full turn.
+    barFlop: 0.8,
+    // Metal on tar: how quickly it slides to a stop, in metres per second squared. It also spins, by
+    // so much for each metre a second, and `spinSlowing` is how quickly that stops.
+    sliding: { slowing: 12, spin: 0.1, mostSpin: 1.5, spinSlowing: 1.4 },
+    // The people on it, as for ACCIDENT.rider. They keep part of the speed from before the hit, and
+    // of the hit itself. `room` is how far from a wall they stop.
+    thrown: {
+      speedShare: 0.7,
+      hitShare: 0.6,
+      slowest: 3.6,
+      fastest: 12.5,
+      sideways: 2.8,
+      tumble: 3.2,
+      liftShare: 0.09,
+      limpRate: 5,
+      room: 0.35
+    },
+    // The passenger takes longer than the rider: seconds on the road, and to get up.
+    passenger: { lie: { least: 1.4, most: 1.8 }, riseTime: 1.1 },
+    // How the rider comes back, as in client/bike/remount.js. Times are seconds since the fall. He
+    // lies until he is still, but at `least` and at `most` so long, and needs `riseTime` to get up. He
+    // sets off after `departShare` of that, is at the bike at `arriveAt` whatever the distance, and
+    // climbs on in the last `mountTime`.
+    remount: {
+      lie: { least: 0.85, most: 1.1 },
+      riseTime: 0.65,
+      departShare: 0.75,
+      arriveAt: 2.2,
+      reachTime: 0.12,
+      mountTime: 0.5,
+      // Where his feet are once he is up, ahead of where he lay.
+      feetAhead: 0.42,
+      // Where he stands to pick it up, in metres beside its wheels and behind its middle: next to a bike
+      // that stands, and to one that lies on his side.
+      aside: { upright: 0.42, lying: 1.3 },
+      behind: 0.22,
+      // Where he goes round an end of the bike.
+      corner: { right: 1.05, back: 1.45 },
+      // How high above the road he looks for room to stand.
+      roomHeight: 0.7,
+      // He turns to the bike for the last part of the way, by this many radians while it lies.
+      turnShare: 0.85,
+      facing: 1.1,
+      turnRate: 13,
+      leastSpeed: 0.4,
+      // Feet are this far from the middle, and step when they are `threshold` metres off.
+      steps: { apart: 0.1, threshold: 0.12, time: 0.15 }
+    },
+    // A light touch only shakes it, as a spring that is kicked. `kick` is for a hit that almost
+    // knocks it down, and `pause` is the least time between two kicks.
+    wobble: { swings: 2.2, calming: 0.2, kick: 3.2, pause: 0.5 }
+  },
+
+  // An engine that turns faster than a rickshaw's, with a fifth gear.
+  engine: {
+    idleRevs: 1500,
+    clutchRevs: 3000,
+    topRevs: 7500,
+    gearTopSpeeds: [4.8, 8.2, 11.8, 15.2, 18.8],
+    changeUpAt: 0.9,
+    changeDownAt: 0.65,
+    shiftTime: 0.12,
+    cruiseLoad: 0.55,
+    loadResponse: 16,
+    revUpResponse: 16,
+    revDownResponse: 10
+  },
+  // Started with a button.
+  ignition: { length: 1.4, coughGap: 0.7, firstCough: 0.3, lastCough: 0.5 },
+
+  // What differs from CAMERA and DRIVER_CAMERA. The rider's view takes hardly any of the lean, because
+  // a horizon that swings about causes nausea.
+  // The camera stands a little higher and `beside` the bike, and follows it sideways with a delay, so
+  // a bike that turns moves off the middle and shows its side. The horizon stays level.
+  camera: {
+    distance: 7.2,
+    minDistance: 4,
+    lookHeight: 1.4,
+    pitch: 0.25,
+    followRate: 2.3,
+    beside: 0.75,
+    sideways: { rate: 3, most: 0.9 }
+  },
+  driverCamera: { pitch: -0.23, tiltShare: 0.12, bumpShare: 0.25 }
+};
+
 // Parked scooters that a rickshaw can knock over. Kilograms, seconds and metres.
 export const PARKED_SCOOTER = {
   mass: 105,
@@ -879,6 +1199,9 @@ export const CAMERA = {
   lookAhead: 9,
   lookHeight: 1.5,
   followRate: 2.6,
+  // How far it stands to the right, and how quickly and by how much at most it lags behind sideways.
+  beside: 0,
+  sideways: { rate: 3, most: 0 },
 
   // Radians per pixel dragged, and zoom per pixel scrolled.
   dragSensitivity: 0.006,

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createRandom } from '../../shared/random.js';
 import { createCanvasTexture } from '../canvasTexture.js';
+import { createBreaks } from '../steps.js';
 import { createSkyGrid } from './atmosphere.js';
 
 const CLOUD_SEED = 7;
@@ -30,19 +31,19 @@ function drawClouds(context, colour) {
   }
 }
 
-// The sky of atmosphere.js, with the same colour below the horizon as on it.
-function drawScatteredSky(context, sky) {
+// The sky of atmosphere.js as a picture, with the same colour below the horizon as on it. That takes a
+// while, so it is worked out in small steps.
+async function paintScatteredSky(sky) {
+  const takeBreak = createBreaks();
   const getColour = createSkyGrid(sky);
   const random = createRandom(GRAIN_SEED);
-  const image = context.createImageData(2048, 1024);
-  for (let y = 0; y < 1024; y++) {
+  const image = new ImageData(2048, 1024);
+  const rowLength = 2048 * 4;
+  for (let y = 0; y <= 512; y++) {
+    await takeBreak();
     const down = Math.min(1, (y + 0.5) / 512);
     for (let x = 0; x < 2048; x++) {
       const i = (y * 2048 + x) * 4;
-      if (y > 512) {
-        image.data.copyWithin(i, i - 2048 * 4, i - 2048 * 4 + 4);
-        continue;
-      }
       // Steps between such similar colours would show as bands without a little grain.
       const grain = random() - 0.5;
       const [red, green, blue] = getColour({ across: (x + 0.5) / 2048, down });
@@ -52,7 +53,11 @@ function drawScatteredSky(context, sky) {
       image.data[i + 3] = 255;
     }
   }
-  context.putImageData(image, 0, 0);
+  const lastRow = 512 * rowLength;
+  for (let y = 513; y < 1024; y++) {
+    image.data.copyWithin(y * rowLength, lastRow, lastRow + rowLength);
+  }
+  return image;
 }
 
 function drawSun(context, { x, y, z }) {
@@ -75,9 +80,10 @@ function drawSun(context, { x, y, z }) {
 
 // The sky to look at, coloured by the light that air and dust scatter from the sun. Its horizon is
 // what distant things fade into in aerialPerspective.js.
-export function createScatteredSky(sky, cloudColour) {
+export async function createScatteredSky(sky, cloudColour) {
+  const image = await paintScatteredSky(sky);
   const texture = createCanvasTexture(2048, 1024, (context) => {
-    drawScatteredSky(context, sky);
+    context.putImageData(image, 0, 0);
     drawSun(context, sky.sun);
     drawClouds(context, cloudColour);
   });

@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { ACCIDENT, PARKED_CAR, PHYSICS, RICKSHAW, STREET } from '../../shared/config.js';
+import { ACCIDENT, PARKED_CAR, BIKE, PHYSICS, STREET } from '../../shared/config.js';
 import { CAR_FOOTPRINT } from '../../shared/street/carParking.js';
 import { clamp } from '../../shared/math.js';
 import { getDirections, judgeImpact } from '../../shared/traffic/impact.js';
@@ -14,15 +14,11 @@ import {
 import { createVehicleBounce } from './traffic/vehicleBounce.js';
 
 const CAR = { kind: 'car', ...CAR_FOOTPRINT };
-const RICKSHAW_SIZE = {
-  halfWidth: RICKSHAW.halfWidth,
-  halfLength: RICKSHAW.halfLength
-};
 const HALF_HEIGHT = 0.75;
 // Cars whose middle is further from the rickshaw's cannot touch it.
 const REACH = 4;
-// The rickshaw feels a car this many metres ahead, which is as far as it gets in one step.
-const LOOK_AHEAD = RICKSHAW.maxSpeed * PHYSICS.timestep + 0.05;
+// The rickshaw feels a car this many metres ahead, which is as far as it gets in one step, also on a bike.
+const LOOK_AHEAD = BIKE.maxSpeed * PHYSICS.timestep + 0.05;
 // Metres that still count as touching.
 const HAIRSBREADTH = 0.02;
 const { Fixed, KinematicPositionBased } = RAPIER.RigidBodyType;
@@ -49,7 +45,7 @@ function createBody(world, { x, z, yaw }) {
 // The parked cars as things that can be hit. They rock on their springs, and a hard hit makes them
 // slide on their locked wheels and sets off the alarm. One that nobody touches costs nothing.
 //
-// `onAccident` gets the impact from impact.js of every accident, and `onKnock` a strength from 0
+// `onAccident` gets the impact from impact.js of every accident and the direction { x, z } out of the car, and `onKnock` a strength from 0
 // to 1 for a lighter touch that can be heard.
 export function createParkedCars(
   world,
@@ -126,7 +122,7 @@ export function createParkedCars(
     const push = closing * PARKED_CAR.rockShare;
     rock(car, { x: -away.x * push, z: -away.z * push });
     const impact = judgeImpact(
-      { ...driving.getState(), ...RICKSHAW_SIZE, velocity },
+      { ...driving.getState(), ...driving.getWeight(), velocity },
       {
         ...car.place,
         ...CAR,
@@ -149,7 +145,7 @@ export function createParkedCars(
     if (impact.hardness >= PARKED_CAR.alarm.leastHardness) {
       car.alarmLeft = PARKED_CAR.alarm.time;
     }
-    onAccident(impact);
+    onAccident(impact, away);
   }
 
   // Slides a car on for one step, as far as there is room.

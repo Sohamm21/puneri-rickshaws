@@ -4,9 +4,12 @@ Multiplayer browser game set in Pune, for mobile and PC. Each player is a ricksh
 
 Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to the owner)
 
-## Status
-Step 1, the driving test, is in progress. Done: driving, FC Road with its side lanes, walking people, moving traffic with signals, horn sounds, engine start with smoke, running engine sound with gears, spitting gutka, horn moving traffic, rash delivery riders and bike taxis (no brand names), potholes with suspension, scanned (CC0) road, wall and bark textures. Left: touch controls, phone testing.
-Part of step 3 is done early: the landing page (name, horn, create or join a room by code) and the room server. Unique codes, reconnecting, reloads and host changes are handled. Players in a room see and hear each other drive; the server checks every position. The server also runs the traffic and the people who cross, the same for the whole room. Rivals still pass through each other, and people on the footpath differ per page.
+## Status (28 December 2026)
+- **Done, street and driving:** FC Road with its side lanes, three times of day, moving traffic with signals, rash delivery riders and bike taxis (no brand names), people walking and crossing, potholes and speed breakers with suspension, accidents with vehicles and people, horns that move traffic, engine and horn sounds, spitting gutka, chase view and driver's view (V) with a working dashboard.
+- **Done, rooms:** landing page, rooms with unique codes, reconnecting, reloads and host changes. Players see and hear each other drive. The server runs the traffic, the signals and the people who cross, the same for the whole room, and checks every position and crash.
+- **Done, bike:** a bike taxi to drive when practising alone (rooms always give autos), with a passenger behind the rider, falls, and a rider who gets up and climbs back on.
+- **In progress:** the match itself. Clock, passengers, fares, money and result are built, and tried in the browser alone; a full match and a paid trip in a room with two players have not been tried yet.
+- **Not built:** players bumping into each other (they pass through), the second mode, stealing, cops, touch controls. Never tried on real phones or mobile data. People on the footpath and knocked-over parked vehicles differ per page.
 
 ## Stack
 - JavaScript only. No TypeScript, no React.
@@ -17,6 +20,7 @@ Part of step 3 is done early: the landing page (name, horn, create or join a roo
 ## Fixed decisions
 - Real players only: no bot rivals. 2-6 players, private rooms joined by code. The game runs traffic, passengers and cops.
 - No rain.
+- Two modes on the same street: most money wins, and Bike vs Auto Mafia.
 - The city map stays the same; passengers, distances, fares, cops and road hazards change every match.
 
 ## Rules
@@ -29,6 +33,15 @@ Part of step 3 is done early: the landing page (name, horn, create or join a roo
 - Each driver is paid their own fare for the share of the trip they drove. No stealing in the last 20% of a trip, a 10-second cooldown on a stolen passenger, and one attempt per rival per passenger.
 - Cops: 2 warnings = 10 seconds pulled over, then reset. A warning fades after 60 clean seconds. Offences count only inside a cop's visible zone. In a crash only the attacker is warned.
 - A passenger still on board when time ends pays nothing.
+- A passenger cancels the trip after several potholes, or at once if their driver runs somebody over.
+
+### Bike vs Auto Mafia
+Details and what was not chosen: docs/CONTEXT.md, section 13.
+- Two random, equal teams: autos and bike taxis. With 3 or 5 players the bikes get the extra one.
+- Autos need an amount of fares, bikes a number of trips. First to the target wins; otherwise the closest one after 5 minutes.
+- Bikes are faster. An auto that hits one hard knocks it down: the trip is lost, it comes back after 3 seconds and cannot be hit for another 3. A light touch only makes it wobble.
+- Gutka stains a biker's view, and tapping a key wipes the visor. An auto has 3 spits and refills them at a paan stall.
+- Two autos side by side can close the road.
 
 ## Running
 - Needs Node 22.12 or newer.
@@ -37,6 +50,8 @@ Part of step 3 is done early: the landing page (name, horn, create or join a roo
 
 ## Architecture
 - `client/` draws and handles the player's own driving. `server/` decides clock, passengers, fares, steals, crashes and warnings. `shared/` holds config, rules and map data used by both.
+- Rooms: Colyseus over WebSocket. `server/MatchRoom.js` is the room and `server/roomStreet.js` its street, which runs `shared/traffic/` and `shared/people/`. Pages get the street in small binary messages (`snapshot.js`, `crosserSnapshot.js`) and fill the gaps in `client/network/`. Alone, the page runs the same shared code itself, without a server.
+- Whoever hits a vehicle or a person sees it at once; the server checks it and tells the others.
 - Maps: FC Road is the default and so far the only one. `shared/maps/<id>/` holds what is true for one map (road data, shops, signals, speed breakers), `client/maps/<id>/` its own models, and `shared/street/` and `client/world/street/` build any street from that. Never put a place, name or distance of one map in the general code. [docs/MAPS.md](docs/MAPS.md) says how to add a map.
 - Never trust money or results sent by a client.
 - Add tests for the money rules.
@@ -63,9 +78,9 @@ Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehi
 
 ## Build order
 1. Driving test: FC Road-style stretch, one rickshaw, two-wheel tilt, traffic, potholes, horn, keyboard and touch
-2. Trips and fares
-3. Online rooms
-4. Crashing, stealing, cops, rush hour
+2. Trips, fares, clock and result (in progress)
+3. Online rooms (done, not yet tried on phones)
+4. Players bumping into each other, then Bike vs Auto Mafia, stealing, cops
 5. Voices, sounds, result card, phone performance
 6. Launch
 
@@ -73,7 +88,7 @@ Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehi
 Jokes target everyone: drivers, passengers, cops and roads. Original voice lines only; no film clips. Only famous places (Vaishali, Roopali, Goodluck and the like) keep their real names, as plain text; every other shop gets a generic sign (Soham's decision, 27 December 2026); no real logos or copied sign designs. Vaishali, Roopali, Haldiram's and Goodluck are modelled on photos of the real buildings (`client/maps/fcRoad/`). Never joke at a real shop's expense.
 
 ## Still open
-Final name, first area (FC Road and Deccan suggested), language mix, swearing.
+Final name, language mix, swearing, the targets of both teams in Bike vs Auto Mafia.
 
 ## Full context
 Read this before planning or coding:

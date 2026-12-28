@@ -4,7 +4,8 @@ import { ROOM } from './config.js';
 const CODE_LETTERS = 'ACDEFHJKMNPRTUWXY';
 // Counts as a letter or a sign, but shows nothing.
 const BLANK_LETTERS = /[\u115f\u1160\u2800\u3164\uffa0]/g;
-export const PHASES = { lobby: 'lobby', driving: 'driving' };
+// A room goes from the lobby to driving to the results, and back to the lobby.
+export const PHASES = { lobby: 'lobby', driving: 'driving', results: 'results' };
 // Numbers that the server sends when it turns somebody away. Colyseus uses lower ones itself.
 export const ROOM_ERRORS = { driving: 4301, noFreeCode: 4302 };
 
@@ -73,4 +74,9 @@ export function canStart({ hostId, phase, connectedCount }, playerId) {
   return (
     playerId === hostId && phase === PHASES.lobby && connectedCount >= ROOM.minPlayers
   );
+}
+
+// Whether this player may take everybody back to the lobby after a match.
+export function canPlayAgain({ hostId, phase }, playerId) {
+  return playerId === hostId && phase === PHASES.results;
 }

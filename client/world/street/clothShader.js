@@ -30,6 +30,10 @@ attribute vec4 limb;
 attribute vec2 surface;
 attribute vec3 rest;
 #define REST rest
+#ifdef HAS_PATTERN
+attribute float pattern;
+varying float vPattern;
+#endif
 #else
 #define REST position
 varying float vPattern;
@@ -40,7 +44,7 @@ const DRESS_FRAGMENT = /* glsl */ `
 #include <common>
 varying vec3 vRest;
 varying vec2 vDress;
-#ifndef HAS_OWN_LIMBS
+#if !defined(HAS_OWN_LIMBS) || defined(HAS_PATTERN)
 varying float vPattern;
 #endif
 
@@ -104,7 +108,7 @@ if (isCloth) {
   float isNear = 1.0 - smoothstep(0.7, 2.2, max(fwidth(threads.x), fwidth(threads.y)));
   diffuseColor.rgb *= 1.0 + 0.07 * sin(threads.x) * sin(threads.y) * isNear;
   #endif
-  #ifndef HAS_OWN_LIMBS
+  #if !defined(HAS_OWN_LIMBS) || defined(HAS_PATTERN)
   // Thin stripes or checks woven into some of them. They fade out once they are finer than a
   // pixel, because they would flicker.
   if (isMadeOf(CLOTHES) && vPattern > 0.55) {
@@ -159,13 +163,20 @@ if (isCloth) {
 const DRESS_PLACE = /* glsl */ `
 #include <begin_vertex>
 vRest = REST;
+#ifdef HAS_PATTERN
+vPattern = pattern;
+#endif
 vDress = vec2(surface.x, limb.w > 0.0 ? 1.0 : (limb.x != 0.0 ? 2.0 : 0.0));
 `;
 
 // Gives a material that covers a whole person the look of skin, hair and worn cloth.
 // `isDetailed` adds folds, weave and strands. `hasOwnLimbs` is for a model that is not moved by
-// walkCycle.js, whose `rest` attribute says where each vertex was before it was bent.
-export function dressMaterial(material, { isDetailed, hasOwnLimbs = false }) {
+// walkCycle.js, whose `rest` attribute says where each vertex was before it was bent. With
+// `hasPattern` its `pattern` attribute says which cloth it wears, as `look.x` does in walkCycle.js.
+export function dressMaterial(
+  material,
+  { isDetailed, hasOwnLimbs = false, hasPattern = false }
+) {
   material.defines = {
     ...material.defines,
     CLOTHES: SURFACES.clothes.toFixed(1),
@@ -180,6 +191,7 @@ export function dressMaterial(material, { isDetailed, hasOwnLimbs = false }) {
   };
   if (isDetailed) material.defines.HAS_FOLDS = '';
   if (hasOwnLimbs) material.defines.HAS_OWN_LIMBS = '';
+  if (hasPattern) material.defines.HAS_PATTERN = '';
   return changeShader(material, 'dress', (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', DRESS_VERTEX)

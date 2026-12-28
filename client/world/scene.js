@@ -10,6 +10,7 @@ import { enableSmoothShadows } from './smoothShadows.js';
 import { createScatteredSky } from './sky.js';
 import { createSun } from './sun.js';
 import { createSurroundings } from './surroundings.js';
+import { createBreaks } from '../steps.js';
 import { balanceLight, createPlainPicture, getTurn } from './surroundingsPicture.js';
 import { weatherMaterial } from './weathering.js';
 
@@ -34,13 +35,11 @@ function createRenderer(container) {
 
 // Turns a picture of the surroundings into light for all materials, from sharp reflections to matt
 // ones, with the brightness and colour that daylight.js wants at this time of day.
-function renderSurroundings(renderer, picture, name) {
+function renderSurroundings(generator, picture, name) {
   balanceLight(picture.image, DAYLIGHT[name].surroundings);
   picture.needsUpdate = true;
-  const generator = new THREE.PMREMGenerator(renderer);
   const light = generator.fromEquirectangular(picture);
   picture.dispose();
-  generator.dispose();
   return light;
 }
 
@@ -101,14 +100,18 @@ export function createScene(container) {
   window.addEventListener('resize', fitToWindow);
 
   const loader = new RGBELoader();
+  // Kept, because its own shaders take long to build.
+  const generator = new THREE.PMREMGenerator(renderer);
+  // The skies that have been painted, or are being painted, by the time of day.
+  const skies = new Map();
   const surroundings = createSurroundings({
-    load: async (name) =>
-      renderSurroundings(
-        renderer,
-        await loader.loadAsync(`/surroundings/${name}.hdr`),
-        name
-      ),
-    createPlain: (name) => renderSurroundings(renderer, createPlainPicture(), name),
+    async load(name) {
+      const takeBreak = createBreaks();
+      const picture = await loader.loadAsync(`/surroundings/${name}.hdr`);
+      await takeBreak();
+      return renderSurroundings(generator, picture, name);
+    },
+    createPlain: (name) => renderSurroundings(generator, createPlainPicture(), name),
     show(light, name) {
       const { sunAcross } = DAYLIGHT[name].surroundings;
       scene.environment = light.texture;
@@ -116,11 +119,24 @@ export function createScene(container) {
     }
   });
 
-  // Changes the sky, the haze and all light to one of the times in daylight.js.
-  function setTimeOfDay(name) {
-    const { sky, clouds, light, nightfall } = DAYLIGHT[name];
-    scene.background?.dispose();
-    scene.background = createScatteredSky(sky, clouds);
+  function paintSky(name) {
+    if (!skies.has(name)) {
+      const { sky, clouds } = DAYLIGHT[name];
+      skies.set(name, createScatteredSky(sky, clouds));
+    }
+    return skies.get(name);
+  }
+
+  // Gets everything ready for one of the times in daylight.js without showing it. Returns its sky.
+  async function prepareTimeOfDay(name) {
+    const [sky] = await Promise.all([paintSky(name), surroundings.prepare(name)]);
+    return sky;
+  }
+
+  // Changes the sky, the haze and all light to a time of day, with what prepareTimeOfDay returned.
+  function setTimeOfDay(name, background) {
+    const { sky, light, nightfall } = DAYLIGHT[name];
+    scene.background = background;
     setHaze(sky);
     sun.setLight(light);
     surroundings.choose(name);
@@ -134,7 +150,7 @@ export function createScene(container) {
     sun,
     setLens,
     setTimeOfDay,
-    prepareSurroundings: surroundings.prepare,
+    prepareTimeOfDay,
     holdSurroundings: surroundings.setHeld
   };
 }

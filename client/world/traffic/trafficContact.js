@@ -1,11 +1,8 @@
-import { ACCIDENT, RICKSHAW } from '../../../shared/config.js';
+import { ACCIDENT } from '../../../shared/config.js';
 import { getPushOut } from '../../../shared/street/footprint.js';
 import { getDirections, judgeImpact } from '../../../shared/traffic/impact.js';
+import { createTwoWheelerShoves } from './twoWheelerShoves.js';
 
-const RICKSHAW_SIZE = {
-  halfWidth: RICKSHAW.halfWidth,
-  halfLength: RICKSHAW.halfLength
-};
 // Vehicles further away than their own half length plus this cannot touch the rickshaw.
 const REACH = 2;
 // Metres of extra room when looking for a vehicle that has just stopped against the rickshaw.
@@ -21,6 +18,8 @@ export function createTrafficContact(
   onImpact = null,
   canCrash = () => true
 ) {
+  const shoves = createTwoWheelerShoves(traffic);
+
   // How fast a vehicle was going just before it touched anything, over the ground.
   function getVelocityBefore(vehicle, place, dt) {
     if (Number.isFinite(vehicle.impactSpeed)) {
@@ -34,7 +33,7 @@ export function createTrafficContact(
 
   // Looks whether a touch is an accident, and lets both feel it if so.
   function findImpact(vehicle, rickshawBox, vehicleBox, dt) {
-    if (vehicle.crash?.age < ACCIDENT.pause) return;
+    if (vehicle.crash?.age < ACCIDENT.pause || shoves.isRecent(vehicle)) return;
     // A driver who runs into the rickshaw has stopped by now, up to one step short of it.
     const gap = vehicle.impactSpeed ? vehicle.impactSpeed * dt + HAIRSBREADTH : 0;
     const touch = getPushOut(rickshawBox, {
@@ -44,7 +43,11 @@ export function createTrafficContact(
     });
     if (!touch) return;
     const impact = judgeImpact(
-      { ...rickshawBox, velocity: driving.getVelocity() },
+      {
+        ...rickshawBox,
+        ...driving.getWeight(),
+        velocity: driving.getVelocity()
+      },
       {
         ...vehicleBox,
         kind: vehicle.kind,
@@ -53,7 +56,8 @@ export function createTrafficContact(
       touch
     );
     if (!impact) return;
-    traffic.crash(vehicle, impact);
+    if (impact.vehicle.isUpright) shoves.start(vehicle, impact.vehicle, vehicleBox.yaw);
+    else traffic.crash(vehicle, impact);
     driving.takeHit(impact.rickshaw);
     onImpact(vehicle, impact, touch);
   }
@@ -66,27 +70,28 @@ export function createTrafficContact(
     const vehicleSpeed =
       ((vehicleBox.x - before.x) * pushOut.x + (vehicleBox.z - before.z) * pushOut.z) /
       dt;
-    // Right after an accident both roll on together, instead of the rickshaw stopping dead.
-    driving.leanAway(
-      pushOut,
-      vehicle.crash ? vehicleSpeed : Math.max(0, vehicleSpeed),
-      dt
-    );
+    // Right after an accident both roll on together, instead of the rickshaw stopping dead. A bike
+    // always does, or touching the bumper of somebody just ahead would stop it at once.
+    const rollsOn = vehicle.crash || driving.getWeight().isTwoWheeler;
+    driving.leanAway(pushOut, rollsOn ? vehicleSpeed : Math.max(0, vehicleSpeed), dt);
   }
 
   // Call once per physics step, after the traffic has moved and after world.step().
   return function update(dt) {
+    shoves.update(dt);
     for (const vehicle of traffic.vehicles) {
       if (vehicle.isAway) continue;
       const { x, z, yaw } = traffic.getPlacement(vehicle);
       const { halfWidth, halfLength } = vehicle;
-      const rickshawBox = { ...RICKSHAW_SIZE, ...driving.getState() };
+      const rickshawBox = driving.getState();
       const apart = Math.hypot(x - rickshawBox.x, z - rickshawBox.z);
       if (apart > halfLength + REACH) continue;
 
       const vehicleBox = { x, z, yaw, halfWidth, halfLength };
       if (onImpact && canCrash()) findImpact(vehicle, rickshawBox, vehicleBox, dt);
-      if (!vehicle.isAway) keepApart(vehicle, rickshawBox, vehicleBox, dt);
+      // One that was shoved just now still moves as before until the next step.
+      if (vehicle.isAway || shoves.isNew(vehicle)) continue;
+      keepApart(vehicle, rickshawBox, vehicleBox, dt);
     }
   };
 }

@@ -1,6 +1,7 @@
 import { ROOM } from '../../shared/config.js';
 import { HORNS } from '../../shared/horns.js';
 import { cleanCode, cleanName } from '../../shared/room.js';
+import { VEHICLES } from '../../shared/vehicles.js';
 import { RANDOM_TIME } from '../timeSettings.js';
 
 const TIME_CHOICES = [
@@ -29,8 +30,9 @@ function createChoice(group, { id, name }, chosen) {
 }
 
 // The landing page: name, horn, and ways to start. `player` fills in the last visit's choices.
-// The actions get { name, horn }, and `onJoin` also gets the room code first. `timeChoice` is one of
+// The actions get { name, horn, vehicle }, and `onJoin` also gets the room code first. `timeChoice` is one of
 // TIME_CHOICES, and `onTimeChoice` gets each new one at once, so the street behind can show it.
+// `onVehicleChoice` does the same with the vehicle for practising.
 // `invitedTo` is the code in the invite link, which may be incomplete, or null without one.
 export function createHomeScreen({
   player,
@@ -41,7 +43,8 @@ export function createHomeScreen({
   onStopWaiting,
   onAlone,
   onHorn,
-  onTimeChoice
+  onTimeChoice,
+  onVehicleChoice
 }) {
   const screen = find('home');
   const nameInput = find('player-name');
@@ -67,7 +70,14 @@ export function createHomeScreen({
     ...TIME_CHOICES.map((time) => createChoice('time', time, timeChoice))
   );
 
-  const getHorn = () => screen.querySelector('input[name="horn"]:checked').value;
+  find('vehicles').append(
+    ...VEHICLES.map((vehicle) => createChoice('vehicle', vehicle, player.vehicle))
+  );
+
+  const getChosen = (group) =>
+    screen.querySelector(`input[name="${group}"]:checked`).value;
+  // Everything but the name, which may still be missing.
+  const getChoices = () => ({ horn: getChosen('horn'), vehicle: getChosen('vehicle') });
 
   // Puts a message under the field it is about, and takes the player there.
   function showProblem(output, input, message) {
@@ -87,7 +97,7 @@ export function createHomeScreen({
   function readPlayer() {
     clearProblems();
     const name = cleanName(nameInput.value);
-    if (name) return { name, horn: getHorn() };
+    if (name) return { name, ...getChoices() };
     showProblem(nameError, nameInput, 'Enter your name first.');
     return null;
   }
@@ -100,6 +110,9 @@ export function createHomeScreen({
   find('times').addEventListener('click', ({ target }) => {
     if (target.matches('input')) onTimeChoice(target.value);
   });
+  find('vehicles').addEventListener('change', ({ target }) =>
+    onVehicleChoice(target.value)
+  );
   codeInput.addEventListener('input', () => {
     codeInput.value = cleanCode(codeInput.value);
     showProblem(roomError, codeInput, '');
@@ -113,7 +126,7 @@ export function createHomeScreen({
   stopButton.addEventListener('click', onStopWaiting);
   aloneButton.addEventListener('click', () => {
     clearProblems();
-    onAlone({ name: cleanName(nameInput.value), horn: getHorn() });
+    onAlone({ name: cleanName(nameInput.value), ...getChoices() });
   });
   find('join-form').addEventListener('submit', (event) => {
     event.preventDefault();

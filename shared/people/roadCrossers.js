@@ -1,7 +1,7 @@
 // Everyone who crosses the road. What changes while playing, and shows: distance, offset, turn,
 // stride, pace, run, hand and fall. Only for deciding: direction, isWaiting, waitLeft, hornLeft,
 // velocity, plan, planLeft, handChoice and the shared random. All else follows from the seed.
-import { PEOPLE, RICKSHAW, STREET } from '../config.js';
+import { PEOPLE, STREET } from '../config.js';
 import { clamp, lerp } from '../math.js';
 import { createRandom } from '../random.js';
 import {
@@ -94,15 +94,15 @@ export function createRoadCrossers(
     if (rickshaw.speed < CROSSING.slowSpeed) return SAFE;
     const place = road.at(crosser.distance, crosser.offset);
     const { ahead, across } = seenFrom(rickshaw, place);
-    const gap = ahead * rickshaw.travel - RICKSHAW.halfLength;
-    const hasPassed = gap < -2 * RICKSHAW.halfLength - BODY_ROOM;
+    const gap = ahead * rickshaw.travel - rickshaw.halfLength;
+    const hasPassed = gap < -2 * rickshaw.halfLength - BODY_ROOM;
     if (hasPassed || gap > rickshaw.speed * notice) return SAFE;
 
     const eastward =
       Math.cos(place.yaw) * rickshaw.right.x - Math.sin(place.yaw) * rickshaw.right.z;
     const drift = crosser.direction * getCrossingSpeed(crosser) * eastward;
     const arrival = Math.max(0, gap) / rickshaw.speed;
-    const departure = arrival + (2 * RICKSHAW.halfLength + BODY_ROOM) / rickshaw.speed;
+    const departure = arrival + (2 * rickshaw.halfLength + BODY_ROOM) / rickshaw.speed;
     const atArrival = across + drift * arrival;
     const atDeparture = across + drift * departure;
     const isOverrun = atArrival * atDeparture < 0;
@@ -272,7 +272,7 @@ export function createRoadCrossers(
     const { yaw } = getPlacement(crosser);
     const speed = rickshaw.speed * ACCIDENT.throwShare;
     // Mostly forwards. A hit near one corner also throws them out to that side.
-    const sideways = clamp(across / RICKSHAW.halfWidth, -1, 1) * 0.45;
+    const sideways = clamp(across / rickshaw.halfWidth, -1, 1) * 0.45;
     const push = (axis) =>
       speed *
       (rickshaw.forward[axis] * rickshaw.travel + rickshaw.right[axis] * sideways);
@@ -341,7 +341,7 @@ export function createRoadCrossers(
   // Someone the rickshaw reaches is knocked over at speed, or nudged aside when it is slow.
   function meet(crosser, rickshaw) {
     const seen = seenFrom(rickshaw, road.at(crosser.distance, crosser.offset));
-    if (!isTouching(seen, BODY_ROOM)) return;
+    if (!isTouching(seen, BODY_ROOM, rickshaw)) return;
     if (rickshaw.speed > ACCIDENT.knockdownSpeed) {
       if (!canKnockDown) return;
       throwFrom(crosser, rickshaw, seen, crosser.random());
@@ -349,7 +349,7 @@ export function createRoadCrossers(
       return;
     }
     const side = Math.sign(seen.across) || 1;
-    const push = side * (RICKSHAW.halfWidth + BODY_ROOM - Math.abs(seen.across));
+    const push = side * (rickshaw.halfWidth + BODY_ROOM - Math.abs(seen.across));
     moveOnRoad(crosser, rickshaw.right.x * push, rickshaw.right.z * push);
   }
 

@@ -1,4 +1,5 @@
-import { RICKSHAW, TRAFFIC } from '../../shared/config.js';
+import { TRAFFIC } from '../../shared/config.js';
+import { getPlayerSize } from '../../shared/playerSize.js';
 import { CAR_FOOTPRINT } from '../../shared/street/carParking.js';
 import { SCOOTER_FOOTPRINT } from '../../shared/street/scooterParking.js';
 import { HEDGE_LENGTH, TREE_TRUNK_RADIUS } from '../../shared/street/streetLayout.js';
@@ -25,9 +26,7 @@ const VEHICLES = {
   tempo: [TRAFFIC.kinds.tempo],
   bus: [TRAFFIC.kinds.bus]
 };
-const RICKSHAW_BOX = [
-  { halfWidth: RICKSHAW.halfWidth, halfLength: RICKSHAW.halfLength, top: 1.7 }
-];
+const PLAYER_TOP = 1.7;
 // The table with folded clothes, the clothes on the rail behind it, and the cloth roof.
 const STALL = [
   { halfWidth: 0.5, halfLength: 1, across: 0.05, top: 0.85 },
@@ -157,7 +156,7 @@ export function createLampCasters(map, traffic, accidents, getPlacesNear) {
       .map((person) => ({ person, place: accidents.riders.getPlacement(person) }))
       .filter((rider) => rider.place.visibility > 0);
     return [
-      ...place(RICKSHAW_BOX, rickshaw),
+      ...place([{ ...getPlayerSize(rickshaw), top: PLAYER_TOP }], rickshaw),
       ...vehicles.flatMap(({ boxes, spot }) => place(boxes, spot)),
       ...[...parked, ...[...movedCars.values()].flat()].filter((thing) =>
         isNear(thing, middle, reach)

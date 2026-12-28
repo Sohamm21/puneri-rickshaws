@@ -5,11 +5,12 @@ import { createPotholes, getPotholeDepth } from '../shared/street/potholes.js';
 import { getEdgeDistance } from '../shared/street/potholeShape.js';
 import { getCrossfall, getTarHeight } from '../shared/street/roadSurface.js';
 
-const { road, crossings, potholes, surfaceHeightAt } = loadMap();
+const { road, crossings, speedBreakers, potholes, surfaceHeightAt } = loadMap();
 
 describe('potholes', () => {
   it('are all along the road, but not at the start or on zebra crossings', () => {
-    expect(potholes.length).toBeGreaterThan(40);
+    expect(potholes.length).toBeGreaterThanOrEqual(25);
+    expect(potholes.length).toBeLessThanOrEqual(32);
     for (const { distance, offset, halfWidth } of potholes) {
       expect(Math.abs(offset) + halfWidth).toBeLessThan(STREET.tar.edgeOffset);
       expect(Math.abs(distance - road.spawn)).toBeGreaterThan(5);
@@ -19,9 +20,21 @@ describe('potholes', () => {
     }
   });
 
+  it('are spread evenly, without a long empty stretch or a cluster', () => {
+    const distances = potholes.map(({ distance }) => distance);
+    const places = [road.start, ...distances, road.end].sort((a, b) => a - b);
+    for (let i = 1; i < places.length; i++) {
+      expect(places[i] - places[i - 1]).toBeLessThan(65);
+    }
+    for (const distance of distances) {
+      const near = distances.filter((other) => Math.abs(other - distance) < 15);
+      expect(near.length).toBeLessThanOrEqual(2);
+    }
+  });
+
   it('are the same for every player, and different with another seed', () => {
-    expect(createPotholes(road, crossings)).toEqual(potholes);
-    expect(createPotholes(road, crossings, 7)).not.toEqual(potholes);
+    expect(createPotholes(road, crossings, speedBreakers)).toEqual(potholes);
+    expect(createPotholes(road, crossings, speedBreakers, 7)).not.toEqual(potholes);
   });
 
   it('keep their depth, break off steeply and end at their edge', () => {

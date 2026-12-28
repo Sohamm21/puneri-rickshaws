@@ -49,7 +49,7 @@ export function createMap(definition) {
     crossings,
     places
   });
-  const potholes = createPotholes(road, crossings);
+  const potholes = createPotholes(road, crossings, speedBreakers);
 
   // Height of the ground, leaving out the potholes and speed breakers.
   function surfaceHeightAt(x, z) {

@@ -1,4 +1,5 @@
-import { ACCIDENT, RICKSHAW } from '../../../shared/config.js';
+import { ACCIDENT } from '../../../shared/config.js';
+import { getPlayerSize } from '../../../shared/playerSize.js';
 import { describeRoadblock } from '../../../shared/street/roadblock.js';
 import { getDirections } from '../../../shared/traffic/impact.js';
 import { createFallenRiders } from './fallenRiders.js';
@@ -32,7 +33,7 @@ export function createAccidents(
   // `lean` is how far a scooter leaned to its left just before, and `isOwn` whether the player on this
   // page did it, who then hears it best.
   function add(vehicle, impact, away, rickshaw, { lean = 0, isOwn = true } = {}) {
-    if (!vehicle.size.isTwoWheeler) return;
+    if (!vehicle.size.isTwoWheeler || impact.vehicle.isUpright) return;
     const place = traffic.getPlacement(vehicle);
     const { velocity } = impact.vehicle;
     const speed = Math.max(Math.hypot(velocity.x, velocity.z), 0.001);
@@ -83,7 +84,7 @@ export function createAccidents(
   // Call once per physics step, after world.step().
   function update(rickshaw, dt) {
     if (scooters.fallen.size === 0) return;
-    rickshawBox = createBox(rickshaw, RICKSHAW);
+    rickshawBox = createBox(rickshaw, getPlayerSize(rickshaw));
     vehicleBoxes = traffic.vehicles
       .filter(({ isAway }) => !isAway)
       .map((vehicle) => createBox(traffic.getPlacement(vehicle), vehicle))

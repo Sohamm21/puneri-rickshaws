@@ -118,3 +118,19 @@ Send positions about 15-20 times a second and smooth rivals in between. Biggest 
 - Open: final name, first area, Marathi/Hindi/English mix, swearing or an optional unfiltered mode.
 - The folder is inside OneDrive. node_modules may slow syncing or lock files; moving it to something like C:\Projects would avoid that.
 - Soham is on Windows and uses Antigravity IDE. He prefers short answers, and wants fewer permission questions.
+
+## 13. Second mode: Bike vs Auto Mafia (decided 28 December 2026)
+Two teams, autos and bike taxis, compete on the same street. The first mode, where the most money wins, stays.
+- [Soham] Players are shared out equally and at random. With 3 or 5 players the bikes get the extra one, because they are weaker.
+- [Soham] Autos have to reach an amount of fares, bikes a number of trips. Bikes have the advantage in trips, autos in power. It is timed.
+- [Soham] Bikes are faster than autos.
+- [Soham] An auto that hits a bike hard knocks it down. A light touch only makes it wobble. A bike that falls loses its trip, comes back after 3 seconds and cannot be hit for another 3.
+- [Soham] Gutka that hits a biker stains their view. They tap a key to wipe the visor and see again sooner. An auto has 3 spits and refills them at a paan stall.
+- [Soham] Two autos side by side can close the road.
+- [Soham] In both modes: a passenger cancels the trip after several potholes, or at once if their driver runs somebody over.
+- [Suggested] The first team to reach its target wins, for example 1,500 rupees for the autos and 12 trips for the bikes. Otherwise the team closest to its target wins when 5 minutes are over.
+- [Suggested] A passenger cancels at the 3rd pothole that is hit hard.
+- Not chosen for now: shortcuts for bikes, cops called on autos, a union strike, jackpot trips, a double last minute, autos taking over the passenger of a fallen bike.
+- No real brand names: "bike taxi" on screen and in the code.
+
+Build order for it: clock, passengers and trips; players bumping into each other; a bike to drive; teams, spit on the visor and choosing the mode in the lobby.

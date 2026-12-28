@@ -2,14 +2,6 @@ import { ACCIDENT, PHYSICS, RICKSHAW } from '../../shared/config.js';
 import { clamp, lerp } from '../../shared/math.js';
 import { interpolateState } from './interpolateState.js';
 
-const { suspension: SPRINGS, bump: BUMP } = RICKSHAW;
-const AXLE_Z = RICKSHAW.wheelbase / 2;
-// Where each wheel is, and its share of the weight.
-const WHEELS = {
-  front: { right: 0, back: -AXLE_Z, share: 0.5 },
-  rearLeft: { right: -RICKSHAW.rearWheelX, back: AXLE_Z, share: 0.25 },
-  rearRight: { right: RICKSHAW.rearWheelX, back: AXLE_Z, share: 0.25 }
-};
 // A fast wheel crosses the edge of a hole well within one physics step, so each is split up.
 const PARTS_PER_STEP = 4;
 // How far to each side of the front wheel is checked for which way a hole pulls it.
@@ -18,17 +10,29 @@ const PULL_REACH = 0.15;
 const EDGE_REACH = 1.6;
 const EDGE_STEP = 0.1;
 
+// Where each wheel is, and its share of the weight. A bike has a single rear wheel.
+function placeWheels({ wheelbase, rearWheelX }) {
+  const back = wheelbase / 2;
+  const front = { right: 0, back: -back, share: 0.5 };
+  if (rearWheelX === 0) return { front, rear: { right: 0, back, share: 0.5 } };
+  return {
+    front,
+    rearLeft: { right: -rearWheelX, back, share: 0.25 },
+    rearRight: { right: rearWheelX, back, share: 0.25 }
+  };
+}
+
 // Height of someone lying at { x, z }, stretched out along `direction`, below a point.
-function getBodyHeight({ x, z, direction }, pointX, pointZ) {
+function getBodyHeight(bump, { x, z, direction }, pointX, pointZ) {
   const dx = pointX - x;
   const dz = pointZ - z;
   const along = clamp(
     dx * direction.x + dz * direction.z,
-    -BUMP.bodyHalfLength,
-    BUMP.bodyHalfLength
+    -bump.bodyHalfLength,
+    bump.bodyHalfLength
   );
   const away = Math.hypot(dx - direction.x * along, dz - direction.z * along);
-  return BUMP.bodyHeight * Math.sqrt(Math.max(0, 1 - (away / BUMP.bodyReach) ** 2));
+  return bump.bodyHeight * Math.sqrt(Math.max(0, 1 - (away / bump.bodyReach) ** 2));
 }
 
 // The place in the world of a point on the rickshaw.
@@ -37,6 +41,12 @@ function placePoint({ x, z, yaw }, right, back) {
     x: x + Math.cos(yaw) * right + Math.sin(yaw) * back,
     z: z - Math.sin(yaw) * right + Math.cos(yaw) * back
   };
+}
+
+// Where the wheel called `name` touches the road, for a driving state.
+export function getWheelPlace(state, name, vehicle = RICKSHAW) {
+  const { right, back } = placeWheels(vehicle)[name];
+  return placePoint(state, right, back);
 }
 
 const createWheel = () => ({
@@ -49,17 +59,19 @@ const createWheel = () => ({
 });
 const createRest = () => ({ height: 0, pitch: 0, roll: 0 });
 
-// The springs and dampers between the three wheels and the body. The physics engine keeps the
+// The springs and dampers between the wheels and the body. The physics engine keeps the
 // rickshaw flat on the ground, and this works out how it bounces, dives and rocks on top of that.
 // `getHoleDepth` says how deep a pothole is at x, z, and `getBreakerHeight` how high a speed breaker. `onHit` is called when a wheel strikes the far
 // edge of one or climbs over somebody, with { hardness, speedLost, turn, wheel, side }: how hard it is
 // from 0 to 1, the share of its speed that it loses, how fast it is thrown to the left, in radians a
 // second, the name of the wheel, and which side of the hole that hit, from -1 for right to 1 for left.
-export function createSuspension({
-  getHoleDepth = () => 0,
-  getBreakerHeight = () => 0,
-  onHit = () => {}
-} = {}) {
+// Only a hole also has `isPothole`. `vehicle` has the numbers of what is driven: RICKSHAW or BIKE.
+export function createSuspension(
+  { getHoleDepth = () => 0, getBreakerHeight = () => 0, onHit = () => {} } = {},
+  vehicle = RICKSHAW
+) {
+  const { suspension: SPRINGS, bump: BUMP } = vehicle;
+  const WHEELS = placeWheels(vehicle);
   let body;
   let velocity;
   let wheels;
@@ -115,7 +127,8 @@ export function createSuspension({
       const { x, z } = placePoint(state, right + side * PULL_REACH, back);
       return getHoleDepth(x, z);
     };
-    return Math.sign(depthAt(-1) - depthAt(1));
+    const share = back > 0 ? SPRINGS.rearPull : 1;
+    return Math.sign(depthAt(-1) - depthAt(1)) * share;
   }
 
   // Which side of a hole a wheel is on, from -1 at its right edge to 1 at its left edge.
@@ -138,14 +151,17 @@ export function createSuspension({
     const wheel = WHEELS[name];
     const hardness =
       clamp(depth / SPRINGS.deepHole, 0, 1) *
-      clamp(Math.abs(state.speed) / RICKSHAW.maxSpeed, 0, 1);
+      clamp(Math.abs(state.speed) / vehicle.maxSpeed, 0, 1);
+    const pull = getPull(wheel, state);
     pushCorner(wheel, hardness * SPRINGS.edgeKick * wheel.share);
+    if (SPRINGS.balance) velocity.roll += hardness * SPRINGS.balance.wobble * (pull || 1);
     onHit({
       hardness,
       speedLost: hardness * SPRINGS.edgeSpeedLoss,
-      turn: hardness * SPRINGS.edgeTurn * getPull(wheel, state),
+      turn: hardness * SPRINGS.edgeTurn * pull,
       wheel: name,
-      side: getHoleSide(wheel, state)
+      side: getHoleSide(wheel, state),
+      isPothole: true
     });
   }
 
@@ -182,7 +198,10 @@ export function createSuspension({
     const wheel = WHEELS[name];
     const rolling = wheels[name];
     const { x, z } = placePoint(state, wheel.right, wheel.back);
-    const person = Math.max(0, ...people.map((lying) => getBodyHeight(lying, x, z)));
+    const person = Math.max(
+      0,
+      ...people.map((lying) => getBodyHeight(BUMP, lying, x, z))
+    );
     const breaker = getBreakerHeight(x, z);
     const ground = Math.max(person, breaker) || 0 - getHoleDepth(x, z);
     const before = rolling.height;
@@ -228,6 +247,12 @@ export function createSuspension({
     return clamp(push, wheel.share * PHYSICS.gravity, SPRINGS.hardestPush);
   }
 
+  // Two wheels in one line cannot hold a bike upright, so its rider does, a little shakily.
+  function steady(dt) {
+    const { stiffness, damping } = SPRINGS.balance;
+    velocity.roll -= (body.roll * stiffness + velocity.roll * damping) * dt;
+  }
+
   function moveBody(wheelSpeeds, { speeding, cornering }, dt) {
     for (const [name, wheel] of Object.entries(WHEELS)) {
       pushCorner(wheel, getSpringPush(name, wheelSpeeds[name]) * dt);
@@ -235,6 +260,7 @@ export function createSuspension({
     // Braking dips the nose, and in a bend the body leans outwards.
     velocity.pitch += ((speeding * SPRINGS.diveHeight) / SPRINGS.pitchRadius ** 2) * dt;
     velocity.roll -= ((cornering * SPRINGS.leanHeight) / SPRINGS.rollRadius ** 2) * dt;
+    if (SPRINGS.balance) steady(dt);
     for (const axis of Object.keys(body)) body[axis] += velocity[axis] * dt;
   }
 
@@ -248,9 +274,9 @@ export function createSuspension({
 
   // A wheel that was up in the air comes down, and the body above it sinks into its springs.
   function feelLanding(from, state, dt) {
-    if (state.tilt === 0 && from.tilt !== 0) {
+    if (WHEELS.rearLeft && state.tilt === 0 && from.tilt !== 0) {
       const wheel = from.tilt > 0 ? WHEELS.rearLeft : WHEELS.rearRight;
-      const speed = Math.abs(lastTiltRate) * RICKSHAW.rearWheelX * 2;
+      const speed = Math.abs(lastTiltRate) * vehicle.rearWheelX * 2;
       pushCorner(wheel, -speed * SPRINGS.landingShare);
     }
     lastTiltRate = (state.tilt - from.tilt) / dt;
@@ -261,8 +287,8 @@ export function createSuspension({
     const from = lastState ?? state;
     const speeding = clamp(
       (state.speed - from.speed) / dt,
-      -RICKSHAW.braking,
-      RICKSHAW.acceleration
+      -vehicle.braking,
+      vehicle.acceleration
     );
     const turned = Math.atan2(
       Math.sin(state.yaw - from.yaw),

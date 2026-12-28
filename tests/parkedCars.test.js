@@ -5,6 +5,7 @@ import { createParkedCars } from '../client/world/parkedCars.js';
 import { createParkedScooters } from '../client/world/parkedScooters.js';
 import { createPhysicsWorld } from '../client/world/physics.js';
 import { addStreetColliders } from '../client/world/streetColliders.js';
+import { getPlayerSize } from '../shared/playerSize.js';
 import { PARKED_CAR, PHYSICS } from '../shared/config.js';
 import { CAR_FOOTPRINT } from '../shared/street/carParking.js';
 import { loadMap } from '../shared/maps/index.js';
@@ -246,7 +247,13 @@ describe('the parked cars of the street', () => {
           const isTarget = Math.hypot(x - hitter.x, z - hitter.z) < 0.01;
           return isTarget ? { away: hitter.away, distance: 0 } : null;
         },
-        getState: () => ({ ...hitter, x: hitter.from.x, z: hitter.from.z }),
+        getState: () => ({
+          ...getPlayerSize({}),
+          ...hitter,
+          x: hitter.from.x,
+          z: hitter.from.z
+        }),
+        getWeight: () => ({}),
         getVelocity: () => ({
           x: -hitter.away.x * TOP_SPEED,
           z: -hitter.away.z * TOP_SPEED

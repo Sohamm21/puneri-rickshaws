@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ROOM } from '../shared/config.js';
 import { cleanHorn, DEFAULT_HORN } from '../shared/horns.js';
 import {
+  canPlayAgain,
   canStart,
   chooseHost,
   cleanCode,
@@ -12,6 +13,15 @@ import {
   PHASES
 } from '../shared/room.js';
 import { releaseCode, reserveCode } from '../server/roomCodes.js';
+
+describe('playing again', () => {
+  it('is up to the host, once the match is over', () => {
+    const room = { hostId: 'a', phase: PHASES.results };
+    expect(canPlayAgain(room, 'a')).toBe(true);
+    expect(canPlayAgain(room, 'b')).toBe(false);
+    expect(canPlayAgain({ ...room, phase: PHASES.driving }, 'a')).toBe(false);
+  });
+});
 
 describe('names and codes', () => {
   it('tidies names but keeps Marathi ones whole', () => {

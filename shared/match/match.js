@@ -1,0 +1,260 @@
+import { FARES, MATCH, PASSENGERS } from '../config.js';
+import { createRandom } from '../random.js';
+import { getDemand, getQuotes } from './fares.js';
+import { findKerbSpots } from './kerbSpots.js';
+import { createPotholeCheck } from './potholeHits.js';
+import { rankPlayers } from './ranking.js';
+import { createStopWatch } from './stopWatch.js';
+import {
+  countDown,
+  endTalk,
+  forgetTalk,
+  makeQuote,
+  settleTalks,
+  startTalk
+} from './talks.js';
+import {
+  createTrip,
+  payTrip,
+  scarePassenger,
+  shakePassenger,
+  updateTrip
+} from './trip.js';
+import { createWaiting, getTripMetres } from './waiting.js';
+
+const getApart = (one, other) => Math.hypot(one.x - other.x, one.z - other.z);
+
+// One match in which the most money wins: its clock, passengers, trips and money. The server runs it
+// for a room, and the page itself for somebody who drives alone. `players` are { id, name }, and the
+// same `seed` brings the same passengers.
+export function createMatch(map, { seed, players }) {
+  const spots = findKerbSpots(map);
+  const random = createRandom(seed);
+  const waiting = createWaiting(spots, { random, startDistance: map.road.spawn });
+  const drivers = new Map(
+    players.map(({ id, name }) => [
+      id,
+      {
+        id,
+        name,
+        money: 0,
+        trips: 0,
+        refused: 0,
+        potholes: 0,
+        trip: null,
+        place: null,
+        hasStopped: createStopWatch(),
+        isNewPothole: createPotholeCheck(map.potholes)
+      }
+    ])
+  );
+  let events = [];
+  let timeLeft = MATCH.length;
+  waiting.fill(drivers.size);
+
+  const isOver = () => timeLeft <= 0;
+  // Something to tell the driver `to`, or everybody if that is null.
+  const tell = (to, type, details = {}) => events.push({ to, type, ...details });
+
+  function turnDown(passenger, driver) {
+    if (endTalk(passenger, driver.id)) driver.refused++;
+  }
+
+  // Starts and ends the talk between a driver and somebody at the kerb, depending on where he is.
+  function meet(driver, passenger, isStopped) {
+    const { place } = driver;
+    const spot = spots[passenger.spot];
+    const apart = place ? getApart(place, spot) : Infinity;
+    const talk = passenger.talks.get(driver.id);
+    if (apart > PASSENGERS.leaveReach) {
+      if (talk && talk.timeLeft !== null) turnDown(passenger, driver);
+      forgetTalk(passenger, driver.id);
+      return;
+    }
+    if (driver.trip || !isStopped || apart > PASSENGERS.pickupReach) return;
+    const metres = getTripMetres(spot, spots[passenger.to]);
+    startTalk(passenger, driver.id, getQuotes(metres, getDemand(timeLeft)));
+  }
+
+  function pickUp(passenger, driver, amount) {
+    const metres = getTripMetres(spots[passenger.spot], spots[passenger.to]);
+    driver.trip = createTrip(passenger, { amount, metres });
+    waiting.remove(passenger);
+    tell(driver.id, 'pickedUp', { kind: passenger.kind });
+  }
+
+  // Lets a passenger answer the drivers beside them.
+  function answer(passenger) {
+    const settled = settleTalks(passenger);
+    if (!settled) return;
+    const { winner, amount, others, askedAgain, refused, isLeaving } = settled;
+    if (winner !== null) {
+      pickUp(passenger, drivers.get(winner), amount);
+      for (const id of others) tell(id, 'undercut');
+      return;
+    }
+    const { kind } = passenger;
+    for (const id of askedAgain) tell(id, 'tooHigh', { kind });
+    for (const id of refused) tell(id, 'walkedOff', { kind });
+    if (isLeaving) waiting.remove(passenger);
+  }
+
+  function dropOff(driver) {
+    const { amount, tip } = payTrip(driver.trip);
+    driver.money += amount + tip;
+    driver.trips++;
+    driver.trip = null;
+    tell(driver.id, 'paid', { amount, tip });
+  }
+
+  // The passenger gets off without paying.
+  function cancel(driver, reason) {
+    driver.trip = null;
+    tell(driver.id, 'cancelled', { reason });
+  }
+
+  // Moves the clock on. Whoever still has somebody on board at the end is not paid for them.
+  function countTime(dt) {
+    const wasRush = timeLeft <= MATCH.rushLength;
+    timeLeft = Math.max(0, timeLeft - dt);
+    if (!wasRush && timeLeft <= MATCH.rushLength) tell(null, 'rushHour');
+    if (!isOver()) return;
+    for (const driver of drivers.values()) if (driver.trip) cancel(driver, 'time');
+  }
+
+  // Goes on by `dt` seconds. `places` is a Map of where every driver is, as { x, z } by their id.
+  // Whoever is not in it has lost the connection.
+  function update(dt, places) {
+    if (isOver()) return;
+    countTime(dt);
+    if (isOver()) return;
+    for (const driver of drivers.values()) {
+      driver.place = places.get(driver.id) ?? null;
+      const isStopped = driver.hasStopped(dt, driver.place);
+      if (driver.trip) {
+        updateTrip(driver.trip, dt);
+        const isThere =
+          isStopped &&
+          getApart(driver.place, spots[driver.trip.to]) <= PASSENGERS.dropReach;
+        if (isThere) dropOff(driver);
+      }
+      for (const passenger of waiting.passengers) meet(driver, passenger, isStopped);
+    }
+    for (const passenger of [...waiting.passengers]) {
+      for (const id of countDown(passenger, dt)) turnDown(passenger, drivers.get(id));
+      answer(passenger);
+    }
+    waiting.update(dt, [...places.values()], drivers.size);
+  }
+
+  // A driver asks for the quote numbered `option` of FARES.quotes. Anything may come in here.
+  function quote(id, option) {
+    if (isOver() || !Object.hasOwn(FARES.quotes, option) || !Number.isInteger(option))
+      return;
+    for (const passenger of waiting.passengers) makeQuote(passenger, id, option);
+  }
+
+  // The page of a driver says that a wheel hit the pothole numbered `index` hard.
+  function hitPothole(id, index) {
+    const driver = drivers.get(id);
+    if (!driver || isOver()) return;
+    if (!driver.isNewPothole(index, driver.place, MATCH.length - timeLeft)) return;
+    driver.potholes++;
+    if (!driver.trip) return;
+    if (shakePassenger(driver.trip)) cancel(driver, 'potholes');
+    else tell(id, 'pothole', { left: PASSENGERS.potholes.most - driver.trip.potholes });
+  }
+
+  // A driver crashed with a vehicle, as already judged by somebody else.
+  function crash(id, hardness) {
+    const trip = drivers.get(id)?.trip;
+    if (!trip || isOver()) return;
+    scarePassenger(trip, hardness);
+    tell(id, 'crashed');
+  }
+
+  // A driver ran somebody over, also judged already.
+  function knockDown(id) {
+    const driver = drivers.get(id);
+    if (driver?.trip && !isOver()) cancel(driver, 'knockdown');
+  }
+
+  // The bike of a driver went over, and nobody gets back on after that.
+  function fall(id) {
+    const driver = drivers.get(id);
+    if (driver?.trip && !isOver()) cancel(driver, 'fall');
+  }
+
+  // Somebody left for good, and whoever sat on their back seat is gone too.
+  function leave(id) {
+    drivers.delete(id);
+    for (const { talks } of waiting.passengers) talks.delete(id);
+  }
+
+  // What has happened since the last call, as { to, type } with details.
+  function takeEvents() {
+    const taken = events;
+    events = [];
+    return taken;
+  }
+
+  // The talk of a driver as he may see it: the quotes in rupees and the highest that is left.
+  function describeOffer(id) {
+    for (const { id: passenger, kind, to, spot, talks } of waiting.passengers) {
+      const talk = talks.get(id);
+      if (!talk || talk.timeLeft === null) continue;
+      const { quotes, most, round } = talk;
+      const metres = Math.round(getTripMetres(spots[spot], spots[to]));
+      const hasQuoted = talk.quote !== null;
+      return { passenger, kind, to, metres, quotes, most, round, hasQuoted };
+    }
+    return null;
+  }
+
+  // Everything that the page of a driver may know. Places are numbers of kerbSpots.js.
+  function getView(id) {
+    const trip = drivers.get(id)?.trip ?? null;
+    return {
+      isOver: isOver(),
+      timeLeft,
+      players: rankPlayers(drivers.values()).map(
+        ({ id: playerId, name, money, trips, refused, potholes, rank }) => ({
+          id: playerId,
+          name,
+          money,
+          trips,
+          refused,
+          potholes,
+          rank
+        })
+      ),
+      passengers: waiting.passengers.map(({ id: passenger, kind, spot }) => ({
+        id: passenger,
+        kind,
+        spot
+      })),
+      offer: describeOffer(id),
+      trip: trip && {
+        passenger: trip.passenger,
+        to: trip.to,
+        kind: trip.kind,
+        amount: trip.amount,
+        mood: Math.round(trip.mood),
+        potholes: trip.potholes
+      }
+    };
+  }
+
+  return {
+    update,
+    quote,
+    hitPothole,
+    crash,
+    knockDown,
+    fall,
+    leave,
+    takeEvents,
+    getView,
+    isOver
+  };
+}

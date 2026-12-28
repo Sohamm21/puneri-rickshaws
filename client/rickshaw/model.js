@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RICKSHAW } from '../../shared/config.js';
 import { createBody } from './body.js';
-import { createContactShadow } from '../world/contactShadow.js';
+import { createContactShadow, drapeShadow } from '../world/contactShadow.js';
 import { createCockpit } from './cockpit.js';
 import { createDecals } from './decals.js';
 import { createDriver } from './driver.js';
@@ -56,7 +56,8 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
   root.rotation.order = 'YXZ';
   const suspension = new THREE.Group();
   suspension.add(chassis);
-  root.add(createContactShadow(2.1, 3.5, { strength: 0.6 }), suspension);
+  const shadow = createContactShadow(2.1, 3.5, { strength: 0.6 });
+  root.add(shadow, suspension);
 
   const tiltAxis = new THREE.Vector3();
   const mouthPlace = new THREE.Vector3();
@@ -86,6 +87,7 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
     }
     root.position.set(state.x, state.y, state.z);
     root.rotation.set(0, state.yaw, state.crossfall);
+    drapeShadow(shadow, state);
     suspension.position.y = bump.lift;
     suspension.rotation.set(bump.pitch, 0, bump.roll);
     front.mount.position.y = RICKSHAW.wheelRadius + bump.wheels.front;

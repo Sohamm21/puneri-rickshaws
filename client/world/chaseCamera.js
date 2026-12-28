@@ -4,6 +4,7 @@ import { angleDifference, clamp, lerp, smoothingFactor } from '../../shared/math
 // Follows behind the rickshaw. Dragging orbits around it, and the view returns behind once
 // the player lets go and is driving, so they can always see the road.
 export function createChaseCamera(camera, initialYaw = 0) {
+  let view = CAMERA;
   let followYaw = initialYaw;
   let orbitYaw = 0;
   let pitch = CAMERA.pitch;
@@ -11,6 +12,9 @@ export function createChaseCamera(camera, initialYaw = 0) {
   // How much closer than usual a building is forcing the camera.
   let wallPull = 0;
   let timeSinceDrag = Infinity;
+  // How far the bike has got ahead of the camera to the right, and where it was in the last frame.
+  let sideLag = 0;
+  let lastPlace = null;
 
   function applyInput(input, dt) {
     orbitYaw = angleDifference(0, orbitYaw - input.dragX * CAMERA.dragSensitivity);
@@ -21,7 +25,7 @@ export function createChaseCamera(camera, initialYaw = 0) {
     );
     distance = clamp(
       distance * Math.exp(input.scroll * CAMERA.zoomSensitivity),
-      CAMERA.minDistance,
+      view.minDistance,
       CAMERA.maxDistance
     );
     timeSinceDrag = input.isDragging ? 0 : timeSinceDrag + dt;
@@ -32,7 +36,7 @@ export function createChaseCamera(camera, initialYaw = 0) {
     if (!isDriving || timeSinceDrag < CAMERA.returnDelay) return;
     const amount = smoothingFactor(CAMERA.returnRate, dt);
     orbitYaw = lerp(orbitYaw, 0, amount);
-    pitch = lerp(pitch, CAMERA.pitch, amount);
+    pitch = lerp(pitch, view.pitch, amount);
   }
 
   function avoidBuildings(clearDistance, dt) {
@@ -44,12 +48,25 @@ export function createChaseCamera(camera, initialYaw = 0) {
     return distance - wallPull;
   }
 
+  // Lets what is followed move off the middle of the picture as it goes sideways, by up to `most` metres.
+  // Returns how far the camera has to stay behind to the right.
+  function lagSideways({ x, z }, right, dt) {
+    const { rate, most } = view.sideways;
+    if (most === 0) return 0;
+    if (lastPlace && dt > 0) {
+      const speed = ((x - lastPlace.x) * right.x + (z - lastPlace.z) * right.z) / dt;
+      sideLag = lerp(sideLag, speed / rate, smoothingFactor(rate, dt));
+    }
+    lastPlace = { x, z };
+    return -most * Math.tanh(sideLag / most);
+  }
+
   // `getClearDistance(x, z, dx, dz)` tells how far it is to the first building that way.
   function update(target, input, dt, getClearDistance = () => Infinity) {
     applyInput(input, dt);
     returnBehind(target.speed, dt);
     followYaw +=
-      angleDifference(followYaw, target.yaw) * smoothingFactor(CAMERA.followRate, dt);
+      angleDifference(followYaw, target.yaw) * smoothingFactor(view.followRate, dt);
 
     const yaw = followYaw + orbitYaw;
     const forwardX = -Math.sin(yaw);
@@ -60,17 +77,21 @@ export function createChaseCamera(camera, initialYaw = 0) {
     );
     const flatDistance = visibleDistance * Math.cos(pitch);
     const lookAhead = CAMERA.lookAhead * Math.cos(pitch);
-    const lookY = target.y + CAMERA.lookHeight;
+    const lookY = target.y + view.lookHeight;
+    const right = { x: -forwardZ, z: forwardX };
+    const lag = lagSideways(target, right, dt);
+    // Close to a wall there is no room beside it either.
+    const beside = lag + (view.beside * visibleDistance) / distance;
 
     camera.position.set(
-      target.x - forwardX * flatDistance,
+      target.x - forwardX * flatDistance + right.x * beside,
       lookY + visibleDistance * Math.sin(pitch),
-      target.z - forwardZ * flatDistance
+      target.z - forwardZ * flatDistance + right.z * beside
     );
     camera.lookAt(
-      target.x + forwardX * lookAhead,
+      target.x + forwardX * lookAhead + right.x * lag,
       lookY,
-      target.z + forwardZ * lookAhead
+      target.z + forwardZ * lookAhead + right.z * lag
     );
   }
 
@@ -80,7 +101,17 @@ export function createChaseCamera(camera, initialYaw = 0) {
     orbitYaw = 0;
     wallPull = 0;
     timeSinceDrag = Infinity;
+    sideLag = 0;
+    lastPlace = null;
   }
 
-  return { update, reset };
+  // Follows something of another size. `newView` is CAMERA or a variation of it.
+  function setView(newView) {
+    if (newView === view) return;
+    view = newView;
+    distance = view.distance;
+    pitch = view.pitch;
+  }
+
+  return { update, reset, setView };
 }

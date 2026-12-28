@@ -11,6 +11,7 @@ import { loadMap } from '../shared/maps/index.js';
 import { createTravelCheck } from '../shared/moveRules.js';
 import { packPlace, readMove, unpackMove } from '../shared/moves.js';
 import {
+  canPlayAgain,
   canStart,
   chooseHost,
   cleanName,
@@ -24,6 +25,7 @@ import { readKnockdown } from '../shared/people/knockdownMessage.js';
 import { cleanTimeOfDay } from '../shared/timeOfDay.js';
 import { packCrash, readCrash } from '../shared/traffic/crashMessage.js';
 import { createAccidentLimit } from '../shared/traffic/crashRules.js';
+import { createRoomMatch } from './roomMatch.js';
 import { releaseCode, reserveCode } from './roomCodes.js';
 import { PlayerState, RoomState } from './roomState.js';
 import { createRoomStreet } from './roomStreet.js';
@@ -50,6 +52,8 @@ export class MatchRoom extends Room {
   drivers = new Map();
   // The traffic and the people on the road, from the start of the match.
   street = null;
+  // The passengers and the money, until everybody goes back to the lobby.
+  match = null;
 
   async onCreate(options) {
     this.reservedCode = await reserveCode(isCodeInUse);
@@ -67,6 +71,14 @@ export class MatchRoom extends Room {
     this.onMessage('horn', (client) => this.soundHorn(client));
     this.onMessage('crash', (client, message) => this.crashInto(client, message));
     this.onMessage('knockdown', (client, message) => this.knockDown(client, message));
+    this.onMessage('quote', (client, option) =>
+      this.match?.quote(client.sessionId, option)
+    );
+    this.onMessage('pothole', (client, index) =>
+      this.match?.hitPothole(client.sessionId, index)
+    );
+    this.onMessage('sync', (client) => this.tellAgain(client));
+    this.onMessage('again', (client) => this.returnToLobby(client));
   }
 
   // Everything a player sends is checked again here, whatever their page did. Nobody joins
@@ -92,10 +104,10 @@ export class MatchRoom extends Room {
     if (!this.setConnected(client, false)) return;
     // Everybody sees them stand where they were last.
     this.state.players.get(client.sessionId).speed = 0;
-    const isInLobby = this.state.phase === PHASES.lobby;
+    const isDriving = this.state.phase === PHASES.driving;
     this.allowReconnection(
       client,
-      isInLobby ? ROOM.lobbyReconnectTime : ROOM.reconnectTime
+      isDriving ? ROOM.reconnectTime : ROOM.lobbyReconnectTime
       // Fails when the time is up or the room closes. Colyseus then calls onLeave.
     ).catch(() => {});
   }
@@ -108,6 +120,8 @@ export class MatchRoom extends Room {
   onLeave(client) {
     this.state.players.delete(client.sessionId);
     this.drivers.delete(client.sessionId);
+    // They stay in the result of a match that is over.
+    if (this.state.phase === PHASES.driving) this.match.leave(client.sessionId);
     this.updateHost();
   }
 
@@ -147,22 +161,56 @@ export class MatchRoom extends Room {
       });
     });
     this.state.phase = PHASES.driving;
-    this.startStreet();
+    this.runMatch();
   }
 
-  // Runs the street for as long as the room is open. Everybody gets all of it each time, so
-  // whoever comes back needs nothing else.
-  startStreet() {
+  // Runs the street and the match until its time is up. Everybody gets all of the street each
+  // time, so whoever comes back needs nothing else.
+  runMatch() {
     const seed = Math.floor(Math.random() * 2 ** 31);
+    const { players } = this.state;
+    const names = [...players].map(([id, { name }]) => ({ id, name }));
     this.street = createRoomStreet(map, { seed, startSlots });
+    this.match = createRoomMatch(map, { seed, players: names });
     let lastTime = getNow();
     this.setTimestep(() => {
       const now = getNow();
-      const rickshaws = [...this.state.players.values()].map(unpackMove);
+      const rickshaws = [...players.values()].map(unpackMove);
       this.street.advance(now - lastTime, { rickshaws });
+      this.match.update(now - lastTime, this.getPlaces());
       lastTime = now;
       this.broadcastBytes('street', this.street.pack());
+      this.match.share(this.clients);
+      if (this.match.isOver()) this.endMatch();
     }, 1000 / STREET_SHARING.perSecond);
+  }
+
+  // Where everybody drives who has not lost the connection, by their id.
+  getPlaces() {
+    const there = [...this.state.players].filter(([, { isConnected }]) => isConnected);
+    return new Map(there.map(([id, player]) => [id, unpackMove(player)]));
+  }
+
+  // Stops the street and shows everybody the result.
+  endMatch() {
+    this.setTimestep();
+    this.state.phase = PHASES.results;
+  }
+
+  // Sends everything about the match again to a page that has just been loaded or reconnected.
+  tellAgain(client) {
+    if (!this.match) return;
+    this.match.forget(client);
+    if (this.state.phase === PHASES.results) this.match.share(this.clients);
+  }
+
+  // The host takes everybody back to the lobby for another match.
+  returnToLobby(client) {
+    if (!canPlayAgain(this.state, client.sessionId)) return;
+    this.drivers.clear();
+    this.street = null;
+    this.match = null;
+    this.state.phase = PHASES.lobby;
   }
 
   // Moves a player to where their page says they are, if they can have got there. Otherwise they
@@ -190,6 +238,7 @@ export class MatchRoom extends Room {
     if (!crash) return;
     const player = unpackMove(this.state.players.get(client.sessionId));
     if (!this.street.crash(crash, player)) return;
+    this.match.crash(client.sessionId, crash.impact.hardness);
     this.broadcast('crash', packCrash(crash.index, crash.impact, crash.rickshaw));
   }
 
@@ -200,7 +249,9 @@ export class MatchRoom extends Room {
     const claim = readKnockdown(message, this.street.crossers.length);
     if (!claim) return;
     const player = unpackMove(this.state.players.get(client.sessionId));
-    if (this.street.knockDown(claim, player)) this.broadcast('knockdown', message);
+    if (!this.street.knockDown(claim, player)) return;
+    this.match.knockDown(client.sessionId);
+    this.broadcast('knockdown', message);
   }
 
   // Lets the others and the street hear a player's horn, but not without end.

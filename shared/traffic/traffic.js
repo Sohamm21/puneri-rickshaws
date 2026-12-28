@@ -1,4 +1,5 @@
-import { ACCIDENT, RICKSHAW, TRAFFIC } from '../config.js';
+import { getPlayerSize } from '../playerSize.js';
+import { ACCIDENT, TRAFFIC } from '../config.js';
 import { angleDifference, clamp, lerp, moveTowards } from '../math.js';
 import { createRandom } from '../random.js';
 import { getBreakerAcceleration } from './breakerSpeed.js';
@@ -30,10 +31,6 @@ const STOPPED = 0.5;
 // Rickshaws and things on the road slower than this are steered round by their exact shape.
 const BLOCKING_SPEED = 1;
 const STUCK_SPEED = 0.15;
-const RICKSHAW_SIZE = {
-  halfWidth: RICKSHAW.halfWidth,
-  halfLength: RICKSHAW.halfLength
-};
 // Closest anyone squeezes past something.
 const PASSING_ROOM = 0.05;
 // People further back than this from the front bumper are beside a vehicle, not in front of it.
@@ -564,7 +561,9 @@ export function createTraffic(
   // { distance, offset }. `obstacles` lie still, as { x, z, yaw, halfWidth, halfLength }.
   function update(dt, { rickshaws = [], people = [], obstacles = [] } = {}) {
     time += dt;
-    const described = rickshaws.map((state) => describeObstacle(state, RICKSHAW_SIZE));
+    const described = rickshaws.map((state) =>
+      describeObstacle(state, getPlayerSize(state))
+    );
     const lying = obstacles.map((obstacle) => describeObstacle(obstacle, obstacle));
     const walking = people.map(({ distance, offset }) => ({
       isPerson: true,
@@ -614,7 +613,7 @@ export function createTraffic(
 
   // Lets everyone in front of a rickshaw, given as a driving state, hear its horn.
   function honk(rickshaw) {
-    const source = describeObstacle(rickshaw, RICKSHAW_SIZE);
+    const source = describeObstacle(rickshaw, getPlayerSize(rickshaw));
     const direction = Math.cos(source.footprint.yaw) < 0 ? -1 : 1;
     for (const vehicle of vehicles) {
       if (!vehicle.isAway) hearHorn(vehicle, source, direction, random);

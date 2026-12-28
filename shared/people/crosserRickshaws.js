@@ -1,9 +1,12 @@
 import { RICKSHAW } from '../config.js';
+import { getPlayerSize } from '../playerSize.js';
 
 // The rickshaw's own directions, and how it is moving along them.
-export function describeRickshaw(road, { x, z, yaw, speed = 0 }) {
+export function describeRickshaw(road, state) {
+  const { x, z, yaw, speed = 0 } = state;
   const { distance, offset } = road.nearest(x, z);
   return {
+    ...getPlayerSize(state),
     x,
     z,
     speed: Math.abs(speed),
@@ -26,19 +29,21 @@ export function seenFrom(rickshaw, { x, z }) {
 }
 
 // Whether something seen from the rickshaw is less than `room` metres from its sides.
-export function isTouching({ ahead, across }, room) {
-  return (
-    Math.abs(ahead) < RICKSHAW.halfLength + room &&
-    Math.abs(across) < RICKSHAW.halfWidth + room
-  );
+export function isTouching(
+  { ahead, across },
+  room,
+  { halfWidth, halfLength } = RICKSHAW
+) {
+  return Math.abs(ahead) < halfLength + room && Math.abs(across) < halfWidth + room;
 }
 
 // Whether two rickshaws stand so close that nobody fits between them.
 function isNoWayBetween(rickshaw, other, bodyRoom) {
   return (
     Math.abs(rickshaw.roadDistance - other.roadDistance) <
-      2 * (RICKSHAW.halfLength + bodyRoom) &&
-    Math.abs(rickshaw.roadOffset - other.roadOffset) < 2 * (RICKSHAW.halfWidth + bodyRoom)
+      rickshaw.halfLength + other.halfLength + 2 * bodyRoom &&
+    Math.abs(rickshaw.roadOffset - other.roadOffset) <
+      rickshaw.halfWidth + other.halfWidth + 2 * bodyRoom
   );
 }
 

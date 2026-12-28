@@ -67,11 +67,22 @@ function setUpReconnection({ reconnection }) {
 // `onPutBack` the last good place if the server did not believe a move. `onStreet` gets the
 // bytes of the traffic and the people and how many seconds they were on their way, `onCrash` the
 // numbers of shared/traffic/crashMessage.js and `onKnockdown` those of
-// shared/people/knockdownMessage.js. `onClosed` is called if the connection ends for good
+// shared/people/knockdownMessage.js. `onMatch` gets what is new in the view of shared/match/match.js,
+// and `onMatchEvent` each of its events. `onClosed` is called if the connection ends for good
 // without the player leaving.
 function wrapRoom(
   room,
-  { onChange, onRivals, onPutBack, onStreet, onCrash, onKnockdown, onClosed }
+  {
+    onChange,
+    onRivals,
+    onPutBack,
+    onStreet,
+    onCrash,
+    onKnockdown,
+    onMatch,
+    onMatchEvent,
+    onClosed
+  }
 ) {
   let hasLeft = false;
   let shown = null;
@@ -94,7 +105,11 @@ function wrapRoom(
   room.onStateChange(showChange);
   // Colyseus only notes that it is reconnecting after telling us about the drop.
   room.onDrop(() => queueMicrotask(showChange));
-  room.onReconnect(showChange);
+  room.onReconnect(() => {
+    showChange();
+    // Colyseus still has to tell the server that this page is back.
+    queueMicrotask(() => room.send('sync'));
+  });
   room.onMessage('putBack', () => {
     if (!hasLeft) onPutBack?.(getOwnPlace(room));
   });
@@ -109,11 +124,29 @@ function wrapRoom(
   room.onMessage('knockdown', (numbers) => {
     if (!hasLeft) onKnockdown?.(numbers);
   });
+  room.onMessage('match', (news) => {
+    if (!hasLeft) onMatch?.(news);
+  });
+  room.onMessage('matchEvent', (event) => {
+    if (!hasLeft) onMatchEvent?.(event);
+  });
   room.onLeave(() => {
     if (!hasLeft) onClosed();
   });
+  // What was sent before this page could listen, as after a reload, comes again.
+  room.send('sync');
   return {
     start: () => room.send('start'),
+    // Takes everybody back to the lobby after a match, if this player is the host.
+    playAgain: () => room.send('again'),
+    // Asks the passenger for the quote numbered `option`.
+    quote(option) {
+      if (isOpen()) room.send('quote', option);
+    },
+    // Says that a wheel hit the pothole numbered `index` hard.
+    hitPothole(index) {
+      if (isOpen()) room.send('pothole', index);
+    },
     // Call every frame with the driving state and the time in seconds.
     move(state, now) {
       if (isOpen()) sendMove(state, now);
@@ -129,6 +162,8 @@ function wrapRoom(
     knockDown(numbers) {
       if (isOpen()) room.send('knockdown', numbers);
     },
+    // The room as `onChange` gets it.
+    describe: () => describeRoom(room),
     // What a reloaded page needs to get the same seat back.
     getSeat: () => ({ code: room.roomId, token: room.reconnectionToken }),
     leave() {

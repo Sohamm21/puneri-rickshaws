@@ -33,9 +33,10 @@ export function createHeadlight() {
   const group = new THREE.Group();
   group.add(beam, beam.target, glow.points);
 
-  // A light that is not visible costs nothing, so by day the street is as fast as without it.
+  // From 0 by day to 1 at night. The beam stays among the lights by day, without strength: another
+  // number of lights makes three.js build every shader again, which stops the picture for seconds.
   function setNightfall(amount) {
-    group.visible = amount > 0;
+    glow.points.visible = amount > 0;
     beam.intensity = BEAM.strength * amount;
     glow.setStrength(amount);
   }

@@ -4,12 +4,14 @@ import { clamp, lerp, smoothingFactor } from '../../shared/math.js';
 // Looks out through the eyes of the driver. Dragging turns his head, and he looks at the road
 // again once the player lets go and is driving.
 export function createDriverCamera(camera) {
+  let view = DRIVER_CAMERA;
   let headYaw = 0;
   let headPitch = 0;
   let timeSinceDrag = Infinity;
 
-  // Looks straight ahead again.
-  function reset() {
+  // Looks straight ahead again, as `newView` says. That is DRIVER_CAMERA or a variation of it.
+  function reset(newView = view) {
+    view = newView;
     headYaw = 0;
     headPitch = 0;
     timeSinceDrag = Infinity;
@@ -33,7 +35,7 @@ export function createDriverCamera(camera) {
   // because a horizon that swings about causes nausea.
   function update(eyes, state, bump, input, dt) {
     turnHead(input, state.speed, dt);
-    const { pitch, tiltShare, bumpShare } = DRIVER_CAMERA;
+    const { pitch, tiltShare, bumpShare } = view;
     camera.position.copy(eyes);
     camera.rotation.set(
       pitch + headPitch + bump.pitch * bumpShare,

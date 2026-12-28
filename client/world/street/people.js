@@ -67,9 +67,14 @@ class CrowdGroup extends THREE.Object3D {
   }
 }
 
+// The colour of the clothes of somebody with a look of personLook.js.
+export function getClothesColour({ shirt, shade }) {
+  return shirt ?? CLOTHES_COLOURS[Math.floor(shade * CLOTHES_COLOURS.length)];
+}
+
 // Turns a falling person about the middle of their body, over towards where they were thrown.
-// `slope` is how much the ground raises their head.
-function applyFall(fall, member, slope, position, rotation) {
+// `slope` is how much the ground raises their head. `position` and `rotation` are changed.
+export function applyFall(fall, member, slope, position, rotation) {
   const { direction } = fall;
   const lean = fall.lean - slope * Math.sin(fall.lean);
   toppleAxis.set(direction.z, 0, -direction.x);
@@ -131,10 +136,7 @@ export function createCrowd(kind, members, { isDetailed, from, to }) {
       );
       hands.setX(count, member.hand ?? 0);
       looks.setXY(count, member.pattern, member.skinTone);
-      const colour =
-        member.shirt ??
-        CLOTHES_COLOURS[Math.floor(member.shade * CLOTHES_COLOURS.length)];
-      colour.toArray(clothes.array, count * 3);
+      getClothesColour(member).toArray(clothes.array, count * 3);
       count++;
     }
     mesh.count = count;

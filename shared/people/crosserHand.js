@@ -1,4 +1,4 @@
-import { PEOPLE, RICKSHAW } from '../config.js';
+import { PEOPLE } from '../config.js';
 import { clamp } from '../math.js';
 
 const { waitOffset: ROAD_EDGE, hand: HAND } = PEOPLE.crossing;
@@ -14,7 +14,7 @@ export function createHand({ isOnPhone, pattern }) {
 
 // A player's rickshaw as one of the vehicles of shared/traffic, or null when it is not driving
 // along the road. `rickshaw` is as in crosserRickshaws.js.
-export function asVehicle(road, { x, z, forward, travel, speed }) {
+export function asVehicle(road, { x, z, forward, travel, speed, halfLength }) {
   const { distance, offset } = road.nearest(x, z);
   if (Math.abs(offset) > ROAD_EDGE) return null;
   const { yaw } = road.at(distance, offset);
@@ -23,7 +23,7 @@ export function asVehicle(road, { x, z, forward, travel, speed }) {
     distance,
     direction: along < 0 ? -1 : 1,
     speed: speed * Math.abs(along),
-    halfLength: RICKSHAW.halfLength
+    halfLength
   };
 }
 

@@ -1,29 +1,9 @@
 import { RICKSHAW } from '../../shared/config.js';
 import { lerp } from '../../shared/math.js';
+import { createSpring } from '../../shared/spring.js';
 
-const { handlebarShake: SHAKE } = RICKSHAW;
 // The springs are quick, so each physics step is split up to follow them closely.
 const PARTS_PER_STEP = 4;
-
-// A weight on a damped spring. `swings` is how many times a second it swings, and `calming` the
-// share of the damping that would stop it without any swing.
-function createSpring({ swings, calming }) {
-  const pace = 2 * Math.PI * swings;
-  let place = 0;
-  let speed = 0;
-  return {
-    // Gives it a sudden change of speed.
-    kick(push) {
-      speed += push;
-    },
-    // Moves on by `dt` seconds, pulled towards `target`. Returns where it is.
-    update(target, dt) {
-      speed += ((target - place) * pace ** 2 - 2 * calming * pace * speed) * dt;
-      place += speed * dt;
-      return place;
-    }
-  };
-}
 
 // Keeps a value within `most` on both sides, without a sudden stop.
 const limitSoftly = (value, most) => most * Math.tanh(value / most);
@@ -31,7 +11,7 @@ const limitSoftly = (value, most) => most * Math.tanh(value / most);
 // The handlebar being knocked about in the driver's hands. It is joined to the front wheel, so it
 // goes up and down with that wheel, and what the wheel runs into kicks it. This is only for the
 // picture: it never steers the rickshaw.
-export function createHandlebarShake() {
+export function createHandlebarShake({ handlebarShake: SHAKE } = RICKSHAW) {
   let lift;
   let turn;
   let pose;

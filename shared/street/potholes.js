@@ -30,21 +30,43 @@ function overlaps(first, second) {
   );
 }
 
+// The stretches of road without potholes, as { from, to } in order along the road: the start,
+// crossings and speed breakers.
+function getClearStretches(road, crossings, speedBreakers) {
+  const around = (distance, room) => ({ from: distance - room, to: distance + room });
+  return [
+    around(road.spawn, POTHOLES.spawnGap),
+    ...crossings.map((crossing) => around(crossing, POTHOLES.crossingGap)),
+    ...speedBreakers
+      .filter(({ lane }) => lane === null)
+      .map(({ distance, halfLength }) =>
+        around(distance, halfLength + POTHOLES.breakerGap)
+      )
+  ].sort((first, second) => first.from - second.from);
+}
+
+// The first place at or after `distance` that is outside the clear stretches.
+function movePast(clearStretches, distance) {
+  return clearStretches.reduce(
+    (place, { from, to }) => (place > from && place < to ? to : place),
+    distance
+  );
+}
+
 // Potholes all along the road, a few together at uneven gaps. The same seed always gives the same
 // ones, so every player meets them in the same places.
-export function createPotholes(road, crossings, seed = POTHOLES.seed) {
+export function createPotholes(road, crossings, speedBreakers, seed = POTHOLES.seed) {
   const random = createRandom(seed);
   const potholes = [];
-  const isAllowed = (distance) =>
-    crossings.every((crossing) => Math.abs(crossing - distance) > POTHOLES.crossingGap) &&
-    Math.abs(distance - road.spawn) > POTHOLES.spawnGap;
+  const clearStretches = getClearStretches(road, crossings, speedBreakers);
 
   let start = road.start;
   while (start < road.end) {
     const count = 1 + Math.floor(random() * POTHOLES.mostTogether);
     for (let i = 0; i < count; i++) {
-      const pothole = createPothole(road, start + random() * 4, random);
-      if (!isAllowed(pothole.distance)) continue;
+      const distance = movePast(clearStretches, start + random() * 4);
+      const pothole = createPothole(road, distance, random);
+      if (distance > road.end) continue;
       if (potholes.some((other) => overlaps(other, pothole))) continue;
       potholes.push(pothole);
     }

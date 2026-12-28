@@ -7,6 +7,7 @@ import { changeShader } from './shaderChanges.js';
 // third number, which is how bright they shine at night.
 const FINISHES = {
   body: [0.3, 0],
+  gloss: [0.09, 0],
   glass: [0.06, 0],
   chrome: [0.14, 1],
   steel: [0.38, 0.9],

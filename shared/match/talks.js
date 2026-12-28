@@ -1,0 +1,93 @@
+import { FARES } from '../config.js';
+import { acceptsQuote } from './fares.js';
+
+// What a driver and a passenger have said to each other. `most` is the highest quote that the driver
+// may still make, `quote` the one just made, and `timeLeft` is null while they are not talking.
+function createTalk() {
+  return {
+    timeLeft: null,
+    quote: null,
+    quotes: [],
+    most: FARES.quotes.length - 1,
+    refusals: 0,
+    round: 0,
+    // The driver has to go away and come back before they talk again.
+    isOver: false,
+    wasTurnedDown: false
+  };
+}
+
+const isTalking = ({ timeLeft }) => timeLeft !== null;
+
+// Starts to talk about the fare, with `quotes` in rupees. Returns false if the two are done with each
+// other for now.
+export function startTalk(passenger, driverId, quotes) {
+  if (!passenger.talks.has(driverId)) passenger.talks.set(driverId, createTalk());
+  const talk = passenger.talks.get(driverId);
+  const isDone = talk.isOver || talk.refusals >= FARES.mostRefusals || talk.most < 0;
+  if (isTalking(talk) || isDone) return false;
+  Object.assign(talk, { timeLeft: FARES.quoteTime, quote: null, quotes });
+  talk.round++;
+  return true;
+}
+
+// The driver asks for the quote numbered `option`. The passenger only answers in `settleTalks`.
+export function makeQuote(passenger, driverId, option) {
+  const talk = passenger.talks.get(driverId);
+  if (!talk || !isTalking(talk) || talk.quote !== null || option > talk.most) return;
+  talk.quote = option;
+}
+
+// Ends the talk because the driver said nothing or drove off. Returns whether that is the first time
+// that they turn this passenger down.
+export function endTalk(passenger, driverId) {
+  const talk = passenger.talks.get(driverId);
+  const isFirst = !talk.wasTurnedDown;
+  Object.assign(talk, { timeLeft: null, quote: null, isOver: true, wasTurnedDown: true });
+  return isFirst;
+}
+
+// The driver has gone far enough away to come back for another try.
+export function forgetTalk(passenger, driverId) {
+  const talk = passenger.talks.get(driverId);
+  if (talk && !isTalking(talk)) talk.isOver = false;
+}
+
+// Moves the clock of every talk on. Returns the drivers who ran out of time without a word.
+export function countDown(passenger, dt) {
+  const silent = [];
+  for (const [driverId, talk] of passenger.talks) {
+    if (!isTalking(talk) || talk.quote !== null) continue;
+    talk.timeLeft -= dt;
+    if (talk.timeLeft <= 0) silent.push(driverId);
+  }
+  return silent;
+}
+
+// Lets the passenger answer once every driver beside them has made a quote. The lowest one is thought
+// about first. Returns null while there is nothing to answer, or else { winner, amount, others,
+// askedAgain, refused, isLeaving }: who drives them and for how much, who else had made a quote, who
+// may go lower, who may not, and whether the passenger walks off.
+export function settleTalks({ kind, stinginess, talks }) {
+  const open = [...talks].filter(([, talk]) => isTalking(talk));
+  if (open.length === 0 || open.some(([, { quote }]) => quote === null)) return null;
+  const getAmount = ([, { quotes, quote }]) => quotes[quote];
+  open.sort((first, second) => getAmount(first) - getAmount(second));
+  const accepted = open.find(([, { quote }]) => acceptsQuote(kind, stinginess, quote));
+  const answer = { winner: null, amount: 0, others: [], askedAgain: [], refused: [] };
+  if (accepted) {
+    const others = open.filter((one) => one !== accepted).map(([driverId]) => driverId);
+    const [winner] = accepted;
+    return { ...answer, winner, amount: getAmount(accepted), others, isLeaving: false };
+  }
+  for (const [driverId, talk] of open) {
+    talk.refusals++;
+    talk.most = talk.quote - 1;
+    talk.quote = null;
+    const canGoLower = talk.refusals < FARES.mostRefusals && talk.most >= 0;
+    talk.timeLeft = canGoLower ? FARES.quoteTime : null;
+    if (canGoLower) talk.round++;
+    (canGoLower ? answer.askedAgain : answer.refused).push(driverId);
+  }
+  return { ...answer, isLeaving: answer.askedAgain.length === 0 };
+}

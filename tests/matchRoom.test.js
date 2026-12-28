@@ -4,7 +4,8 @@ import { matchMaker } from '@colyseus/core';
 import { joinRoom, openRoom, returnToRoom } from '../client/network/roomConnection.js';
 import { describeError, describeReturnError } from '../client/network/roomErrors.js';
 import { createGameServer } from '../server/createGameServer.js';
-import { MOVES, ROOM } from '../shared/config.js';
+import { MATCH, MOVES, ROOM } from '../shared/config.js';
+import { findKerbSpots } from '../shared/match/kerbSpots.js';
 import { packMove, unpackMove } from '../shared/moves.js';
 import { countConnected, PHASES } from '../shared/room.js';
 import { DEFAULT_HORN } from '../shared/horns.js';
@@ -15,7 +16,8 @@ import { createTraffic } from '../shared/traffic/traffic.js';
 
 // Away from the usual port, so a running game does not get in the way.
 const PORT = 2599;
-const { road } = loadMap();
+const map = loadMap();
+const { road } = map;
 
 describe('match room', () => {
   const server = createGameServer({ gracefullyShutdown: false });
@@ -265,6 +267,74 @@ describe('match room', () => {
     back.onMessage('street', onTraffic);
     await vi.waitFor(() => expect(onTraffic).toHaveBeenCalled());
     await Promise.all([host.leave(), back.leave()]);
+  });
+
+  // Puts together what a page hears of the match.
+  function follow(room) {
+    const heard = { view: {}, events: [], bytes: 0 };
+    room.onMessage('match', (news) => {
+      Object.assign(heard.view, news);
+      heard.bytes += JSON.stringify(news).length;
+    });
+    room.onMessage('matchEvent', (event) => heard.events.push(event));
+    room.send('sync');
+    return heard;
+  }
+
+  it('runs a match with passengers, a result and a way back to the lobby', async () => {
+    const usualLength = MATCH.length;
+    MATCH.length = 9;
+    try {
+      const { host, friend } = await startDriving();
+      const [own, other] = [follow(host), follow(friend)];
+      await vi.waitFor(() => expect(own.view.passengers).toHaveLength(4));
+      expect(other.view.passengers).toEqual(own.view.passengers);
+
+      // Far enough from the start that getting there takes a few seconds.
+      const spots = findKerbSpots(map);
+      const { x, z } = spots[own.view.passengers[0].spot];
+      host.send('quote', 0);
+      await pause(4500);
+      host.send('move', packMove({ ...getPlace(host, host), x, z }, 5));
+      await vi.waitFor(() => expect(own.view.offer?.quotes).toHaveLength(4), 3000);
+      // Nobody else knows about it, and money cannot be sent.
+      expect(other.view.offer).toBeNull();
+      host.send('quote', 1e9);
+      host.send('pothole', 'x');
+      host.send('quote', 0);
+      await vi.waitFor(() => expect(own.view.offer).toBeNull(), 3000);
+      const hasTrip = own.view.trip !== null;
+
+      // A page that was reloaded hears everything again.
+      const { reconnectionToken } = host;
+      await drop(host);
+      const back = await client.reconnect(reconnectionToken);
+      const again = follow(back);
+      await vi.waitFor(() => expect(again.view.players).toHaveLength(2));
+      expect(again.view.trip !== null).toBe(hasTrip);
+
+      await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.results), 9000);
+      expect(other.view).toMatchObject({ isOver: true, trip: null });
+      expect(other.view.players.map(({ money }) => money)).toEqual([0, 0]);
+      const late = follow(friend);
+      await vi.waitFor(() => expect(late.view.isOver).toBe(true));
+
+      const { hostId } = friend.state;
+      const [boss, guest] = hostId === friend.sessionId ? [friend, back] : [back, friend];
+      guest.send('again');
+      await pause(200);
+      expect(friend.state.phase).toBe(PHASES.results);
+      boss.send('again');
+      await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.lobby));
+      expect(getNames(friend)).toHaveLength(2);
+      const next = follow(guest);
+      boss.send('start');
+      await vi.waitFor(() => expect(guest.state.phase).toBe(PHASES.driving));
+      await vi.waitFor(() => expect(next.view.isOver).toBe(false));
+      await Promise.all([back.leave(), friend.leave()]);
+    } finally {
+      MATCH.length = usualLength;
+    }
   });
 
   it('does not cut off somebody who drives and honks all the time', async () => {

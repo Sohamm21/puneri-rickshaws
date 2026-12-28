@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="/client/ui/styles.css" />
     <link rel="stylesheet" href="/client/ui/menu.css" />
     <link rel="stylesheet" href="/client/ui/volume.css" />
+    <link rel="stylesheet" href="/client/ui/match.css" />
   </head>
   <body>
     <div id="app"></div>
@@ -74,9 +75,13 @@
             <button id="stop-waiting" class="button" type="button" hidden>
               Stop waiting
             </button>
-            <button id="drive-alone" class="link-button" type="button">
-              Drive alone to practise
-            </button>
+            <fieldset class="choice-set practice">
+              <legend class="field-label">Practise alone</legend>
+              <div class="practice-row">
+                <div id="vehicles" class="choices"></div>
+                <button id="drive-alone" class="button" type="button">Drive</button>
+              </div>
+            </fieldset>
           </div>
         </div>
       </section>
@@ -93,7 +98,8 @@
           </div>
           <ol id="lobby-players" class="seats"></ol>
           <p class="note">
-            You share the street and its traffic. For now you drive through each other.
+            Five minutes, most money wins. Stop beside a passenger, quote a fare, and
+            drive gently.
           </p>
           <div class="lobby-actions">
             <p id="lobby-status" role="status"></p>
@@ -104,7 +110,75 @@
           </div>
         </div>
       </section>
+
+      <section id="results" class="board" aria-labelledby="results-title" hidden>
+        <header class="board-top">
+          <h2 id="results-title">Time is up</h2>
+        </header>
+        <div class="board-body results-body">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th scope="col"><span class="hidden-text">Place</span></th>
+                <th scope="col">Driver</th>
+                <th scope="col">Money</th>
+                <th scope="col">Trips</th>
+                <th scope="col">Refused</th>
+                <th scope="col">Potholes</th>
+              </tr>
+            </thead>
+            <tbody id="results-rows"></tbody>
+          </table>
+          <div class="results-actions">
+            <p id="results-line"></p>
+            <p id="results-status" class="note" role="status"></p>
+            <button id="play-again" class="button is-main" type="button">
+              Play again
+            </button>
+            <button id="leave-results" class="link-button" type="button">
+              Leave room
+            </button>
+          </div>
+        </div>
+      </section>
     </main>
+
+    <div id="hud" class="hud" hidden>
+      <div class="hud-top">
+        <div class="hud-line">
+          <span id="hud-clock" class="hud-clock">5:00</span>
+          <span id="hud-money" class="hud-money">₹0</span>
+        </div>
+        <div class="hud-line hud-way" id="hud-way" hidden>
+          <svg id="hud-arrow" class="hud-arrow" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2 20 21 12 16.5 4 21z" />
+          </svg>
+          <span id="hud-place" class="hud-place"></span>
+          <span id="hud-distance" class="hud-distance"></span>
+        </div>
+        <div class="hud-line" id="hud-trip" hidden>
+          <span id="hud-fare"></span>
+          <span id="hud-mood" class="hud-mood" role="img" data-face="happy">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path class="eyes" d="M8.5 9v1M15.5 9v1" />
+              <path class="mouth is-happy" d="M7 14q5 5 10 0" />
+              <path class="mouth is-calm" d="M7.5 15.5h9" />
+              <path class="mouth is-angry" d="M7 17q5-5 10 0" />
+            </svg>
+            <span class="hud-bar"><span id="hud-mood-bar"></span></span>
+          </span>
+        </div>
+        <p id="hud-message" class="hud-message" role="status" hidden></p>
+      </div>
+      <ol id="hud-ranking" class="hud-ranking" aria-label="Ranking" hidden></ol>
+    </div>
+
+    <div id="quote" class="quote" role="group" aria-labelledby="quote-text" hidden>
+      <p id="quote-text"></p>
+      <div class="quote-clock"><div id="quote-time"></div></div>
+      <div id="quote-buttons" class="quote-buttons"></div>
+    </div>
 
     <div id="driving-bar" class="driving-bar" hidden>
       <button id="leave-street" class="button" type="button">Leave</button>
@@ -133,6 +207,10 @@
         <div class="key-group">
           <kbd>Q</kbd>
           <span>Spit</span>
+        </div>
+        <div class="key-group">
+          <kbd class="key-range">1–4</kbd>
+          <span>Quote</span>
         </div>
         <div class="key-group">
           <kbd>V</kbd>
