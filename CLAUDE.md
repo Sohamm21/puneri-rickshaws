@@ -52,7 +52,7 @@ Production-grade, maintainable and easy to understand.
 - `npm run check` (lint, formatting, tests, build) must pass before every commit.
 
 ## Agents
-Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehicles`, `roads`, `physics`, `people`, `lighting` (sun, sky, lamps, shadows, reflections and mood), `ideas` (suggests what is next) and `judge` (scores the running game on looks, movement, physics and its numbers). Menus, sounds, the server and rooms belong to the main session.
+Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehicles`, `roads`, `physics`, `people`, `lighting` (sun, sky, lamps, shadows, reflections and mood), `multiplayer` (menus, on-screen buttons, rooms and the server), `ideas` (suggests what is next) and `judge` (scores the running game on looks, movement, physics and its numbers). Sounds belong to the main session.
 - Give a task to the agent whose part it is. Small changes can be done directly.
 - Agents that change files stay within their own. If something else has to change, they say so in their report. Two agents never work on the same file at once.
 - `ideas` and `judge` change nothing. After a change that can be seen or felt, `judge` checks it. The main session passes its feedback to the agents it names, and they fix what must be fixed, once. `judge` looks again only at those fixes, and only if they were big. Then stop, whatever the scores are, and tell Soham what is still open. More rounds only if Soham asks.
