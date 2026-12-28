@@ -9,6 +9,7 @@ import { createStalls } from './stalls.js';
 
 const BOLLARD_SPACING = 4;
 const BARRICADE_SPACING = 2.2;
+const CORNER_POST = { height: 1.25, radius: 0.09, bands: 5 };
 
 function createBollard() {
   return mergeColoured({ post: 0x222425, band: 0xa33a2c }, [
@@ -17,6 +18,29 @@ function createBollard() {
       band: [new THREE.CylinderGeometry(0.092, 0.092, 0.1, 6).translate(0, 0.68, 0)]
     }
   ]);
+}
+
+// Striped posts at both sides of every lane's mouth, so that it is seen from far away.
+export function createCornerPosts(places) {
+  const { height, radius } = CORNER_POST;
+  const band = height / CORNER_POST.bands;
+  const bands = Array.from({ length: CORNER_POST.bands }, (_, i) =>
+    new THREE.CylinderGeometry(
+      radius,
+      radius,
+      band,
+      6,
+      1,
+      i < CORNER_POST.bands - 1
+    ).translate(0, STREET.footpathHeight + (i + 0.5) * band, 0)
+  );
+  const post = mergeColoured({ yellow: 0xc99a1c, black: 0x1d1c1a }, [
+    {
+      yellow: bands.filter((_, i) => i % 2 === 0),
+      black: bands.filter((_, i) => i % 2 === 1)
+    }
+  ]);
+  return createInstances(post, places);
 }
 
 // Yellow police barricade, used wherever the playable street ends.

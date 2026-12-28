@@ -1,4 +1,5 @@
 import { PEOPLE, RICKSHAW, STREET } from '../../../shared/config.js';
+import { isInOpening } from '../../../shared/map/kerbs.js';
 import { clamp, lerp } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
 import {
@@ -16,6 +17,8 @@ const { crossing: CROSSING, accident: ACCIDENT } = PEOPLE;
 const SEED = 1077;
 const BODY_ROOM = 0.35;
 const SPREAD = 0.9;
+// How far from a zebra crossing people walk to avoid waiting in a lane, in metres.
+const MOST_DETOUR = 12;
 const TURN_BACK_TIME = 1.2;
 // Metres before the waiting place where their last step ends.
 const KERB_REACHED = 0.04;
@@ -30,20 +33,42 @@ const OBSTACLE_REACH = {
   signals: 0.7
 };
 
-// Where someone can walk straight across without going through anything on either side.
+// Where someone can walk straight across without going through anything on either side, and
+// without waiting in the mouth of a lane.
 export function isCrossable(layout, distance) {
-  return Object.entries(OBSTACLE_REACH).every(([kind, reach]) =>
+  const isFree = Object.entries(OBSTACLE_REACH).every(([kind, reach]) =>
     layout[kind].every((item) => !(Math.abs(item.distance - distance) < reach))
   );
+  const isAtMouth = Object.keys(layout.kerbOpenings).some((side) =>
+    isInOpening(layout.kerbOpenings, side, distance, BODY_ROOM)
+  );
+  return isFree && !isAtMouth;
+}
+
+// The nearest free place to cross beside a zebra crossing that ends in the mouth of a lane.
+function findBesideMouth(layout, wanted, taken) {
+  for (let away = 0; away <= MOST_DETOUR; away += 0.5) {
+    for (const distance of [wanted - away, wanted + away]) {
+      const isTaken = taken.some((other) => Math.abs(other - distance) < SPREAD);
+      if (!isTaken && isCrossable(layout, distance)) return distance;
+    }
+  }
+  return null;
 }
 
 function placeOnZebras(layout, crossings, random) {
   return crossings.flatMap((crossing) => {
     const count = CROSSING.minPerZebra + Math.floor(random() * CROSSING.extraPerZebra);
-    return Array.from(
-      { length: count },
-      (_, i) => crossing + (i - (count - 1) / 2) * SPREAD
-    ).filter((distance) => isCrossable(layout, distance));
+    const isAtMouth = Object.keys(layout.kerbOpenings).some((side) =>
+      isInOpening(layout.kerbOpenings, side, crossing)
+    );
+    const places = [];
+    for (let i = 0; i < count; i++) {
+      const wanted = crossing + (i - (count - 1) / 2) * SPREAD;
+      const place = isAtMouth ? findBesideMouth(layout, wanted, places) : wanted;
+      if (place !== null && isCrossable(layout, place)) places.push(place);
+    }
+    return places;
   });
 }
 

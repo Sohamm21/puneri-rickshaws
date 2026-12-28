@@ -49,7 +49,7 @@ describe('FC Road', () => {
 
   it('keeps the middle of the road free of obstacles', () => {
     const obstacles = Object.entries(map.layout)
-      .filter(([name]) => !['openings', 'mouths'].includes(name))
+      .filter(([name]) => !['openings', 'mouths', 'kerbOpenings'].includes(name))
       .flatMap(([, items]) => items);
     for (const { x, z } of obstacles) {
       expect(Math.abs(map.road.nearest(x, z).offset)).toBeGreaterThan(4);

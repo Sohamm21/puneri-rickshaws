@@ -90,6 +90,7 @@ export function addStreetColliders(world, { road, layout, lanes }) {
     addBox(world, tree, halfWidth, 2, halfWidth);
   });
   layout.lamps.forEach((lamp) => addBox(world, lamp, 0.08, 2, 0.08));
+  layout.cornerPosts.forEach((post) => addBox(world, post, 0.08, 0.7, 0.08));
   layout.stalls.forEach((stall) => addBox(world, stall, 0.6, 1.2, 1.05));
   layout.signals.forEach((signal) => addBox(world, signal, 0.1, 2, 0.1));
   layout.hedges.forEach((hedge) => addBox(world, hedge, 0.35, 0.4, HEDGE_LENGTH / 2));

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
 import { STREET_NAMES } from '../../../shared/map/fcRoadPlaces.js';
+import { placeGarbage } from '../../../shared/map/garbage.js';
 import { createClearDistance } from '../../../shared/map/outlines.js';
 import { signedOffset } from '../../../shared/map/streetLayout.js';
 import { keepDark } from '../nightfall.js';
@@ -16,7 +17,8 @@ import {
   placeFamousShops,
   placeOrdinaryShops
 } from './frontages.js';
-import { createFurniture, createSignPosts } from './furniture.js';
+import { createCornerPosts, createFurniture, createSignPosts } from './furniture.js';
+import { createGarbageHeaps } from './garbageHeaps.js';
 import { createGroundMix } from './groundMix.js';
 import { createHedges } from './hedges.js';
 import { createLaneBuildings, createLanePoles } from './laneScenery.js';
@@ -24,9 +26,12 @@ import { createLaneWalls } from './laneWalls.js';
 import { createLamps } from './lamps.js';
 import { createLandmarks } from './landmarks.js';
 import { createLeafTexture } from './leafTextures.js';
+import { createLitter, getDrawnHeight } from './litter.js';
+import { createLitterBins } from './litterBins.js';
 import { createCarView } from './parkedCarView.js';
 import { createScooterView } from './parkedScooterView.js';
 import { createPeople } from './people.js';
+import { createPatiWall } from './patiWall.js';
 import { createPotholeView } from './potholes.js';
 import { createRoadWear } from './roadWear.js';
 import { createShops } from './shops.js';
@@ -35,9 +40,12 @@ import { createSigns } from './signs.js';
 import { createBreakerSigns, createBreakerView } from './speedBreakers.js';
 import { createSurfaces } from './surfaces.js';
 import { createTrees } from './trees.js';
+import { createTyreMarks } from './tyreMarks.js';
 import { createWires } from './wires.js';
 
 const STREET_SIGN_COLOUR = '#0b5a34';
+// Metres from the end of the corner to the board.
+const SIGN_ROOM = 0.3;
 const END_SIGN = {
   name: 'Rickshaws turn back',
   marathi: 'रिक्षा परत फिरवा',
@@ -48,18 +56,24 @@ const GROUND_WEAR = { grime: 0.6, bump: 0.008 };
 const WALL_WEAR = { grime: 0.5, splash: 0.5, bump: 0.01 };
 const CLEAN_WALL_WEAR = { grime: 0.28, splash: 0.3, bump: 0.003 };
 const BARK_WEAR = { grime: 0.6, splash: 0.2, bump: 0.008 };
+// What shops sell whose customers drop cups and wrappers at the door.
+const SNACKS = ['snacks', 'sweets'];
+// Light, so that the pati can be read.
+const PATI_WEAR = { grime: 0.3, splash: 0.35, bump: 0.003 };
 const VEHICLE_WEAR = { grime: 0.16, splash: 0.4, bump: 0 };
 
-// Name boards at side streets, facing drivers coming up the one-way road.
-function createStreetSigns(road, lanes, openings) {
+// Name boards at the far corner of side streets, facing drivers coming up the one-way road, so
+// that they never stand in front of the mouth. An arrow points into the lane.
+function createStreetSigns(road, lanes, kerbs) {
   return Object.entries(STREET_NAMES).map(([mapName, label]) => {
     const { distance, side } = lanes.find(({ name }) => name === mapName);
-    const { from } = openings[side].find(({ to }) => to > distance - 3);
+    const { to } = kerbs.openings[side].find((opening) => opening.to > distance);
     const { x, z, yaw } = road.at(
-      from - 1.5,
-      signedOffset(side, STREET.boundaryOffset - 1)
+      to + SIGN_ROOM,
+      signedOffset(side, STREET.boundaryOffset - 1.1)
     );
-    return { ...label, colour: STREET_SIGN_COLOUR, x, y: 2.6, z, yaw, width: 2.6 };
+    const arrow = side === 'east' ? 'right' : 'left';
+    return { ...label, arrow, colour: STREET_SIGN_COLOUR, x, y: 2.6, z, yaw, width: 2.6 };
   });
 }
 
@@ -87,7 +101,7 @@ function markHomes(buildings, road) {
 // Builds everything that stands on or beside the road. `scans` are the pictures from scans.js, and
 // without them the surfaces are plain.
 export function createStreet(map, { onKnockdown, scans = null } = {}) {
-  const { road, lanes, layout, buildings, crossings, potholes, speedBreakers } = map;
+  const { road, lanes, kerbs, layout, buildings, potholes, speedBreakers } = map;
   const frontBuildings = [
     ...markHomes(buildings, road),
     ...createInfillBuildings(buildings, road, layout.openings, lanes)
@@ -97,18 +111,26 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
     ...createLaneBuildings(lanes, frontBuildings)
   ]);
   const streetSigns = [
-    ...createStreetSigns(road, lanes, layout.openings),
+    ...createStreetSigns(road, lanes, kerbs),
     ...createEndSigns(road),
     ...createBreakerSigns(road)
   ];
   const famousShops = placeFamousShops(plans, road);
+  const ordinaryShops = placeOrdinaryShops(plans, road, layout.openings, famousShops);
   const shops = createShops([
     ...famousShops.filter(({ hasOwnBuilding }) => !hasOwnBuilding),
-    ...placeOrdinaryShops(plans, road, layout.openings, famousShops)
+    ...ordinaryShops
   ]);
+  const garbage = placeGarbage(map);
+  const litter = createLitter(
+    map,
+    garbage,
+    ordinaryShops.filter(({ stock }) => SNACKS.includes(stock))
+  );
+  const getHeight = (x, z) => getDrawnHeight(map, x, z);
   const leafTexture = createLeafTexture();
   const landmarks = createLandmarks(famousShops, road, leafTexture);
-  const people = createPeople(map, plans, onKnockdown);
+  const people = createPeople(map, [...plans, garbage.wall], onKnockdown);
   const signals = createSignals(layout.signals);
   const scooters = createScooterView(layout.parkedScooters);
   const cars = createCarView(layout.parkedCars);
@@ -118,7 +140,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   const street = new THREE.Group();
   const surfaces = weatherGroup(
     new THREE.Group().add(
-      createSurfaces({ road, layout, lanes, crossings, speedBreakers }),
+      createSurfaces(map),
       createBreakerView(speedBreakers),
       createPotholeView(road, potholes)
     ),
@@ -130,7 +152,8 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
     shops.group,
     createCampuses(road, layout.openings),
     createLaneWalls(lanes),
-    createFurniture(road, layout, lanes)
+    createFurniture(road, layout, lanes),
+    createCornerPosts(layout.cornerPosts)
   );
   street.add(
     weatherGroup(structures, WALL_WEAR),
@@ -145,6 +168,10 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
     weatherGroup(parked, VEHICLE_WEAR),
     people.group,
     createWires(road),
+    litter.group,
+    createLitterBins(garbage.bins, getHeight),
+    weatherGroup(createPatiWall(garbage.wall), PATI_WEAR),
+    weatherGroup(createGarbageHeaps(garbage.heaps, getHeight), VEHICLE_WEAR),
     createSignPosts(streetSigns),
     createSigns([...shops.signs, ...createCampusSigns(road), ...streetSigns])
   );
@@ -152,6 +179,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   enableShadows(surfaces, { cast: false });
   const roadWear = createRoadWear(road, lanes, potholes, speedBreakers);
   // Stains in the shade of a tree would glow without this.
+  roadWear.add(createTyreMarks(map));
   enableShadows(roadWear, { cast: false });
   street.add(surfaces, roadWear);
   if (scans) {
@@ -160,7 +188,10 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   }
   return {
     group: street,
-    update: people.update,
+    update(viewer, dt, vehicles = []) {
+      people.update(viewer, dt, vehicles);
+      litter.update(viewer, dt, vehicles);
+    },
     honk: people.honk,
     lampHeads: lamps.heads,
     getPeopleNear: people.getPeopleNear,

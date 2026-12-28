@@ -34,7 +34,20 @@ export const STREET = {
   overrun: 90,
   // The tar stands above the parking strips, slopes down to them past its edge, and is highest
   // in the middle.
-  tar: { edgeHeight: 0.08, middleHeight: 0.14, edgeOffset: 4.5, shoulderWidth: 0.3 }
+  tar: { edgeHeight: 0.08, middleHeight: 0.14, edgeOffset: 4.5, shoulderWidth: 0.3 },
+  // Side lanes have a narrow footpath along both walls.
+  laneFootpathWidth: 0.65,
+  // The rounded corners where a lane leaves the road. The radius is the widest one that fits, and
+  // `wallRoom` is the footpath that is left in front of the corner of a wall.
+  corner: {
+    mostRadius: 4.5,
+    leastRadius: 0.75,
+    wallRoom: 0.4,
+    // How far the painted kerb carries on into the lane.
+    paintedKerb: 5,
+    // Over how many metres the edge of the tar flattens out, so that nobody bumps off it.
+    rampLength: 3
+  }
 };
 
 // Holes in the road, in metres. Pairs are the least and the most.
@@ -80,7 +93,7 @@ export const SPEED_BREAKERS = {
   halfWidth: 6.1,
   taper: 0.9,
   // Room between the ends and the walls of a side lane.
-  laneEdgeRoom: 0.5,
+  laneEdgeRoom: 0.75,
   // Nobody parks closer to one than this.
   parkingRoom: 1
 };
@@ -93,10 +106,15 @@ export const PEOPLE = {
   minWalkSpeed: 0.9,
   maxWalkSpeed: 1.5,
   turnRate: 2.5,
-  personalSpace: 0.9,
-  northLane: 9.6,
-  southLane: 10.1,
-  standingLane: 10.7,
+  // Metres kept behind the person in front, and to the side so that arms do not touch.
+  personalSpace: 1.1,
+  bodyWidth: 0.6,
+  // Room on the other side that somebody needs before turning round: from people coming up
+  // behind them there, and from those already ahead.
+  turnRoom: { behind: 2.6, ahead: 1.1 },
+  northLane: 9.5,
+  southLane: 10.3,
+  standingLane: 11.05,
   detailDistance: 24,
   viewDistance: 90,
   // Metres per second squared for someone strolling along the footpath.
@@ -673,4 +691,73 @@ export const MENU_CAMERA = {
   lookHeight: 1.15,
   tallLookHeight: -3,
   turnAside: 0.24
+};
+
+// Litter and garbage. Lengths are in metres, and pairs are the least and the most.
+export const LITTER = {
+  seed: 1857,
+  // Kept clean before and after the middle of every shop with a real name and every college gate.
+  cleanFront: { shop: 6, ownBuilding: 10, gate: 7 },
+  // How far beside FC Road those clean fronts reach.
+  cleanDepth: 25,
+  holeRoom: 0.25,
+  // Litter gathers in heaps of a few pieces with free kerb between them.
+  gutter: { gap: [0.7, 3.8], pieces: [1, 5], offset: [5.55, 6.3], spread: 0.45 },
+  // Along the white line, where wheels push it aside.
+  roadEdge: { gap: [0.8, 4.5], pieces: [1, 4], offset: [3.6, 5.5], spread: 0.7 },
+  footpathWall: { gap: [2, 8], pieces: [1, 3], offset: [8.7, 9.1], spread: 0.4 },
+  laneGutter: { gap: [1, 5.5], pieces: [1, 4], fromKerb: [0.1, 0.55], spread: 0.45 },
+  laneWall: { gap: [4, 14], pieces: [1, 2], fromKerb: [-0.5, -0.36], spread: 0.3 },
+  // Metres to the kerb of a rounded corner.
+  cornerRoom: 0.4,
+  // The few pieces that wheels have not swept aside yet.
+  roadMiddle: { gap: [16, 45], offset: [0.3, 4] },
+  treePieces: [4, 8],
+  treeReach: [0.55, 2],
+  stallPieces: [1, 4],
+  snackShopPieces: [7, 12],
+  parkedShare: 0.22,
+  heapPieces: 16,
+  heapReach: [0.6, 1.9],
+  stains: { kerbGap: [7, 26], wallGap: [5, 17], lampShare: 0.5 },
+  // Pieces fade out between these distances from the camera.
+  fade: [31, 40],
+  // A vehicle drags light pieces along within `reach`, and by at most `push`, once it goes at
+  // `fullSpeed` metres per second.
+  gust: { reach: 2.6, push: 0.4, lift: 0.09, fullSpeed: 9, mostVehicles: 4 }
+};
+
+// Garbage heaps and municipal bins beside FC Road.
+export const GARBAGE = {
+  // How far from the middle of the road they stand, behind the trees and the stalls.
+  offset: 8.55,
+  heapHalfWidth: 0.6,
+  heapHalfLength: 0.85,
+  heapHeight: 0.6,
+  binHalfWidth: 0.17,
+  binHalfLength: 0.42,
+  binHeight: 1.1,
+  binSpacing: 62,
+  // Metres free of litter around a bin that nobody misses.
+  cleanAroundBin: 2.5,
+  // How far a heap or bin may be moved along the road to find a free place.
+  search: 14,
+  // The compound wall with a Puneri pati behind one of the heaps. It is turned towards the drivers
+  // who come up the road, by `turn` radians, and `offset` is the middle of its painted side.
+  wall: {
+    side: 'west',
+    distance: 187.4,
+    offset: 10.4,
+    turn: 0.44,
+    width: 4.2,
+    height: 2.15,
+    thickness: 0.22,
+    // Length of the plain piece that carries on beside the footpath.
+    returnLength: 0.8,
+    heapGap: 0.85,
+    // No tree hides it from drivers this many metres before it, and an extra lamp lights it.
+    view: { before: 16, after: 3 },
+    heapView: { before: 6, after: 3 },
+    lampBefore: 4
+  }
 };

@@ -3,11 +3,19 @@ import { STREET } from '../../../shared/config.js';
 import { clamp, easeBetween, lerp } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
 import { createNoiseLayer } from '../../noise.js';
+import { createLaneMix, getKerbDust, LANE_REACH } from './laneMix.js';
 
 const SEED = 3107;
 // Metres either side of the middle that the picture covers, and metres per pixel.
 const HALF_WIDTH = STREET.roadHalfWidth + 0.2;
 const PIXEL = { along: 0.3, across: 0.2 };
+// The lanes lie beside the road in the picture, a few below each other in every column.
+const LANE_PIXEL = 0.3;
+const LANE_SPOT = { columns: 2, perColumn: 8, length: 122, start: -4 };
+const ROAD_WIDTH = Math.round((2 * HALF_WIDTH) / PIXEL.across);
+const LANE_WIDTH = Math.round((2 * LANE_REACH) / LANE_PIXEL);
+const LANE_HEIGHT = Math.round(LANE_SPOT.length / LANE_PIXEL);
+const WIDTH = ROAD_WIDTH + LANE_SPOT.columns * LANE_WIDTH;
 // Where wheels roll, in metres from the middle, and half the width of a track.
 const WHEEL_TRACKS = [-2.85, -1.35, 1.35, 2.85];
 const TRACK_WIDTH = 0.38;
@@ -77,31 +85,39 @@ function createRepairs(crossings, speedBreakers, random) {
 const isWithin = (ranges, distance) =>
   ranges.some(({ from, to }) => distance > from && distance < to);
 
-// How much mud side streets have spilled onto the main road, from 0 to 1.
-function getSpill(ranges, distance, outward) {
-  const near = ranges.some(({ from, to }) => distance > from - 6 && distance < to + 6);
-  if (!near) return 0;
-  const nearest = Math.min(
-    ...ranges.map(({ from, to }) => Math.max(from - distance, distance - to, 0))
-  );
-  return easeBetween(6, 0, nearest) * easeBetween(1.4, 4.4, outward);
+// How far the edge of the road lies open to a lane, from 0 to 1.
+function getOpenShare({ kerbs }, distance, offset) {
+  return kerbs.getMouthShare(offset, distance) * easeBetween(2.4, 4.2, Math.abs(offset));
 }
 
 // How much of each layer lies at a place, before repairs and potholes.
-function getBaseMix({ openings, concrete, getPatchiness }, distance, offset) {
+function getBaseMix(plan, distance, offset) {
+  const { road, kerbs, concrete, getPatchiness } = plan;
   const outward = Math.abs(offset);
   const side = offset > 0 ? 'east' : 'west';
-  const patchiness = getPatchiness(distance, offset);
+  const open = getOpenShare(plan, distance, offset);
+  const place = open > 0 ? road.at(distance, offset) : null;
+  const ownPatchiness = getPatchiness(distance, offset);
+  const patchiness = place
+    ? lerp(ownPatchiness, getPatchiness(place.x, place.z), open)
+    : ownPatchiness;
   const track = Math.max(
     ...WHEEL_TRACKS.map((middle) => Math.exp(-(((offset - middle) / TRACK_WIDTH) ** 2)))
   );
   const isConcrete =
     outward > STREET.drivingHalfWidth && isWithin(concrete[side], distance);
   // Wheels sweep dust off their tracks, and it gathers along the edge.
-  const edge = easeBetween(3.1, 4.9, outward) * lerp(0.35, 1, patchiness);
-  const spill = getSpill(openings[side], distance, outward) * lerp(0.4, 1, patchiness);
+  const closedEdge = easeBetween(3.1, 4.9, outward) * lerp(0.35, 1, patchiness);
+  // Vehicles turning into a lane keep its mouth clean, and leave the dust in the corners.
+  const edge = place
+    ? lerp(
+        closedEdge,
+        getKerbDust(kerbs.getGapToCorner(place.x, place.z), patchiness),
+        open
+      )
+    : closedEdge;
   const middle = 0.75 * easeBetween(0.55, 0.85, patchiness);
-  const loose = Math.max(edge * (isConcrete ? 0.65 : 1), spill, middle);
+  const loose = Math.max(edge * (isConcrete ? 0.65 : 1), middle);
   return {
     dust: loose * (1 - 0.6 * track),
     freshTar: 0,
@@ -110,50 +126,75 @@ function getBaseMix({ openings, concrete, getPatchiness }, distance, offset) {
   };
 }
 
-// Paints what lies on the ground along the whole road. Returns { data, width, height }, with four
+// The first pixel of a lane in the picture.
+function getLaneCorner(index) {
+  return {
+    column: ROAD_WIDTH + Math.floor(index / LANE_SPOT.perColumn) * LANE_WIDTH,
+    row: (index % LANE_SPOT.perColumn) * LANE_HEIGHT
+  };
+}
+
+// Paints what lies on the ground along the whole road and in the lanes. Returns { data, width, height }, with four
 // numbers from 0 to 255 per pixel: dust, fresh tar, wear and concrete. Rows go along the road and
-// columns across it, from west to east.
-export function paintGroundMix({ road, layout, crossings, potholes, speedBreakers }) {
+// columns across it, from west to east. The lanes have columns of their own, see LANE_SPOT.
+export function paintGroundMix(map) {
+  const { road, lanes, kerbs, crossings, potholes, speedBreakers } = map;
   const random = createRandom(SEED);
   const length = road.length + 2 * STREET.overrun;
-  const width = Math.round((2 * HALF_WIDTH) / PIXEL.across);
   const height = Math.round(length / PIXEL.along);
   const plan = {
-    openings: layout.openings,
+    road,
+    kerbs,
     getPatchiness: createPatchiness(random),
     concrete: {
       west: createStretches([14, 42], [25, 80], random),
       east: createStretches([14, 42], [25, 80], random)
     }
   };
-  const data = new Uint8Array(width * height * 4);
+  const data = new Uint8Array(WIDTH * height * 4);
   const rowAt = (distance) => ((distance + STREET.overrun) / length) * height - 0.5;
-  const columnAt = (offset) => ((offset + HALF_WIDTH) / (2 * HALF_WIDTH)) * width - 0.5;
+  const columnAt = (offset) =>
+    ((offset + HALF_WIDTH) / (2 * HALF_WIDTH)) * ROAD_WIDTH - 0.5;
   const distanceAt = (row) => ((row + 0.5) / height) * length - STREET.overrun;
-  const offsetAt = (column) => ((column + 0.5) / width) * 2 * HALF_WIDTH - HALF_WIDTH;
+  const offsetAt = (column) =>
+    ((column + 0.5) / ROAD_WIDTH) * 2 * HALF_WIDTH - HALF_WIDTH;
 
   // Calls `change` with the old value and the place, for each pixel in a rectangle.
   function paint(channel, { from, to, left, right }, change) {
     const lastRow = Math.min(height - 1, Math.round(rowAt(to)));
-    const lastColumn = Math.min(width - 1, Math.round(columnAt(right)));
+    const lastColumn = Math.min(ROAD_WIDTH - 1, Math.round(columnAt(right)));
     for (let row = Math.max(0, Math.round(rowAt(from))); row <= lastRow; row++) {
       let column = Math.max(0, Math.round(columnAt(left)));
       for (; column <= lastColumn; column++) {
-        const i = (row * width + column) * 4 + CHANNELS.indexOf(channel);
+        const i = (row * WIDTH + column) * 4 + CHANNELS.indexOf(channel);
         data[i] =
           255 * clamp(change(data[i] / 255, distanceAt(row), offsetAt(column)), 0, 1);
       }
     }
   }
 
+  function setMix(row, column, mix) {
+    CHANNELS.forEach((channel, i) => {
+      data[(row * WIDTH + column) * 4 + i] = 255 * clamp(mix[channel], 0, 1);
+    });
+  }
+
   for (let row = 0; row < height; row++) {
-    for (let column = 0; column < width; column++) {
-      const mix = getBaseMix(plan, distanceAt(row), offsetAt(column));
-      CHANNELS.forEach((channel, i) => {
-        data[(row * width + column) * 4 + i] = 255 * clamp(mix[channel], 0, 1);
-      });
+    for (let column = 0; column < ROAD_WIDTH; column++) {
+      setMix(row, column, getBaseMix(plan, distanceAt(row), offsetAt(column)));
     }
   }
+  lanes.forEach((_, index) => {
+    const getLaneMix = createLaneMix(map, index, plan.getPatchiness);
+    const corner = getLaneCorner(index);
+    for (let row = 0; row < LANE_HEIGHT; row++) {
+      const along = LANE_SPOT.start + (row + 0.5) * LANE_PIXEL;
+      for (let column = 0; column < LANE_WIDTH; column++) {
+        const offset = (column + 0.5) * LANE_PIXEL - LANE_REACH;
+        setMix(corner.row + row, corner.column + column, getLaneMix(along, offset));
+      }
+    }
+  });
   for (const repair of createRepairs(crossings, speedBreakers, random)) {
     paint('freshTar', repair, () => 1);
     // Newer tar has neither been polished nor collected as much dust.
@@ -178,7 +219,7 @@ export function paintGroundMix({ road, layout, crossings, potholes, speedBreaker
       return Math.max(dust, 0.4 * easeBetween(reach, 1, away));
     });
   }
-  return { data, width, height };
+  return { data, width: WIDTH, height };
 }
 
 // The splat picture for splatting.js.
@@ -196,7 +237,17 @@ export function createGroundMix(map) {
 // Where a place on the main road is in the picture, as [across, along] from 0 to 1.
 export function getMixSpot(road, distance, offset) {
   return [
-    (offset + HALF_WIDTH) / (2 * HALF_WIDTH),
+    (((offset + HALF_WIDTH) / (2 * HALF_WIDTH)) * ROAD_WIDTH) / WIDTH,
     (distance + STREET.overrun) / (road.length + 2 * STREET.overrun)
+  ];
+}
+
+// The same for a place in the lane with this number.
+export function getLaneMixSpot(road, index, along, offset) {
+  const { column, row } = getLaneCorner(index);
+  const height = Math.round((road.length + 2 * STREET.overrun) / PIXEL.along);
+  return [
+    (column + (offset + LANE_REACH) / LANE_PIXEL) / WIDTH,
+    (row + (along - LANE_SPOT.start) / LANE_PIXEL) / height
   ];
 }

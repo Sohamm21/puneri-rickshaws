@@ -1,8 +1,9 @@
-import { SPEED_BREAKERS, STREET } from '../config.js';
+import { GARBAGE, SPEED_BREAKERS, STREET } from '../config.js';
 import { lerp } from '../math.js';
 import { createRandom } from '../random.js';
 import { parkCars } from './carParking.js';
 import { createLaneParking } from './laneParking.js';
+import { isInOpening, moveOutOfOpening } from './kerbs.js';
 import { findLaneOpenings } from './lanes.js';
 import {
   BILLBOARDS,
@@ -28,6 +29,22 @@ export const HEDGE_LENGTH = 2;
 export const TREE_TRUNK_RADIUS = 0.4;
 const TREE_SCALE = { min: 0.85, max: 1.15 };
 const TREE_OFFSET = 7.3;
+// Metres of kerb that each thing keeps free beside the corner of a lane. Posts and trees move
+// there, but only if no other tree stands within `treeGap`. Everything else is left out.
+const CORNER_ROOM = {
+  post: 0.6,
+  tree: 0.9,
+  car: 2.2,
+  scooter: 1,
+  hedge: 1.2,
+  stall: 1.6
+};
+const TREE_GAP = 6;
+// More room for parked vehicles before a corner, because a row of them would hide the lane from
+// drivers coming up the one-way road.
+const VIEW_ROOM = 4;
+// Striped posts stand this far beside the corner.
+const CORNER_POST_ROOM = 0.35;
 // Metres without a tree before and after the middle of what it would hide. The signs of ordinary
 // buildings show below the crowns, so only trunks matter there. Billboards are as high as crowns.
 const TREE_ROOM = {
@@ -80,7 +97,7 @@ function scatter({ road, random, offset, minGap, maxGap, isAllowed }) {
 }
 
 // Decides where everything on the street stands. Used for both drawing and collisions.
-export function createStreetLayout(map, road, lanes, speedBreakers) {
+export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
   const random = createRandom(SEED);
   const { openings, mouths } = findLaneOpenings(lanes, road);
   const laneParking = createLaneParking(lanes);
@@ -256,15 +273,84 @@ export function createStreetLayout(map, road, lanes, speedBreakers) {
   const isOffBreakers = ({ x, z }) =>
     !isOnBreaker(speedBreakers, x, z, SPEED_BREAKERS.parkingRoom);
 
+  // The corners of lanes are cleared last too, for the same reason.
+  const isOffCorners =
+    (room, viewRoom = 0) =>
+    ({ side, distance }) =>
+      !isInOpening(kerbs.openings, side, distance, room) &&
+      !isInOpening(kerbs.openings, side, distance + viewRoom, room);
+
+  // Moves what stands in a corner along the kerb, or leaves it out if there is no place.
+  function clearCorners(items, offset, room) {
+    return items.flatMap((item) => {
+      if (isOffCorners(room)(item)) return [item];
+      const distance = moveOutOfOpening(kerbs.openings, item.side, item.distance, room);
+      if (distance === null) return [];
+      return [
+        { ...item, distance, ...road.at(distance, signedOffset(item.side, offset)) }
+      ];
+    });
+  }
+
+  const treesOffCorners = trees.filter(isOffCorners(CORNER_ROOM.tree));
+  const movedTrees = clearCorners(
+    trees.filter((tree) => !treesOffCorners.includes(tree)),
+    TREE_OFFSET,
+    CORNER_ROOM.tree
+  ).filter(({ x, z }) =>
+    treesOffCorners.every((tree) => Math.hypot(tree.x - x, tree.z - z) > TREE_GAP)
+  );
+
+  const cornerPosts = SIDES.flatMap((side) =>
+    kerbs.openings[side].flatMap(({ from, to }) =>
+      [from - CORNER_POST_ROOM, to + CORNER_POST_ROOM].map((distance) => ({
+        side,
+        distance,
+        ...road.at(distance, signedOffset(side, KERB_OFFSET))
+      }))
+    )
+  );
+
+  const {
+    side: patiSide,
+    distance: patiDistance,
+    view,
+    heapView,
+    lampBefore
+  } = GARBAGE.wall;
+
+  // Whether something stands in front of the wall with the Puneri pati, or of its heap.
+  function hidesPati({ side, distance }, room) {
+    return isCloseTo({ side: patiSide, distance: patiDistance }, side, distance, room);
+  }
+
+  // Drivers can read the pati after dark by this one.
+  function createPatiLamp() {
+    const distance = patiDistance - lampBefore;
+    const place = road.at(distance, signedOffset(patiSide, KERB_OFFSET));
+    return { side: patiSide, distance, size: 0.5, variant: 0.3, ...place };
+  }
+
   return {
+    cornerPosts,
     openings,
     mouths,
-    trees,
-    lamps,
-    stalls,
-    parkedScooters: [...parkedScooters, ...laneParking.scooters].filter(isOffBreakers),
-    parkedCars: [...parkedCars, ...laneParking.cars].filter(isOffBreakers),
-    hedges,
-    signals
+    // Gaps in the kerb, which are wider than the lanes because of the rounded corners.
+    kerbOpenings: kerbs.openings,
+    trees: [...treesOffCorners, ...movedTrees].filter((tree) => !hidesPati(tree, view)),
+    lamps: [...clearCorners(lamps, KERB_OFFSET, CORNER_ROOM.post), createPatiLamp()],
+    stalls: stalls.filter(isOffCorners(CORNER_ROOM.stall)),
+    parkedScooters: [
+      ...parkedScooters.filter(isOffCorners(CORNER_ROOM.scooter, VIEW_ROOM)),
+      ...laneParking.scooters
+    ].filter(isOffBreakers),
+    parkedCars: [
+      ...parkedCars.filter(isOffCorners(CORNER_ROOM.car, VIEW_ROOM)),
+      ...laneParking.cars
+    ].filter(isOffBreakers),
+    hedges: hedges
+      .filter(isOffCorners(CORNER_ROOM.hedge))
+      .filter((hedge) => !hidesPati(hedge, heapView)),
+    signals: clearCorners(signals, KERB_OFFSET, CORNER_ROOM.post)
   };
 }

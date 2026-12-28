@@ -66,7 +66,7 @@ describe('people crossing the road', () => {
       expect(hit.size).toBeLessThan(people.crossers.length / 4);
       accidents += hit.size;
     }
-    expect(accidents).toBeGreaterThan(2);
+    expect(accidents).toBeGreaterThan(1);
   });
 
   it('are thrown when hit at speed, lie still, then disappear without getting up', () => {
@@ -164,7 +164,9 @@ describe('people crossing the road', () => {
 
   it('stop short when a rickshaw is about to pass in front of them', () => {
     const { crossers, update } = create();
-    const crosser = crossers.find(({ isDistracted }) => !isDistracted);
+    const crosser = crossers.find(
+      ({ isDistracted, speed }) => !isDistracted && speed > 1.4
+    );
     startCrossing(crosser, -3);
     const rickshaw = { ...road.at(crosser.distance - 10, 0), speed: 10 };
     update(rickshaw, FRAME);

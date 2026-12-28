@@ -28,6 +28,35 @@ describe('pedestrians', () => {
     }
   });
 
+  it('never walk through each other', () => {
+    const { pedestrians, update, getPlacement } = createPedestrians(
+      road,
+      buildings,
+      layout.openings
+    );
+    const bySide = Map.groupBy(pedestrians, ({ path }) => path);
+    let closest = Infinity;
+    for (let time = 0; time < 120; time += FRAME) {
+      update(FRAME);
+      for (const group of bySide.values()) {
+        const places = group.map(getPlacement);
+        places.forEach((one, i) => {
+          for (const other of places.slice(i + 1))
+            closest = Math.min(closest, Math.hypot(one.x - other.x, one.z - other.z));
+        });
+      }
+    }
+    expect(closest).toBeGreaterThan(0.5);
+  });
+
+  it('keep moving instead of all waiting for each other', () => {
+    const { pedestrians, update } = createPedestrians(road, buildings, layout.openings);
+    for (let time = 0; time < 120; time += FRAME) update(FRAME);
+    const walkers = pedestrians.filter(({ isStanding }) => !isStanding);
+    const moving = walkers.filter(({ currentSpeed }) => currentSpeed > 0.3);
+    expect(moving.length / walkers.length).toBeGreaterThan(0.85);
+  });
+
   it('turn round at the end of their path', () => {
     const { pedestrians, update } = createPedestrians(road, buildings, layout.openings);
     const walker = pedestrians.find(({ isStanding }) => !isStanding);

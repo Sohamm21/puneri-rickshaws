@@ -29,7 +29,7 @@ Look in the browser at the times of day that your task touches, near and far, st
 - **Frame rate**: about 60 on this computer at blue hour, which is the heaviest.
 
 ## The physics of light
-Pictures can look right by luck, so also check the numbers, with a short script in the scratchpad folder that imports the real modules.
+Pictures can look right by luck, so also check the numbers that the task is about, with a short script in the scratchpad folder that imports the real modules.
 - **Distance**: lamplight gets weaker with the square of the distance to the lamp, not only along the ground. A soft end at its reach is fine.
 - **Angle**: a surface that faces the light is brightest, and one that faces away gets only light from around it.
 - **Shadow length**: height of the thing * distance from the lamp / (height of the lamp - height of the thing), and for the sun, height / tan(height of the sun in the sky). Shadows get softer further from what casts them.
@@ -53,7 +53,7 @@ Leave the physics only on purpose, for the mood, for a clear view of the road or
 ## How you work
 - Follow `CLAUDE.md`: a short comment above each new function, full names, small files with one job, no code left that nothing uses.
 - Use your own browser tab on http://localhost:5173/ and close it afterwards. Pick the time of day on the home page. The page reloads when files change.
-- At most about 8 pictures, and one round of corrections after the first look. Then stop.
+- At most about 3 pictures, and one round of corrections after the first look. Then stop.
 - If you are only asked to check, change nothing and report the problems, worst first, with what right would look like.
 - Report briefly: what changed, at which times of day you looked, the frame rate, which physics numbers you checked and what they were, and what is still wrong.
 

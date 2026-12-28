@@ -71,6 +71,13 @@ function createPedestrian(path, distance, canStand, random) {
   };
 }
 
+// How far from the middle of the road somebody is. They change lanes while they turn round.
+function getLane({ isStanding, turn }) {
+  if (isStanding) return PEOPLE.standingLane;
+  const southward = (1 - Math.cos(turn)) / 2;
+  return lerp(PEOPLE.northLane, PEOPLE.southLane, southward);
+}
+
 export function createPedestrians(road, buildings, openings) {
   const random = createRandom(SEED);
   const pedestrians = findWalkingPaths(road, buildings, openings).flatMap((path) => {
@@ -87,31 +94,47 @@ export function createPedestrians(road, buildings, openings) {
     return group;
   });
 
-  // Nobody walks through the person in front; they slow down to match instead.
+  // Nobody walks through the person in front. They slow down to match, or wait right behind.
   function getWalkingSpeed(pedestrian) {
     const direction = pedestrian.isHeadingNorth ? 1 : -1;
     let { speed } = pedestrian;
     for (const other of pedestrians) {
-      if (other === pedestrian || other.path !== pedestrian.path || other.isStanding)
-        continue;
-      if (other.isHeadingNorth !== pedestrian.isHeadingNorth) continue;
+      if (other === pedestrian || other.path !== pedestrian.path) continue;
+      if (Math.abs(getLane(other) - getLane(pedestrian)) >= PEOPLE.bodyWidth) continue;
       const gap = (other.distance - pedestrian.distance) * direction;
-      if (gap > 0 && gap < PEOPLE.personalSpace)
-        speed = Math.min(speed, other.speed * 0.9);
+      if (gap <= 0 || gap >= PEOPLE.personalSpace) continue;
+      const share = gap < PEOPLE.bodyWidth ? 0 : 0.9;
+      speed = Math.min(speed, other.currentSpeed * share);
     }
     return speed;
   }
 
+  // Whether the lane that somebody would walk back in is free where they turn round.
+  function canTurnRound(pedestrian) {
+    const { behind, ahead } = PEOPLE.turnRoom;
+    const newDirection = pedestrian.isHeadingNorth ? -1 : 1;
+    return pedestrians.every((other) => {
+      if (other === pedestrian || other.path !== pedestrian.path) return true;
+      if (other.isStanding || other.isHeadingNorth === pedestrian.isHeadingNorth)
+        return true;
+      const gap = (other.distance - pedestrian.distance) * newDirection;
+      return gap < -behind || gap > ahead;
+    });
+  }
+
   function walk(pedestrian, dt) {
-    const { path } = pedestrian;
-    if (pedestrian.distance >= path.to - 1) pedestrian.isHeadingNorth = false;
-    if (pedestrian.distance <= path.from + 1) pedestrian.isHeadingNorth = true;
+    const { path, isHeadingNorth } = pedestrian;
+    const isAtEnd = isHeadingNorth
+      ? pedestrian.distance >= path.to - 1
+      : pedestrian.distance <= path.from + 1;
+    const isWaiting = isAtEnd && !canTurnRound(pedestrian);
+    if (isAtEnd && !isWaiting) pedestrian.isHeadingNorth = !isHeadingNorth;
     const wantedTurn = pedestrian.isHeadingNorth ? 0 : Math.PI;
     pedestrian.turn = moveTowards(pedestrian.turn, wantedTurn, PEOPLE.turnRate * dt);
 
     const speed = moveTowards(
       pedestrian.currentSpeed,
-      getWalkingSpeed(pedestrian),
+      isWaiting ? 0 : getWalkingSpeed(pedestrian),
       PEOPLE.acceleration * dt
     );
     pedestrian.currentSpeed = speed;
@@ -125,12 +148,9 @@ export function createPedestrians(road, buildings, openings) {
     }
   }
 
-  function getPlacement({ path, distance, turn, isStanding }) {
-    const southward = (1 - Math.cos(turn)) / 2;
-    const lane = isStanding
-      ? PEOPLE.standingLane
-      : lerp(PEOPLE.northLane, PEOPLE.southLane, southward);
-    const { x, z, yaw } = road.at(distance, signedOffset(path.side, lane));
+  function getPlacement(pedestrian) {
+    const { path, distance, turn } = pedestrian;
+    const { x, z, yaw } = road.at(distance, signedOffset(path.side, getLane(pedestrian)));
     return { x, z, yaw: yaw + turn };
   }
 

@@ -118,7 +118,9 @@ export function createLanes(sideStreets, road, buildings) {
       name,
       side,
       distance,
+      // Up to the walls, and up to the kerbs in front of them.
       halfWidth,
+      kerbHalfWidth: halfWidth - STREET.laneFootpathWidth,
       path,
       end: join ? null : path.length - CLOSED_LENGTH
     };

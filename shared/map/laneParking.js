@@ -6,7 +6,8 @@ import { parkScooters } from './scooterParking.js';
 const SEED = 2468;
 const START = 18;
 const WIDTH_FOR_BOTH_SIDES = 4.2;
-const FROM_WALL = { car: 1, scooter: 1 };
+// From the wall to the middle of a vehicle that stands beside the kerb.
+const FROM_WALL = { car: 1.45, scooter: 1.35 };
 
 // Cars along the left of each lane, and rows of scooters on the right where it is wide enough.
 // The middle always stays clear.

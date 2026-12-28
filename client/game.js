@@ -1,5 +1,6 @@
 import { PHYSICS, RICKSHAW, STREET } from '../shared/config.js';
 import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { placeGarbage } from '../shared/map/garbage.js';
 import { getPotholeDepth } from '../shared/map/potholes.js';
 import { getBreakerHeight } from '../shared/map/speedBreakers.js';
 import { getDirections } from '../shared/traffic/impact.js';
@@ -20,6 +21,7 @@ import { createSpitView } from './rickshaw/spitView.js';
 import { createSuspension } from './rickshaw/suspension.js';
 import { createChaseCamera } from './world/chaseCamera.js';
 import { DAYLIGHT } from './world/daylight.js';
+import { addGarbageColliders } from './world/garbageColliders.js';
 import { createLampCasters } from './world/lampCasters.js';
 import { createLampShadows } from './world/lampShadows.js';
 import { createMenuCamera } from './world/menuCamera.js';
@@ -74,6 +76,7 @@ export async function createGame(
   ]);
   const map = loadFcRoad();
   addStreetColliders(world, map);
+  addGarbageColliders(world, placeGarbage(map));
   const parkedScooters = createParkedScooters(
     world,
     map.road,

@@ -6,21 +6,20 @@ import { createRandom } from '../../../shared/random.js';
 import { loft, mergeParts } from '../../geometry.js';
 import { chooseScan } from '../scans.js';
 import { chooseSplat } from '../splatting.js';
+import { createFootpaths, findClosedEdges } from './footpaths.js';
 import { getMixSpot } from './groundMix.js';
+import { HEIGHTS } from './heights.js';
+import { createLaneMarkings, createLaneSurfaces } from './laneSurfaces.js';
+
+export { HEIGHTS };
 
 const SAMPLE_LENGTH = 3;
 const WEAR_SEED = 58;
-const KERB_BLOCK_LENGTH = 2.4;
-const LANE_VERGE = 0.45;
 // Where the shape of the tar is measured. It curves, so it needs a few points.
 const TAR_OFFSETS = [0, 1.2, 2.3, 3.4, STREET.tar.edgeOffset].flatMap((offset) =>
   offset === 0 ? [0] : [-offset, offset]
 );
 const TAR_FOOT = STREET.tar.edgeOffset + STREET.tar.shoulderWidth;
-const FOOTPATH_EDGE = STREET.roadHalfWidth + STREET.footpathWidth;
-
-// Small height steps stop flat layers from flickering against each other.
-export const HEIGHTS = { sideStreet: 0.012, road: 0.024, parking: 0.03, marking: 0.036 };
 
 function sampleDistances(from, to) {
   const count = Math.max(1, Math.ceil((to - from) / SAMPLE_LENGTH));
@@ -62,7 +61,7 @@ function wearAway(from, to, random) {
   return pieces;
 }
 
-function createMarkings(road, crossings, openings, speedBreakers) {
+function createMarkings({ road, kerbs, crossings, speedBreakers }) {
   const random = createRandom(WEAR_SEED);
   const markings = [];
   const paint = (from, to, left, right) =>
@@ -95,7 +94,7 @@ function createMarkings(road, crossings, openings, speedBreakers) {
     from: distance - 2,
     to: distance + 2
   }));
-  for (const [side, ranges] of Object.entries(openings)) {
+  for (const [side, ranges] of Object.entries(kerbs.openings)) {
     const breaks = [...ranges, ...crossingRanges, ...breakerRanges].sort(
       (a, b) => a.from - b.from
     );
@@ -114,76 +113,13 @@ function createMarkings(road, crossings, openings, speedBreakers) {
   return markings;
 }
 
-// Black and yellow blocks. They are long and faded because sharp ones flicker at speed.
-function createKerb(road, side, { from, to }) {
-  const top = STREET.footpathHeight + 0.06;
-  const kerb = { kerbDark: [], kerbYellow: [] };
-  const count = Math.ceil((to - from) / KERB_BLOCK_LENGTH);
-  for (let i = 0; i < count; i++) {
-    const start = from + i * KERB_BLOCK_LENGTH;
-    const block = stripAlong(road, start, Math.min(to, start + KERB_BLOCK_LENGTH), [
-      [signedOffset(side, STREET.roadHalfWidth), 0],
-      [signedOffset(side, STREET.roadHalfWidth), top],
-      [signedOffset(side, STREET.roadHalfWidth + 0.2), top]
-    ]);
-    kerb[i % 2 === 0 ? 'kerbDark' : 'kerbYellow'].push(block);
-  }
-  return kerb;
-}
-
-// Dusty strip outside the white line, where everyone parks.
-function createParkingStrips(road) {
-  return ['west', 'east'].map((side) =>
-    splatStripAlong(road, -STREET.overrun, road.length + STREET.overrun, [
-      [signedOffset(side, STREET.drivingHalfWidth), HEIGHTS.parking],
-      [signedOffset(side, STREET.roadHalfWidth), HEIGHTS.parking]
-    ])
-  );
-}
-
-function createFootpaths(road, side, openings) {
-  const edges = [STREET.roadHalfWidth, FOOTPATH_EDGE].map((o) => signedOffset(side, o));
-  const y = STREET.footpathHeight;
-  const ranges = invertRanges(openings, -STREET.overrun, road.length + STREET.overrun);
-  return ranges.map((range) => {
-    const slab = stripAlong(road, range.from, range.to, [
-      [edges[0], y],
-      [edges[1], y],
-      [edges[1], 0]
-    ]);
-    return { footpath: [slab], ...createKerb(road, side, range) };
-  });
-}
-
-function createLaneSurface({ path, halfWidth }) {
-  const edge = halfWidth - LANE_VERGE;
-  return stripAlong(path, 0, path.length, [
-    [-edge, HEIGHTS.sideStreet],
-    [edge, HEIGHTS.sideStreet]
-  ]);
-}
-
-function createLaneMarkings({ path, end }) {
-  const markings = [];
-  if (end === null) return markings;
-  for (let along = 16; along < path.length - 3; along += 8) {
-    markings.push(
-      stripAlong(path, along, along + 2.5, [
-        [-0.05, HEIGHTS.sideStreet + 0.008],
-        [0.05, HEIGHTS.sideStreet + 0.008]
-      ])
-    );
-  }
-  return markings;
-}
-
-// Tarmac where a side street crosses the footpath, up to the wall line.
-function createJunctionAprons(road, openings) {
-  return Object.entries(openings).flatMap(([side, ranges]) =>
-    ranges.map(({ from, to }) =>
-      stripAlong(road, from, to, [
-        [signedOffset(side, STREET.roadHalfWidth), HEIGHTS.sideStreet],
-        [signedOffset(side, FOOTPATH_EDGE + 2), HEIGHTS.sideStreet]
+// Dusty strip outside the white line, where everyone parks. Lanes interrupt it.
+function createParkingStrips(road, kerbs) {
+  return ['west', 'east'].flatMap((side) =>
+    findClosedEdges(road, kerbs, side).map(({ from, to }) =>
+      splatStripAlong(road, from, to, [
+        [signedOffset(side, STREET.drivingHalfWidth), HEIGHTS.parking],
+        [signedOffset(side, STREET.roadHalfWidth), HEIGHTS.parking]
       ])
     )
   );
@@ -200,7 +136,9 @@ function createCarriageway(road) {
   );
 }
 
-export function createSurfaces({ road, layout, lanes, crossings, speedBreakers }) {
+// The ground of the street. FC Road and its lanes share one tar, which groundMix.js wears down.
+export function createSurfaces(map) {
+  const { road, kerbs } = map;
   const surface = (color, scan) =>
     chooseScan(
       new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 1 }),
@@ -212,28 +150,22 @@ export function createSurfaces({ road, layout, lanes, crossings, speedBreakers }
       freshTar: 0.9,
       dust: 0.8
     }),
-    asphalt: surface(0x4a4a4a, 'asphalt'),
     parking: chooseSplat(surface(0x504c46, 'asphalt'), { concrete: 1, dust: 0.95 }),
     footpath: surface(0x7b7164, 'paving'),
     kerbDark: surface(0x2f2e2c, 'plaster'),
     kerbYellow: surface(0x9d7c2b, 'plaster'),
-    marking: surface(0x9c998f, 'asphalt'),
-    // Paint on the main road, which repairs cover and dust dulls.
-    mainMarking: chooseSplat(surface(0x9c998f, 'asphalt'), {
+    // Repairs cover the paint and dust dulls it.
+    marking: chooseSplat(surface(0x9c998f, 'asphalt'), {
       wear: 0.3,
       freshTar: 0.95,
       dust: 0.45
     })
   };
   const surfaces = mergeParts(materials, [
-    { carriageway: [createCarriageway(road)] },
-    { asphalt: lanes.map(createLaneSurface) },
-    { parking: createParkingStrips(road) },
-    { marking: lanes.flatMap(createLaneMarkings) },
-    { asphalt: createJunctionAprons(road, layout.openings) },
-    { mainMarking: createMarkings(road, crossings, layout.openings, speedBreakers) },
-    ...createFootpaths(road, 'west', layout.openings.west),
-    ...createFootpaths(road, 'east', layout.openings.east)
+    { carriageway: [createCarriageway(road), ...createLaneSurfaces(map)] },
+    { parking: createParkingStrips(road, kerbs) },
+    { marking: [...createMarkings(map), ...createLaneMarkings(map)] },
+    ...createFootpaths(map)
   ]);
   // Potholes have to be drawn after the road and before everything else.
   for (const surface of surfaces.children) surface.renderOrder = -3;
