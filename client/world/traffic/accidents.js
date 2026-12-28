@@ -30,7 +30,7 @@ export function createAccidents(
   // is how the rickshaw has to move to come out of it, and `rickshaw` is its driving state.
   // `lean` is how far a scooter leaned to its left just before.
   function add(vehicle, impact, away, rickshaw, lean = 0) {
-    if (vehicle.kind !== 'scooter') return;
+    if (!vehicle.size.isTwoWheeler) return;
     const place = traffic.getPlacement(vehicle);
     const { velocity } = impact.vehicle;
     const speed = Math.max(Math.hypot(velocity.x, velocity.z), 0.001);

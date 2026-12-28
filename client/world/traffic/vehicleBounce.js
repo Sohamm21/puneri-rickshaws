@@ -1,4 +1,4 @@
-import { ACCIDENT } from '../../../shared/config.js';
+import { ACCIDENT, TRAFFIC } from '../../../shared/config.js';
 import { clamp } from '../../../shared/math.js';
 
 const STIFFNESS = 260;
@@ -49,10 +49,11 @@ export function createVehicleBounce(getHoleDepth) {
   }
 
   return function update(place, vehicle, frameTime) {
-    // Both wheels of a scooter run in one line, so a hole cannot rock it sideways.
-    const size = vehicle.kind === 'scooter' ? { ...vehicle, halfWidth: 0.01 } : vehicle;
+    const { isTwoWheeler } = TRAFFIC.kinds[vehicle.kind];
+    // Both wheels of a two-wheeler run in one line, so a hole cannot rock it sideways.
+    const size = isTwoWheeler ? { ...vehicle, halfWidth: 0.01 } : vehicle;
     const stance = getStance(place, size, getHoleDepth);
-    if (vehicle.kind === 'scooter') stance.roll = 0;
+    if (isTwoWheeler) stance.roll = 0;
     feelCrash(vehicle);
     let left = clamp(frameTime, 0, MAX_FRAME_TIME);
     while (left > 0) {

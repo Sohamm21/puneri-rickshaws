@@ -81,8 +81,9 @@ describe('traffic', () => {
   it('moves over by steering, never by sliding sideways or twitching', () => {
     const traffic = createTraffic(road);
     let time = 0;
-    let steepest = 0;
-    let sharpest = 0;
+    // Rash riders lean further over, but they do not twitch either.
+    const steepest = { calm: 0, rash: 0 };
+    const sharpest = { calm: 0, rash: 0 };
     const surroundings = { rickshaws: [{}] };
     // Weaves slowly through the traffic, stopping now and then.
     const moveRickshaw = () => {
@@ -93,21 +94,26 @@ describe('traffic', () => {
     moveRickshaw();
     simulate(traffic, 90, surroundings, () => {
       moveRickshaw();
-      for (const { isAway, previous, offset, speed, turnRate } of traffic.vehicles) {
+      for (const vehicle of traffic.vehicles) {
+        const { isAway, previous, offset, speed, turnRate } = vehicle;
         if (isAway) continue;
+        const habits = vehicle.size.habits ?? 'calm';
         const sideways = Math.abs(offset - previous.offset) / PHYSICS.timestep;
         // Creeping round something takes sharper turns than driving along.
-        if (speed > 5) steepest = Math.max(steepest, sideways / speed);
+        if (speed > 5) steepest[habits] = Math.max(steepest[habits], sideways / speed);
         else expect(sideways).toBeLessThan(speed * 0.8 + 0.01);
         // Scooters lean by how hard they corner, so a jump in this would show as a twitch.
         const cornering = turnRate * speed - previous.turnRate * previous.speed;
         // Running into the rickshaw stops them at once, which may jolt them.
         const isImpact = previous.speed - speed > 1;
-        if (!isImpact) sharpest = Math.max(sharpest, Math.abs(cornering));
+        if (isImpact) continue;
+        sharpest[habits] = Math.max(sharpest[habits], Math.abs(cornering));
       }
     });
-    expect(steepest).toBeLessThan(0.4);
-    expect(sharpest).toBeLessThan(0.3);
+    expect(steepest.calm).toBeLessThan(0.4);
+    expect(steepest.rash).toBeLessThan(0.5);
+    expect(sharpest.calm).toBeLessThan(0.3);
+    expect(sharpest.rash).toBeLessThan(0.5);
   });
 
   it('never gets stuck for good with people crossing', () => {
@@ -243,8 +249,53 @@ describe('traffic', () => {
   });
 });
 
+describe('rash riders', () => {
+  const { road, speedBreakers } = loadMap();
+  const isRash = ({ size }) => size.habits === 'rash';
+  const isCalmScooter = ({ kind, isWrongWay }) => kind === 'scooter' && !isWrongWay;
+  const getAverage = (values) =>
+    values.reduce((sum, value) => sum + value, 0) / values.length;
+
+  it('get ahead faster and swerve more than scooters do, but hit nobody', () => {
+    const traffic = createTraffic(road, { speedBreakers });
+    const swerving = new Map(traffic.vehicles.map((vehicle) => [vehicle, 0]));
+    let overlaps = 0;
+    simulate(traffic, 120, {}, () => {
+      overlaps += findOverlaps(traffic.vehicles).length;
+      for (const vehicle of traffic.vehicles) {
+        if (vehicle.isAway) continue;
+        const moved = Math.abs(vehicle.offset - vehicle.previous.offset);
+        swerving.set(vehicle, swerving.get(vehicle) + moved);
+      }
+    });
+    const measure = (isMeant, read) =>
+      getAverage(traffic.vehicles.filter(isMeant).map(read));
+    const isRashAhead = (vehicle) => isRash(vehicle) && !vehicle.isWrongWay;
+    const readMetres = ({ travelled }) => travelled;
+    const readSwerving = (vehicle) => swerving.get(vehicle);
+    expect(overlaps).toBe(0);
+    expect(measure(isRashAhead, readMetres)).toBeGreaterThan(
+      measure(isCalmScooter, readMetres) * 1.15
+    );
+    expect(measure(isRashAhead, readSwerving)).toBeGreaterThan(
+      measure(isCalmScooter, readSwerving) * 1.5
+    );
+  });
+
+  it('mostly jump red lights', () => {
+    const riders = createTraffic(road).vehicles.filter(isRash);
+    const jumpers = riders.filter(({ jumpsSignals }) => jumpsSignals);
+    expect(jumpers.length / riders.length).toBeGreaterThan(0.5);
+  });
+});
+
 describe('following', () => {
-  const vehicle = { speed: 8, cruiseSpeed: 8, size: TRAFFIC.kinds.car };
+  const vehicle = {
+    speed: 8,
+    cruiseSpeed: 8,
+    size: TRAFFIC.kinds.car,
+    habits: TRAFFIC.habits.calm
+  };
 
   it('holds its speed on an empty road and brakes behind something stopped', () => {
     expect(getAcceleration(vehicle, Infinity, 0)).toBeCloseTo(0);

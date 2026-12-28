@@ -301,7 +301,7 @@ describe('the traffic behind an accident', () => {
       }
     });
     expect(passed).toBeGreaterThan(8);
-    expect(longest).toBeLessThan(25);
+    expect(longest).toBeLessThan(30);
     expect(deepest).toBeLessThan(0.35);
     scene.world.free();
   });

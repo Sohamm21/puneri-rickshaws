@@ -4,9 +4,6 @@ import { getHornCost } from './hornReaction.js';
 
 const PATHS_TO_TRY = 16;
 const SQUEEZING_ROOM = 0.12;
-// How much further a new path must reach before it is worth moving over.
-const MIN_ADVANTAGE = 5;
-const COST_OF_MOVING = 2.2;
 // Clear metres a wrong-way rider needs to stay beside the kerb.
 const ROOM_AT_KERB = 14;
 // Seconds of warning given to someone faster coming up from behind.
@@ -19,9 +16,15 @@ export function getGap(vehicle, other) {
   return ahead - vehicle.halfLength - other.halfLength;
 }
 
+// Half the width of road that something takes up. The corners of a vehicle that is turning stick out.
+export function getHalfWidthOnRoad({ halfWidth, halfLength, heading = 0 }) {
+  return halfWidth * Math.cos(heading) + halfLength * Math.abs(Math.sin(heading));
+}
+
 // Whether the vehicle would brush past something closer than `room` if it drove at `offset`.
 export function isInLine(vehicle, other, offset, room) {
-  return Math.abs(other.offset - offset) < vehicle.halfWidth + other.halfWidth + room;
+  const nearest = vehicle.halfWidth + getHalfWidthOnRoad(other) + room;
+  return Math.abs(other.offset - offset) < nearest;
 }
 
 // How promising it is to drive at `offset`: clear metres ahead, counting moving traffic as better.
@@ -73,14 +76,15 @@ export function chooseOffset(vehicle, others) {
     if (clear > ROOM_AT_KERB && !isHonkedAt) return vehicle.homeOffset;
   }
   const furthest = TRAFFIC.halfWidth - vehicle.halfWidth;
+  const { advantage, costOfMoving } = vehicle.habits;
   const score = (offset) =>
     getClearAhead(vehicle, others, offset) -
-    Math.abs(offset - vehicle.offset) * COST_OF_MOVING -
+    Math.abs(offset - vehicle.offset) * costOfMoving -
     getHornCost(vehicle, offset);
 
   // Comes back from the kerb after squeezing past somebody.
   let best = clamp(vehicle.wantedOffset, -furthest, furthest);
-  let bestScore = score(best) + MIN_ADVANTAGE;
+  let bestScore = score(best) + advantage;
   for (let i = 0; i < PATHS_TO_TRY; i++) {
     const offset = lerp(-furthest, furthest, i / (PATHS_TO_TRY - 1));
     const candidate = score(offset);

@@ -12,7 +12,7 @@ export function getBreakerAcceleration(vehicle, breakers) {
     const gap = ahead - halfLength - vehicle.halfLength;
     const isPast = ahead < -halfLength - vehicle.halfLength;
     if (isPast || gap > (paint ? SLOWING.notice : SLOWING.lateNotice)) continue;
-    const slowly = SLOWING.speeds[kind];
+    const slowly = SLOWING.speeds[kind] * vehicle.habits.breakerHaste;
     // Once on it, they only hold back from going faster than that.
     const wanted =
       gap > 0 && vehicle.speed > slowly

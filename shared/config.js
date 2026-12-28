@@ -201,8 +201,9 @@ export const PEOPLE = {
 // Moving vehicles. The road is one-way, so everyone heads north except the wrong-side riders.
 // Speeds are in metres a second, and room is in metres.
 export const TRAFFIC = {
-  counts: { scooter: 17, car: 9, tempo: 3, bus: 2 },
-  wrongWayScooters: 3,
+  counts: { scooter: 12, delivery: 6, bikeTaxi: 4, car: 9, tempo: 3, bus: 2 },
+  // Those who come towards everybody else.
+  wrongWay: { scooter: 2, delivery: 1 },
   // They appear and leave this far beyond the ends of the playable road.
   runUp: 78,
   // Badly parked scooters stick out to here, so nobody drives closer to the kerb.
@@ -211,8 +212,10 @@ export const TRAFFIC = {
   wrongWaySpeed: 5,
 
   kinds: {
-    // Masses are in kilograms, with everybody on board.
+    // Masses are in kilograms, with everybody on board. A two-wheeler falls over in an accident, and
+    // `habits` names one of the ways of driving below.
     scooter: {
+      isTwoWheeler: true,
       mass: 190,
       halfWidth: 0.36,
       halfLength: 0.9,
@@ -227,6 +230,39 @@ export const TRAFFIC = {
       maxHeading: 0.35,
       creepHeading: 0.9,
       minGap: 0.9
+    },
+    // Motorbikes that bring food, and ones that carry a passenger. Both are always in a hurry.
+    delivery: {
+      isTwoWheeler: true,
+      habits: 'rash',
+      mass: 220,
+      halfWidth: 0.38,
+      halfLength: 1.0,
+      height: 1.65,
+      minSpeed: 10.5,
+      maxSpeed: 13,
+      acceleration: 3.6,
+      braking: 5,
+      sideRoom: 0.14,
+      maxHeading: 0.5,
+      creepHeading: 0.9,
+      minGap: 0.6
+    },
+    bikeTaxi: {
+      isTwoWheeler: true,
+      habits: 'rash',
+      mass: 280,
+      halfWidth: 0.38,
+      halfLength: 1.0,
+      height: 1.65,
+      minSpeed: 9.5,
+      maxSpeed: 12,
+      acceleration: 3.1,
+      braking: 4.6,
+      sideRoom: 0.16,
+      maxHeading: 0.46,
+      creepHeading: 0.9,
+      minGap: 0.6
     },
     car: {
       mass: 1050,
@@ -272,26 +308,49 @@ export const TRAFFIC = {
     }
   },
 
-  // Seconds they stay behind whoever is in front, and the hardest they can brake.
-  headway: 0.8,
+  // Ways of driving. Those who are `rash` stay close behind others, change their path all the time and
+  // for little gain, swing across fast and hardly slow down for a speed breaker.
+  habits: {
+    calm: {
+      // Seconds they stay behind whoever is in front.
+      headway: 0.8,
+      // Seconds a driver sticks to a path before looking for a better one, and how many more clear
+      // metres that one needs to have.
+      commitment: 1.6,
+      advantage: 5,
+      costOfMoving: 2.2,
+      // How they turn towards a new path, how quickly they start turning, and how hard they corner
+      // in metres per second squared.
+      eagerness: 0.8,
+      maxSideSpeed: 1.6,
+      maxTurnChange: 0.8,
+      maxCornering: 1.6,
+      // How much faster than others they go over a speed breaker.
+      breakerHaste: 1
+    },
+    rash: {
+      headway: 0.4,
+      commitment: 0.7,
+      advantage: 2,
+      costOfMoving: 1,
+      eagerness: 1.4,
+      maxSideSpeed: 3.2,
+      maxTurnChange: 2.2,
+      maxCornering: 3.6,
+      breakerHaste: 1.7
+    }
+  },
   hardestBraking: 9,
   // How far ahead they look for a clearer path, and how often.
   lookAhead: 45,
   decisionInterval: 0.4,
-  // Seconds a driver sticks to a path before looking for a better one.
-  commitment: 1.6,
-  // How they turn towards a new path.
+  // How everybody steers, on top of their habits.
   steering: {
-    eagerness: 0.8,
     creepEagerness: 2.5,
-    maxSideSpeed: 1.6,
     response: 2.4,
     creepResponse: 6,
     turnPerMetre: 0.45,
-    // How quickly they start turning, and how hard they corner in metres per second squared.
-    maxTurnChange: 0.8,
     creepTurnChange: 4,
-    maxCornering: 1.6,
     // Metres a second above which they no longer turn as sharply as when creeping.
     creepUpTo: 5
   },
@@ -366,8 +425,8 @@ export const TRAFFIC = {
     red: 12,
     // Vehicles stop this far before the signal post, clear of the zebra crossing.
     stopBefore: 4.5,
-    // Share of scooters that jump a red light when nobody is in the way.
-    jumperShare: 0.2
+    // Share of each kind that jumps a red light when nobody is in the way.
+    jumperShare: { scooter: 0.2, delivery: 0.85, bikeTaxi: 0.6 }
   }
 };
 
@@ -538,7 +597,7 @@ export const PARKED_CAR = {
 export const ACCIDENT = {
   // The speed at which they have to come together, in metres a second. Below it, a touch is only
   // a nudge. At `hardestClosing` it cannot get any worse.
-  leastClosing: { scooter: 3, car: 3.5, tempo: 3.5, bus: 3.5 },
+  leastClosing: { scooter: 3, delivery: 3, bikeTaxi: 3, car: 3.5, tempo: 3.5, bus: 3.5 },
   hardestClosing: 14,
   // Share of that speed at which they bounce apart again.
   rebound: 0.1,

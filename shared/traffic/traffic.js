@@ -1,11 +1,18 @@
 import { ACCIDENT, RICKSHAW, TRAFFIC } from '../config.js';
-import { angleDifference, clamp, lerp } from '../math.js';
+import { angleDifference, clamp, lerp, moveTowards } from '../math.js';
 import { createRandom } from '../random.js';
 import { getBreakerAcceleration } from './breakerSpeed.js';
 import { recover, skid, startCrash } from './crashedVehicle.js';
+import { getPushOut } from '../street/footprint.js';
 import { getAcceleration, getStoppingDistance } from './following.js';
 import { hearHorn, updateHornReaction } from './hornReaction.js';
-import { chooseOffset, getGap, isInLine, isMoveSafe } from './laneChoice.js';
+import {
+  chooseOffset,
+  getGap,
+  getHalfWidthOnRoad,
+  isInLine,
+  isMoveSafe
+} from './laneChoice.js';
 import { getSignalColour } from './signalTimer.js';
 import { steerTowards } from './steering.js';
 import { findWayAround, isTouchingAny, roll, rollBack } from './wayAround.js';
@@ -31,6 +38,12 @@ const RICKSHAW_SIZE = {
 const PASSING_ROOM = 0.05;
 // People further back than this from the front bumper are beside a vehicle, not in front of it.
 const BESIDE = 0.4;
+// Vehicles further apart than this, in metres, certainly do not touch.
+const NEARBY = 0.5;
+// Closer than this counts as touching another vehicle.
+const BRUSHING_ROOM = 0.04;
+// How fast somebody who is held up by another vehicle straightens up, in radians per second.
+const STRAIGHTENING = 0.5;
 
 // Everything about a vehicle that never changes, plus where it starts.
 function createVehicle(kind, isWrongWay, random) {
@@ -43,6 +56,7 @@ function createVehicle(kind, isWrongWay, random) {
   return {
     kind,
     size,
+    habits: TRAFFIC.habits[size.habits ?? 'calm'],
     halfWidth: size.halfWidth,
     halfLength: size.halfLength,
     isWrongWay,
@@ -52,8 +66,7 @@ function createVehicle(kind, isWrongWay, random) {
     cruiseSpeed: isWrongWay
       ? TRAFFIC.wrongWaySpeed
       : lerp(size.minSpeed, size.maxSpeed, random()),
-    jumpsSignals:
-      isWrongWay || (kind === 'scooter' && random() < TRAFFIC.signal.jumperShare),
+    jumpsSignals: isWrongWay || random() < (TRAFFIC.signal.jumperShare[kind] ?? 0),
     look: random(),
     decideIn: random() * TRAFFIC.decisionInterval
   };
@@ -115,12 +128,12 @@ function getEnds({ start, end }) {
 
 function createVehicles(road, random) {
   const { southEnd, northEnd } = getEnds(road);
-  const northbound = Object.entries(TRAFFIC.counts).flatMap(([kind, count]) =>
-    Array.from({ length: count }, () => createVehicle(kind, false, random))
-  );
-  const wrongWay = Array.from({ length: TRAFFIC.wrongWayScooters }, () =>
-    createVehicle('scooter', true, random)
-  );
+  const createFleet = (counts, isWrongWay) =>
+    Object.entries(counts).flatMap(([kind, count]) =>
+      Array.from({ length: count }, () => createVehicle(kind, isWrongWay, random))
+    );
+  const northbound = createFleet(TRAFFIC.counts, false);
+  const wrongWay = createFleet(TRAFFIC.wrongWay, true);
   for (const group of [shuffle(northbound, random), wrongWay]) {
     const spacing = (northEnd - southEnd) / group.length;
     group.forEach((vehicle, i) => {
@@ -128,7 +141,43 @@ function createVehicles(road, random) {
       vehicle.isAway = Math.abs(vehicle.distance - road.spawn) < CLEAR_OF_SPAWN;
     });
   }
+  for (const rider of wrongWay) {
+    rider.isAway ||= findTouched(road, rider, northbound).size > 0;
+  }
   return [...northbound, ...wrongWay];
+}
+
+// The ground a vehicle covers on the map, `margin` metres larger on every side.
+function getGround(road, { distance, offset, heading, direction, size }, margin = 0) {
+  const { x, z, yaw } = road.at(distance, offset);
+  return {
+    x,
+    z,
+    yaw: yaw + (direction > 0 ? 0 : Math.PI) - heading * direction,
+    halfWidth: size.halfWidth + margin,
+    halfLength: size.halfLength + margin
+  };
+}
+
+// Which of `others` a vehicle is inside of, as a map from each to how deep in metres.
+function findTouched(road, vehicle, others) {
+  // Most are nowhere near, so the exact check is left for when it matters.
+  const near = others.filter(
+    ({ size, distance, offset, halfLength, halfWidth, heading }) =>
+      size &&
+      Math.abs(distance - vehicle.distance) < vehicle.halfLength + halfLength + NEARBY &&
+      Math.abs(offset - vehicle.offset) <
+        getHalfWidthOnRoad(vehicle) +
+          getHalfWidthOnRoad({ halfWidth, halfLength, heading }) +
+          NEARBY
+  );
+  if (near.length === 0) return new Map();
+  const ground = getGround(road, vehicle, BRUSHING_ROOM);
+  return new Map(
+    near
+      .map((other) => [other, getPushOut(ground, getGround(road, other))?.depth ?? 0])
+      .filter(([, depth]) => depth > 0)
+  );
 }
 
 // All the moving traffic on the main road of a map. It has no graphics or physics in it, so a server can run it.
@@ -267,7 +316,9 @@ export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
     if (!hasPlan && vehicle.decideIn <= 0) {
       const chosen = chooseOffset(vehicle, others);
       const hasChanged = chosen !== vehicle.wantedOffset;
-      vehicle.decideIn = hasChanged ? TRAFFIC.commitment : TRAFFIC.decisionInterval;
+      vehicle.decideIn = hasChanged
+        ? vehicle.habits.commitment
+        : TRAFFIC.decisionInterval;
       vehicle.wantedOffset = chosen;
       vehicle.isHolding = !isMoveSafe(vehicle, others, chosen);
     }
@@ -409,8 +460,34 @@ export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
     }
   }
 
-  // Drives on without ever pushing into something that has stopped.
-  function moveForward(vehicle, blockers, rickshaws, dt) {
+  // Takes back a step that ends inside another vehicle: first only its sideways part, and if that
+  // is not enough all of it, dropping to the speed of whoever is in the way.
+  function keepOffOthers(vehicle, others, dt) {
+    if (findTouched(road, vehicle, others).size === 0) return;
+    const { distance, offset, heading } = vehicle.previous;
+    const before = findTouched(road, { ...vehicle, distance, offset, heading }, others);
+    // Those who already touch may move apart, but not further into each other.
+    const findHit = () =>
+      [...findTouched(road, vehicle, others)]
+        .filter(([other, depth]) => depth > (before.get(other) ?? 0) + 1e-4)
+        .map(([other]) => other);
+    if (findHit().length === 0) return;
+    // Stops turning gently, or a rider would jerk upright.
+    const change = vehicle.habits.maxTurnChange * dt;
+    const turnRate = moveTowards(vehicle.turnRate, 0, change);
+    // Straightens up meanwhile, or two that lean on each other would stay there for ever.
+    const straighter = moveTowards(heading, 0, STRAIGHTENING * dt);
+    Object.assign(vehicle, { offset, turnRate, heading: straighter });
+    const hit = findHit();
+    if (hit.length === 0) return;
+    const slowest = Math.min(...hit.map(({ velocity }) => velocity * vehicle.direction));
+    vehicle.distance = distance;
+    vehicle.speed = clamp(slowest, 0, vehicle.speed);
+    if (findHit().length > 0) vehicle.heading = heading;
+  }
+
+  // Drives on without ever pushing into something that has stopped, or into another vehicle.
+  function moveForward(vehicle, { blockers, others, rickshaws }, dt) {
     const before = { distance: vehicle.distance, offset: vehicle.offset };
     const metres = vehicle.speed * dt;
     const wasTouching = isTouchingAny(vehicle, blockers);
@@ -419,6 +496,7 @@ export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
       if (isTouchingAny(vehicle, rickshaws)) vehicle.impactSpeed = vehicle.speed;
       Object.assign(vehicle, before, { speed: 0, turnRate: 0 });
     }
+    keepOffOthers(vehicle, others, dt);
     brakeOnImpact(vehicle, rickshaws);
     vehicle.velocity = vehicle.speed * vehicle.direction;
     vehicle.travelled += vehicle.speed * dt;
@@ -434,7 +512,7 @@ export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
       canMoveTo: (offset) => !wouldScrape(vehicle, others, offset),
       isClearBehind: () => isClearBehind(vehicle, others)
     });
-    moveForward(vehicle, blockers, rickshaws, dt);
+    moveForward(vehicle, { blockers, others, rickshaws }, dt);
     recover(vehicle, dt);
   }
 
@@ -467,7 +545,7 @@ export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
     }
     vehicle.speed = Math.max(0, vehicle.speed + acceleration * dt);
     steer(vehicle, blockers.length > 0 ? rest : others, blockers.length > 0, dt);
-    moveForward(vehicle, blockers, rickshaws, dt);
+    moveForward(vehicle, { blockers, others, rickshaws }, dt);
   }
 
   // Whether a vehicle has reached the end of the road.
@@ -509,14 +587,14 @@ export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
     }
   }
 
-  // Lets a vehicle have the accident `impact`, as judged by impact.js. A scooter falls over and is
+  // Lets a vehicle have the accident `impact`, as judged by impact.js. A two-wheeler falls over and is
   // no longer part of the traffic until `bringBack`. Anything bigger stops for a while.
   function crash(vehicle, impact) {
-    if (vehicle.kind === 'scooter') vehicle.isAway = vehicle.isDown = true;
+    if (vehicle.size.isTwoWheeler) vehicle.isAway = vehicle.isDown = true;
     else startCrash(vehicle, impact, road.at(vehicle.distance).yaw);
   }
 
-  // Lets a scooter that fell over come back at the start of the road, as somebody else.
+  // Lets a two-wheeler that fell over come back at the start of the road, as somebody else.
   function bringBack(vehicle) {
     vehicle.isDown = false;
   }

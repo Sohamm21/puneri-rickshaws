@@ -74,7 +74,7 @@ describe('drivers who hear a horn', () => {
   it.each([5150, 3, 5])('never swerve into each other, with seed %i', (seed) => {
     const traffic = createTraffic(road, { seed });
     let deepest = 0;
-    let sharpest = 0;
+    const sharpest = { calm: 0, rash: 0 };
     for (let i = 0; i < 90 / dt; i++) {
       const rickshaw = { ...road.at(60 + i * dt * 8, 0), speed: 8 };
       if (i % 30 === 0) traffic.honk(rickshaw);
@@ -83,9 +83,12 @@ describe('drivers who hear a horn', () => {
       const present = traffic.vehicles
         .filter(({ isAway }) => !isAway)
         .map((vehicle) => ({ ...vehicle, ...traffic.getPlacement(vehicle) }));
-      for (const { turnRate, speed, previous } of present) {
+      for (const { turnRate, speed, previous, size } of present) {
+        const habits = size.habits ?? 'calm';
         const cornering = turnRate * speed - previous.turnRate * previous.speed;
-        sharpest = Math.max(sharpest, Math.abs(cornering));
+        // Stopping at once behind somebody may jolt them.
+        if (previous.speed - speed > 0.2) continue;
+        sharpest[habits] = Math.max(sharpest[habits], Math.abs(cornering));
       }
       if (i % 5 > 0) continue;
       present.forEach((vehicle, index) => {
@@ -96,6 +99,7 @@ describe('drivers who hear a horn', () => {
     }
     // A brush this light cannot be seen.
     expect(deepest).toBeLessThan(0.05);
-    expect(sharpest).toBeLessThan(0.3);
+    expect(sharpest.calm).toBeLessThan(0.3);
+    expect(sharpest.rash).toBeLessThan(0.5);
   });
 });

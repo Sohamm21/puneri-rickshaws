@@ -1,19 +1,19 @@
 import * as THREE from 'three';
+import { TRAFFIC } from '../../../shared/config.js';
 import { getCrossfall } from '../../../shared/street/roadSurface.js';
 import { clamp } from '../../../shared/math.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
 import { createCar, createDistantCar } from '../street/carModel.js';
-import { createScooter } from '../street/scooterModel.js';
 import { createVariants } from '../street/variants.js';
 import { enableShadows } from '../sun.js';
 import { createBus } from './busModel.js';
 import { createBusPaint } from './busPaint.js';
 import { createDrivingLights } from './drivingLights.js';
 import { createIndicatorLights } from './indicatorLights.js';
-import { createRiders } from './riderModel.js';
 import { makeWheelsRoll } from './rollingWheels.js';
-import { SCOOTERS } from './scooterLooks.js';
 import { createTempo } from './tempoModel.js';
+import { BIKE_TAXIS, DELIVERIES, SCOOTERS } from './twoWheelerLooks.js';
+import { createRiddenTwoWheeler } from './twoWheelerModel.js';
 import { createVehicleBounce } from './vehicleBounce.js';
 
 const GRAVITY = 9.8;
@@ -48,13 +48,9 @@ function getBusPaint() {
 
 // A model for each distance, in the order of createDetailedInstances.
 const LEVELS = {
-  scooter: {
-    looks: SCOOTERS,
-    create: (look) => [
-      { model: createRiddenScooter(look, 'near'), upTo: 24 },
-      { model: createRiddenScooter(look, 'middle') }
-    ]
-  },
+  scooter: { looks: SCOOTERS, create: createTwoWheelerLevels },
+  delivery: { looks: DELIVERIES, create: createTwoWheelerLevels },
+  bikeTaxi: { looks: BIKE_TAXIS, create: createTwoWheelerLevels },
   car: {
     looks: CARS,
     create: (look) => [
@@ -81,12 +77,12 @@ const LEVELS = {
   }
 };
 
-// Scooter with its riders merged into the same meshes.
-function createRiddenScooter({ colour, riders }, detail) {
-  return createScooter(
-    { colour, steering: 0, riders: createRiders(riders, detail === 'near') },
-    detail
-  );
+// A two-wheeler with its riders, close by and further away.
+function createTwoWheelerLevels(look) {
+  return [
+    { model: createRiddenTwoWheeler(look, 'near'), upTo: 24 },
+    { model: createRiddenTwoWheeler(look, 'middle') }
+  ];
 }
 
 // Balances a two-wheeler in a turn, leaning into it. Positive is to its left.
@@ -137,10 +133,9 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
       members.forEach(({ vehicle }, i) => {
         const placement = traffic.getPlacement(vehicle, progress);
         // A two-wheeler stands upright on a sloping road.
-        const roll =
-          vehicle.kind === 'scooter'
-            ? getLean(placement)
-            : getCrossfall(surfaceHeightAt, placement, vehicle.halfWidth);
+        const roll = TRAFFIC.kinds[vehicle.kind].isTwoWheeler
+          ? getLean(placement)
+          : getCrossfall(surfaceHeightAt, placement, vehicle.halfWidth);
         const bounce = bounces[i](placement, vehicle, frameTime);
         const place = {
           ...placement,

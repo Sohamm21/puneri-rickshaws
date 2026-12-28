@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createCar } from '../client/world/street/carModel.js';
 import { createScooter } from '../client/world/street/scooterModel.js';
+import { createMotorbike } from '../client/world/street/motorbikeModel.js';
 import { createTempo } from '../client/world/traffic/tempoModel.js';
 import { TRAFFIC } from '../shared/config.js';
 
@@ -17,6 +18,7 @@ describe('vehicle lamps', () => {
 
   it.each([
     ['scooter', () => createScooter({ colour: 0, steering: 0 })],
+    ['delivery', () => createMotorbike({ colour: 0, steering: 0 })],
     ['car', () => createCar({ shape: 'hatchback', colour: 0, steering: 0 })],
     ['car', () => createCar({ shape: 'suv', colour: 0, steering: 0 })],
     ['car', () => createCar({ shape: 'sedan', colour: 0, steering: 0 })],
@@ -38,6 +40,7 @@ describe('vehicle lamps', () => {
 
   it.each([
     ['scooter', () => createScooter({ colour: 0, steering: 0 })],
+    ['delivery', () => createMotorbike({ colour: 0, steering: 0 })],
     ['car', () => createCar({ shape: 'hatchback', colour: 0, steering: 0 })],
     ['taxi', () => createCar({ shape: 'taxi', colour: 0, steering: 0 })],
     ['tempo', () => createTempo({ colour: 0, seed: 4 }, false)]
@@ -50,7 +53,8 @@ describe('vehicle lamps', () => {
       expect(lamps.length).toBeGreaterThan(0);
       expect(lamps.length).toBeLessThanOrEqual(2);
       for (const [, , z] of lamps) expect(Math.sign(z)).toBe(end);
-      if (kind !== 'scooter') expect(lamps[0][0]).toBeCloseTo(-lamps[1][0]);
+      if (!TRAFFIC.kinds[kind]?.isTwoWheeler)
+        expect(lamps[0][0]).toBeCloseTo(-lamps[1][0]);
     }
   });
 });

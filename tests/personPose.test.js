@@ -6,7 +6,11 @@ import { createLap } from '../client/world/street/kurti.js';
 import { getArmShares, poseArm } from '../client/world/street/personPose.js';
 import { getRowAt, getSkinPoint } from '../client/world/street/faceShape.js';
 import { createRiders } from '../client/world/traffic/riderModel.js';
-import { SCOOTERS } from '../client/world/traffic/scooterLooks.js';
+import {
+  BIKE_TAXIS,
+  DELIVERIES,
+  SCOOTERS
+} from '../client/world/traffic/twoWheelerLooks.js';
 import { getHoodPoint, getVeilPoint } from '../client/world/traffic/scarf.js';
 
 // Whether every position and normal of a shape is a real number.
@@ -36,10 +40,10 @@ describe('person models', () => {
 });
 
 describe('people who sit', () => {
-  it('are sound shapes on every scooter', () => {
-    for (const { riders } of SCOOTERS) {
-      expect(isSound(createRiders(riders, true).geometry)).toBe(true);
-      expect(isSound(createRiders(riders, false).geometry)).toBe(true);
+  it('are sound shapes on every two-wheeler', () => {
+    for (const { model, riders } of [...SCOOTERS, ...DELIVERIES, ...BIKE_TAXIS]) {
+      expect(isSound(createRiders(riders, true, model).geometry)).toBe(true);
+      expect(isSound(createRiders(riders, false, model).geometry)).toBe(true);
     }
   });
 
@@ -119,8 +123,8 @@ describe('women with a scarf on a scooter', () => {
   it('stay as cheap as the other riders, near and far', () => {
     const count = (look, isNear) => createRiders([look], isNear).geometry.index.count / 3;
     for (const look of women) {
-      expect(count(look, true)).toBeLessThanOrEqual(3640);
-      expect(count(look, false)).toBeLessThanOrEqual(790);
+      expect(count(look, true)).toBeLessThanOrEqual(4050);
+      expect(count(look, false)).toBeLessThanOrEqual(900);
     }
   });
 });

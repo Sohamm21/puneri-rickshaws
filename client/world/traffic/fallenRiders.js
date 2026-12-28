@@ -3,7 +3,7 @@ import { getPushOut } from '../../../shared/street/footprint.js';
 import { clamp, lerp } from '../../../shared/math.js';
 import { getVisibility, isLying, startFall, updateFall } from '../street/fallenPerson.js';
 import { findGround, followGround } from '../street/groundContact.js';
-import { getScooterLook } from './scooterLooks.js';
+import { getTwoWheelerLook } from './twoWheelerLooks.js';
 
 const { rider: RIDER } = ACCIDENT;
 // Metres that somebody on the seat of a scooter sits lower than they would stand.
@@ -57,9 +57,11 @@ function getFootprint({ x, z, fall: { direction, lean } }) {
 // `getGroundHeight` says how high the road is at x, z.
 export function createFallenRiders(traffic, road, getGroundHeight) {
   const riders = traffic.vehicles
-    .filter(({ kind }) => kind === 'scooter')
+    .filter(({ size }) => size.isTwoWheeler)
     .flatMap((vehicle) =>
-      getScooterLook(vehicle).riders.map((look, seat) => createRider(vehicle, look, seat))
+      getTwoWheelerLook(vehicle).riders.map((look, seat) =>
+        createRider(vehicle, look, seat)
+      )
     );
 
   // Throws everybody off the scooter of `vehicle` at `place` { x, z, yaw }. `velocity` { x, z } is

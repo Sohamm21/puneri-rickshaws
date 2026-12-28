@@ -5,14 +5,14 @@ import { getWantedSpeed } from './hornReaction.js';
 // This is the Intelligent Driver Model, which real traffic simulations use: it settles at a safe
 // distance without jerking.
 export function getAcceleration(vehicle, gap, leaderSpeed) {
-  const { speed, size } = vehicle;
+  const { speed, size, habits } = vehicle;
   const { acceleration, braking, minGap } = size;
   const closing = speed * (speed - leaderSpeed);
   const wantedGap =
     minGap +
     Math.max(
       0,
-      speed * TRAFFIC.headway + closing / (2 * Math.sqrt(acceleration * braking))
+      speed * habits.headway + closing / (2 * Math.sqrt(acceleration * braking))
     );
   const pull =
     1 - (speed / getWantedSpeed(vehicle)) ** 4 - (wantedGap / Math.max(gap, 0.1)) ** 2;

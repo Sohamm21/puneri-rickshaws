@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createSpitTargets } from '../client/world/spitTargets.js';
-import { SCOOTERS } from '../client/world/traffic/scooterLooks.js';
+import { SCOOTERS } from '../client/world/traffic/twoWheelerLooks.js';
 
 const HERE = { x: 0, z: 0 };
 

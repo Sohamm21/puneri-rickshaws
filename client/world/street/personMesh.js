@@ -24,6 +24,9 @@ export const PERSON_COLOURS = {
   soles: 0x4a4640,
   bag: 0x2a333b,
   buttons: 0x3a3128,
+  helmetTrim: 0x1b1c1e,
+  helmetFlash: 0x9a9c9c,
+  visor: 0x4a5257,
   // Replaced by each person's own colour.
   dyed: 0xffffff
 };
@@ -46,6 +49,8 @@ const SURFACE_BY_COLOUR = {
   dottedScarf: SURFACES.dottedScarf,
   stripedScarf: SURFACES.stripedScarf,
   helmet: SURFACES.glossy,
+  helmetFlash: SURFACES.glossy,
+  visor: SURFACES.glossy,
   lenses: SURFACES.glossy
 };
 

@@ -1,3 +1,4 @@
+import { TRAFFIC } from '../../shared/config.js';
 import { createKnockPlayer } from './knockPlayer.js';
 import { addKnock, finishSamples } from './knockSamples.js';
 
@@ -84,7 +85,7 @@ export function createAccidentSound() {
 
   // Takes the `kind` of vehicle and how hard it is, from 0 to 1.
   function play({ kind, hardness }) {
-    (kind === 'scooter' ? scooter : vehicle).play(hardness);
+    (TRAFFIC.kinds[kind].isTwoWheeler ? scooter : vehicle).play(hardness);
   }
 
   function prepare() {

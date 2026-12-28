@@ -3,10 +3,10 @@ import { fadeBy } from '../../pixelFade.js';
 import { changeShader } from '../../shaderChanges.js';
 import { PEOPLE } from '../../../shared/config.js';
 import { createCrowd } from '../street/people.js';
-import { createScooter } from '../street/scooterModel.js';
 import { enableShadows } from '../sun.js';
 import { describeRider } from './riderModel.js';
-import { getScooterLook } from './scooterLooks.js';
+import { getTwoWheelerLook } from './twoWheelerLooks.js';
+import { createEmptyTwoWheeler } from './twoWheelerModel.js';
 
 const ALWAYS = { isDetailed: true, from: 0, to: PEOPLE.viewDistance };
 // Metres below the road, where nobody sees that everything is drawn once.
@@ -25,16 +25,15 @@ function makeFade(material, visibility) {
   });
 }
 
-// Draws the scooters and riders of accidents.js.
+// Draws the two-wheelers and riders of accidents.js.
 export function createAccidentView({ scooters, riders }) {
   const group = new THREE.Group();
   const models = new Map();
   let isFirst = true;
 
-  // The scooter of a vehicle without its riders, and the uniform that fades it.
+  // The two-wheeler of a vehicle without its riders, and the uniform that fades it.
   function addModel(vehicle) {
-    const { colour } = getScooterLook(vehicle);
-    const model = createScooter({ colour, steering: 0 });
+    const model = createEmptyTwoWheeler(getTwoWheelerLook(vehicle));
     const visibility = { value: 1 };
     for (const { material } of model.children) makeFade(material, visibility);
     enableShadows(model);

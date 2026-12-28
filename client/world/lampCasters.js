@@ -14,8 +14,13 @@ const CAR = [
 ];
 const SCOOTER = { halfWidth: 0.24, halfLength: SCOOTER_FOOTPRINT.halfLength, top: 0.95 };
 const LYING_SCOOTER_TOP = 0.45;
+const RIDER = { halfWidth: 0.26, halfLength: 0.34, along: -0.3, top: 1.65 };
+// Somebody or something sits behind the rider of a motorbike.
+const MOTORBIKE = [SCOOTER, { ...RIDER, halfLength: 0.55, along: -0.45 }];
 const VEHICLES = {
-  scooter: [SCOOTER, { halfWidth: 0.26, halfLength: 0.34, along: -0.3, top: 1.65 }],
+  scooter: [SCOOTER, RIDER],
+  delivery: MOTORBIKE,
+  bikeTaxi: MOTORBIKE,
   car: CAR,
   tempo: [TRAFFIC.kinds.tempo],
   bus: [TRAFFIC.kinds.bus]
