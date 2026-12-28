@@ -9,6 +9,7 @@ import {
   countDown,
   endTalk,
   forgetTalk,
+  isDoneWith,
   makeQuote,
   settleTalks,
   startTalk
@@ -20,7 +21,8 @@ import {
   shakePassenger,
   updateTrip
 } from './trip.js';
-import { createWaiting, getTripMetres } from './waiting.js';
+import { createTripMetres } from './tripMetres.js';
+import { createWaiting } from './waiting.js';
 
 const getApart = (one, other) => Math.hypot(one.x - other.x, one.z - other.z);
 
@@ -30,7 +32,9 @@ const getApart = (one, other) => Math.hypot(one.x - other.x, one.z - other.z);
 export function createMatch(map, { seed, players }) {
   const spots = findKerbSpots(map);
   const random = createRandom(seed);
-  const waiting = createWaiting(spots, { random, startDistance: map.road.spawn });
+  const getTripMetres = createTripMetres(map);
+  const startDistance = map.road.spawn;
+  const waiting = createWaiting(spots, { random, getTripMetres, startDistance });
   const drivers = new Map(
     players.map(({ id, name }) => [
       id,
@@ -99,6 +103,18 @@ export function createMatch(map, { seed, players }) {
     if (isLeaving) waiting.remove(passenger);
   }
 
+  // Ends the talks of drivers who said nothing in time. Without a driver left to hope for, the passenger
+  // walks off.
+  function endSilence(passenger, dt) {
+    for (const id of countDown(passenger, dt)) {
+      turnDown(passenger, drivers.get(id));
+      tell(id, 'tooSlow', { kind: passenger.kind });
+    }
+    const isHopeless = [...drivers.keys()].every((id) => isDoneWith(passenger, id));
+    if (isHopeless) waiting.remove(passenger);
+    return !isHopeless;
+  }
+
   function dropOff(driver) {
     const { amount, tip } = payTrip(driver.trip);
     driver.money += amount + tip;
@@ -141,8 +157,7 @@ export function createMatch(map, { seed, players }) {
       for (const passenger of waiting.passengers) meet(driver, passenger, isStopped);
     }
     for (const passenger of [...waiting.passengers]) {
-      for (const id of countDown(passenger, dt)) turnDown(passenger, drivers.get(id));
-      answer(passenger);
+      if (endSilence(passenger, dt)) answer(passenger);
     }
     waiting.update(dt, [...places.values()], drivers.size);
   }
@@ -228,10 +243,12 @@ export function createMatch(map, { seed, players }) {
           rank
         })
       ),
-      passengers: waiting.passengers.map(({ id: passenger, kind, spot }) => ({
-        id: passenger,
-        kind,
-        spot
+      // `isLost` is somebody who only waits for the others now.
+      passengers: waiting.passengers.map((passenger) => ({
+        id: passenger.id,
+        kind: passenger.kind,
+        spot: passenger.spot,
+        isLost: isDoneWith(passenger, id)
       })),
       offer: describeOffer(id),
       trip: trip && {

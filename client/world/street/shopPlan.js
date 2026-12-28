@@ -1,10 +1,9 @@
 import { createRandom } from '../../../shared/random.js';
+import { BOARD_KINDS, chooseBoardDesign } from './boardDesigns.js';
 import { pickVariant } from './variants.js';
 
 const SEED = 1818;
 const CLOSED_CHANCE = 0.09;
-const PALE_SIGN_CHANCE = 0.25;
-const PALE_SIGN = '#e6e1d3';
 
 // Which shops keep a glass door shut, and which ones have an open front. The rest can be either.
 const GLASS_CHANCE = {
@@ -20,17 +19,18 @@ const GLASS_CHANCE = {
   snacks: 0
 };
 const DEFAULT_GLASS_CHANCE = 0.25;
-const BOARDS = ['lightBox', 'fascia', 'fascia', 'banner', 'cladding'];
 const OPEN_AWNINGS = ['cloth', 'cloth', 'cloth', 'tin', 'none'];
 const GLASS_AWNINGS = ['none', 'none', 'cloth'];
 const PILLARS = ['tile', 'granite', 'plaster', 'cream', 'steelGrey'];
 const STEPS = ['marble', 'granite', 'concrete', 'tile'];
 const CLOTHS = ['clothBlue', 'clothGreen', 'clothCream', 'clothMaroon'];
 
-// Some boards have their colours the other way round, so shops of a kind do not look alike.
-function chooseColours({ colour, textColour }, isPale) {
-  if (!isPale) return { colour, textColour };
-  return { colour: textColour ?? PALE_SIGN, textColour: colour };
+// What the board of a shop looks like. Famous places have a plain lit one in their own colours, and
+// `design` is null for them.
+function chooseBoard({ name, colour, isFamous }, luck) {
+  const design = isFamous ? null : chooseBoardDesign(name, luck);
+  if (!design) return { design: null, board: 'lightBox' };
+  return { design, board: BOARD_KINDS[design.kind], colour: design.colour ?? colour };
 }
 
 // Decides how one shop looks. It is the same every time, and famous places always do business and
@@ -46,9 +46,8 @@ export function planShop(shop) {
   const front = isClosed ? 'closed' : isGlazed ? 'glass' : 'open';
   return {
     ...shop,
-    ...chooseColours(shop, random() < PALE_SIGN_CHANCE && !isFamous),
+    ...chooseBoard(shop, random()),
     front,
-    board: isFamous ? 'lightBox' : pick(BOARDS),
     awning: isFamous ? 'none' : pick(front === 'glass' ? GLASS_AWNINGS : OPEN_AWNINGS),
     cloth: pick(CLOTHS),
     pillars: pick(PILLARS),

@@ -736,8 +736,14 @@ export function createTraffic(
     const round = vehicle.distance - path.wrap(vehicle.distance);
     vehicle.distance -= round;
     vehicle.previous.distance -= round;
-    if (!watchJam(vehicle, dt) || vehicle.crash) return;
     const { x, z } = vehicle.place;
+    if (path.startsAgain && round !== 0) {
+      vehicle.isAway = rickshaws.some(
+        (state) => Math.hypot(state.x - x, state.z - z) < TRIPS.startDistance
+      );
+      if (vehicle.isAway) return;
+    }
+    if (!watchJam(vehicle, dt) || vehicle.crash) return;
     vehicle.isAway = rickshaws.every(
       (state) => Math.hypot(state.x - x, state.z - z) > TRIPS.returnDistance
     );

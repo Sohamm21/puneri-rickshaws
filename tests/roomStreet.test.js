@@ -185,10 +185,15 @@ describe('a page that follows the traffic of a room', () => {
           // Nobody sees those who are far away, and they take longer steps.
           const place = shown.getPlacement(vehicle);
           const isFar = Math.hypot(place.x - STANDING.x, place.z - STANDING.z) > 150;
-          if (isAway || room.vehicles[i].isAway || isFar) {
+          // One of them can have left through the end of a trip just before the other.
+          const { startsAgain, length } = vehicle.path;
+          const isAtJump = startsAgain && (distance < 10 || distance > length - 10);
+          if (isAway || room.vehicles[i].isAway || isFar || isAtJump) {
             speeds.delete(i);
             return;
           }
+          // The server has just put it somewhere else, after a jam, and the page hears of it in a moment.
+          if (metres > 60) return;
           apart.push(metres);
           const speed = ((distance - previous.distance) * direction) / dt;
           if (vehicle.rolling >= 0) fastestBack = Math.max(fastestBack, -speed);

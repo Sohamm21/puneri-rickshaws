@@ -1,4 +1,4 @@
-import { STREET } from '../../shared/config.js';
+import { STREET } from '../config.js';
 
 // Metres between two places where a road is looked at to find the others that it meets.
 const STEP = 2;
@@ -9,15 +9,21 @@ const LONG_MEETING = 25;
 // Metres that going over to another road counts at least, so that going straight on wins a draw.
 const LEAST_CHANGE = 0.1;
 
-// All roads of a map in one form, the main road first. `end` is how far along it can be driven.
+// All roads of a map in one form, the main road first. `start` and `end` are how far along it can be
+// driven.
 export function listRoads({ road, lanes, network }) {
   return [
-    { path: road, kerbHalfWidth: STREET.roadHalfWidth },
+    {
+      path: road,
+      kerbHalfWidth: STREET.roadHalfWidth,
+      ...(road.hasDeadEnds && { start: road.start, end: road.end })
+    },
     ...lanes,
     ...network.routes
-  ].map(({ path, kerbHalfWidth, end }) => ({
+  ].map(({ path, kerbHalfWidth, start = 0, end }) => ({
     path,
     kerbHalfWidth,
+    start,
     end: end ?? path.length
   }));
 }
@@ -35,9 +41,9 @@ function findMeetings(road, other) {
     else meetings.push(run.reduce((best, spot) => (spot.gap < best.gap ? spot : best)));
     run = [];
   }
-  const count = Math.ceil(road.end / STEP);
+  const count = Math.ceil((road.end - road.start) / STEP);
   for (let i = 0; i <= count; i++) {
-    const along = (i / count) * road.end;
+    const along = road.start + (i / count) * (road.end - road.start);
     const { x, z } = road.path.at(along);
     const { distance, offset } = other.path.nearest(x, z);
     const gap = Math.abs(offset);

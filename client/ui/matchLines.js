@@ -21,6 +21,11 @@ const LINES = {
     office: ['“I’ll work from home.” Passenger gone.'],
     tourist: ['“We’ll take photos and walk.” Passenger gone.']
   },
+  tooSlow: {
+    kaku: ['Too slow! Kaku found her own legs faster.'],
+    office: ['Too slow! “I have a deadline, not a lifetime.”'],
+    tourist: ['Too slow! “Is the rickshaw loading?” Passenger gone.']
+  },
   undercut: ['Somebody asked for less. There goes your passenger.'],
   crashed: [
     '“Kaka, the brake is the other one!”',
@@ -49,6 +54,32 @@ const RESULTS = {
 };
 
 const pick = (lines) => lines[Math.floor(Math.random() * lines.length)];
+
+// What a passenger says while the fare is settled: when they ask, when the first one was too high, and while
+// they think about it.
+const BARGAINING = {
+  ask: {
+    kaku: [
+      'Kiti ghenar? And I know the right fare.',
+      'Meter ne chala. Or tell me a sum.'
+    ],
+    office: ['Fast, I have a meeting! How much?', 'My boss is calling. How much?'],
+    tourist: ['Hello bhaiya! How much is it?', 'Is that the famous rickshaw? How much?']
+  },
+  askAgain: {
+    kaku: ['Arey! For that I could buy the rickshaw. Less!'],
+    office: ['My loan costs less than that. Less!'],
+    tourist: ['The internet said half. Less, please!']
+  },
+  think: {
+    kaku: ['Hmm… let me count my coins.'],
+    office: ['Wait, let me check my balance…'],
+    tourist: ['One second, converting…']
+  }
+};
+
+// The words of a passenger of this `kind` at a `moment` of BARGAINING.
+export const saySomething = (kind, moment) => pick(BARGAINING[moment][kind]);
 
 // The words for an event of shared/match/match.js.
 export function describeEvent({ type, kind, amount, tip, left, reason }) {

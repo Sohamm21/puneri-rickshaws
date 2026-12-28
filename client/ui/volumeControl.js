@@ -36,7 +36,7 @@ export function createVolumeControl({ sound, onChange }) {
   }
   window.addEventListener('keydown', (event) => {
     const isShortcut = event.ctrlKey || event.metaKey || event.altKey;
-    if (event.code !== 'KeyM' || event.repeat || isShortcut || isTyping(event)) return;
+    if (event.code !== 'KeyN' || event.repeat || isShortcut || isTyping(event)) return;
     change(toggleMute(current));
   });
   show();

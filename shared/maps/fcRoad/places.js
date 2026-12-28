@@ -19,8 +19,7 @@ export const SHOPS = [
   { distance: 672, side: 'east', name: 'Pizza Hut', marathi: 'पिझ्झा हट', colour: '#9c1420', stock: 'dining' },
   { distance: 685, side: 'east', name: 'Cafe Coffee Day', marathi: 'कॅफे कॉफी डे', colour: '#641a3c', stock: 'dining' },
   { distance: 700, side: 'east', name: 'Reliance Digital', marathi: 'रिलायन्स डिजिटल', colour: '#173b7f', stock: 'gadgets' },
-  { distance: 721, side: 'east', name: 'Starbucks', marathi: 'स्टारबक्स', colour: '#0b5a3c', stock: 'dining' },
-  { distance: 867, side: 'east', name: 'Third Wave Coffee', marathi: 'थर्ड वेव्ह कॉफी', colour: '#3c342c', stock: 'dining' }
+  { distance: 721, side: 'east', name: 'Starbucks', marathi: 'स्टारबक्स', colour: '#0b5a3c', stock: 'dining' }
 ];
 
 // Our own jokes. The road is full of hoardings, but no real advert is copied.
@@ -75,8 +74,18 @@ export const SIGNAL_DISTANCES = [148, 722];
 export const LANE_JOINS = [
   { side: 'east', distance: 135.1, length: 38 },
   { side: 'west', distance: 162.9, length: 15 },
-  // This one carries on as a route, see routes.js.
-  { side: 'east', distance: 171.7, length: 100 }
+  // These carry on as a route, see routes.js.
+  { side: 'west', distance: 256.8, length: 61.5 },
+  { side: 'west', distance: 369.3, length: 55.5 }
+];
+
+// Side streets where the traffic comes in and leaves, close to the barricades at their end. Nobody parks there.
+export const TRAFFIC_LANES = [
+  { side: 'east', distance: 171.7 },
+  { side: 'west', distance: 171.7 },
+  { side: 'east', distance: 433.1 },
+  { side: 'east', distance: 524.6 },
+  { side: 'east', distance: 740.7 }
 ];
 
 // The Puneri pati that asks drivers to slow down, at the lane on `side` that leaves the road at
@@ -109,8 +118,7 @@ export const ROAD_BREAKERS = [
   { distance: 301, kind: 'narrow', paint: null },
   { distance: 362.4, kind: 'narrow', paint: 'white' },
   { distance: 512, kind: 'rumble', paint: 'band' },
-  { distance: 714, kind: 'wide', paint: 'yellow' },
-  { distance: 873, kind: 'narrow', paint: 'yellow' }
+  { distance: 714, kind: 'wide', paint: 'yellow' }
 ];
 
 // Metres along a side lane, just before it comes out on the main road.
@@ -127,13 +135,12 @@ export const GARBAGE_HEAPS = [
   { side: 'west', distance: 270, hasSign: true },
   { side: 'east', distance: 438, hasBin: true },
   { side: 'west', distance: 466 },
-  { side: 'east', distance: 651 },
-  { side: 'east', distance: 750, hasBin: true },
-  { side: 'east', distance: 820, hasSign: true }
+  { side: 'east', distance: 651, hasSign: true },
+  { side: 'east', distance: 750, hasBin: true }
 ];
 
 // Lanes with a heap behind the barricades that close them.
-export const LANES_WITH_HEAP = ['Aravind Ranade Path', 'Sudhabhau Kelkar Path'];
+export const LANES_WITH_HEAP = ['Aravind Ranade Path', 'Madhavrao Shirole Path'];
 
 // The wall with the Puneri pati about garbage, and a heap right below it.
 export const PATI_WALL = { side: 'west', distance: 187.4 };

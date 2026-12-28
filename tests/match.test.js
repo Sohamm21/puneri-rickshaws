@@ -4,11 +4,14 @@ import { loadMap } from '../shared/maps/index.js';
 import { findKerbSpots } from '../shared/match/kerbSpots.js';
 import { createMatch } from '../shared/match/match.js';
 import { findPothole } from '../shared/match/potholeHits.js';
-import { getTripMetres } from '../shared/match/waiting.js';
+import { MAIN_ROAD } from '../shared/match/kerbSpots.js';
+import { createTripMetres } from '../shared/match/tripMetres.js';
 import { findStartSlots } from '../shared/street/startSlots.js';
 
 const map = loadMap();
 const spots = findKerbSpots(map);
+const mainSpots = spots.filter(({ road }) => road === MAIN_ROAD);
+const getTripMetres = createTripMetres(map);
 const STEP = 0.1;
 const NOWHERE = { x: 5000, z: 5000 };
 
@@ -66,6 +69,8 @@ describe('the places at the kerb', () => {
       for (const { x, z } of things) {
         expect(Math.hypot(x - spot.x, z - spot.z)).toBeGreaterThan(0.6);
       }
+    }
+    for (const spot of mainSpots) {
       for (const crossing of crossings) {
         expect(Math.abs(crossing - spot.distance)).toBeGreaterThan(4);
       }
@@ -75,11 +80,48 @@ describe('the places at the kerb', () => {
       expect(isInMouth).toBe(false);
     }
     for (const side of ['west', 'east']) {
-      const distances = spots.filter((spot) => spot.side === side).map((s) => s.distance);
+      const distances = mainSpots
+        .filter((spot) => spot.side === side)
+        .map((s) => s.distance);
       expect(Math.min(...distances)).toBeLessThan(road.start + 100);
       expect(Math.max(...distances)).toBeGreaterThan(road.end - 100);
     }
     expect(spots.some(({ name }) => name === 'Vaishali')).toBe(true);
+  });
+});
+
+describe('the smaller roads around the main road', () => {
+  const others = spots.filter(({ road }) => road !== MAIN_ROAD);
+
+  it('have places on both sides of each one, on the footpath and beside the tar', () => {
+    expect(new Set(others.map(({ road }) => road)).size).toBe(map.network.routes.length);
+    for (const { x, z, yaw } of others) {
+      expect(map.network.getRouteGround(x, z)).toBe('footpath');
+      // One step ahead is the road, because they face it.
+      const [aheadX, aheadZ] = [x - Math.sin(yaw), z - Math.cos(yaw)];
+      expect(map.network.getRouteGround(aheadX, aheadZ)).toBe('tar');
+    }
+  });
+
+  it('are as far away as the way along the roads, in both directions', () => {
+    for (const one of others.filter((_, i) => i % 9 === 0)) {
+      for (const other of mainSpots.filter((_, i) => i % 25 === 0)) {
+        const metres = getTripMetres(one, other);
+        expect(metres).toBeGreaterThan(Math.hypot(one.x - other.x, one.z - other.z) - 12);
+        expect(metres).toBeLessThan(900);
+        expect(getTripMetres(other, one)).toBeCloseTo(metres);
+      }
+    }
+  });
+
+  it('have some of the passengers, and some want to go there', () => {
+    const people = Array.from({ length: 40 }, (_, seed) => {
+      const { match } = start(['a'], seed + 1);
+      return match.getView('a').passengers;
+    }).flat();
+    const share = people.filter(({ spot }) => spots[spot].road !== MAIN_ROAD).length;
+    expect(share).toBeGreaterThan(15);
+    expect(share).toBeLessThan(50);
   });
 });
 
@@ -143,22 +185,41 @@ describe('talking about the fare', () => {
     );
   });
 
-  it('takes silence as a no, and the passenger waits on for others', () => {
-    const { view, go, wait, match } = start();
+  it('loses a passenger for good when the time runs out, and they walk off', () => {
+    const { view, go, wait, getTypes } = start();
     const [{ id, spot }] = view().passengers;
     go('a', spots[spot]);
     wait(FARES.quoteTime);
-    expect(view().offer).toBeNull();
-    match.quote('a', 0);
-    wait(5);
     expect(view()).toMatchObject({ trip: null, offer: null });
-    expect(view().passengers[0].id).toBe(id);
+    expect(view().passengers.map((passenger) => passenger.id)).not.toContain(id);
     expect(view().players[0].refused).toBe(1);
-    // Driving off and coming back opens it again, and still counts as one.
+    expect(getTypes('a')).toEqual(['tooSlow']);
+  });
+
+  it('leaves a passenger to the others when the time of one driver runs out', () => {
+    const { match, view, go, wait } = startWith(isEasy, ['a', 'b']);
+    const [{ spot }] = view().passengers;
+    go('a', spots[spot]);
+    wait(FARES.quoteTime);
+    // Driving off and coming back does not help.
+    go('a', NOWHERE);
+    go('a', spots[spot]);
+    expect(view('a').offer).toBeNull();
+    expect(view('a').passengers[0].isLost).toBe(true);
+    expect(view('b').passengers[0].isLost).toBe(false);
+    go('b', spots[spot]);
+    match.quote('b', 0);
+    wait(STEP);
+    expect(view('b').trip).not.toBeNull();
+  });
+
+  it('starts again for a driver who drove off in time and comes back', () => {
+    const { view, go } = start();
+    const [{ spot }] = view().passengers;
+    go('a', spots[spot]);
     go('a', NOWHERE);
     go('a', spots[spot]);
     expect(view().offer).not.toBeNull();
-    go('a', NOWHERE);
     expect(view().players[0].refused).toBe(1);
   });
 

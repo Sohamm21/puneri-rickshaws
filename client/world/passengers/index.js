@@ -28,11 +28,13 @@ const FOOTPRINT = { halfWidth: 0.3, halfLength: 0.3 };
 const GROUND_RATE = 14;
 
 // Somebody who can stand at the kerb. `passenger` is null while nobody needs them, and `walk` is one of
-// walkAway.js for somebody who fell off a bike.
+// walkAway.js for somebody who got off or fell off.
 function createStander() {
   return {
     passenger: null,
     isLeaving: false,
+    // Whether they are still there, but not for this driver.
+    isLost: false,
     walk: null,
     placement: { x: 0, y: 0, z: 0, yaw: 0, visibility: 0 },
     ...createStride(0),
@@ -65,11 +67,12 @@ export function createPassengerView(map) {
   let waveTime = 0;
 
   // Lets somebody stand at their spot, always looking the same for the same passenger.
-  function place(stander, { id, spot }) {
+  function place(stander, { id, spot, isLost }) {
     const { x, z, yaw, side } = spots[spot];
     Object.assign(stander, getPassengerLook(id), createStride(0), {
       passenger: id,
       isLeaving: false,
+      isLost,
       walk: null,
       // The arm on the side that the traffic comes from.
       arm: side === 'west' ? 1 : -1,
@@ -77,12 +80,32 @@ export function createPassengerView(map) {
     });
   }
 
-  // Lets the passenger { kind, id, x, z, yaw } who has got up after a fall walk off to the footpath,
-  // away from the `bike`.
-  function walkAway({ kind, id, x, z, yaw }, bike) {
+  // Takes the passenger numbered `id` away from the kerb at once, for somebody who gets on. Returns how
+  // they stood there, as { x, y, z, yaw, hand }, or null if they were not to be seen.
+  function takeFromKerb(id) {
+    const stander = everyone.find(({ passenger, walk }) => passenger === id && !walk);
+    if (!stander) return null;
+    const { placement, hand = 0 } = stander;
+    const { visibility, ...place } = placement;
+    stander.passenger = null;
+    placement.visibility = 0;
+    return visibility > 0 ? { ...place, hand } : null;
+  }
+
+  // Whether { x, z } is near enough to the spot numbered `index` to get off there.
+  function isAtSpot(index, { x, z }) {
+    const spot = spots[index];
+    return (
+      Math.hypot(spot.x - x, spot.z - z) <= PASSENGERS.dropReach + PASSENGERS.dropSlack
+    );
+  }
+
+  // Lets the passenger { kind, id, x, z, yaw } who stands on the road walk off to the footpath, away
+  // from the `vehicle`, and first past the points `round` it.
+  function walkAway({ kind, id, x, z, yaw }, vehicle, round = []) {
     const free = standers[kind].find((stander) => stander.passenger === null);
     if (!free) return;
-    const points = findWayOff(map, { x, z }, bike);
+    const points = [...round, ...findWayOff(map, round.at(-1) ?? { x, z }, vehicle)];
     Object.assign(free, getPassengerLook(id), createStride(0), {
       passenger: id,
       isLeaving: false,
@@ -120,7 +143,11 @@ export function createPassengerView(map) {
       stander.isLeaving = !waiting.some(({ id }) => id === stander.passenger);
     }
     for (const passenger of waiting) {
-      if (everyone.some((stander) => stander.passenger === passenger.id)) continue;
+      const known = everyone.find((stander) => stander.passenger === passenger.id);
+      if (known) {
+        known.isLost = passenger.isLost;
+        continue;
+      }
       const free = standers[passenger.kind].find((stander) => stander.passenger === null);
       if (free) place(free, passenger);
     }
@@ -146,7 +173,8 @@ export function createPassengerView(map) {
     }
     for (const crowd of crowds) crowd.update(camera.position);
     const waiting = everyone.filter(
-      ({ passenger, isLeaving, walk }) => passenger !== null && !isLeaving && !walk
+      ({ passenger, isLeaving, isLost, walk }) =>
+        passenger !== null && !isLeaving && !isLost && !walk
     );
     markers.update(
       waiting.map(({ placement }) => placement),
@@ -156,5 +184,5 @@ export function createPassengerView(map) {
     destination.update(camera);
   }
 
-  return { group, show, walkAway, update, getFootprints };
+  return { group, show, takeFromKerb, isAtSpot, walkAway, update, getFootprints };
 }

@@ -88,7 +88,8 @@ function createMarkings({ road, kerbs, crossings, speedBreakers }) {
   const isOnBreaker = (distance) =>
     breakerRanges.some(({ from, to }) => distance + 3 > from && distance < to);
 
-  for (let distance = 0; distance < road.length; distance += 9) {
+  const last = Math.min(road.length, road.drawnTo);
+  for (let distance = Math.max(0, road.drawnFrom); distance < last; distance += 9) {
     if (isOnCrossing(distance) || isOnBreaker(distance)) continue;
     paint(distance, distance + 3, -0.07, 0.07);
   }
@@ -100,7 +101,7 @@ function createMarkings({ road, kerbs, crossings, speedBreakers }) {
     const breaks = [...ranges, ...crossingRanges, ...breakerRanges].sort(
       (a, b) => a.from - b.from
     );
-    for (const { from, to } of invertRanges(breaks, road.drawnFrom, road.length)) {
+    for (const { from, to } of invertRanges(breaks, road.drawnFrom, last)) {
       const offset = signedOffset(side, STREET.drivingHalfWidth);
       for (const piece of wearAway(from, to, random)) {
         paint(piece.from, piece.to, offset - 0.07, offset + 0.07);

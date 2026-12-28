@@ -4,8 +4,8 @@ import { loadMap } from '../shared/maps/index.js';
 import { findKerbSpots } from '../shared/match/kerbSpots.js';
 import { getKilometres } from '../shared/match/fares.js';
 import { createRoadPath } from '../shared/street/roadPath.js';
-import { createRoadGraph, listRoads } from '../client/match/roadGraph.js';
-import { createRouteFinder } from '../client/match/routeFinder.js';
+import { createRoadGraph, listRoads } from '../shared/match/roadGraph.js';
+import { createRouteFinder } from '../shared/match/routeFinder.js';
 import { createWayFinder } from '../client/match/wayFinder.js';
 
 const MAIN_ROAD = 0;

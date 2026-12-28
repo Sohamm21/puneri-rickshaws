@@ -38,8 +38,8 @@ describe('what stands beside the roads around the main road', () => {
   ];
 
   it('stands on the footpath of its own road', () => {
-    expect(onRoutes.trees.length).toBeGreaterThan(80);
-    expect(onRoutes.lamps.length).toBeGreaterThan(50);
+    expect(onRoutes.trees.length).toBeGreaterThan(10);
+    expect(onRoutes.lamps.length).toBeGreaterThan(5);
     for (const { x, z, routeId, scale = 0 } of [...onRoutes.trees, ...onRoutes.lamps]) {
       const { path, kerbHalfWidth, halfWidth } = findRoute(routeId);
       const outward = Math.abs(path.nearest(x, z).offset);

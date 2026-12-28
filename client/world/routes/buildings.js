@@ -1,7 +1,6 @@
 import { createBuildings } from '../street/buildings.js';
 import { createNearbyOnly } from '../street/nearbyOnly.js';
 import { createShops } from '../street/shops.js';
-import { createSigns } from '../street/signs.js';
 import { planRouteBuildings } from './plots.js';
 import { createRouteLandmarks } from './landmarks.js';
 import { createRoadCheck } from './roadCheck.js';
@@ -57,7 +56,7 @@ export function createRouteBuildings(map) {
   );
   if (places.length > 0) {
     const shops = createShops(places);
-    group.add(hideFarFronts(shops.group), createSigns(shops.signs));
+    group.add(hideFarFronts(shops.group));
   }
   return group;
 }

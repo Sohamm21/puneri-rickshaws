@@ -6,20 +6,23 @@ const STEP = 2;
 const BEHIND = 30;
 const AHEAD = 62;
 
-// Spreads samples evenly over a closed line of points { x, z, ...numbers }, about STEP metres apart.
-function resample(points) {
+// Spreads samples evenly over a closed line of points { x, z, ...numbers }, about STEP metres apart. With
+// `startsAgain` the line is open, and one step leads from its end to its start.
+function resample(points, startsAgain) {
   const starts = [0];
   points.forEach((point, i) => {
     const next = points[(i + 1) % points.length];
+    if (startsAgain && i === points.length - 1) return;
     starts.push(starts[i] + Math.hypot(next.x - point.x, next.z - point.z));
   });
   const length = starts.at(-1);
-  const count = Math.round(length / STEP);
+  const steps = Math.round(length / STEP);
+  const count = startsAgain ? steps + 1 : steps;
   const names = Object.keys(points[0]);
   let index = 0;
   const samples = Array.from({ length: count }, (_, i) => {
-    const distance = (i / count) * length;
-    while (starts[index + 1] <= distance) index++;
+    const distance = (i / steps) * length;
+    while (starts[index + 1] <= distance && index < starts.length - 2) index++;
     const share = (distance - starts[index]) / (starts[index + 1] - starts[index]);
     const [from, to] = [points[index], points[(index + 1) % points.length]];
     // Lists and names cannot be blended, so they change halfway.
@@ -32,23 +35,31 @@ function resample(points) {
       ])
     );
   });
-  return { samples, length, step: length / count };
+  const step = length / steps;
+  return { samples, length: count * step, step };
 }
 
 // A round trip along the closed line of `points`, each { x, z } with any other numbers that `read` should
 // give back. It is used like the path of a road from roadPath.js, but distances go round and round, and
-// only the part of it near a known place is ever looked at.
-export function createTripPath(points) {
-  const { samples, length, step } = resample(points);
+// only the part of it near a known place is ever looked at. With `startsAgain` its end does not lead back to
+// its start: whoever gets there is at the start at once.
+export function createTripPath(points, { startsAgain = false } = {}) {
+  const { samples, length, step } = resample(points, startsAgain);
   const count = samples.length;
   const getSample = (index) => samples[((index % count) + count) % count];
+  // The samples before and after one, without looking across the jump back to the start.
+  const getNeighbours = (i) => [
+    startsAgain && i === 0 ? samples[0] : getSample(i - 1),
+    startsAgain && i === count - 1 ? samples[i] : getSample(i + 1)
+  ];
   for (let i = 0; i < count; i++) {
-    const [before, after] = [getSample(i - 1), getSample(i + 1)];
+    const [before, after] = getNeighbours(i);
     samples[i].yaw = Math.atan2(before.x - after.x, before.z - after.z);
   }
   for (let i = 0; i < count; i++) {
     // How sharply it bends to the right, in radians per metre.
-    const change = angleDifference(getSample(i - 1).yaw, getSample(i + 1).yaw);
+    const [before, after] = getNeighbours(i);
+    const change = angleDifference(before.yaw, after.yaw);
     samples[i].bend = -change / (2 * step);
   }
 
@@ -56,8 +67,10 @@ export function createTripPath(points) {
   function at(distance, offset = 0) {
     const place = distance / step;
     const index = Math.floor(place);
-    const share = place - index;
-    const [from, to] = [getSample(index), getSample(index + 1)];
+    const from = getSample(index);
+    const isJump = startsAgain && from === samples[count - 1];
+    const share = isJump ? 0 : place - index;
+    const to = getSample(index + 1);
     const yaw = from.yaw + angleDifference(from.yaw, to.yaw) * share;
     return {
       x: lerp(from.x, to.x, share) + Math.cos(yaw) * offset,
@@ -98,5 +111,5 @@ export function createTripPath(points) {
   // The same distance, between 0 and the length of the trip.
   const wrap = (distance) => ((distance % length) + length) % length;
 
-  return { isLoop: true, length, step, samples, at, read, locate, wrap };
+  return { isLoop: true, startsAgain, length, step, samples, at, read, locate, wrap };
 }

@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="/client/ui/loading.css" />
     <link rel="stylesheet" href="/client/ui/volume.css" />
     <link rel="stylesheet" href="/client/ui/match.css" />
+    <link rel="stylesheet" href="/client/ui/quote.css" />
     <link rel="stylesheet" href="/client/ui/miniMap.css" />
   </head>
   <body>
@@ -310,8 +311,15 @@
     </div>
 
     <div id="quote" class="quote" role="group" aria-labelledby="quote-text" hidden>
-      <p id="quote-text"></p>
       <div class="quote-clock"><div id="quote-time"></div></div>
+      <div class="quote-passenger">
+        <img id="quote-face" class="quote-face" alt="" />
+        <p class="quote-trip">
+          <span id="quote-text"></span>
+          <span id="quote-way" class="quote-way"></span>
+        </p>
+        <p id="quote-words" class="quote-words" aria-live="polite"></p>
+      </div>
       <div id="quote-buttons" class="quote-buttons"></div>
     </div>
 
@@ -333,7 +341,7 @@
         </div>
         <div class="key-group">
           <kbd class="key-wide">Space</kbd>
-          <span>Brake</span>
+          <span>Drift</span>
         </div>
         <div class="key-group">
           <kbd>E</kbd>
@@ -353,6 +361,10 @@
         </div>
         <div class="key-group">
           <kbd>M</kbd>
+          <span>Map</span>
+        </div>
+        <div class="key-group">
+          <kbd>N</kbd>
           <span>Mute</span>
         </div>
       </div>
@@ -374,7 +386,7 @@
         type="button"
         aria-label="Mute"
         aria-pressed="false"
-        title="Mute (M)"
+        title="Mute (N)"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path class="speaker" d="M3 9v6h4l5 4.5v-15L7 9z" />

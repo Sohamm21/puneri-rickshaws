@@ -1,9 +1,16 @@
 import { CAMERA } from '../../shared/config.js';
 import { angleDifference, clamp, lerp, smoothingFactor } from '../../shared/math.js';
 
+// Where the camera looks along: the nose, and in a slide partly the way it really travels, so the view
+// turns less than the rickshaw. Rivals have no `slip` and `skid`.
+function getViewYaw({ yaw, speed, slip = 0, skid = 0 }) {
+  const slideAngle = Math.atan2(slip, Math.max(speed, CAMERA.returnMinSpeed));
+  return yaw - slideAngle * skid * CAMERA.slideShare;
+}
+
 // Follows behind the rickshaw. Dragging orbits around it, and the view returns behind once
-// the player lets go and is driving, so they can always see the road. Normally it looks at the road
-// ahead, but whoever looks around has the rickshaw in the middle.
+// the player lets go and is driving, so they can always see the road. Whoever looks around starts from the
+// view they had, and the rickshaw stays where it was in the picture.
 export function createChaseCamera(camera, initialYaw = 0) {
   let view = CAMERA;
   let followYaw = initialYaw;
@@ -13,9 +20,6 @@ export function createChaseCamera(camera, initialYaw = 0) {
   // How much closer than usual a building is forcing the camera.
   let wallPull = 0;
   let timeSinceDrag = Infinity;
-  // Whether the player has turned the view, and how far it has moved on to the rickshaw, from 0 to 1.
-  let isLookingAround = false;
-  let centred = 0;
   // How far the bike has got ahead of the camera to the right, and where it was in the last frame.
   let sideLag = 0;
   let lastPlace = null;
@@ -32,23 +36,15 @@ export function createChaseCamera(camera, initialYaw = 0) {
       view.minDistance,
       CAMERA.maxDistance
     );
-    if (input.dragX !== 0 || input.dragY !== 0) isLookingAround = true;
     timeSinceDrag = input.isDragging ? 0 : timeSinceDrag + dt;
   }
 
   function returnBehind(speed, dt) {
     const isDriving = Math.abs(speed) > CAMERA.returnMinSpeed;
     if (!isDriving || timeSinceDrag < CAMERA.returnDelay) return;
-    isLookingAround = false;
     const amount = smoothingFactor(CAMERA.returnRate, dt);
     orbitYaw = lerp(orbitYaw, 0, amount);
     pitch = lerp(pitch, view.pitch, amount);
-  }
-
-  // Brings the rickshaw to the middle for whoever looks around, and lets it off again.
-  function centre(dt) {
-    const rate = isLookingAround ? CAMERA.centreRate : CAMERA.returnRate;
-    centred = lerp(centred, isLookingAround ? 1 : 0, smoothingFactor(rate, dt));
   }
 
   function avoidBuildings(clearDistance, dt) {
@@ -77,9 +73,9 @@ export function createChaseCamera(camera, initialYaw = 0) {
   function update(target, input, dt, getClearDistance = () => Infinity) {
     applyInput(input, dt);
     returnBehind(target.speed, dt);
-    centre(dt);
+    const viewYaw = getViewYaw(target);
     followYaw +=
-      angleDifference(followYaw, target.yaw) * smoothingFactor(view.followRate, dt);
+      angleDifference(followYaw, viewYaw) * smoothingFactor(view.followRate, dt);
 
     const yaw = followYaw + orbitYaw;
     const forwardX = -Math.sin(yaw);
@@ -89,12 +85,12 @@ export function createChaseCamera(camera, initialYaw = 0) {
       dt
     );
     const flatDistance = visibleDistance * Math.cos(pitch);
-    const lookAhead = CAMERA.lookAhead * Math.cos(pitch) * (1 - centred);
-    const lookY = target.y + lerp(view.lookHeight, CAMERA.centreHeight, centred);
+    const lookAhead = CAMERA.lookAhead * Math.cos(pitch);
+    const lookY = target.y + view.lookHeight;
     const right = { x: -forwardZ, z: forwardX };
-    const lag = lagSideways(target, right, dt) * (1 - centred);
+    const lag = lagSideways(target, right, dt);
     // Close to a wall there is no room beside it either.
-    const beside = lag + ((1 - centred) * view.beside * visibleDistance) / distance;
+    const beside = lag + (view.beside * visibleDistance) / distance;
 
     camera.position.set(
       target.x - forwardX * flatDistance + right.x * beside,
@@ -112,8 +108,6 @@ export function createChaseCamera(camera, initialYaw = 0) {
   function reset(yaw) {
     followYaw = yaw;
     orbitYaw = 0;
-    isLookingAround = false;
-    centred = 0;
     wallPull = 0;
     timeSinceDrag = Infinity;
     sideLag = 0;

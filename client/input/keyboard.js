@@ -10,7 +10,8 @@ const KEY_ACTIONS = {
   Space: 'brake',
   KeyE: 'horn',
   KeyQ: 'spit',
-  KeyV: 'view'
+  KeyV: 'view',
+  KeyM: 'map'
 };
 
 // Which of two opposite actions wins: the one pressed last. Returns 1, -1 or 0.
@@ -18,10 +19,10 @@ function getDirection(actions, positive, negative) {
   return Math.sign(actions.lastIndexOf(positive) - actions.lastIndexOf(negative));
 }
 
-// Driving with the keyboard. `onHorn`, `onSpit` and `onView` are called once per press. It
+// Driving with the keyboard. `onHorn`, `onSpit`, `onView` and `onMap` are called once per press. It
 // starts switched off, so keys typed into a menu do not drive.
-export function createKeyboard({ onHorn, onSpit, onView }) {
-  const onPress = { horn: onHorn, spit: onSpit, view: onView };
+export function createKeyboard({ onHorn, onSpit, onView, onMap }) {
+  const onPress = { horn: onHorn, spit: onSpit, view: onView, map: onMap };
   const pressed = new Set();
   let isEnabled = false;
   // Oldest press first.

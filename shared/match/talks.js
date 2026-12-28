@@ -13,19 +13,29 @@ function createTalk() {
     round: 0,
     // The driver has to go away and come back before they talk again.
     isOver: false,
+    // The driver let the time run out, and this passenger never talks to them again.
+    ranOut: false,
     wasTurnedDown: false
   };
 }
 
 const isTalking = ({ timeLeft }) => timeLeft !== null;
+// Whether a driver has no chance left with a passenger, even after coming back.
+const isSpent = ({ ranOut, refusals, most }) =>
+  ranOut || refusals >= FARES.mostRefusals || most < 0;
+
+// Whether this passenger is done for good with a driver.
+export function isDoneWith(passenger, driverId) {
+  const talk = passenger.talks.get(driverId);
+  return talk !== undefined && !isTalking(talk) && isSpent(talk);
+}
 
 // Starts to talk about the fare, with `quotes` in rupees. Returns false if the two are done with each
 // other for now.
 export function startTalk(passenger, driverId, quotes) {
   if (!passenger.talks.has(driverId)) passenger.talks.set(driverId, createTalk());
   const talk = passenger.talks.get(driverId);
-  const isDone = talk.isOver || talk.refusals >= FARES.mostRefusals || talk.most < 0;
-  if (isTalking(talk) || isDone) return false;
+  if (isTalking(talk) || talk.isOver || isSpent(talk)) return false;
   Object.assign(talk, { timeLeft: FARES.quoteTime, quote: null, quotes });
   talk.round++;
   return true;
@@ -53,13 +63,16 @@ export function forgetTalk(passenger, driverId) {
   if (talk && !isTalking(talk)) talk.isOver = false;
 }
 
-// Moves the clock of every talk on. Returns the drivers who ran out of time without a word.
+// Moves the clock of every talk on. Returns the drivers who ran out of time without a word, and who get
+// no other try.
 export function countDown(passenger, dt) {
   const silent = [];
   for (const [driverId, talk] of passenger.talks) {
     if (!isTalking(talk) || talk.quote !== null) continue;
     talk.timeLeft -= dt;
-    if (talk.timeLeft <= 0) silent.push(driverId);
+    if (talk.timeLeft > 0) continue;
+    talk.ranOut = true;
+    silent.push(driverId);
   }
   return silent;
 }

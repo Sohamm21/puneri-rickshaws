@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createCanvasTexture } from '../../canvasTexture.js';
 
+const DRAWING_ORDER = 1;
 const PICTURE_SIZE = 128;
 // Metres above the ground, over a raised arm.
 const HEIGHT = 2.1;
@@ -48,6 +49,8 @@ export function createFareMarkers(count) {
     const sprite = new THREE.Sprite(material);
     sprite.center.set(0.5, 0);
     sprite.visible = false;
+    // After the overhead wires, which would be drawn across the sign.
+    sprite.renderOrder = DRAWING_ORDER;
     group.add(sprite);
     return sprite;
   });

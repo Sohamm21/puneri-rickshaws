@@ -38,6 +38,16 @@ export function samplePlot([a, b, c, d], count = 5) {
   return points;
 }
 
+// The outline of a square of `halfWidth` around a post or a trunk.
+export function getSquare({ x, z }, halfWidth) {
+  return [
+    [x - halfWidth, z - halfWidth],
+    [x + halfWidth, z - halfWidth],
+    [x + halfWidth, z + halfWidth],
+    [x - halfWidth, z + halfWidth]
+  ];
+}
+
 const SEARCH_RANGE = 90;
 
 // Returns a function giving the distance from a point to the first building in a direction.

@@ -4,6 +4,8 @@ import { signedOffset } from '../street/streetLayout.js';
 
 const { spots: SPOTS } = PASSENGERS;
 const SIDES = ['west', 'east'];
+// The number of the main road in the list of roadGraph.js, before the lanes and the other roads.
+export const MAIN_ROAD = 0;
 
 // Whether something on the same side stands closer than `room` metres along the road.
 function isBeside(things, { side, distance }, room) {
@@ -55,9 +57,36 @@ function findName(namedPlaces, { side, distance }) {
   return nearest?.name ?? null;
 }
 
-// All places at the kerb of the main road where passengers wait or get off, as { side, distance, x,
-// z, yaw, name }. They face the road, and `name` is null where nothing known is near. The list is
-// the same for everybody, so messages only say which number of it they mean.
+// The places at the kerbs of the other roads, between their first and last junction, because barricades
+// close whatever lies beyond. `firstRoad` is the number of the first of them.
+function findRouteSpots({ network, layout }, firstRoad) {
+  const isClear = ({ x, z }) =>
+    Object.entries(SPOTS.routeRooms).every(([kind, room]) =>
+      layout[kind].every((thing) => Math.hypot(thing.x - x, thing.z - z) > room)
+    );
+  return network.routes.flatMap(({ path, kerbs, kerbHalfWidth, junctions, name }, i) => {
+    const joined = junctions.filter(({ from, to }) => to > from);
+    if (joined.length === 0) return [];
+    const spots = [];
+    for (const { side, from, to } of kerbs) {
+      const end = Math.min(to, joined.at(-1).from) - SPOTS.junctionRoom;
+      let distance = Math.max(from, joined[0].to) + SPOTS.junctionRoom;
+      for (; distance < end; distance += SPOTS.step) {
+        const { x, z, yaw } = path.at(distance, side * (kerbHalfWidth + SPOTS.fromKerb));
+        if (!isClear({ x, z })) continue;
+        const place = { x, z, yaw: yaw + (side * Math.PI) / 2, name: name ?? null };
+        const sideName = side > 0 ? 'east' : 'west';
+        spots.push({ road: firstRoad + i, side: sideName, distance, ...place });
+      }
+    }
+    return spots;
+  });
+}
+
+// All places at the kerb where passengers wait or get off, as { road, side, distance, x, z, yaw, name }.
+// `road` is its number in the list of roadGraph.js, `distance` the metres along it, and 'east' its right
+// side. They face the road, and `name` is null where nothing known is near. The list is the same for
+// everybody, so messages only say which number of it they mean.
 export function findKerbSpots(map) {
   const { road } = map;
   const namedPlaces = listNamedPlaces(map);
@@ -69,7 +98,7 @@ export function findKerbSpots(map) {
       distance < last;
       distance += SPOTS.step
     ) {
-      const spot = { side, distance };
+      const spot = { road: MAIN_ROAD, side, distance };
       if (!isFree(map, spot)) continue;
       const hasHedge = isBeside(map.layout.hedges, spot, SPOTS.hedgeRoom);
       const offset = signedOffset(side, hasHedge ? SPOTS.besideHedge : SPOTS.offset);
@@ -78,5 +107,5 @@ export function findKerbSpots(map) {
       spots.push({ ...spot, x, z, yaw: yaw + turn, name: findName(namedPlaces, spot) });
     }
   }
-  return spots;
+  return [...spots, ...findRouteSpots(map, 1 + map.lanes.length)];
 }

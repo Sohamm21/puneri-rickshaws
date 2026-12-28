@@ -1,6 +1,7 @@
 import { PASSENGERS, PEOPLE } from '../../../shared/config.js';
 import { moveTowards } from '../../../shared/math.js';
 import { turnTowards } from '../../../shared/people/bodyMotion.js';
+import { findRoadAt } from '../../../shared/street/roadAt.js';
 
 const { walkAway: WALK } = PASSENGERS;
 
@@ -23,7 +24,9 @@ function getRoom({ road, layout }, side, distance) {
 // The way of somebody who fell off at `from` { x, z } to the nearest footpath and along it, away from
 // the bike at `bike`, as points { x, z }. The last part of it is for fading away.
 export function findWayOff(map, from, bike) {
-  const { road, layout } = map;
+  const { layout } = map;
+  const { path: road, kerbHalfWidth: kerb } = findRoadAt(map, from);
+  const lane = road === map.road ? PEOPLE.northLane : kerb + WALK.lane;
   const { distance, offset } = road.nearest(from.x, from.z);
   const side = offset < 0 ? -1 : 1;
   const ahead = distance < road.nearest(bike.x, bike.z).distance ? -1 : 1;
@@ -37,7 +40,7 @@ export function findWayOff(map, from, bike) {
   };
   let through = distance;
   const points = [];
-  if (Math.abs(offset) < WALK.footpathFrom) {
+  if (Math.abs(offset) < Math.min(lane, kerb + WALK.footpathFrom)) {
     let most = -Infinity;
     for (let along = 1; along <= WALK.search && most < WALK.enoughRoom; along += 0.5) {
       const room = getRoom(near, side, distance + ahead * along);
@@ -45,10 +48,11 @@ export function findWayOff(map, from, bike) {
       most = room;
       through = distance + ahead * along;
     }
-    points.push(road.at(through, side * Math.min(Math.abs(offset), WALK.beforeParked)));
+    const beforeParked = Math.min(Math.abs(offset), kerb - WALK.beforeParked);
+    points.push(road.at(through, side * beforeParked));
   }
   for (const along of [0.5, WALK.along, WALK.along + WALK.fading]) {
-    points.push(road.at(through + ahead * along, side * PEOPLE.northLane));
+    points.push(road.at(through + ahead * along, side * lane));
   }
   return points.map(({ x, z }) => ({ x, z }));
 }

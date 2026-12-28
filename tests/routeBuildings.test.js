@@ -45,9 +45,9 @@ describe('the buildings along the routes', () => {
   it('have shops that face their road and stand beside it', () => {
     const isRoadNear = createRoadCheck(map);
     const shops = placeRouteShops(map, plans);
-    expect(shops.filter(({ route }) => route.id === 'apteRoad').length).toBeGreaterThan(
-      30
-    );
+    expect(
+      shops.filter(({ route }) => route.id === 'agarkarRoad').length
+    ).toBeGreaterThan(12);
     for (const { x, z, yaw, along, route } of shops) {
       const middle = route.path.at(along);
       const facing = Math.sin(yaw) * (middle.x - x) + Math.cos(yaw) * (middle.z - z);

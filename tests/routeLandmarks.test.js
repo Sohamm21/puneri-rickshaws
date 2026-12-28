@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { placeLandmarkSigns } from '../client/world/routes/landmarks.js';
 import { planRouteBuildings } from '../client/world/routes/plots.js';
 import { createRoadCheck } from '../client/world/routes/roadCheck.js';
-import { loadMap } from '../shared/maps/index.js';
-import { ROUTE_LANDMARKS } from '../shared/maps/fcRoad/routePlaces.js';
+import { FC_ROAD } from '../shared/maps/fcRoad/index.js';
+import { createMap } from '../shared/street/createMap.js';
 import { isInsideOutline, samplePlot } from '../shared/street/outlines.js';
 import { isAtGate, traceGrounds } from '../shared/street/routeLandmarks.js';
 
@@ -15,7 +15,24 @@ function createFakeCanvas() {
 }
 
 describe('the famous places along the routes', () => {
-  const map = loadMap();
+  // FC Road has none along its side roads now, so these stand in for those of any map.
+  const LANDMARKS = [
+    {
+      name: 'College',
+      marathi: 'महाविद्यालय',
+      colour: '#5a3a22',
+      side: 1,
+      along: 35,
+      gateWidth: 8,
+      grounds: { from: 30, to: 40, depth: 6 }
+    }
+  ];
+  const map = createMap({
+    ...FC_ROAD,
+    routes: FC_ROAD.routes.map((route) =>
+      route.id === 'laneThree' ? { ...route, landmarks: LANDMARKS } : route
+    )
+  });
   const { routes } = map.network;
   const plans = planRouteBuildings(map);
   const places = routes.flatMap((route) =>
@@ -26,7 +43,7 @@ describe('the famous places along the routes', () => {
   afterAll(() => vi.unstubAllGlobals());
 
   it('all stand behind a wall of their route', () => {
-    expect(places).toHaveLength(Object.values(ROUTE_LANDMARKS).flat().length);
+    expect(places).toHaveLength(LANDMARKS.length);
     for (const { route, landmark } of places) {
       const { side, along, gateWidth = 0 } = landmark;
       const isAtWall = route.walls.some(

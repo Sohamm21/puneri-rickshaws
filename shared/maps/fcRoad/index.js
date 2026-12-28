@@ -15,7 +15,8 @@ import {
   SHOPS,
   SIGNAL_DISTANCES,
   STALL_ZONES,
-  STREET_NAMES
+  STREET_NAMES,
+  TRAFFIC_LANES
 } from './places.js';
 
 // FC Road, as createMap.js needs it. Distances are in metres along the road.
@@ -24,11 +25,11 @@ export const FC_ROAD = {
   name: 'FC Road',
   // The playable part of the road, and where the rickshaw begins.
   start: 100,
-  end: 942,
+  end: 775,
   spawn: 110,
   data,
-  // One of the roads around it carries on where it ends.
-  openEnds: { end: true },
+  // Nothing of it is left beyond those two.
+  hasDeadEnds: true,
   routes: ROUTES,
   routeBuildings: ROUTE_BUILDINGS,
   trips: TRIPS,
@@ -43,6 +44,7 @@ export const FC_ROAD = {
     signals: SIGNAL_DISTANCES,
     streetNames: STREET_NAMES,
     laneJoins: LANE_JOINS,
+    trafficLanes: TRAFFIC_LANES,
     roadBreakers: ROAD_BREAKERS,
     laneBreakers: LANE_BREAKERS,
     garbageHeaps: GARBAGE_HEAPS,

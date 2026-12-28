@@ -1,9 +1,6 @@
 import { PASSENGERS } from '../../shared/config.js';
 import { getKilometres } from '../../shared/match/fares.js';
-import { createRouteFinder } from './routeFinder.js';
-
-// The main road is the first one of the route finder.
-const MAIN_ROAD = 0;
+import { createRouteFinder } from '../../shared/match/routeFinder.js';
 
 // Says how to get to spots of kerbSpots.js along the roads of the map.
 export function createWayFinder(map, spots) {
@@ -13,7 +10,8 @@ export function createWayFinder(map, spots) {
 
   function getGuide(index) {
     if (!guides.has(index)) {
-      guides.set(index, routeFinder.createGuide(MAIN_ROAD, spots[index].distance));
+      const { road, distance } = spots[index];
+      guides.set(index, routeFinder.createGuide(road, distance));
     }
     return guides.get(index);
   }

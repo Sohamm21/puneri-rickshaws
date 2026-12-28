@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRoadHoardings, placeRoadBlocks } from './roadBlocks.js';
 import { STREET } from '../../../shared/config.js';
 import { invertRanges, signedOffset } from '../../../shared/street/streetLayout.js';
 import { box, createInstances, mergeColoured } from '../../geometry.js';
@@ -72,7 +73,7 @@ function placeInRow(road, side, { from, to }, spacing) {
 
 function placeEdges({ road, layout, lanes, places }) {
   const bollards = [];
-  const barricades = [];
+  const barricades = placeRoadBlocks(road);
   for (const side of ['west', 'east']) {
     const walls = places.campuses.filter((campus) => campus.side === side);
     const taken = [...layout.mouths[side], ...walls].sort((a, b) => a.from - b.from);
@@ -81,8 +82,8 @@ function placeEdges({ road, layout, lanes, places }) {
     }
   }
   const closedEnds = [
-    ...(road.openEnds.start ? [] : [road.start]),
-    ...(road.openEnds.end ? [] : [road.end])
+    ...(road.hasDeadEnds || road.openEnds.start ? [] : [road.start]),
+    ...(road.hasDeadEnds || road.openEnds.end ? [] : [road.end])
   ];
   for (const distance of closedEnds) {
     // Traffic passes through the middle. Players are turned back by the signs beside it.
@@ -104,7 +105,8 @@ export function createFurniture(map) {
   group.add(
     createInstances(createBollard(), bollards),
     createInstances(createBarricade(), barricades),
-    createStalls(map.layout.stalls)
+    createStalls(map.layout.stalls),
+    createRoadHoardings(map.road)
   );
   return group;
 }

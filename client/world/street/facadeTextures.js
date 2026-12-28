@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
 import { lightWindows } from './litWindows.js';
 import { addSpeckles } from '../groundTextures.js';
 import { chooseScan } from '../scans.js';
 import { showPaintedRooms } from './roomShader.js';
+import { wearWalls } from './wallWear.js';
 
 export const UPPER_BAYS = 3;
 export const UPPER_FLOORS = 2;
@@ -14,20 +14,11 @@ const BAY = 256;
 const FLOOR = 220;
 const GROUND = 256;
 
-// Textures are near white so each building's own colour shows through.
+// Textures are near white so each building's own colour shows through. The dirt is in wallWear.js,
+// because here it would repeat with the windows.
 function drawPlaster(context, width, height, seed) {
-  const random = createRandom(seed);
-  context.fillStyle = '#ece8df';
+  context.fillStyle = '#f0ede6';
   context.fillRect(0, 0, width, height);
-  for (let i = 0; i < 26; i++) {
-    const x = random() * width;
-    const length = height * (0.2 + random() * 0.6);
-    const stain = context.createLinearGradient(0, 0, 0, length);
-    stain.addColorStop(0, 'rgba(90,80,66,0.16)');
-    stain.addColorStop(1, 'rgba(90,80,66,0)');
-    context.fillStyle = stain;
-    context.fillRect(x, 0, 4 + random() * 22, length);
-  }
   addSpeckles(context, width, height, 5000, seed, 0.07);
 }
 
@@ -138,7 +129,8 @@ function createWallTexture(width, height, draw) {
   return texture;
 }
 
-function createWallMaterial(width, height, draw, drawRelief) {
+// `grid` is what the picture shows, as in wallWear.js.
+function createWallMaterial(width, height, draw, drawRelief, grid) {
   const relief = createWallTexture(width, height, drawRelief);
   relief.colorSpace = THREE.NoColorSpace;
   const material = new THREE.MeshStandardMaterial({
@@ -149,7 +141,7 @@ function createWallMaterial(width, height, draw, drawRelief) {
     roughness: 1,
     vertexColors: true
   });
-  return chooseScan(material, 'plaster');
+  return wearWalls(chooseScan(material, 'plaster'), grid);
 }
 
 export function createFacadeMaterials() {
@@ -163,7 +155,8 @@ export function createFacadeMaterials() {
         BAY * UPPER_BAYS,
         FLOOR * UPPER_FLOORS,
         drawUpperFloors,
-        drawUpperRelief
+        drawUpperRelief,
+        { bays: UPPER_BAYS, floors: UPPER_FLOORS }
       ),
       { bays: UPPER_BAYS, floors: UPPER_FLOORS }
     ),

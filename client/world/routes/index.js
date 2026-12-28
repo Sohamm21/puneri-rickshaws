@@ -6,7 +6,7 @@ import { createRouteFurniture } from './furniture.js';
 import { createRouteSurfaces } from './surfaces.js';
 
 const GROUND_WEAR = { grime: 0.6, bump: 0.008 };
-const WALL_WEAR = { grime: 0.5, splash: 0.5, bump: 0.01 };
+const WALL_WEAR = { grime: 0.5, splash: 0.55, bump: 0.006, clouds: 0.2 };
 
 // Everything along the roads of `map.network`, which lead from the main road and back to it.
 export function createRoutesView(map) {

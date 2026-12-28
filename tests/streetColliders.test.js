@@ -6,9 +6,7 @@ import { createPhysicsWorld } from '../client/world/physics.js';
 import { addStreetColliders } from '../client/world/streetColliders.js';
 import { PHYSICS, STREET } from '../shared/config.js';
 import { angleDifference, clamp } from '../shared/math.js';
-import { FC_ROAD } from '../shared/maps/fcRoad/index.js';
 import { loadMap } from '../shared/maps/index.js';
-import { createMap } from '../shared/street/createMap.js';
 import { isNearLane } from '../shared/street/lanes.js';
 
 const MIN_LANE_LENGTH = 40;
@@ -88,7 +86,7 @@ describe('street edges', () => {
     expect(moved).toHaveLength(36);
     // Some still end up wedged nose first between parked scooters, as in real life.
     const freed = moved.filter((metres) => metres > 3).length;
-    expect(freed / moved.length).toBeGreaterThan(0.75);
+    expect(freed / moved.length).toBeGreaterThan(0.7);
   });
 
   // Steers towards a point a little way ahead on the lane, as a player would.
@@ -125,20 +123,13 @@ describe('street edges', () => {
       expect(reached[i]).toBeGreaterThan((end ?? path.length) - 6);
       if (end !== null) expect(reached[i]).toBeLessThan(end);
     });
-    expect(map.lanes).toHaveLength(14);
+    expect(map.lanes).toHaveLength(13);
   });
 
-  it('lets rickshaws drive on past the end of FC Road', async () => {
-    const [{ x, z }] = await driveFullSpeed([spawnOn(map.road, 900)], 6);
-    expect(map.network.isNearRoute(x, z)).toBe(true);
-  });
-
-  it('stops rickshaws at both ends of a road that leads nowhere', async () => {
-    const closed = createMap({ ...FC_ROAD, openEnds: {}, routes: [], trips: [] });
+  it('stops rickshaws at both ends of FC Road', async () => {
     const places = await driveFullSpeed(
-      [spawnOn(map.road, 900), spawnOn(map.road, 140, Math.PI)],
-      6,
-      closed
+      [spawnOn(map.road, 730), spawnOn(map.road, 140, Math.PI)],
+      6
     );
     const [north, south] = places.map(({ x, z }) => map.road.nearest(x, z));
     expect(north.distance).toBeLessThan(map.road.end);

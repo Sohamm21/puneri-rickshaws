@@ -1,6 +1,7 @@
 import { UPSTAIRS_BOARDS } from '../../../shared/street/ordinaryShops.js';
 import { createRandom } from '../../../shared/random.js';
 import { box } from '../../geometry.js';
+import { chooseBoardDesign } from './boardDesigns.js';
 import { getBoardPlace } from './shopfronts.js';
 import { SIGN_ASPECT } from './signs.js';
 import { wallBox } from './wallBox.js';
@@ -9,7 +10,7 @@ const SEED = 77;
 const PROJECTING = { width: 3.6, reach: 2.1, y: 5.5 };
 const UPSTAIRS = { width: 3.8, y: 5.6, thickness: 0.42, chance: 0.45, minWallTop: 6.9 };
 
-// The painted words of a board, `forward` metres in front of the wall.
+// The picture of a board, `forward` metres in front of the wall.
 function placeSign(shop, sign, { width, y, forward }) {
   return {
     ...sign,
@@ -81,5 +82,6 @@ export function createUpstairsFrame() {
 
 export function placeUpstairsSign({ shop, sign }) {
   const { width, y, thickness } = UPSTAIRS;
-  return placeSign(shop, sign, { width, y, forward: thickness + 0.01 });
+  const design = chooseBoardDesign(sign.name, 0);
+  return placeSign(shop, { design }, { width, y, forward: thickness + 0.01 });
 }

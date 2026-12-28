@@ -1,4 +1,4 @@
-import { STREET } from '../../shared/config.js';
+import { STREET } from '../config.js';
 import { createRoadGraph, listRoads } from './roadGraph.js';
 
 // Finds the shortest way along the roads of a map, which may be driven in both directions.
@@ -37,6 +37,16 @@ export function createRouteFinder(map) {
       }
     }
     return { road, along, metres, roadTo, next };
+  }
+
+  // Metres from a place `along` the road with this number to that of the guide.
+  function getMetres(road, along, guide) {
+    const straight = road === guide.road ? Math.abs(guide.along - along) : Infinity;
+    return stops[road].reduce(
+      (least, stop) =>
+        Math.min(least, Math.abs(stop.along - along) + guide.metres[stop.node]),
+      straight
+    );
   }
 
   // The road that a place is on, as a list of { road, along, gap }, or the nearest one if it is on none.
@@ -98,5 +108,5 @@ export function createRouteFinder(map) {
     return { metres, legs: listLegs(place, node, guide) };
   }
 
-  return { createGuide, findRoute };
+  return { createGuide, getMetres, findRoute };
 }

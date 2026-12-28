@@ -309,7 +309,7 @@ describe('the parked cars of the street', () => {
       cars.getMoved(1);
     });
     world.free();
-    expect(moved.filter((metres) => metres > 0.05).length).toBeGreaterThan(15);
+    expect(moved.filter((metres) => metres > 0.05).length).toBeGreaterThan(10);
     expect(Math.max(...moved)).toBeLessThan(0.6);
     expect(Math.max(...worse)).toBeLessThan(0.005);
   });

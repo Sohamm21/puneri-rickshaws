@@ -18,7 +18,7 @@ export function createLaneParking(lanes) {
 
   for (const lane of lanes) {
     const { path, halfWidth, end } = lane;
-    if (end === null) continue;
+    if (end === null || lane.hasTraffic) continue;
     // Parking where another lane joins would block it.
     const otherLanes = lanes.filter((other) => other !== lane);
     const isFree = ({ x, z }) => !isNearLane(otherLanes, x, z, 1);

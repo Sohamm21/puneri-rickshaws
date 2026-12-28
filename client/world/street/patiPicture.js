@@ -87,6 +87,42 @@ function drawLine(context, { y, words, tail }, random) {
   if (tail) drawTail(context, start + total * tail, y + 2, 104);
 }
 
+// Places where the paint has come off and the plaster shows, mostly low down, and a few cracks.
+function drawWear(context, height, random) {
+  for (let i = 0; i < 340; i++) {
+    const x = random() * WIDTH;
+    const y = height * (1 - random() ** 1.5);
+    const size = 1.5 + random() ** 4 * 9;
+    context.fillStyle = random() < 0.75 ? WALL_COLOUR : '#aaa08a';
+    context.beginPath();
+    for (let corner = 0; corner < 9; corner++) {
+      const angle = (corner / 9) * Math.PI * 2;
+      const reach = size * (0.45 + random() * 0.8);
+      context.lineTo(x + Math.cos(angle) * reach * 1.4, y + Math.sin(angle) * reach);
+    }
+    context.fill();
+  }
+  // The strokes of the brush that took too little paint.
+  context.fillStyle = 'rgba(201,191,160,0.3)';
+  for (let i = 0; i < 260; i++) {
+    context.fillRect(random() * WIDTH, random() * height, 14 + random() * 60, 1.2);
+  }
+  context.strokeStyle = 'rgba(60,50,38,0.55)';
+  for (let i = 0; i < 3; i++) {
+    let x = WIDTH * (0.15 + random() * 0.7);
+    let y = 0;
+    context.lineWidth = 1 + random();
+    context.beginPath();
+    context.moveTo(x, y);
+    while (y < height * (0.35 + i * 0.2)) {
+      x += (random() - 0.5) * 22;
+      y += 6 + random() * 10;
+      context.lineTo(x, y);
+    }
+    context.stroke();
+  }
+}
+
 // Mud that has splashed up from the ground, and streaks that rain left below the ledge.
 function drawDirt(context, height, random) {
   const mudTop = height * 0.78;
@@ -128,6 +164,7 @@ export function createPatiTexture(aspect) {
     context.fillStyle = PAINT;
     context.strokeStyle = PAINT;
     for (const line of LINES) drawLine(context, line, random);
+    drawWear(context, height, random);
     drawDirt(context, height, random);
   });
   texture.anisotropy = 8;

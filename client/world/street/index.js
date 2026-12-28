@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { createRoadCrossers } from '../../../shared/people/roadCrossers.js';
 import { STREET } from '../../../shared/config.js';
 import { placeGarbage } from '../../../shared/street/garbage.js';
-import { createClearDistance } from '../../../shared/street/outlines.js';
-import { signedOffset } from '../../../shared/street/streetLayout.js';
+import { createClearDistance, getSquare } from '../../../shared/street/outlines.js';
+import { signedOffset, TREE_TRUNK_RADIUS } from '../../../shared/street/streetLayout.js';
 import { getMapModels } from '../../maps/index.js';
 import { pause } from '../../pause.js';
 import { keepDark } from '../nightfall.js';
@@ -13,6 +13,7 @@ import { applySplats } from '../splatting.js';
 import { enableShadows } from '../sun.js';
 import { weatherGroup } from '../weathering.js';
 import { createBillboards } from './billboards.js';
+import { prepareBoardPictures } from './boardPictures.js';
 import { createBuildings, findOpenFronts, planBuildings } from './buildings.js';
 import { createArchGates, createCampuses, createCampusSigns } from './campuses.js';
 import {
@@ -55,20 +56,30 @@ const END_SIGN = {
   marathi: 'रिक्षा परत फिरवा',
   colour: '#9a1f1a'
 };
+// At a dead end not even the traffic does.
+const DEAD_END_SIGN = {
+  name: 'Work in progress since 2016',
+  marathi: 'काम चालू, रस्ता बंद',
+  colour: '#9a1f1a'
+};
 const SHOP_BUILDING_OFFSET = 25;
 const GROUND_WEAR = { grime: 0.6, bump: 0.008 };
-const WALL_WEAR = { grime: 0.5, splash: 0.5, bump: 0.01 };
-const CLEAN_WALL_WEAR = { grime: 0.28, splash: 0.3, bump: 0.003 };
+// Rain does not leave clouds on a wall. wallWear.js draws where it runs.
+const WALL_WEAR = { grime: 0.5, splash: 0.55, bump: 0.006, clouds: 0.2 };
+const CLEAN_WALL_WEAR = { grime: 0.28, splash: 0.3, bump: 0.003, clouds: 0.3 };
 const BARK_WEAR = { grime: 0.6, splash: 0.2, bump: 0.008 };
 // What shops sell whose customers drop cups and wrappers at the door.
 const SNACKS = ['snacks', 'sweets'];
 // Light, so that the pati can be read.
-const PATI_WEAR = { grime: 0.3, splash: 0.35, bump: 0.003 };
+const PATI_WEAR = { grime: 0.3, splash: 0.35, bump: 0.003, clouds: 0.2 };
 const VEHICLE_WEAR = { grime: 0.16, splash: 0.4, bump: 0 };
+
+// How high name boards hang, and beside a signal, whose lower lamps they would run into.
+const SIGN_HEIGHT = { usual: 2.6, besideSignal: 4.4, reach: 15 };
 
 // Name boards at the far corner of side streets, facing drivers coming up the one-way road, so
 // that they never stand in front of the mouth. An arrow points into the lane.
-function createStreetSigns({ road, lanes, kerbs, places }) {
+function createStreetSigns({ road, lanes, kerbs, places, layout }) {
   return Object.entries(places.streetNames).map(([mapName, label]) => {
     const { distance, side } = lanes.find(({ name }) => name === mapName);
     const { to } = kerbs.openings[side].find((opening) => opening.to > distance);
@@ -77,20 +88,25 @@ function createStreetSigns({ road, lanes, kerbs, places }) {
       signedOffset(side, STREET.boundaryOffset - 1.1)
     );
     const arrow = side === 'east' ? 'right' : 'left';
-    return { ...label, arrow, colour: STREET_SIGN_COLOUR, x, y: 2.6, z, yaw, width: 2.6 };
+    const isBesideSignal = layout.signals.some(
+      (signal) => Math.hypot(signal.x - x, signal.z - z) < SIGN_HEIGHT.reach
+    );
+    const y = isBesideSignal ? SIGN_HEIGHT.besideSignal : SIGN_HEIGHT.usual;
+    return { ...label, arrow, colour: STREET_SIGN_COLOUR, x, y, z, yaw, width: 2.6 };
   });
 }
 
 // Boards at both ends of the playable road, where only the traffic may carry on.
 function createEndSigns(road) {
-  const { openEnds } = road;
+  const { openEnds, hasDeadEnds } = road;
+  const sign = hasDeadEnds ? DEAD_END_SIGN : END_SIGN;
   return [
     { distance: road.start, turn: Math.PI, isOpen: openEnds.start },
     { distance: road.end, turn: 0, isOpen: openEnds.end }
   ].flatMap(({ distance, turn, isOpen }) =>
     (isOpen ? [] : [-5.7, 5.7]).map((offset) => {
       const { x, z, yaw } = road.at(distance, offset);
-      return { ...END_SIGN, x, y: 2.6, z, yaw: yaw + turn, width: 2.6 };
+      return { ...sign, x, y: 2.6, z, yaw: yaw + turn, width: 2.6 };
     })
   );
 }
@@ -129,6 +145,7 @@ export async function createStreet(
   ];
   const famousShops = placeFamousShops(plans, map);
   const ordinaryShops = placeOrdinaryShops(plans, map, famousShops);
+  await prepareBoardPictures();
   const shops = createShops([
     ...famousShops.filter(({ hasOwnBuilding }) => !hasOwnBuilding),
     ...ordinaryShops
@@ -186,7 +203,7 @@ export async function createStreet(
     weatherGroup(createArchGates(map, models.gates), CLEAN_WALL_WEAR),
     createBillboards(map),
     weatherGroup(createTrees(map, leafTexture), BARK_WEAR),
-    createHedges(map, [...layout.hedges, ...landmarks.hedges], leafTexture),
+    createHedges(map, layout.hedges, landmarks.hedges, leafTexture),
     createLanePoles(lanes),
     lamps.group,
     signals.group,
@@ -232,6 +249,12 @@ export async function createStreet(
     showMovedCars: cars.showMoved,
     showSignals: signals.show,
     setNightfall: lamps.setNightfall,
-    getClearDistance: createClearDistance(plans)
+    // For the camera, which a trunk hides just as much as a wall.
+    getClearDistance: createClearDistance([
+      ...plans,
+      ...layout.trees.map((tree) => ({
+        outline: getSquare(tree, TREE_TRUNK_RADIUS * tree.scale)
+      }))
+    ])
   };
 }

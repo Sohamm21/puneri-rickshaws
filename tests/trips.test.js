@@ -56,8 +56,8 @@ describe('trips', () => {
   });
 
   it('find a place again that is on them, also past the end of a round', () => {
-    const [{ path }] = trips;
-    for (const distance of [40, 900, path.length - 5]) {
+    const { path } = trips.find(({ path: { turns } }) => turns.length > 0);
+    for (const distance of [40, 400, path.length - 5]) {
       const { x, z } = path.at(distance, 1.5);
       const found = path.locate(x, z, distance - 20);
       expect(found.distance).toBeCloseTo(distance, 0);
@@ -68,9 +68,35 @@ describe('trips', () => {
   });
 });
 
+describe('a trip that only goes through', () => {
+  const [{ path }] = trips;
+
+  it('starts and ends in lanes, just before their barricades', () => {
+    for (const { x, z } of [path.samples[0], path.samples.at(-1)]) {
+      const isThere = map.lanes.some(({ path: lane, end, hasTraffic }) => {
+        const { distance, offset } = lane.nearest(x, z);
+        return (
+          hasTraffic && Math.abs(offset) < 4 && distance > end - 10 && distance < end
+        );
+      });
+      expect(isThere).toBe(true);
+    }
+  });
+
+  it('jumps from its end to its start, without a place in between or a bend', () => {
+    const ends = [path.samples[0], path.samples.at(-1)];
+    for (let past = -4; past < 4; past += 0.25) {
+      const place = path.at(path.length + past);
+      const away = ends.map(({ x, z }) => Math.hypot(place.x - x, place.z - z));
+      expect(Math.min(...away)).toBeLessThan(6);
+      expect(Math.abs(place.bend)).toBeLessThan(0.02);
+    }
+  });
+});
+
 describe('traffic on trips', () => {
   const SECONDS = 90;
-  const spots = ['modernCollegeRoad', 'gholeRoad'].map((id) => {
+  const spots = ['agarkarRoad', 'laneThree'].map((id) => {
     const { path } = network.routes.find((route) => route.id === id);
     return { ...path.at(path.length / 2, 30), speed: 0 };
   });

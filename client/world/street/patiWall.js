@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { GARBAGE } from '../../../shared/config.js';
 import { box, mergeColoured } from '../../geometry.js';
+import { chooseScan } from '../scans.js';
 import { createPatiTexture, WALL_COLOUR } from './patiPicture.js';
+import { markWall, WALL_KINDS, wearWalls } from './wallWear.js';
 
 const COLOURS = { plaster: WALL_COLOUR, ledge: 0xa79c82, pillar: 0xb5aa8d };
 const LEDGE = { height: 0.08, out: 0.05 };
@@ -36,15 +38,17 @@ export function createPatiWall({ x, z, yaw, bend, end }) {
     z: z - right * Math.sin(yaw) - (Math.cos(yaw) * thickness) / 2
   });
   const [left, right] = [pointAt(-width / 2), pointAt(width / 2)];
-  const group = mergeColoured(
-    COLOURS,
-    [
-      createPiece(left, right, height, thickness),
-      createPiece(bend, end, height, thickness),
-      ...[left, bend, end].map((place) => createPillar(place, height))
-    ],
-    0.95
-  );
+  const parts = [
+    createPiece(left, right, height, thickness),
+    createPiece(bend, end, height, thickness),
+    ...[left, bend, end].map((place) => createPillar(place, height))
+  ];
+  for (const [name, geometry] of parts.flatMap(Object.entries)) {
+    const kind = name === 'plaster' ? WALL_KINDS.compound : WALL_KINDS.painted;
+    geometry.forEach((shape) => markWall(shape, kind));
+  }
+  const group = mergeColoured(COLOURS, parts, 0.95);
+  wearWalls(chooseScan(group.children[0].material, 'plaster'));
   const pati = new THREE.PlaneGeometry(width, height)
     .translate(0, height / 2, 0.006)
     .rotateY(yaw)
@@ -53,6 +57,6 @@ export function createPatiWall({ x, z, yaw, bend, end }) {
     map: createPatiTexture(width / height),
     roughness: 0.95
   });
-  group.add(new THREE.Mesh(pati, material));
+  group.add(new THREE.Mesh(pati, chooseScan(material, 'plaster')));
   return group;
 }

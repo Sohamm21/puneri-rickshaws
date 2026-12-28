@@ -4,6 +4,7 @@ import { box, loft, mergeParts } from '../../geometry.js';
 import { chooseScan } from '../scans.js';
 import { createHoardingMaterial, createHoardingStrip } from './hoarding.js';
 import { pole } from './pole.js';
+import { markWall, WALL_KINDS, wearWalls } from './wallWear.js';
 
 const SEED = 1818;
 const MIN_PIECE = 7;
@@ -11,6 +12,8 @@ const MAX_PIECE = 14;
 const GATE_WIDTH = 3.4;
 const GATE_CHANCE = 0.55;
 const RAIL_POST_SPACING = 1.1;
+// Pillars that hold up a long wall, and stand a little over its coping.
+const PILLAR = { spacing: 3.2, width: 0.3, above: 0.16 };
 
 // Every house has its own idea of a compound wall. `base` is the solid part.
 export const WALL_STYLES = [
@@ -41,6 +44,15 @@ export const WALL_COLOURS = {
   gateGrey: 0x50565b
 };
 const PLASTERED = ['cream', 'ochre', 'whitewash', 'coping', 'pillar'];
+const KINDS = {
+  cream: WALL_KINDS.compound,
+  ochre: WALL_KINDS.compound,
+  whitewash: WALL_KINDS.compound,
+  brick: WALL_KINDS.brick,
+  stone: WALL_KINDS.stone,
+  coping: WALL_KINDS.painted,
+  pillar: WALL_KINDS.painted
+};
 
 function measure(points) {
   const lengths = [0];
@@ -82,7 +94,7 @@ function createCap(points, y) {
   return points.slice(1).map(([x, z], i) => {
     const [fromX, fromZ] = points[i];
     const length = Math.hypot(x - fromX, z - fromZ);
-    return new THREE.BoxGeometry(0.3, 0.09, length + 0.05)
+    return new THREE.BoxGeometry(0.22, 0.09, length + 0.05)
       .rotateY(Math.atan2(x - fromX, z - fromZ))
       .translate((x + fromX) / 2, y, (z + fromZ) / 2);
   });
@@ -105,10 +117,32 @@ function createRailing(points, bottom) {
   return parts;
 }
 
+// The pillars between both ends of a piece of wall, turned along it.
+function createPillars(points, base) {
+  const lengths = measure(points);
+  const total = lengths.at(-1);
+  const count = Math.round(total / PILLAR.spacing);
+  const { width, above } = PILLAR;
+  const height = base + above;
+  return Array.from({ length: Math.max(0, count - 1) }, (_, i) => {
+    const along = ((i + 1) * total) / count;
+    const next = Math.max(
+      1,
+      lengths.findIndex((length) => length >= along)
+    );
+    const [[fromX, fromZ], [x, z]] = [points[next - 1], points[next]];
+    const share = (along - lengths[next - 1]) / (lengths[next] - lengths[next - 1]);
+    return box(width, height, width, 0, height / 2, 0)
+      .rotateY(Math.atan2(x - fromX, z - fromZ))
+      .translate(fromX + (x - fromX) * share, 0, fromZ + (z - fromZ) * share);
+  });
+}
+
 function createWallPiece(points, style) {
   const piece = {
     [style.material]: [createStrip(points, 0, style.base)],
-    coping: createCap(points, style.base + 0.02)
+    coping: createCap(points, style.base + 0.02),
+    pillar: createPillars(points, style.base)
   };
   if (style.top === 'railing') piece.iron = createRailing(points, style.base);
   return piece;
@@ -131,6 +165,14 @@ function createGate(points, colour) {
   };
 }
 
+// Tells the shader of the walls what each part is made of. Returns the part.
+function markPart(part) {
+  for (const [name, geometries] of Object.entries(part)) {
+    for (const geometry of geometries) markWall(geometry, KINDS[name] ?? WALL_KINDS.none);
+  }
+  return part;
+}
+
 // Adds a wall with gates along a line of [x, z] points to `parts`, for mergeParts, and its tin sheets to
 // `sheets`. It changes its style every few metres, and starts and ends with one of `endStyles`.
 export function buildRun(
@@ -146,6 +188,7 @@ export function buildRun(
 ) {
   const lengths = measure(points);
   const total = lengths.at(-1);
+  const add = (...added) => parts.push(...added.map(markPart));
   let from = 0;
   while (total - from > 0.5) {
     let to = from + MIN_PIECE + random() * (MAX_PIECE - MIN_PIECE);
@@ -157,16 +200,16 @@ export function buildRun(
     const wallEnd = hasGate ? to - GATE_WIDTH : to;
 
     const wall = cut(points, lengths, from, wallEnd);
-    parts.push(createWallPiece(wall, style), createPillar(wall[0], 1.85));
+    add(createWallPiece(wall, style), createPillar(wall[0], 1.85));
     if (style.top === 'sheets') sheets.push(createHoardingStrip(wall, style.base));
     if (hasGate) {
       const gate = cut(points, lengths, wallEnd, to);
       const colour = GATES[Math.floor(random() * GATES.length)];
-      parts.push(createGate(gate, colour), createPillar(gate[0], 1.85));
+      add(createGate(gate, colour), createPillar(gate[0], 1.85));
     }
     from = to;
   }
-  parts.push(createPillar(points.at(-1), 1.85));
+  add(createPillar(points.at(-1), 1.85));
 }
 
 // Drawn along the same points as the physics walls in streetColliders.js.
@@ -179,6 +222,7 @@ export function createLaneWalls(lanes) {
         roughness: 1,
         side: THREE.DoubleSide
       });
+      if (KINDS[name]) wearWalls(material);
       return [
         name,
         PLASTERED.includes(name) ? chooseScan(material, 'plaster') : material

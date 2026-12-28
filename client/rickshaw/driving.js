@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { RICKSHAW } from '../../shared/config.js';
 import { clamp, lerp, moveTowards, smoothingFactor } from '../../shared/math.js';
 import { createLean } from '../bike/lean.js';
+import { createDrift } from './drift.js';
 import { createTilt, getSidewaysAcceleration } from './tilt.js';
 
 const ORIGIN = { x: 0, z: 0, yaw: 0 };
@@ -73,9 +74,9 @@ function createBalance(vehicle) {
   };
 }
 
-// Speed after one step. The brake, from 0 to 1, wins over the throttle and never reverses.
+// Speed after one step. The handbrake, from 0 to 1, wins over the throttle and never reverses.
 function nextSpeed(speed, { throttle, brake = 0 }, vehicle, dt) {
-  if (brake) return moveTowards(speed, 0, brake * vehicle.braking * dt);
+  if (brake) return moveTowards(speed, 0, brake * vehicle.drift.handbraking * dt);
   if (throttle === 0) return moveTowards(speed, 0, vehicle.coasting * dt);
 
   const isBraking = speed * throttle < 0;
@@ -125,6 +126,7 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
   // Where the steering is going. A bike leans for this turn before it makes it.
   let wantedSteer = 0;
   let tilt = createBalance(vehicle);
+  let drift = createDrift(vehicle);
   // Extra turning after a wheel hit something, in radians a second.
   let knockedTurn = 0;
   // The velocity that it was last given here, before the physics engine changed it.
@@ -169,6 +171,7 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
     steer = 0;
     wantedSteer = 0;
     tilt.reset();
+    drift.reset();
     knockedTurn = 0;
   }
 
@@ -179,6 +182,7 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
     vehicle = newVehicle;
     ({ body, bodywork } = createBody(world, spawn, vehicle));
     tilt = createBalance(vehicle);
+    drift = createDrift(vehicle);
     placeAt(spawn);
   }
 
@@ -196,6 +200,7 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
     push = 0;
     steer = 0;
     wantedSteer = 0;
+    drift.reset();
     knockedTurn = lerp(knockedTurn, 0, smoothingFactor(spinSlowing, dt));
     setVelocity({ x: x * left, y, z: z * left });
     // It stops spinning when it stops sliding.
@@ -216,7 +221,13 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
       return;
     }
     const { forward, right, vertical, ...motion } = getMotion();
-    let speed = nextSpeed(motion.speed, input, vehicle, dt);
+    // With the steering turned, the handbrake is for a drift and does not stop it.
+    const driftShare = drift.getDriftShare(motion.speed, steer);
+    let speed = lerp(
+      nextSpeed(motion.speed, input, vehicle, dt),
+      nextSpeed(motion.speed, { throttle: input.throttle }, vehicle, dt),
+      driftShare
+    );
     push = nextPush(push, input, vehicle, dt);
     // Still rolling the other way means braking, which the push must not cut short.
     const isHeldBack = speed * push >= 0 && Math.abs(speed) < Math.abs(push);
@@ -232,20 +243,27 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
       : wantedSteer;
     knockedTurn = lerp(knockedTurn, 0, smoothingFactor(vehicle.turnRecovery, dt));
     const steeredTurn = turnRate(speed, steer, vehicle);
-    const yawRate = steeredTurn + knockedTurn;
+    const moved = drift.update(
+      motion,
+      { speed, slip, yawRate: steeredTurn },
+      { steer, brake: input.brake ?? 0, throttle: input.throttle },
+      dt
+    );
 
     setVelocity({
-      x: forward.x * speed + right.x * slip,
+      x: forward.x * moved.speed + right.x * moved.slip,
       y: vertical,
-      z: forward.z * speed + right.z * slip
+      z: forward.z * moved.speed + right.z * moved.slip
     });
     if (isHeldBack) {
       const extra = push - motion.speed;
       heldPush = { x: forward.x * extra, z: forward.z * extra };
     }
-    body.setAngvel({ x: 0, y: yawRate, z: 0 }, true);
+    body.setAngvel({ x: 0, y: moved.yawRate + knockedTurn, z: 0 }, true);
     // Knocks make it skid round, which does not throw it over.
-    tilt.update(speed, turnRate(speed, wantedSteer, vehicle), dt);
+    const turn = turnRate(speed, wantedSteer, vehicle);
+    tilt.update(speed, drift.getHeldTurn(speed, turn), dt);
+    if (vehicle.lean) drift.updateLean(tilt.get(), dt);
   }
 
   // Touching a vehicle: slides out of it, stops driving into it, and gets no more than a small
@@ -340,17 +358,23 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
     isTwoWheeler: vehicle.rearWheelX === 0
   });
 
-  // Where it is and how it moves, with the ground that it covers.
+  // Where it is and how it moves, with the ground that it covers. `slip` is how fast it goes to its
+  // right, and `skid` how hard the rear tyres slide over the road, from 0 to 1.
   function getState() {
     const { x, y, z } = body.translation();
+    const { speed, slip } = getMotion();
+    // The bar of a bike is drawn as a share of this angle.
+    const fullAngle = vehicle.lean ? getSteerAngle(speed, vehicle) : undefined;
     return {
       x,
       y: y - vehicle.halfHeight,
       z,
       yaw: getYaw(),
-      speed: getMotion().speed,
-      steer,
-      tilt: tilt.get(),
+      speed,
+      slip,
+      skid: drift.getSkid(),
+      steer: drift.getShownSteer(steer, fullAngle),
+      tilt: vehicle.lean ? drift.getShownLean(tilt.get()) : tilt.get(),
       halfWidth: vehicle.halfWidth,
       halfLength: vehicle.halfLength
     };

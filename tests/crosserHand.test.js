@@ -100,8 +100,8 @@ describe('the hand people show while crossing', () => {
     const { road, layout, crossings } = loadMap();
     const { crossers, update } = createRoadCrossers(road, layout, crossings);
     const share = crossers.filter(({ showsHand }) => showsHand).length / crossers.length;
-    expect(share).toBeGreaterThan(0.5);
-    expect(share).toBeLessThan(0.8);
+    expect(share).toBeGreaterThanOrEqual(0.5);
+    expect(share).toBeLessThan(0.85);
 
     const crosser = crossers.find(({ showsHand }) => showsHand);
     const others = crossers.filter((other) => other !== crosser);

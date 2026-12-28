@@ -1,0 +1,213 @@
+/* The board on which a driver and a passenger settle the fare, in the look of the landing page. */
+.quote {
+  --ink: #1a0b16;
+  --cream: #ffefcb;
+  --red: #d8323c;
+
+  position: fixed;
+  bottom: max(1.2rem, env(safe-area-inset-bottom));
+  left: 50%;
+  box-sizing: border-box;
+  width: min(35rem, 94vw);
+  padding: 1.05rem 0.9rem 0.9rem;
+  border: 3px solid var(--ink);
+  border-radius: 0.8rem;
+  background: var(--cream);
+  box-shadow: 0 0.4rem 0 rgb(26 11 22 / 55%);
+  color: var(--ink);
+  font: 600 1rem/1.25 var(--text-font);
+  animation: quote-in 0.22s ease-out;
+  transform: translateX(-50%);
+}
+
+.quote p {
+  margin: 0;
+}
+
+/* The stripes of a kerb along the top, which run out with the time. */
+.quote-clock {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: var(--ink);
+}
+
+.quote-clock div {
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--hood) 0 1.6rem,
+    var(--red) 1.6rem 3.2rem
+  );
+  transform-origin: left;
+}
+
+.quote-passenger {
+  display: grid;
+  grid-template-columns: 4.6rem 1fr;
+  gap: 0.2rem 1.1rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.quote-face {
+  box-sizing: border-box;
+  grid-row: span 2;
+  width: 4.6rem;
+  height: 4.6rem;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: #f59a4a;
+}
+
+.quote-trip {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.quote-way {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+/* What the passenger says, with a tip towards the face. */
+.quote-words {
+  position: relative;
+  padding: 0.45rem 0.7rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.6rem;
+  background: #fff;
+  font-size: 1.0625rem;
+}
+
+.quote-words::before {
+  position: absolute;
+  top: 0.55rem;
+  left: -0.5rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: solid var(--ink);
+  border-width: 0 0 2px 2px;
+  background: #fff;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.quote-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+/* A ticket for each fare, from fair to shameless. */
+.quote-button {
+  --ticket: #ffd45e;
+
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 4.1rem;
+  padding: 0.3rem 0.2rem;
+  border: 3px solid var(--ink);
+  border-radius: 0.5rem;
+  background: var(--ticket);
+  box-shadow: 0 0.25rem 0 var(--ink);
+  color: var(--ink);
+  cursor: pointer;
+  font: 600 0.8125rem/1.2 var(--text-font);
+  touch-action: manipulation;
+}
+
+.quote-button:nth-child(2) {
+  --ticket: #fcb52e;
+}
+
+.quote-button:nth-child(3) {
+  --ticket: #f98a3c;
+}
+
+.quote-button:nth-child(4) {
+  --ticket: #f2654b;
+}
+
+.quote-button:hover:enabled {
+  filter: brightness(1.08);
+}
+
+.quote-button strong {
+  font: 400 1.9rem/1 var(--sign-font);
+  letter-spacing: 0.02em;
+}
+
+.quote-button kbd {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.3rem;
+  font: 700 0.75rem/1 var(--text-font);
+}
+
+.quote-button:disabled {
+  box-shadow: none;
+  cursor: default;
+  opacity: 0.35;
+}
+
+.quote-button.is-refused strong {
+  text-decoration: line-through;
+}
+
+.quote-button.is-chosen {
+  opacity: 1;
+  transform: translateY(0.25rem);
+}
+
+/* The keys would lie below the fares. */
+body:has(.quote:not([hidden])) .keys {
+  visibility: hidden;
+}
+
+@keyframes quote-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 1.5rem);
+  }
+}
+
+@keyframes quote-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Phones have no keys to show. */
+@media (hover: none) and (pointer: coarse) {
+  .quote-button kbd {
+    display: none;
+  }
+}
+
+/* Phones held sideways have little height. */
+@media (orientation: landscape) and (height <= 34rem) {
+  .quote {
+    font-size: 0.875rem;
+  }
+
+  .quote-passenger {
+    margin-bottom: 0.4rem;
+  }
+
+  .quote-button {
+    min-height: 3.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quote {
+    animation: none;
+  }
+}

@@ -121,11 +121,22 @@ function findWay(from, to) {
   return points;
 }
 
-function importPath(nodes, through) {
+// Carries on a line of [x, z] points in a straight line, `metres` beyond both of its ends.
+function extend(points, metres) {
+  const beyond = (end, next) =>
+    end.map((value, axis) =>
+      round(value + ((value - next[axis]) / getGap(end, next)) * metres)
+    );
+  return [beyond(points[0], points[1]), ...points, beyond(points.at(-1), points.at(-2))];
+}
+
+function importPath(nodes, { through, startsAt, overrun = 0 }) {
   const stops = through.map((place) => findNode(nodes, place));
   const points = stops.slice(1).flatMap((stop, i) => findWay(stops[i], stop));
   // Points closer than this would make the road twist.
-  return points.filter((point, i) => i === 0 || getGap(point, points[i - 1]) > 0.5);
+  const line = points.filter((point, i) => i === 0 || getGap(point, points[i - 1]) > 0.5);
+  if (startsAt) line[0] = startsAt;
+  return overrun > 0 ? extend(line, overrun) : line;
 }
 
 function samplePath(points, step = 3) {
@@ -145,7 +156,7 @@ const nodes = createGraph(
   project
 );
 const paths = Object.fromEntries(
-  ROUTE_PLANS.map(({ id, through }) => [id, importPath(nodes, through)])
+  ROUTE_PLANS.map((plan) => [plan.id, importPath(nodes, plan)])
 );
 
 const roads = ROUTE_PLANS.map(({ id, kind }) => ({

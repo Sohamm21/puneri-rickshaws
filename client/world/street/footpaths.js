@@ -181,10 +181,10 @@ function cutAtRoutes(straight, { getRouteGround }) {
 // Every footpath and kerb: along the main road and its lanes, and round the corners between them.
 export function createFootpaths({ road, kerbs, network }) {
   const { corners, straights } = kerbs;
-  // The main road carries on past both ends of the map.
+  // The main road carries on past both ends of the map, or stops before them at a dead end.
   const stretch = ({ from, to }) => ({
-    from: from <= 0 ? road.drawnFrom : from,
-    to: to >= road.length - 1 ? road.drawnTo : to
+    from: from <= 0 ? road.drawnFrom : Math.max(from, road.drawnFrom),
+    to: to >= road.length - 1 ? road.drawnTo : Math.min(to, road.drawnTo)
   });
   return [
     ...corners.map(createCorner),
@@ -193,7 +193,9 @@ export function createFootpaths({ road, kerbs, network }) {
       .flatMap((straight) =>
         straight.lane
           ? cutAtRoutes(straight, network).map(createLaneFootpath)
-          : [createRoadFootpath(straight, stretch(straight))]
+          : [stretch(straight)]
+              .filter((range) => range.to > range.from)
+              .map((range) => createRoadFootpath(straight, range))
       )
   ];
 }

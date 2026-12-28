@@ -1,6 +1,14 @@
-import { listRoads } from '../match/roadGraph.js';
+import { listRoads } from '../../shared/match/roadGraph.js';
 import { unpackMove } from '../../shared/moves.js';
-import { createMapView, findNorth, isOnMap, stickToEdge } from './miniMapMath.js';
+import { drawLabels, listLabels } from './mapLabels.js';
+import {
+  createMapView,
+  createWholeView,
+  findNorth,
+  getBounds,
+  isOnMap,
+  stickToEdge
+} from './miniMapMath.js';
 
 // Seconds between two pictures.
 const PAUSE = 0.05;
@@ -25,6 +33,8 @@ const WAY_RIM = 1.75;
 // Room between the edge and what sticks to it. North has the rim for itself.
 const EDGE_ROOM = 22;
 const NORTH_ROOM = 8;
+// Free pixels round the roads of the full map.
+const FULL_MAP_ROOM = 48;
 // One for each of the other players. They differ from the yellow and orange of the passengers.
 const RIVAL_COLOURS = ['#5cc8ff', '#7ee08f', '#e58cff', '#ffffff', '#ff8fb1'];
 
@@ -48,13 +58,13 @@ function drawWay({ legs, spot }) {
 // All roads of a map as { width, line }, one line for each width, the narrow ones first.
 function drawRoads(map) {
   const lines = new Map();
-  for (const { path, kerbHalfWidth } of listRoads(map)) {
+  for (const { path, kerbHalfWidth, start, end } of listRoads(map)) {
     const width = Math.max(NARROWEST, 2 * kerbHalfWidth);
     if (!lines.has(width)) lines.set(width, new Path2D());
     const line = lines.get(width);
-    const { x, z } = path.at(0);
+    const { x, z } = path.at(start);
     line.moveTo(x, z);
-    followRoad(line, { path, from: 0, to: path.length });
+    followRoad(line, { path, from: start, to: end });
   }
   return [...lines]
     .map(([width, line]) => ({ width, line }))
@@ -70,7 +80,8 @@ function readColours() {
   );
 }
 
-// The round map in the corner, which turns with the player. It only shows, and reacts to nothing.
+// The round map in the corner, which turns with the player. `toggleWhole` makes it a big one of all roads,
+// with north up and with names. It only shows, and reacts to nothing.
 export function createMiniMap() {
   const box = document.getElementById('mini-map');
   const canvas = document.getElementById('mini-map-picture');
@@ -80,6 +91,10 @@ export function createMiniMap() {
   const context = canvas.getContext('2d');
   const colours = readColours();
   let roads = [];
+  // Whether all of the map is shown, and what only that needs.
+  let isWhole = false;
+  let bounds = null;
+  let labels = [];
   // The way that is shown, and its line. There is a new one a few times a second.
   let shownWay = null;
   let wayLine = null;
@@ -134,7 +149,12 @@ export function createMiniMap() {
     context.stroke();
   }
 
-  function drawArrow({ x, y }, radius) {
+  // `turn` is how far it points to the right of straight up.
+  function drawArrow({ x, y }, radius, turn = 0) {
+    context.save();
+    context.translate(x, y);
+    context.rotate(turn);
+    context.translate(-x, -y);
     context.beginPath();
     context.moveTo(x, y - radius);
     context.lineTo(x + radius * 0.75, y + radius * 0.8);
@@ -147,6 +167,7 @@ export function createMiniMap() {
     context.stroke();
     context.fillStyle = colours.chalk;
     context.fill();
+    context.restore();
   }
 
   // The line lies on the roads, and is as wide in pixels on every screen.
@@ -195,9 +216,10 @@ export function createMiniMap() {
     context.clearRect(-radius, -radius, 2 * radius, 2 * radius);
     context.save();
     context.beginPath();
-    context.arc(0, 0, radius, 0, 2 * Math.PI);
+    if (isWhole) context.rect(-radius, -radius, 2 * radius, 2 * radius);
+    else context.arc(0, 0, radius, 0, 2 * Math.PI);
     context.clip();
-    context.globalAlpha = 0.75;
+    context.globalAlpha = isWhole ? 0.9 : 0.75;
     context.fillStyle = colours.body;
     context.fill();
     context.globalAlpha = 1;
@@ -212,14 +234,35 @@ export function createMiniMap() {
     context.restore();
   }
 
-  function draw(state, { passengers, drop, way }) {
+  // All roads with their names, everybody on them, and where the player is and looks.
+  function drawWhole(state, { passengers, drop }, radius) {
+    const { player, matrix, toMap } = createWholeView(
+      state,
+      bounds,
+      radius,
+      FULL_MAP_ROOM
+    );
+    drawGround(matrix, radius, 1);
+    drawLabels(context, labels, toMap, colours);
+    for (const spot of passengers) drawPassenger(toMap(spot), SIZES.passenger);
+    for (const rival of rivals) drawDot(toMap(rival), SIZES.rival, rival.colour);
+    if (drop) drawDrop(toMap(drop), SIZES.drop);
+    drawArrow(player, SIZES.arrow, -state.yaw);
+  }
+
+  function draw(state, places) {
+    const { passengers, drop, way } = places;
     showWay(way);
     const radius = size / 2;
+    context.setTransform(ratio, 0, 0, ratio, radius * ratio, radius * ratio);
+    if (isWhole) {
+      drawWhole(state, places, radius);
+      return;
+    }
     const signs = Math.max(SMALLEST_SIGNS, radius / FULL_RADIUS);
     const reach = radius - EDGE_ROOM * signs;
     const { player, matrix, toMap } = createMapView(state, radius);
     const place = (thing) => stickToEdge(toMap(thing), player, reach);
-    context.setTransform(ratio, 0, 0, ratio, radius * ratio, radius * ratio);
     drawGround(matrix, radius, signs);
     drawPassengers(passengers.map(toMap), player, radius, signs);
     // After the passengers, so that none of them covers it.
@@ -248,14 +291,23 @@ export function createMiniMap() {
     });
   }
 
+  function showWhole(isOn) {
+    isWhole = isOn;
+    box.classList.toggle('is-whole', isOn);
+  }
+
   return {
     // Call once the street is built.
     prepare(map) {
       roads = drawRoads(map);
+      bounds = getBounds(listRoads(map));
+      labels = listLabels(map);
     },
+    toggleWhole: () => showWhole(!isWhole),
     showRivals,
     setVisible(isVisible) {
       box.hidden = !isVisible;
+      if (!isVisible) showWhole(false);
     },
     // Call every frame with the driving state and the time in seconds. `getPlaces` returns the
     // { passengers, drop, way } of matchControl.js, and is only asked when there is something to draw.

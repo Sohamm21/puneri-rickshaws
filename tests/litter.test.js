@@ -5,7 +5,6 @@ import { createLitter, getDrawnHeight } from '../client/world/street/litter.js';
 import { GARBAGE, LITTER, STREET } from '../shared/config.js';
 import { isCleanFront } from '../shared/street/cleanPlaces.js';
 import { loadMap } from '../shared/maps/index.js';
-import { CAMPUSES, SHOPS } from '../shared/maps/fcRoad/places.js';
 import { placeGarbage } from '../shared/street/garbage.js';
 import { isInOpening } from '../shared/street/kerbs.js';
 import { isNearLane } from '../shared/street/lanes.js';
@@ -41,8 +40,8 @@ describe('litter', () => {
 
   it('keeps every shop with a real name and every college gate clean', () => {
     const fronts = [
-      ...SHOPS,
-      ...CAMPUSES.map(({ side, gate }) => ({ side, distance: gate }))
+      ...map.places.shops,
+      ...map.places.campuses.map(({ side, gate }) => ({ side, distance: gate }))
     ];
     for (const { side, distance } of fronts) {
       expect(isCleanFront(map.places, side, distance)).toBe(true);

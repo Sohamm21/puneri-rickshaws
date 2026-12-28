@@ -41,12 +41,15 @@ import { createLampShadows } from './world/lampShadows.js';
 import { createMenuCamera } from './world/menuCamera.js';
 import { createParkedCars } from './world/parkedCars.js';
 import { createParkedScooters } from './world/parkedScooters.js';
+import { findWayRound } from './world/passengers/boarding.js';
 import { createPassengerView } from './world/passengers/index.js';
+import { createTransfer } from './world/passengers/transfer.js';
 import { createPhysicsWorld } from './world/physics.js';
 import { loadScans } from './world/scans.js';
 import { createScene } from './world/scene.js';
 import { createRivals } from './world/rivals/index.js';
 import { createSpitTargets } from './world/spitTargets.js';
+import { createSkidMarks, getSkidWheels } from './world/skidMarks.js';
 import { createStreet } from './world/street/index.js';
 import { addStreetColliders } from './world/streetColliders.js';
 import { createAccidents } from './world/traffic/accidents.js';
@@ -66,7 +69,9 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // `onCarAlarm` every frame with how many metres away a car is whose alarm is on, or null,
 // `onBump` with how hard a wheel hits a pothole or somebody on the road, also from 0 to 1, and
 // `onEngineStarted` when the engine runs and the rickshaw can move. From then on `onEngineTurn`
-// gets the engine's { revs, load } every frame. `onMove` gets the driving state and the time in
+// gets the engine's { revs, load } every frame, `onMap` is called when the
+// driver wants to see the full map or close it, and `onSkid` gets how much the tyres slide, from 0 to 1, and
+// the speed. `onMove` gets the driving state and the time in
 // seconds every frame while somebody drives, and `onRivalHorn` the { id, horn, distance } of another
 // player's horn. `onSharedCrash` gets the numbers of crashMessage.js for each accident with the
 // traffic of a room, and `onSharedKnockdown` those of knockdownMessage.js. For the match of somebody
@@ -92,6 +97,8 @@ export async function createGame(
     onCarAlarm,
     onEngineStarted,
     onEngineTurn,
+    onMap,
+    onSkid,
     onMove,
     onRivalHorn,
     onLoading
@@ -157,7 +164,8 @@ export async function createGame(
   const keyboard = createKeyboard({
     onHorn: honk,
     onSpit: () => ride.canSpit && gutka.start(),
-    onView: changeView
+    onView: changeView,
+    onMap
   });
   const cameraDrag = createCameraDrag(renderer.domElement);
   const driving = createDriving(world, spawn);
@@ -190,7 +198,12 @@ export async function createGame(
   const driverCamera = createDriverCamera(camera);
   const menuCamera = createMenuCamera(camera);
   const passengers = createPassengerView(map);
-  scene.add(passengers.group);
+  const transfer = createTransfer({
+    getGroundHeight,
+    onOff: (person, vehicle) =>
+      passengers.walkAway(person, vehicle, findWayRound(map, vehicle))
+  });
+  scene.add(passengers.group, transfer.group);
   // Slows down whoever has just run somebody over, and lets the match know.
   function feelKnockdown() {
     driving.loseSpeed(ride.numbers.speedAfterHit);
@@ -203,7 +216,8 @@ export async function createGame(
   let ride = buildRide(DEFAULT_VEHICLE);
   const smoke = createExhaustSmoke();
   const smokeView = createSmokeView(smoke.puffs);
-  scene.add(smokeView.mesh, spitView.group);
+  const skidMarks = createSkidMarks({ getGroundHeight });
+  scene.add(smokeView.mesh, spitView.group, skidMarks.mesh);
 
   const lampCasters = createLampCasters(map, traffic, accidents, street.getPlacesNear);
   const lampShadows = createLampShadows(street.lampHeads, lampCasters.getFixed());
@@ -313,12 +327,26 @@ export async function createGame(
     if (isNew) warmUp(renderer, scene, camera, ride.model.root);
   }
 
-  // Shows a match of matchControl.js, or none. A bike has its passenger behind the rider.
+  // The trip that was shown last.
+  let shownTrip = null;
+
+  // Shows a match of matchControl.js, or none. The passenger of a trip gets on the vehicle of the player,
+  // and off again when it is over.
   function showMatch(view) {
-    passengers.show(view);
     const { trip = null } = view ?? {};
     const onBoard = trip && { kind: trip.kind, id: trip.passenger };
-    for (const model of getModels()) model.setPassenger?.(onBoard);
+    for (const model of getModels()) if (model !== ride.model) model.setPassenger(null);
+    if (view) {
+      transfer.show(ride.model, onBoard, {
+        takeFromKerb: passengers.takeFromKerb,
+        isCancelled: shownTrip && !passengers.isAtSpot(shownTrip.to, currentState)
+      });
+    } else {
+      transfer.reset();
+      ride.model.setPassenger(null);
+    }
+    shownTrip = trip;
+    passengers.show(view);
   }
 
   // Builds the rickshaws of the other players ahead of time.
@@ -403,6 +431,7 @@ export async function createGame(
     const state = driving.getState();
     const side = ride.fall.getSide();
     yawBeforeFall = state.yaw;
+    transfer.fallOver();
     ride.thrown.throwOff(
       state,
       {
@@ -531,12 +560,16 @@ export async function createGame(
     const progress = advancePhysics(frameTime);
     const visibleState = interpolateState(previousState, currentState, progress);
     if (isDriving) onMove(visibleState, now / 1000);
+    // A bike on its side slides on metal and not on its tyres.
+    const skid = isDriving && !ride.fall.isDown() ? visibleState.skid : 0;
+    skidMarks.update(getSkidWheels(visibleState, ride.numbers), skid, frameTime);
     const bump = ride.suspension.read(progress);
     const drawnState = ride.applyRideHeight(visibleState, frameTime);
     const bar = ride.handlebarShake.read(progress);
     const pose = ride.fall.read(progress);
     ride.draw(drawnState, { bump, bar, pose, spitLean: gutka.getLean() }, frameTime);
     ride.thrown.update(drawnState, pose, frameTime);
+    transfer.update(drawnState, frameTime);
     // Nobody spits from a bike, but the last drops may still be flying.
     const mouth = ride.canSpit ? ride.model.getMouth() : ride.model.getEyes();
     gutka.update(drawnState, mouth, frameTime);
@@ -546,6 +579,7 @@ export async function createGame(
     else smoke.update({ ...drawnState, speed: 0 }, frameTime);
     smokeView.update();
     if (isDriving && !ride.ignition.isCranking()) {
+      onSkid(skid, visibleState.speed);
       onEngineTurn(ride.engine.update(visibleState.speed, readControls(), frameTime));
     }
     // The camera ignores kerbs and most of each bump, so the whole view does not bounce.
@@ -615,6 +649,7 @@ export async function createGame(
       return;
     }
     ride.ignition.cancel();
+    skidMarks.clear();
     putBack(spawn);
     parkedScooters.reset();
     parkedCars.reset();

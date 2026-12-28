@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isCrossable } from '../shared/people/crosserPlaces.js';
 import { createRoadCrossers } from '../shared/people/roadCrossers.js';
 import { PEOPLE, RICKSHAW } from '../shared/config.js';
-import { loadMap } from '../shared/maps/index.js';
+import { loadWholeRoad } from './wholeRoad.js';
 import { angleDifference } from '../shared/math.js';
 
 const FRAME = 1 / 30;
@@ -10,7 +10,7 @@ const FAR_AWAY = { x: 5000, z: 5000, yaw: 0, speed: 0 };
 const { waitOffset } = PEOPLE.crossing;
 
 describe('people crossing the road', () => {
-  const { road, layout, crossings } = loadMap();
+  const { road, layout, crossings } = loadWholeRoad();
   const create = () => createRoadCrossers(road, layout, crossings);
 
   function startCrossing(crosser, offset) {

@@ -1,4 +1,4 @@
-import { STREET, TRIPS } from '../config.js';
+import { STREET, TRAFFIC, TRIPS } from '../config.js';
 import { angleDifference, easeBetween, lerp } from '../math.js';
 import { createTripPath } from './tripPath.js';
 
@@ -174,15 +174,26 @@ function findOnTrip(path, things, road) {
   });
 }
 
-// One trip from its `legs`, each { road, direction }: the closed path that it follows, with its `turns`, and
-// the signals and speed breakers of the main road that it passes.
-function createTrip(legs, { mainRoad, breakers }) {
-  const turns = legs.map((leg, i) => planTurn(leg, legs[(i + 1) % legs.length]));
-  const roads = legs.map((leg, i) => followRoad(leg, turns.at(i - 1), turns[i]));
+// One trip from its `legs`, each { road, direction }: the path that it follows, with its `turns`, and the signals
+// and speed breakers of the main road that it passes. It goes round, or with `isThrough` starts again.
+function createTrip(legs, isThrough, { mainRoad, breakers }) {
+  const joined = isThrough ? legs.slice(0, -1) : legs;
+  const turns = joined.map((leg, i) => planTurn(leg, legs[(i + 1) % legs.length]));
+  const straightOn = { side: 0, before: 0, after: 0 };
+  const arrival = { ...straightOn, to: findOuterEnd(legs[0], true, mainRoad) };
+  const departure = { ...straightOn, from: findOuterEnd(legs.at(-1), false, mainRoad) };
+  const roads = legs.map((leg, i) =>
+    followRoad(
+      leg,
+      isThrough && i === 0 ? arrival : turns.at(i - 1),
+      turns[i] ?? departure
+    )
+  );
   const points = [];
   const marks = [];
   roads.forEach((road, i) => {
     points.push(...road);
+    if (!turns[i]) return;
     const start = road.at(-1);
     const [end] = roads[(i + 1) % roads.length];
     const { side, isUTurn = false } = turns[i];
@@ -196,8 +207,7 @@ function createTrip(legs, { mainRoad, breakers }) {
     );
     if (side !== 0) marks.push({ side, start, end, middle: curve[curve.length >> 1] });
   });
-  const path = createTripPath(points);
-  limitSpeeds(path);
+  const path = createTripPath(points, { startsAgain: isThrough });
   const findDistance = ({ x, z }) => {
     let best = { gap: Infinity };
     path.samples.forEach((sample, i) => {
@@ -215,6 +225,27 @@ function createTrip(legs, { mainRoad, breakers }) {
       z: middle.z
     }))
     .sort((a, b) => a.from - b.from);
+  return describeTrip(path, { mainRoad, breakers });
+}
+
+// Metres that they keep from the barricades of a lane where they come in and leave.
+const BARRICADE_ROOM = 6;
+
+// Where a trip that does not go round begins and ends on its first and last road: just before the barricades
+// at the end of a lane, and on the main road a bit beyond the part that is played on.
+function findOuterEnd({ road, direction }, isStart, mainRoad) {
+  const isAtStart = isStart === direction > 0;
+  const { length } = road.path;
+  if (road.path !== mainRoad)
+    return isAtStart ? 0 : (road.end ?? length) - BARRICADE_ROOM;
+  return isAtStart
+    ? Math.max(0, mainRoad.start - TRAFFIC.runUp)
+    : Math.min(length, mainRoad.end + TRAFFIC.runUp);
+}
+
+// Adds to the path of a trip how fast they can go, and the signals and speed breakers that it passes.
+function describeTrip(path, { mainRoad, breakers }) {
+  limitSpeeds(path);
   const signals = mainRoad.signals.map((distance, index) => ({ distance, index }));
   path.signals = findOnTrip(path, signals, mainRoad).filter(
     ({ isWrongWay }) => !isWrongWay
@@ -223,8 +254,8 @@ function createTrip(legs, { mainRoad, breakers }) {
   return path;
 }
 
-// Works out the trips of a map from its list of { roads, fleet }, as { path, fleet }. `lanes` are the
-// names of the lanes of the main road that a trip can use.
+// Works out the trips of a map from its list of { roads, isThrough, fleet }, as { path, fleet }. `names` are
+// the lanes of the main road that a trip can use, as { side, distance } by their name.
 export function createTrips(
   definitions,
   { id, road, lanes, network, speedBreakers },
@@ -238,9 +269,10 @@ export function createTrips(
     path: road,
     kerbHalfWidth: STREET.roadHalfWidth
   };
-  for (const [name, distance] of Object.entries(names)) {
-    const [lane] = [...lanes].sort(
-      (a, b) => Math.abs(a.distance - distance) - Math.abs(b.distance - distance)
+  for (const [name, { side, distance }] of Object.entries(names)) {
+    const lane = lanes.find(
+      (candidate) =>
+        candidate.side === side && Math.abs(candidate.distance - distance) < 1
     );
     if (!lane) throw new Error(`No lane called ${name}`);
     roads.set(name, { ...lane, id: name, kind: 'lane' });
@@ -252,11 +284,12 @@ export function createTrips(
     return found;
   };
   const breakers = speedBreakers.filter(({ lane }) => lane === null);
-  return definitions.map(({ roads: list, fleet }) => {
+  return definitions.map(({ roads: list, isThrough = false, fleet }) => {
     const legs = list.map((entry) => ({
       road: findRoad(entry.slice(0, -1)),
       direction: entry.endsWith('-') ? -1 : 1
     }));
-    return { path: createTrip(legs, { mainRoad: road, breakers }), fleet };
+    const surroundings = { mainRoad: road, breakers };
+    return { path: createTrip(legs, isThrough, surroundings), fleet };
   });
 }

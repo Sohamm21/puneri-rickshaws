@@ -4,6 +4,7 @@ import { createAccidentSound } from './audio/accidentSound.js';
 import { createCarAlarmSound } from './audio/carAlarmSound.js';
 import { createCrashSound } from './audio/crashSound.js';
 import { createEngineSound } from './audio/engineSound.js';
+import { createSkidSound } from './audio/skidSound.js';
 import { createHornSound } from './audio/hornSound.js';
 import { createPotholeSound } from './audio/potholeSound.js';
 import { createRivalHorns } from './audio/rivalHorns.js';
@@ -47,6 +48,7 @@ const hornSound = createHornSound();
 const rivalHorns = createRivalHorns();
 const startSound = createStartSound();
 const engineSound = createEngineSound();
+const skidSound = createSkidSound();
 const victimSound = createVictimSound();
 const crashSound = createCrashSound();
 const accidentSound = createAccidentSound();
@@ -194,6 +196,7 @@ function startGame() {
   const isDriving = currentScreen === 'driving';
   ignitionNote.hidden = !isDriving;
   engineSound.stop();
+  skidSound.stop();
   if (isDriving) {
     startSound.play();
     hornSound.prepare(player.horn);
@@ -349,6 +352,8 @@ createGame(
       if (!room && player.vehicle === 'bike') startSound.stop();
     },
     onEngineTurn: engineSound.update,
+    onSkid: skidSound.update,
+    onMap: miniMap.toggleWhole,
     onLoading: loading.showProgress
   }
 )

@@ -44,3 +44,34 @@ export function stickToEdge(place, player, reach) {
 export function findNorth({ yaw }, reach) {
   return { x: Math.sin(yaw) * reach, y: -Math.cos(yaw) * reach };
 }
+
+// The box { minX, maxX, minZ, maxZ } around the roads of roadGraph.js, in metres.
+export function getBounds(roads) {
+  const places = roads.flatMap(({ path, start, end }) => {
+    const count = Math.ceil((end - start) / 10);
+    return Array.from({ length: count + 1 }, (_, i) =>
+      path.at(start + (i / count) * (end - start))
+    );
+  });
+  const [xs, zs] = [places.map(({ x }) => x), places.map(({ z }) => z)];
+  return {
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minZ: Math.min(...zs),
+    maxZ: Math.max(...zs)
+  };
+}
+
+// The same as createMapView for the full map: all of `bounds` fits, north is up and nothing turns.
+// `room` is the pixels that stay free at the edge.
+export function createWholeView(place, bounds, radius, room) {
+  const { minX, maxX, minZ, maxZ } = bounds;
+  const scale = (2 * (radius - room)) / Math.max(maxX - minX, maxZ - minZ);
+  const [middleX, middleZ] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
+  const toMap = ({ x, z }) => ({ x: (x - middleX) * scale, y: (z - middleZ) * scale });
+  return {
+    player: toMap(place),
+    matrix: [scale, 0, 0, scale, -middleX * scale, -middleZ * scale],
+    toMap
+  };
+}

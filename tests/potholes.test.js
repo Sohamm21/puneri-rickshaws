@@ -9,7 +9,7 @@ const { road, crossings, speedBreakers, potholes, surfaceHeightAt } = loadMap();
 
 describe('potholes', () => {
   it('are all along the road, but not at the start or on zebra crossings', () => {
-    expect(potholes.length).toBeGreaterThanOrEqual(25);
+    expect(potholes.length).toBeGreaterThanOrEqual(18);
     expect(potholes.length).toBeLessThanOrEqual(32);
     for (const { distance, offset, halfWidth } of potholes) {
       expect(Math.abs(offset) + halfWidth).toBeLessThan(STREET.tar.edgeOffset);

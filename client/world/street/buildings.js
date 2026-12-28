@@ -14,6 +14,7 @@ import {
   UPPER_BAYS,
   UPPER_FLOORS
 } from './facadeTextures.js';
+import { markWall, WALL_KINDS } from './wallWear.js';
 
 const SEED = 1885;
 const DETAIL_SEED = 1886;
@@ -23,12 +24,23 @@ const BAY_WIDTH = 3.6;
 const SMALL_BUILDING_AREA = 90;
 const DETAILED_WALL_OFFSET = 26;
 const DETAILED_LANE_GAP = 7;
-const WALL_COLOURS = [
-  0xcbc4b4, 0xb9ae9c, 0xb4b5ae, 0xcabb98, 0xa9afb1, 0xb8a090, 0xdcd9d0, 0xa79c8e, 0xc6bfb1
+const BRICK = { colour: 0x9c5a41, kind: WALL_KINDS.brick };
+const STONE = { colour: 0x77736b, kind: WALL_KINDS.stone };
+const paint = (colour) => ({ colour, kind: WALL_KINDS.painted });
+// Faded paint, and a few walls that nobody plastered.
+const SHOP_WALLS = [
+  ...[0xdfcfa4, 0xd3aa98, 0xdedbd0, 0xb5c4a4, 0xddc887, 0xc6bcab, 0xb0bec4, 0xd0a27c].map(
+    paint
+  ),
+  BRICK
 ];
-const HOME_COLOURS = [
-  0xd9c7a0, 0xc9a28c, 0xb9c4c0, 0xd8d2c0, 0xc7b27f, 0xa9b6bd, 0xcdb9a6, 0xb98f78
+const HOME_WALLS = [
+  ...[0xe0ce9b, 0xd2a491, 0xb3c5ab, 0xe0dccf, 0xdcc27c, 0xadbfc8, 0xd6b79c].map(paint),
+  BRICK,
+  STONE
 ];
+const TRIM_COLOUR = new THREE.Color(0xcfc6b6);
+const TRIM_SHARE = 0.6;
 const ROOF_COLOUR = new THREE.Color(0x8c8479);
 
 function signedArea(outline) {
@@ -56,7 +68,8 @@ function planBuilding({ outline, levels, isResidential = false }, random) {
   const upperLevels = chooseLevels(levels, Math.abs(area), random) - 1;
   // Homes have windows on the ground floor instead of tall shopfronts.
   const groundHeight = isResidential ? FLOOR_HEIGHT : GROUND_FLOOR_HEIGHT;
-  const colours = isResidential ? HOME_COLOURS : WALL_COLOURS;
+  const walls = isResidential ? HOME_WALLS : SHOP_WALLS;
+  const { colour, kind } = walls[Math.floor(random() * walls.length)];
   return {
     outline,
     // Walls face outwards only when the corners run anticlockwise.
@@ -66,7 +79,8 @@ function planBuilding({ outline, levels, isResidential = false }, random) {
     isResidential,
     groundHeight,
     top: groundHeight + upperLevels * FLOOR_HEIGHT,
-    colour: new THREE.Color(colours[Math.floor(random() * colours.length)]),
+    colour: new THREE.Color(colour),
+    wallKind: kind,
     x: outline[0][0],
     z: outline[0][1]
   };
@@ -101,17 +115,22 @@ export function findOpenFronts(plans) {
 }
 
 function createMeshData() {
-  return { positions: [], uvs: [], colours: [] };
+  return { positions: [], uvs: [], colours: [], faces: [] };
 }
 
-function addPoint(data, x, y, z, u, v, colour) {
+function addPoint(data, x, y, z, u, v, colour, face = [0, WALL_KINDS.none]) {
   data.positions.push(x, y, z);
   data.uvs.push(u, v);
   data.colours.push(colour.r, colour.g, colour.b);
+  data.faces.push(...face);
 }
 
 // `tileBays` and `tileFloors` are how much wall the texture shows in one repeat.
-function addWalls(data, corners, { bottom, top, floors, tileBays, tileFloors, colour }) {
+function addWalls(
+  data,
+  corners,
+  { bottom, top, floors, tileBays, tileFloors, colour, wallKind }
+) {
   getWalls(corners).forEach(([[ax, az], [bx, bz]], i) => {
     const bays = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / BAY_WIDTH));
     const uStart = i / tileBays;
@@ -123,7 +142,9 @@ function addWalls(data, corners, { bottom, top, floors, tileBays, tileFloors, co
       [bx, top, bz, uEnd, vEnd],
       [ax, top, az, uStart, vEnd]
     ];
-    for (const index of [0, 1, 2, 0, 2, 3]) addPoint(data, ...points[index], colour);
+    for (const index of [0, 1, 2, 0, 2, 3]) {
+      addPoint(data, ...points[index], colour, [top, wallKind]);
+    }
   });
 }
 
@@ -135,11 +156,12 @@ function addRoof(data, corners, y) {
   }
 }
 
-function createMesh({ positions, uvs, colours }, material) {
+function createMesh({ positions, uvs, colours, faces }, material) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geometry.setAttribute('wallFace', new THREE.Float32BufferAttribute(faces, 2));
   geometry.computeVertexNormals();
   return new THREE.Mesh(geometry, material);
 }
@@ -149,7 +171,8 @@ function createShells(buildings, materials) {
   const upper = createMeshData();
   const roof = createMeshData();
   for (const building of buildings) {
-    const { corners, upperLevels, isResidential, groundHeight, top, colour } = building;
+    const { corners, upperLevels, isResidential, groundHeight, top } = building;
+    const { colour, wallKind } = building;
     addRoof(roof, corners, top);
     if (isResidential) {
       addWalls(upper, corners, {
@@ -158,7 +181,8 @@ function createShells(buildings, materials) {
         floors: upperLevels + 1,
         tileBays: UPPER_BAYS,
         tileFloors: UPPER_FLOORS,
-        colour
+        colour,
+        wallKind
       });
       continue;
     }
@@ -168,7 +192,8 @@ function createShells(buildings, materials) {
       floors: 1,
       tileBays: GROUND_BAYS,
       tileFloors: 1,
-      colour
+      colour,
+      wallKind
     });
     if (upperLevels > 0) {
       addWalls(upper, corners, {
@@ -177,7 +202,8 @@ function createShells(buildings, materials) {
         floors: upperLevels,
         tileBays: UPPER_BAYS,
         tileFloors: UPPER_FLOORS,
-        colour
+        colour,
+        wallKind
       });
     }
   }
@@ -188,19 +214,41 @@ function createShells(buildings, materials) {
   ];
 }
 
+// Gives the plastered parts of some details a colour and what they are made of. Returns the details.
+function paintDetails(details, colour, kind) {
+  for (const geometry of details.concrete ?? []) {
+    const { count } = geometry.attributes.position;
+    const colours = Array.from({ length: count }, () => colour.toArray()).flat();
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    markWall(geometry, kind);
+  }
+  return details;
+}
+
 function createDetails(plan, isNearStreet, random) {
-  const { corners, area, upperLevels, groundHeight, top } = plan;
+  const { corners, area, upperLevels, groundHeight, top, colour, wallKind } = plan;
+  const trim = colour.clone().lerp(TRIM_COLOUR, TRIM_SHARE);
   const floors = Array.from({ length: upperLevels }, (_, i) => ({
     floorY: groundHeight + i * FLOOR_HEIGHT,
     ceilingY: groundHeight + (i + 1) * FLOOR_HEIGHT
   }));
-  const details = [createRoofDetails(corners, area, top, random)];
+  const details = [
+    paintDetails(
+      createRoofDetails(corners, area, top, random),
+      colour,
+      WALL_KINDS.painted
+    )
+  ];
   for (const [start, end] of getWalls(corners)) {
-    details.push(createParapet(start, end, top));
+    details.push(paintDetails(createParapet(start, end, top), colour, wallKind));
     // Walls hidden behind the street are left plain.
     if (isNearStreet((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)) {
       details.push(
-        createWallDetails(start, end, { floors, bayWidth: BAY_WIDTH, random })
+        paintDetails(
+          createWallDetails(start, end, { floors, bayWidth: BAY_WIDTH, random }),
+          trim,
+          WALL_KINDS.painted
+        )
       );
     }
   }

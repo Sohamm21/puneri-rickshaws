@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRoadCrossers } from '../shared/people/roadCrossers.js';
 import { PHYSICS, RICKSHAW, TRAFFIC } from '../shared/config.js';
+import { loadWholeRoad } from './wholeRoad.js';
 import { loadMap } from '../shared/maps/index.js';
 import { getAcceleration } from '../shared/traffic/following.js';
 import { getSignalColour } from '../shared/traffic/signalTimer.js';
@@ -46,7 +47,8 @@ function findOverlaps(vehicles) {
 }
 
 describe('traffic', () => {
-  const { road, layout, crossings, trips, speedBreakers } = loadMap();
+  const { road, layout, crossings } = loadWholeRoad();
+  const { trips, speedBreakers } = loadMap();
 
   it('keeps flowing without vehicles driving through each other', () => {
     const traffic = createTraffic(road);
@@ -251,7 +253,7 @@ describe('traffic', () => {
 });
 
 describe('rash riders', () => {
-  const { road, speedBreakers } = loadMap();
+  const { road, speedBreakers } = loadWholeRoad();
   const isRash = ({ size }) => size.habits === 'rash';
   const isCalmScooter = ({ kind, isWrongWay }) => kind === 'scooter' && !isWrongWay;
   const getAverage = (values) =>

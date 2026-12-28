@@ -60,7 +60,7 @@ describe('street', () => {
     const traffic = createTraffic(map.road);
     const trafficView = createTrafficView(traffic, map.surfaceHeightAt);
     const everything = new Group().add(street.group, trafficView.group);
-    for (let distance = 30; distance < map.road.length; distance += 20) {
+    for (let distance = map.road.start; distance < map.road.end; distance += 20) {
       const viewer = map.road.at(distance);
       street.update(viewer, 0.1);
       traffic.update(0.1);

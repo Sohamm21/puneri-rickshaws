@@ -72,3 +72,19 @@
     top: calc(max(0.75rem, env(safe-area-inset-top)) + 14.5rem);
   }
 }
+
+/* The full map, in the middle of the screen. */
+.mini-map.is-whole {
+  top: 50%;
+  bottom: auto;
+  left: 50%;
+  z-index: 1;
+  align-items: center;
+  transform: translate(-50%, -50%);
+}
+
+.mini-map.is-whole .mini-map-picture {
+  width: min(86vmin, 52rem);
+  height: min(86vmin, 52rem);
+  border-radius: 0.75rem;
+}

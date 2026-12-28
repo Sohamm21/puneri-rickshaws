@@ -118,13 +118,18 @@ function findGaps(lanes, road, side, offsets) {
 }
 
 // Every side street, ready to drive into. `end` is how far along it is closed off, or null
-// where it runs into another lane. `joins` says which ones do, and after how many metres.
-export function createLanes(sideStreets, road, buildings, joins = []) {
+// where it runs into another lane. `laneJoins` says which ones do, and after how many metres. In
+// `trafficLanes` are those where the traffic comes in and leaves.
+export function createLanes(
+  sideStreets,
+  road,
+  buildings,
+  { laneJoins = [], trafficLanes = [] } = {}
+) {
   const lanes = sideStreets.map(({ name, side, distance, path: points }) => {
-    const join = joins.find(
-      (candidate) =>
-        candidate.side === side && Math.abs(candidate.distance - distance) < 1
-    );
+    const isHere = (candidate) =>
+      candidate.side === side && Math.abs(candidate.distance - distance) < 1;
+    const join = laneJoins.find(isHere);
     const mapped = createRoadPath(points);
     const { length, halfWidth, shift } = fitBetweenBuildings(mapped, road, buildings);
     const path = resample(mapped, join?.length ?? length, shift);
@@ -136,7 +141,8 @@ export function createLanes(sideStreets, road, buildings, joins = []) {
       halfWidth,
       kerbHalfWidth: halfWidth - STREET.laneFootpathWidth,
       path,
-      end: join ? null : path.length - CLOSED_LENGTH
+      end: join ? null : path.length - CLOSED_LENGTH,
+      hasTraffic: trafficLanes.some(isHere)
     };
   });
   return lanes.map((lane) => ({ ...lane, edges: traceEdges(lane, lanes, road) }));

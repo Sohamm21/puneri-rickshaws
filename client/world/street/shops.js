@@ -22,6 +22,7 @@ import {
   SHOP_COLOURS,
   STEP_HEIGHT
 } from './shopfronts.js';
+import { createShopSigns } from './shopSigns.js';
 import { createShopGoods, GOODS_COLOURS } from './shopGoods.js';
 import { planShop } from './shopPlan.js';
 import { wallBox } from './wallBox.js';
@@ -155,7 +156,7 @@ function createStretch(shops, upstairs, insideMaterial) {
 
 const hasProjectingBoard = ({ isFamous, isBoard }) => isFamous && !isBoard;
 
-// Returns the shopfronts and the list of signs to paint on them.
+// Returns the shopfronts with their boards, and the signs of the famous ones for signs.js.
 export function createShops(places) {
   const shops = places.map(planShop);
   const upstairs = chooseUpstairsBoards(shops);
@@ -167,10 +168,12 @@ export function createShops(places) {
   }
   group.add(...groupByArea(shops, GOODS_AREA).map(createNearbyGoods));
 
+  const boards = [...shops.map(placeShopSign), ...upstairs.map(placeUpstairsSign)];
+  const ordinary = boards.filter(({ design }) => design);
+  if (ordinary.length > 0) group.add(createShopSigns(ordinary));
   const signs = [
     ...shops.filter(hasProjectingBoard).map(placeProjectingSign),
-    ...shops.map(placeShopSign),
-    ...upstairs.map(placeUpstairsSign)
+    ...boards.filter(({ design }) => !design)
   ];
   return { group, signs };
 }

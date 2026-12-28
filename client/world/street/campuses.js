@@ -4,6 +4,7 @@ import { invertRanges, signedOffset } from '../../../shared/street/streetLayout.
 import { box, mergeParts } from '../../geometry.js';
 import { createHoardingMaterial, createHoardingStrip } from './hoarding.js';
 import { stripAlong } from './surfaces.js';
+import { markWall, WALL_KINDS, wearWalls } from './wallWear.js';
 
 const WALL_HEIGHT = 0.7;
 const WALL_OFFSET = STREET.boundaryOffset + 0.05;
@@ -99,7 +100,7 @@ export function createArchGates({ road, places }, gates) {
 export function createCampuses({ road, layout, places }, gates) {
   const doubleSided = { side: THREE.DoubleSide, roughness: 1 };
   const materials = {
-    stone: new THREE.MeshStandardMaterial({ color: 0x5b5a57, ...doubleSided }),
+    stone: wearWalls(new THREE.MeshStandardMaterial({ color: 0x5b5a57, ...doubleSided })),
     coping: new THREE.MeshStandardMaterial({ color: 0x8b877e, ...doubleSided }),
     iron: new THREE.MeshStandardMaterial({ color: 0x23302a, roughness: 0.6 })
   };
@@ -109,10 +110,14 @@ export function createCampuses({ road, layout, places }, gates) {
       range
     }))
   );
-  const group = mergeParts(materials, [
+  const parts = [
     ...walls.map(({ side, range }) => createWall(road, side, range)),
     ...getPlainCampuses(places).map((campus) => createGate(road, campus))
-  ]);
+  ];
+  for (const { stone } of parts) {
+    for (const geometry of stone) markWall(geometry, WALL_KINDS.stone);
+  }
+  const group = mergeParts(materials, parts);
   const hoardingMaterial = createHoardingMaterial();
   for (const { side, range } of walls) {
     const offset = signedOffset(side, WALL_OFFSET + 0.15);

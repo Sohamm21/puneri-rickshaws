@@ -87,12 +87,15 @@ export function createMatchControl({ onView, onQuote, onAloneOver }) {
     onView(null);
   }
 
-  // What the mini map shows of the match: the places { x, z } of everybody who waits, where the
+  // What the mini map shows of the match: the places { x, z } of everybody the driver can
+  // still pick up, where the
   // passenger on board gets off, or null, and the way of wayFinder.js, or null.
   function getPlaces() {
     const passengers = view?.passengers ?? [];
     return {
-      passengers: passengers.flatMap(({ spot }) => spots[spot] ?? []),
+      passengers: passengers.flatMap(({ spot, isLost }) =>
+        isLost ? [] : (spots[spot] ?? [])
+      ),
       drop: spots[view?.trip?.to] ?? null,
       way
     };

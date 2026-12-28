@@ -12,6 +12,7 @@ import { createLeafTexture } from '../street/leafTextures.js';
 import { createNearbyOnly } from '../street/nearbyOnly.js';
 import { getCharacter } from './characters.js';
 import { createOutlineIndex } from './outlineIndex.js';
+import { wearWalls } from '../street/wallWear.js';
 import { findBehindWall } from './plots.js';
 import { createRoadCheck } from './roadCheck.js';
 
@@ -128,7 +129,7 @@ function createWallMeshes(pieces) {
   for (const nearby of groupByArea(pieces)) {
     const parts = nearby.flatMap((piece) => piece.parts);
     const mesh = mergeColoured(WALL_COLOURS, parts, 1).children[0];
-    material ??= chooseScan(mesh.material, 'plaster');
+    material ??= wearWalls(chooseScan(mesh.material, 'plaster'));
     material.side = THREE.DoubleSide;
     mesh.material = material;
     group.add(mesh);

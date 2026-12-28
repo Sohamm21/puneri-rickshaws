@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createMapView,
+  createWholeView,
   findNorth,
   isOnMap,
   stickToEdge
@@ -54,5 +55,18 @@ describe('mini map', () => {
   it('puts north on the right when driving west', () => {
     expect(findNorth({ yaw: 0 }, 76).y).toBeCloseTo(-76);
     expect(findNorth({ yaw: Math.PI / 2 }, 76).x).toBeCloseTo(76);
+  });
+});
+
+describe('the full map', () => {
+  const bounds = { minX: -200, maxX: 200, minZ: -800, maxZ: -100 };
+
+  it('has every road on it, with north up', () => {
+    const { player, toMap } = createWholeView({ x: 0, z: -450 }, bounds, 300, 40);
+    expect(player.x).toBeCloseTo(0);
+    expect(player.y).toBeCloseTo(0);
+    expect(toMap({ x: 0, z: -800 }).y).toBeCloseTo(-260);
+    expect(toMap({ x: 200, z: -100 }).y).toBeCloseTo(260);
+    expect(toMap({ x: 200, z: -100 }).x).toBeLessThan(260);
   });
 });

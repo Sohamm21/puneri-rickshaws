@@ -14,14 +14,16 @@ const SHUTTER_DEPTH = 0.1;
 const TRANSOM_Y = 2.12;
 const DOOR_WIDTH = 0.95;
 const FASCIA_SHADE = 0.45;
+// Lamps on top of the boards that do not shine by themselves.
+const SPOT = { boards: ['banner', 'fascia'], width: 0.13, height: 0.09, reach: 0.34 };
 
 // How each kind of board is built: how much of the shop's width its picture takes, how thick it
 // is, and how far the panel around the picture reaches.
 const BOARDS = {
   lightBox: { share: 1, thickness: 0.42, border: 0.06 },
-  fascia: { share: 0.84, thickness: 0.38, border: 0.05 },
+  fascia: { share: 0.95, thickness: 0.38, border: 0.05 },
   banner: { share: 0.96, thickness: 0.46, border: 0.03 },
-  cladding: { share: 0.74, thickness: 0.4, border: 0.24 }
+  cladding: { share: 0.94, thickness: 0.4, border: 0.08 }
 };
 
 // Colours by name, for everything that a shop is built of. Boards add their own.
@@ -76,6 +78,23 @@ function createBoardPanel(shop) {
   return panel('frame', thickness, width + 0.12);
 }
 
+// Two lamps that lean out over the board and shine down on it, if it is of that kind.
+function createSpotLamps(shop) {
+  if (!SPOT.boards.includes(shop.board)) return [];
+  const { height, thickness, border, y } = getBoardPlace(shop);
+  const top = y + height / 2 + border + SPOT.height;
+  return [-1, 1].map((side) =>
+    wallBox(
+      SPOT.width,
+      SPOT.height,
+      SPOT.reach,
+      side * shop.width * 0.25,
+      top,
+      thickness + SPOT.reach / 2 - 0.08
+    )
+  );
+}
+
 // Aluminium bars around the panes of a glass front, with a door on one side.
 function createGlazing({ width, doorSide }) {
   const inner = width / 2 - PILLAR.width;
@@ -96,6 +115,7 @@ export function createShopfront(shop) {
   const { width, front, pillars, step, awning } = shop;
   const parts = createBoardPanel(shop);
   const add = (name, ...geometries) => (parts[name] ??= []).push(...geometries);
+  add('frame', ...createSpotLamps(shop));
   const edge = width / 2 - PILLAR.width / 2;
   for (const side of [-1, 1]) {
     add(

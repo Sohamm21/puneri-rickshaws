@@ -82,7 +82,7 @@ describe('the roads around FC Road', () => {
   );
 
   it('have no gap in their walls', () => {
-    expect(places.length).toBeGreaterThan(15000);
+    expect(places.length).toBeGreaterThan(6000);
     expect(places.filter(({ x, z }) => !isOnStreet(map, x, z))).toEqual([]);
   });
 

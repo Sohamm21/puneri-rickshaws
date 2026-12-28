@@ -49,7 +49,11 @@ function drawOnce(renderer, scene, camera, { root, objects, others = [] }) {
   for (const object of objects) {
     change(object, { frustumCulled: false });
     if (object.isInstancedMesh) {
-      change(object, { count: Math.min(1, object.instanceMatrix.count) });
+      // The renderer measures what it draws and remembers that, which would be the size of one copy.
+      change(object, {
+        count: Math.min(1, object.instanceMatrix.count),
+        boundingSphere: object.boundingSphere
+      });
     }
   }
   for (const { layers } of others) change(layers, { mask: 0 });

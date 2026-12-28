@@ -111,7 +111,8 @@
 }
 
 .hud-message[data-type='cancelled'],
-.hud-message[data-type='walkedOff'] {
+.hud-message[data-type='walkedOff'],
+.hud-message[data-type='tooSlow'] {
   background: var(--problem);
 }
 
@@ -147,76 +148,6 @@
 }
 
 /* The fares a driver can ask for. Only there while the rickshaw stands still. */
-.quote {
-  position: fixed;
-  bottom: max(1.4rem, env(safe-area-inset-bottom));
-  left: 50%;
-  box-sizing: border-box;
-  width: min(30rem, 94vw);
-  padding: 0.6rem 0.75rem 0.75rem;
-  border-radius: 0.6rem;
-  background: rgb(22 20 15 / 88%);
-  color: var(--chalk);
-  font: 600 1rem/1.3 var(--text-font);
-  transform: translateX(-50%);
-}
-
-.quote p {
-  margin: 0;
-  text-align: center;
-}
-
-.quote-clock {
-  height: 0.3rem;
-  margin: 0.45rem 0;
-  overflow: hidden;
-  border-radius: 1rem;
-  background: var(--line);
-}
-
-.quote-clock div {
-  height: 100%;
-  background: var(--meter);
-  transform-origin: left;
-}
-
-.quote-buttons {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.5rem;
-}
-
-.quote-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  min-height: 3rem;
-  padding: 0;
-  border: 2px solid var(--hood);
-  border-radius: 0.4rem;
-  background: var(--hood);
-  color: var(--body);
-  cursor: pointer;
-  font: 700 1.15rem var(--text-font);
-  touch-action: manipulation;
-}
-
-.quote-button kbd {
-  font: 700 0.75rem var(--text-font);
-  opacity: 0.65;
-}
-
-.quote-button:disabled {
-  cursor: default;
-  opacity: 0.35;
-}
-
-/* The keys would lie below the fares. */
-body:has(.quote:not([hidden])) .keys {
-  visibility: hidden;
-}
-
 .results-table {
   width: 100%;
   border-collapse: collapse;
@@ -264,22 +195,9 @@ body:has(.quote:not([hidden])) .keys {
   clip-path: inset(50%);
 }
 
-@keyframes quote-time {
-  to {
-    transform: scaleX(0);
-  }
-}
-
 @keyframes rush {
   to {
     color: var(--hood);
-  }
-}
-
-/* Phones have no keys to show. */
-@media (hover: none) and (pointer: coarse) {
-  .quote-button kbd {
-    display: none;
   }
 }
 
@@ -296,16 +214,11 @@ body:has(.quote:not([hidden])) .keys {
   .hud-ranking {
     top: calc(max(1.6rem, env(safe-area-inset-top)) + 3.4rem);
   }
-
-  .quote {
-    bottom: max(2rem, env(safe-area-inset-bottom));
-  }
 }
 
 /* Phones held sideways have little height, so everything is smaller. */
 @media (orientation: landscape) and (height <= 34rem) {
-  .hud,
-  .quote {
+  .hud {
     font-size: 0.875rem;
   }
 

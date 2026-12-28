@@ -58,6 +58,7 @@ uniform sampler2D weatherNoise;
 uniform float weatherGrime;
 uniform float weatherSplash;
 uniform float weatherBump;
+uniform float weatherClouds;
 
 float weatherHeight(vec2 spot) {
   return texture2D(weatherNoise, spot * 0.45).g * 0.55
@@ -74,11 +75,12 @@ vec2 weatherSpot = isFlat ? vWeatherPosition.xz
 float weatherBroad = texture2D(weatherNoise, weatherSpot * 0.045).r - 0.5;
 float weatherStain = texture2D(weatherNoise, weatherSpot * 0.23).g - 0.5;
 float weatherGrain = texture2D(weatherNoise, weatherSpot * 1.3).b - 0.5;
-float weatherDirt = weatherBroad * 0.8 + weatherStain * 0.7 + weatherGrain * 0.45;
+float weatherSoft = isFlat ? 1.0 : weatherClouds;
+float weatherDirt = (weatherBroad * 0.8 + weatherStain * 0.7) * weatherSoft + weatherGrain * 0.45;
 if (!isFlat) {
   // Rain leaves long streaks down walls, and passing wheels throw mud at the bottom.
   float streak = texture2D(weatherNoise, weatherSpot * vec2(0.7, 0.035)).g - 0.5;
-  weatherDirt += streak * 0.4;
+  weatherDirt += streak * 0.4 * weatherSoft;
   float splash = exp(-max(vWeatherPosition.y, 0.0) * 2.2) * (0.75 + weatherStain);
   diffuseColor.rgb = mix(
     diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.35, 0.28), splash * weatherSplash);
@@ -116,17 +118,19 @@ const FRAGMENT_NORMAL = /* glsl */ `
 let noiseTexture = null;
 
 // Adds stains, streaks, grain and small bumps to a material, so plain colours stop looking like
-// plastic. `movesWithObject` fixes the pattern to the model, for things that drive around.
+// plastic. `clouds` is how much of the large soft blotches upright faces get, from 0 to 1.
+// `movesWithObject` fixes the pattern to the model, for things that drive around.
 export function weatherMaterial(
   material,
-  { grime = 0.6, splash = 0.5, bump = 0.012, movesWithObject = false } = {}
+  { grime = 0.6, splash = 0.5, bump = 0.012, clouds = 1, movesWithObject = false } = {}
 ) {
   noiseTexture ??= createNoiseTexture();
   const uniforms = {
     weatherNoise: { value: noiseTexture },
     weatherGrime: { value: grime },
     weatherSplash: { value: splash },
-    weatherBump: { value: bump }
+    weatherBump: { value: bump },
+    weatherClouds: { value: clouds }
   };
   if (movesWithObject) material.defines.WEATHER_MOVES = '';
   return changeShader(material, 'weather', (shader) => {

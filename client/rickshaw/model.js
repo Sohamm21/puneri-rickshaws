@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RICKSHAW } from '../../shared/config.js';
 import { createBody } from './body.js';
+import { createPassengerSeat } from '../bike/passenger.js';
 import { createContactShadow, drapeShadow } from '../world/contactShadow.js';
 import { createCockpit } from './cockpit.js';
 import { createDecals } from './decals.js';
@@ -9,6 +10,7 @@ import { HANDLEBAR } from './handlebar.js';
 import { createHornPress } from './hornPress.js';
 import { createHeadlight } from './headlight.js';
 import { createRickshawMaterials } from './materials.js';
+import { AUTO_SEAT } from './passengerPoses.js';
 import { createFrontFork, createWheel } from './wheels.js';
 
 const FRONT_WHEEL_Z = -RICKSHAW.wheelbase / 2;
@@ -26,7 +28,7 @@ function createWheelMount(materials, x, z) {
 }
 
 // The whole rickshaw. `driverDetail` is how finely its driver is made, as in personModel.js. Only one
-// with a `close` driver has a cockpit, because nobody looks out of the others.
+// with a `close` driver has a cockpit and a seat for passengers, because nobody looks out of the others.
 export function createRickshawModel({ driverDetail = 'close' } = {}) {
   const materials = createRickshawMaterials();
   const front = createWheelMount(materials, 0, FRONT_WHEEL_Z);
@@ -38,6 +40,8 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
   const driver = createDriver(driverDetail);
   const headlight = createHeadlight();
   const cockpit = driverDetail === 'close' ? createCockpit(materials) : null;
+  const passenger =
+    driverDetail === 'close' ? createPassengerSeat('near', AUTO_SEAT) : null;
   const hornPress = createHornPress();
   let isSeenFromInside = false;
   const chassis = new THREE.Group();
@@ -49,7 +53,7 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
     ...wheels.map(({ mount }) => mount)
   );
 
-  if (cockpit) chassis.add(cockpit.group);
+  if (cockpit) chassis.add(cockpit.group, passenger.root);
 
   // The shadow sits outside the chassis so it stays flat on the road during a tilt.
   const root = new THREE.Group();
@@ -121,6 +125,10 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
 
   return {
     root,
+    chassis,
+    passenger,
+    // Takes the passenger { kind, id } on board, or null for nobody.
+    setPassenger: passenger?.show,
     wheels: wheels.map(({ wheel }) => wheel),
     update,
     getMouth,

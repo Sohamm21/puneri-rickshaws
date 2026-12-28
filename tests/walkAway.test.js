@@ -35,4 +35,17 @@ describe('a passenger who walks away after a fall', () => {
       PASSENGERS.walkAway.along - 1
     );
   });
+
+  it('stays on the footpath of a smaller road', () => {
+    for (const { path, kerbHalfWidth } of map.network.routes) {
+      for (const offset of [-2, 2]) {
+        const from = path.at(path.length / 2, offset);
+        const points = findWayOff(map, from, path.at(path.length / 2 + 1.5, offset));
+        const last = points.at(-2);
+        const end = path.nearest(last.x, last.z);
+        expect(Math.sign(end.offset)).toBe(Math.sign(offset));
+        expect(Math.abs(end.offset)).toBeCloseTo(kerbHalfWidth + 0.7, 1);
+      }
+    }
+  });
 });

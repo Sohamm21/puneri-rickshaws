@@ -53,7 +53,7 @@ export const FARES = {
   metresPerKilometre: 110,
   // What a driver can ask for, as a share of the right fare.
   quotes: [1, 1.25, 1.5, 2],
-  quoteTime: 4,
+  quoteTime: 5,
   // After this many refusals the passenger walks off.
   mostRefusals: 2,
   tip: {
@@ -80,6 +80,8 @@ export const PASSENGERS = {
   pickupReach: 5,
   leaveReach: 7,
   dropReach: 7,
+  // The vehicle that is drawn may be this much farther on.
+  dropSlack: 1.5,
   // Between two who wait, and between a new one and all rickshaws.
   spacing: 24,
   rickshawRoom: 35,
@@ -89,10 +91,13 @@ export const PASSENGERS = {
   trip: { shortest: 250, longest: 420 },
   // Share of the trips that go to a place with a name, if there is one.
   namedShare: 0.6,
+  // Share of those who wait beside one of the smaller roads instead of the main road.
+  sideRoadShare: 0.35,
 
   // Somebody who fell off a bike walks to the footpath, metres and metres a second. They go round
   // parked vehicles, looking for a gap of `enoughRoom` within `search` metres, up to `beforeParked`
-  // from the middle of the road. Then they walk `along` the footpath, and fade within `fading` more,
+  // from the kerb, unless they are `footpathFrom` behind it already. On a smaller road they walk `lane`
+  // behind the kerb. Then they walk `along` the footpath, and fade within `fading` more,
   // or as soon as they are `goneDistance` from the player.
   walkAway: {
     speed: 1.35,
@@ -101,11 +106,44 @@ export const PASSENGERS = {
     search: 12,
     enoughRoom: 0.35,
     parkedReach: { scooter: 0.4, car: 2.2 },
-    beforeParked: 4.7,
-    footpathFrom: 7.6,
+    beforeParked: 1.7,
+    footpathFrom: 1.2,
+    lane: 0.7,
     along: 7,
     fading: 5,
     goneDistance: 70
+  },
+
+  // Getting on and off, in seconds, metres and metres a second. The way to the vehicle takes `least` to
+  // `most`, unless that would be faster than `fastest`.
+  boarding: {
+    walk: { speed: 2.4, fastest: 3.8, least: 0.4, most: 1 },
+    climbTime: 0.95,
+    leaveTime: 1.35,
+    // They turn to the vehicle for the last part of the way.
+    turnShare: 0.8,
+    turnRate: 11,
+    // Round a corner of the vehicle, for somebody who comes from its other side.
+    corner: { side: 1.05, back: 1.75 },
+    // Once the vehicle is faster than this, everything goes `hurriedRate` times as fast.
+    movingFrom: 0.6,
+    hurriedRate: 2.6,
+    hurryRate: 12,
+    cancelledRate: 1.25,
+    // Nobody gets off a faster vehicle, unless it does not stop for `longestWait`. Then they run out
+    // their speed by `slowing`.
+    offBelow: 2.5,
+    longestWait: 4,
+    slowing: 14,
+    // How high they pick up their feet when it drives off with them.
+    hopHeight: 0.2,
+    // The waving hand comes down in this time, and the last step goes over into this share of the climb.
+    lowerTime: 0.35,
+    blendShare: 0.17,
+    // Feet as those of BIKE.fall.remount.
+    steps: { apart: 0.095, threshold: 0.14, time: 0.17 },
+    // Farther than this from the vehicle, they are on the seat at once.
+    tooFar: 9
   },
 
   // Free places at the kerb, `offset` from the middle of the road, or down on the road beside a
@@ -128,6 +166,10 @@ export const PASSENGERS = {
       cornerPosts: 0.9
     },
     hedgeRoom: 1.5,
+    // Beside the smaller roads: metres from the kerb, to a junction, and to the middle of other things.
+    fromKerb: 0.35,
+    junctionRoom: 4,
+    routeRooms: { trees: 1.3, lamps: 0.9, parkedScooters: 1.6, parkedCars: 3 },
     // How near a known place or a lane has to be to give a spot its name.
     nameReach: 16
   },
@@ -284,6 +326,8 @@ export const STREET = {
   boundaryOffset: 9.2,
   // Scenery carries on this far past each end, so the road does not stop at nothing.
   overrun: 90,
+  // At a dead end there is only this much more of it, up to a hoarding.
+  deadEnd: 3,
   // The tar stands above the parking strips, slopes down to them past its edge, and is highest
   // in the middle.
   tar: { edgeHeight: 0.08, middleHeight: 0.14, edgeOffset: 4.5, shoulderWidth: 0.3 },
@@ -856,6 +900,8 @@ export const TRIPS = {
   awake: { reach: 170, skip: 4 },
   // Nobody comes back closer to a player than this.
   returnDistance: 130,
+  // Where they start a trip again that does not go round, nobody may be closer than this.
+  startDistance: 70,
   viewDistance: 330
 };
 
@@ -885,6 +931,57 @@ export const RICKSHAW = {
   steerAngleFast: 0.12,
   steerResponse: 8,
   grip: 9,
+
+  // Sliding with the rear wheels locked by the handbrake, as worked out by client/rickshaw/drift.js.
+  // Accelerations are in metres per second squared, angles in radians and rates per second.
+  drift: {
+    // The most that the tyres hold. It is far more than real ones, so that a drift gets round the
+    // corners of the narrow lanes.
+    grip: 17,
+    // From this speed on a drift uses all of it.
+    fullGripFrom: 9,
+    // Share of the weight on the front wheel, and how far the mass is spread out around its centre.
+    frontWeight: 0.37,
+    turningRadius: 0.75,
+    // A tyre holds best at this slip, and keeps `slidingShare` of its grip once it slides.
+    peakSlip: 0.35,
+    slidingShare: 0.75,
+    // Stopping straight ahead: what the foot brake adds in front, and all of it below `sliding`.
+    frontBraking: 1.3,
+    handbraking: 10,
+    // How far the nose points into the bend at full steer, and how far the front wheel turns.
+    angle: 0.58,
+    mostSteerAngle: 0.8,
+    // Breaking the rear loose: how far that locks it, the share of its grip that is left, and the
+    // shares of the angle still missing between which it ends.
+    kick: { lock: 0.3, grip: 0.3, from: 0.8, to: 0.5 },
+    // How strongly the driver steers for that angle, and calms the swing of the tail. `most` is the
+    // furthest that he lets the front tyre slip.
+    hands: { reach: 1.5, calming: 0.35, most: 0.4 },
+    // How much the engine spins the rear wheels, as a share of how fast they slide sideways: with the
+    // throttle and without. It fades out this far below top speed.
+    spin: { throttle: 0.9, idle: 0.55, fade: 1 },
+    // Held on, a drift becomes a handbrake turn, for a U-turn on the road: from and to so many seconds
+    // the rear locks this far and the nose comes round to this angle. It scrubs off speed only down to
+    // about `pace`, so that it still rolls when it lets go.
+    deep: {
+      hold: { from: 0.4, to: 0.8 },
+      angle: 0.85,
+      lock: 0.3,
+      pace: { from: 3, to: 11 },
+      fullGripFrom: 5,
+      spin: 1,
+      pull: { most: 3, from: 5.5, to: 4 }
+    },
+    // How quickly the wheels lock, let go of the slide, and pull it to where the nose points.
+    lockRate: 14,
+    releaseRate: 7,
+    catchRate: 9,
+    // It starts to slide between these speeds, and `skid` goes from 0 to 1 between those of the tyre
+    // over the road.
+    sliding: { from: 1, to: 3.5 },
+    skid: { from: 0.4, to: 3 }
+  },
 
   // What the weight is made of, to work out where its centre is: metres above the road and behind
   // the front axle. Most of an auto is its engine and body above the rear axle. Passengers on the
@@ -1020,6 +1117,44 @@ export const BIKE = {
   turnResponse: 10,
   grip: 10,
   turnRecovery: 5,
+  // A tail slide: the rear tyre steps out behind a front wheel that rolls on along its path. It grips
+  // less than the rickshaw and scrubs off speed, which is what makes the bend tight.
+  drift: {
+    grip: 14.2,
+    fullGripFrom: 8.5,
+    frontWeight: 0.48,
+    turningRadius: 0.5,
+    // Small, or the front wheel would slide sideways instead of rolling.
+    peakSlip: 0.24,
+    slidingShare: 0.92,
+    frontBraking: 3,
+    handbraking: 9,
+    angle: 0.42,
+    // About as far as the bar can turn.
+    mostSteerAngle: 0.5,
+    kick: { lock: 0.3, grip: 0.3, from: 0.8, to: 0.5 },
+    hands: { reach: 0.8, calming: 0.15, most: 0.3 },
+    spin: { throttle: 0.42, idle: 0.2, fade: 1 },
+    // Its nose comes round less far than that of the rickshaw, because the bar turns less.
+    deep: {
+      hold: { from: 0.25, to: 0.5 },
+      angle: 0.7,
+      lock: 0.45,
+      pace: { from: 3.5, to: 8 },
+      fullGripFrom: 5,
+      spin: 0.7,
+      pull: { most: 3, from: 5.5, to: 4 }
+    },
+    // Only a bike has this: how far it leans at most in a slide, and how quickly it goes over.
+    lean: { most: 0.72, rate: 9 },
+    lockRate: 14,
+    // Slow, so that the tail swings back in line. With the brake still held it lets go sooner, to stop.
+    releaseRate: 3.5,
+    stopRate: 18,
+    catchRate: 5.5,
+    sliding: { from: 1, to: 3.5 },
+    skid: { from: 0.3, to: 2.5 }
+  },
 
   maxKnock: 1.4,
   // Meeting another two-wheeler, which weighs about the same, so both feel it alike. From
@@ -1376,6 +1511,8 @@ export const CAMERA = {
   lookAhead: 9,
   lookHeight: 1.5,
   followRate: 2.6,
+  // How much of the angle between the nose and the way it slides the view leaves out.
+  slideShare: 0.5,
   // How far it stands to the right, and how quickly and by how much at most it lags behind sideways.
   beside: 0,
   sideways: { rate: 3, most: 0 },
@@ -1386,10 +1523,6 @@ export const CAMERA = {
 
   returnDelay: 1.5,
   returnRate: 3,
-  // Whoever looks around has the vehicle in the middle of the picture: how high its own middle is, and
-  // how quickly it gets there.
-  centreHeight: 0.85,
-  centreRate: 10,
   returnMinSpeed: 1,
 
   // The camera moves in when a building is behind it, quickly in and gently back out.
@@ -1512,4 +1645,23 @@ export const GARBAGE = {
     heapView: { before: 6, after: 3 },
     lampBefore: 4
   }
+};
+
+// The rubber that sliding rear wheels leave on the road. Lengths are in metres.
+export const SKID_MARKS = {
+  // How much of a mark each wheel keeps, and for how many seconds. The oldest part fades away.
+  length: 60,
+  lifetime: 40,
+  // Between two points of a mark.
+  spacing: 0.12,
+  // A wheel that moves further than this in one frame was put somewhere else.
+  jump: 2,
+  // Over this length a mark starts and ends.
+  fade: 0.5,
+  // Where a tyre touches the road: its width, and its length, which counts when it slides sideways. Wider than
+  // the real ones, or nobody would see the marks while driving.
+  autoTyre: { width: 0.17, length: 0.26 },
+  bikeTyre: { width: 0.17, length: 0.26 },
+  // How much of the road the hardest slide covers, from 0 to 1.
+  darkness: 1
 };

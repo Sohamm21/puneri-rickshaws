@@ -1,6 +1,13 @@
 import { FARES } from '../../shared/config.js';
 import { getKilometres } from '../../shared/match/fares.js';
-import { KIND_NAMES } from './matchLines.js';
+import kakuFace from './faces/kaku.svg';
+import officeFace from './faces/office.svg';
+import touristFace from './faces/tourist.svg';
+import { KIND_NAMES, saySomething } from './matchLines.js';
+
+const FACES = { kaku: kakuFace, office: officeFace, tourist: touristFace };
+// How each of FARES.quotes sounds, from the right fare to twice as much.
+const GREED = ['Fair', 'Bit extra', 'Greedy', 'Loot!'];
 
 const find = (id) => document.getElementById(id);
 const KEYS = FARES.quotes.flatMap((_, i) => [
@@ -17,10 +24,14 @@ export function createQuotePanel({ onQuote, getName }) {
   let offer = null;
   // Starts the bar again only for a new question.
   let shownRound = null;
+  // What the passenger said last, so that they say it only once, and the fare that was asked for.
+  let saidAt = null;
+  let chosen = null;
 
   function choose(option) {
     if (!offer || offer.hasQuoted || option > offer.most) return;
     onQuote(option);
+    chosen = option;
     // The answer may take a moment, and nobody should ask twice.
     show({ ...offer, hasQuoted: true });
   }
@@ -49,24 +60,39 @@ export function createQuotePanel({ onQuote, getName }) {
     choose(option);
   });
 
+  // Lets the passenger say something when they ask, ask again or think.
+  function speak({ passenger, kind, round, hasQuoted, most }) {
+    const isAgain = most < FARES.quotes.length - 1;
+    const now = `${passenger} ${round} ${hasQuoted}`;
+    if (now === saidAt) return;
+    saidAt = now;
+    const moment = hasQuoted ? 'think' : isAgain ? 'askAgain' : 'ask';
+    find('quote-words').textContent = saySomething(kind, moment);
+  }
+
   // Shows the offer of a view of shared/match/match.js, or hides the panel for null.
   function show(newOffer) {
     offer = newOffer;
     panel.hidden = offer === null;
     if (!offer) {
-      shownRound = null;
+      shownRound = saidAt = chosen = null;
       return;
     }
     const { passenger, kind, to, metres, quotes, most, round, hasQuoted } = offer;
     const place = getName(to);
-    const way = `${getKilometres(metres).toFixed(1)} km`;
-    find('quote-text').textContent = hasQuoted
-      ? 'Thinking about it…'
-      : `${KIND_NAMES[kind]}${place ? ` to ${place}` : ''}, ${way}. Your fare?`;
+    find('quote-face').src = FACES[kind];
+    find('quote-text').textContent = `${KIND_NAMES[kind]}${place ? ` to ${place}` : ''}`;
+    find('quote-way').textContent = `${getKilometres(metres).toFixed(1)} km`;
+    speak(offer);
+    if (!hasQuoted) chosen = null;
     buttons.forEach((button, option) => {
       const key = document.createElement('kbd');
       key.textContent = option + 1;
-      button.replaceChildren(key, `₹${quotes[option]}`);
+      const amount = document.createElement('strong');
+      amount.textContent = `₹${quotes[option]}`;
+      button.replaceChildren(key, amount, GREED[option]);
+      button.classList.toggle('is-refused', option > most);
+      button.classList.toggle('is-chosen', hasQuoted && option === chosen);
       button.disabled = hasQuoted || option > most;
     });
     const thisRound = `${passenger} ${round}`;
