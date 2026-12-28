@@ -61,29 +61,43 @@ function addGround(scene) {
   scene.add(ground);
 }
 
-function getVerticalFov(aspect) {
-  const halfWidth = Math.tan(THREE.MathUtils.degToRad(CAMERA.maxHorizontalFov / 2));
+function getVerticalFov({ verticalFov, maxHorizontalFov }, aspect) {
+  const halfWidth = Math.tan(THREE.MathUtils.degToRad(maxHorizontalFov / 2));
   const widest = 2 * THREE.MathUtils.radToDeg(Math.atan(halfWidth / aspect));
-  return Math.min(CAMERA.verticalFov, widest);
+  return Math.min(verticalFov, widest);
 }
 
 export function createScene(container) {
   const scene = new THREE.Scene();
   // Its colours come from setHaze.
   scene.fog = new THREE.Fog(0xffffff, 60, VIEW_DISTANCE);
-  const camera = new THREE.PerspectiveCamera(CAMERA.verticalFov, 1, 0.3, VIEW_DISTANCE);
+  const camera = new THREE.PerspectiveCamera(
+    CAMERA.verticalFov,
+    1,
+    CAMERA.near,
+    VIEW_DISTANCE
+  );
   const renderer = createRenderer(container);
   const sun = createSun(scene);
 
   addGround(scene);
 
+  let lens = CAMERA;
+
   function fitToWindow() {
     camera.aspect = window.innerWidth / window.innerHeight;
-    camera.fov = getVerticalFov(camera.aspect);
+    camera.fov = getVerticalFov(lens, camera.aspect);
+    camera.near = lens.near;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   }
   fitToWindow();
+
+  // Changes how wide the camera looks: CAMERA or DRIVER_CAMERA of shared/config.js.
+  function setLens(newLens) {
+    lens = newLens;
+    fitToWindow();
+  }
   window.addEventListener('resize', fitToWindow);
 
   const loader = new RGBELoader();
@@ -118,6 +132,7 @@ export function createScene(container) {
     camera,
     renderer,
     sun,
+    setLens,
     setTimeOfDay,
     prepareSurroundings: surroundings.prepare,
     holdSurroundings: surroundings.setHeld

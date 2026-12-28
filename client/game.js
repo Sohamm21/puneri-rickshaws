@@ -1,4 +1,4 @@
-import { PHYSICS, RICKSHAW, STREET } from '../shared/config.js';
+import { CAMERA, DRIVER_CAMERA, PHYSICS, RICKSHAW, STREET } from '../shared/config.js';
 import { loadFcRoad } from '../shared/map/fcRoad.js';
 import { placeGarbage } from '../shared/map/garbage.js';
 import { getPotholeDepth } from '../shared/map/potholes.js';
@@ -12,6 +12,7 @@ import { createDriving } from './rickshaw/driving.js';
 import { createEngine } from './rickshaw/engine.js';
 import { createExhaustSmoke } from './rickshaw/exhaustSmoke.js';
 import { createGutkaSpit } from './rickshaw/gutkaSpit.js';
+import { createHandlebarShake } from './rickshaw/handlebarShake.js';
 import { createIgnition } from './rickshaw/ignition.js';
 import { interpolateState } from './rickshaw/interpolateState.js';
 import { createRickshawModel } from './rickshaw/model.js';
@@ -21,6 +22,7 @@ import { createSpitView } from './rickshaw/spitView.js';
 import { createSuspension } from './rickshaw/suspension.js';
 import { createChaseCamera } from './world/chaseCamera.js';
 import { DAYLIGHT } from './world/daylight.js';
+import { createDriverCamera } from './world/driverCamera.js';
 import { addGarbageColliders } from './world/garbageColliders.js';
 import { createLampCasters } from './world/lampCasters.js';
 import { createLampShadows } from './world/lampShadows.js';
@@ -68,6 +70,8 @@ export async function createGame(
   }
 ) {
   let isDriving = false;
+  // Kept while the menus are open, so the next drive starts in the same view.
+  let isInCabin = false;
   const { scene, camera, renderer, sun, ...sky } = createScene(container);
   const [world, scans] = await Promise.all([
     createPhysicsWorld(),
@@ -102,7 +106,11 @@ export async function createGame(
     getTargets: createSpitTargets(traffic, street.getPeopleNear)
   });
   const spitView = createSpitView(gutka);
-  const keyboard = createKeyboard({ onHorn: honk, onSpit: gutka.start });
+  const keyboard = createKeyboard({
+    onHorn: honk,
+    onSpit: gutka.start,
+    onView: changeView
+  });
   const cameraDrag = createCameraDrag(renderer.domElement);
   const driving = createDriving(world, spawn);
   const getGroundHeight = (x, z) => map.surfaceHeightAt(x, z) - getDepth(x, z);
@@ -132,13 +140,16 @@ export async function createGame(
   });
   const rickshaw = createRickshawModel();
   const chaseCamera = createChaseCamera(camera, spawn.yaw);
+  const driverCamera = createDriverCamera(camera);
   const menuCamera = createMenuCamera(camera);
   const applyRideHeight = createRideHeight(map.surfaceHeightAt);
+  const handlebarShake = createHandlebarShake();
   const suspension = createSuspension({
     getHoleDepth,
     getBreakerHeight: getBreaker,
     onHit(hit) {
       driving.hitBump(hit);
+      handlebarShake.hit(hit);
       onBump(hit.hardness);
     }
   });
@@ -173,8 +184,24 @@ export async function createGame(
   // Sounds the horn, and lets everyone in front of the rickshaw react to it.
   function honk() {
     onHorn();
+    rickshaw.pressHorn();
     traffic.honk(currentState);
     street.honk(currentState);
+  }
+
+  // Gives the camera the lens of the chosen view. The menus always look from outside.
+  function prepareView() {
+    const isInside = isDriving && isInCabin;
+    sky.setLens(isInside ? DRIVER_CAMERA : CAMERA);
+    rickshaw.showFromInside(isInside);
+    driverCamera.reset();
+    chaseCamera.reset(currentState.yaw);
+  }
+
+  // Changes between the view behind the rickshaw and the one through the driver's eyes.
+  function changeView() {
+    isInCabin = !isInCabin;
+    prepareView();
   }
 
   // Lets the rickshaw rock and the bang be heard after an accident with some `kind` of vehicle.
@@ -218,6 +245,7 @@ export async function createGame(
         [...street.getPeopleOnRoad(), ...accidents.getPeopleOnRoad()],
         dt
       );
+      handlebarShake.update(suspension.getFrontWheelHeight(), dt);
       parkedScooters.update(currentState, dt);
       accidents.update(currentState, dt);
     }
@@ -234,7 +262,8 @@ export async function createGame(
     const visibleState = interpolateState(previousState, currentState, progress);
     const bump = suspension.read(progress);
     const drawnState = applyRideHeight(visibleState, frameTime);
-    rickshaw.update(drawnState, { bump, lean: gutka.getLean() }, frameTime);
+    const bar = handlebarShake.read(progress);
+    rickshaw.update(drawnState, { bump, bar, lean: gutka.getLean() }, frameTime);
     gutka.update(drawnState, rickshaw.getMouth(), frameTime);
     spitView.update();
     smoke.update(drawnState, frameTime, ignition.getSmoke());
@@ -245,7 +274,9 @@ export async function createGame(
     // The camera ignores kerbs and most of each bump, so the whole view does not bounce.
     const cameraY = visibleState.y + bump.lift * RICKSHAW.bump.cameraShare;
     const drag = cameraDrag.read();
-    if (isDriving) {
+    if (isDriving && isInCabin) {
+      driverCamera.update(rickshaw.getEyes(), visibleState, bump, drag, frameTime);
+    } else if (isDriving) {
       chaseCamera.update(
         { ...visibleState, y: cameraY },
         drag,
@@ -287,6 +318,7 @@ export async function createGame(
     if (isOn) {
       engine.reset();
       ignition.start();
+      prepareView();
       return;
     }
     ignition.cancel();
@@ -295,9 +327,11 @@ export async function createGame(
     parkedCars.reset();
     accidents.reset();
     suspension.reset();
+    handlebarShake.reset();
     // Both states move, or the rickshaw would be drawn sliding across the street.
     currentState = driving.getState();
     previousState = currentState;
+    prepareView();
   }
 
   return { setDriving, setTimeOfDay };

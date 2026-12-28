@@ -14,6 +14,9 @@ const WHEELS = {
 const PARTS_PER_STEP = 4;
 // How far to each side of the front wheel is checked for which way a hole pulls it.
 const PULL_REACH = 0.15;
+// How far to each side the edge of a hole is looked for, and in what steps.
+const EDGE_REACH = 1.6;
+const EDGE_STEP = 0.1;
 
 // Height of someone lying at { x, z }, stretched out along `direction`, below a point.
 function getBodyHeight({ x, z, direction }, pointX, pointZ) {
@@ -49,8 +52,9 @@ const createRest = () => ({ height: 0, pitch: 0, roll: 0 });
 // The springs and dampers between the three wheels and the body. The physics engine keeps the
 // rickshaw flat on the ground, and this works out how it bounces, dives and rocks on top of that.
 // `getHoleDepth` says how deep a pothole is at x, z, and `getBreakerHeight` how high a speed breaker. `onHit` is called when a wheel strikes the far
-// edge of one or climbs over somebody, with { hardness, speedLost, turn }: how hard it is from 0
-// to 1, the share of its speed that it loses, and how fast it is thrown to the left, in radians a second.
+// edge of one or climbs over somebody, with { hardness, speedLost, turn, wheel, side }: how hard it is
+// from 0 to 1, the share of its speed that it loses, how fast it is thrown to the left, in radians a
+// second, the name of the wheel, and which side of the hole that hit, from -1 for right to 1 for left.
 export function createSuspension({
   getHoleDepth = () => 0,
   getBreakerHeight = () => 0,
@@ -114,8 +118,24 @@ export function createSuspension({
     return Math.sign(depthAt(-1) - depthAt(1));
   }
 
+  // Which side of a hole a wheel is on, from -1 at its right edge to 1 at its left edge.
+  function getHoleSide({ right, back }, state) {
+    const roomTo = (side) => {
+      let room = 0;
+      while (room < EDGE_REACH) {
+        const { x, z } = placePoint(state, right + side * (room + EDGE_STEP), back);
+        if (getHoleDepth(x, z) === 0) break;
+        room += EDGE_STEP;
+      }
+      return room;
+    };
+    const [toLeft, toRight] = [roomTo(-1), roomTo(1)];
+    return (toRight - toLeft) / (toRight + toLeft || 1);
+  }
+
   // The tyre runs into the far edge of a hole. The faster and deeper, the harder it is thrown up.
-  function strikeEdge(wheel, depth, state) {
+  function strikeEdge(name, depth, state) {
+    const wheel = WHEELS[name];
     const hardness =
       clamp(depth / SPRINGS.deepHole, 0, 1) *
       clamp(Math.abs(state.speed) / RICKSHAW.maxSpeed, 0, 1);
@@ -123,7 +143,9 @@ export function createSuspension({
     onHit({
       hardness,
       speedLost: hardness * SPRINGS.edgeSpeedLoss,
-      turn: hardness * SPRINGS.edgeTurn * getPull(wheel, state)
+      turn: hardness * SPRINGS.edgeTurn * getPull(wheel, state),
+      wheel: name,
+      side: getHoleSide(wheel, state)
     });
   }
 
@@ -148,7 +170,9 @@ export function createSuspension({
     onHit({
       hardness,
       speedLost: hardness ** 2 * SPRINGS.breakerSpeedLoss * wheel.share,
-      turn: 0
+      turn: 0,
+      wheel: name,
+      side: 0
     });
   }
 
@@ -173,14 +197,20 @@ export function createSuspension({
 
     const isClimbingOut = before < -SPRINGS.leastDrop && ground > before;
     if (isClimbingOut && !rolling.hasStruck) {
-      strikeEdge(wheel, -before, state);
+      strikeEdge(name, -before, state);
       rolling.hasStruck = true;
     }
     if (ground === 0) rolling.hasStruck = false;
 
     const isOnBody = person > BUMP.bodyHeight / 3;
     if (isOnBody && !rolling.isOnBody)
-      onHit({ hardness: BUMP.hardness, speedLost: BUMP.speedLost, turn: 0 });
+      onHit({
+        hardness: BUMP.hardness,
+        speedLost: BUMP.speedLost,
+        turn: 0,
+        wheel: name,
+        side: 0
+      });
     rolling.isOnBody = isOnBody;
     return (rolling.height - before) / dt;
   }
@@ -261,6 +291,9 @@ export function createSuspension({
     pose = getPose();
   }
 
+  // Metres that the front wheel is above a level road, or below it in a hole.
+  const getFrontWheelHeight = () => wheels.front.height;
+
   // How to draw the rickshaw, `progress` of the way between two steps: metres up, radians nose up
   // and right side up, and how far each wheel is pushed up into the body.
   function read(progress) {
@@ -278,5 +311,5 @@ export function createSuspension({
   }
 
   reset();
-  return { update, jolt, read, reset };
+  return { update, jolt, read, getFrontWheelHeight, reset };
 }

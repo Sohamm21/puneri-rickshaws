@@ -1,5 +1,5 @@
 import { lerp } from '../../shared/math.js';
-import { box, disc, limb, loft, wrap } from '../geometry.js';
+import { box, disc, limb, loft, tube, wrap } from '../geometry.js';
 import {
   FRONT,
   getFrontPoint,
@@ -129,7 +129,7 @@ function createCentre() {
 }
 
 // Round mirror on a bent stalk at the edge of the windscreen.
-function createMirror(side) {
+export function createMirror(side) {
   const middle = [side * 0.72, 1.37, -0.86];
   return {
     trim: [
@@ -154,19 +154,21 @@ function createInside() {
   return { trim: [legShield, dashboard] };
 }
 
+// Wiper parked along the bottom edge of the glass.
+export function createWiper() {
+  const blade = [0.12, 0, -0.12, -0.24, -0.34].map((x) =>
+    getFrontPointAt(x, 1.092, 0.016)
+  );
+  return tube([getFrontPointAt(0.2, 1.055, 0.022), ...blade], 0.006);
+}
+
 // Everything from the front bumper to the edge of the driver's doorway.
 export function createFront() {
-  const wiper = limb(
-    getFrontPointAt(0.05, 1.055, 0.02),
-    getFrontPointAt(-0.27, 1.4, 0.014),
-    0.006,
-    THIN
-  );
   return [
     {
       paint: [createNose()],
       yellow: [createWindscreenFrame()],
-      trim: [createRim(getFrontPointAt, WINDSCREEN, 0.036, 0.012), wiper],
+      trim: [createRim(getFrontPointAt, WINDSCREEN, 0.036, 0.012), createWiper()],
       glass: [createPatch(getFrontPointAt, WINDSCREEN, { isCurved: true })]
     },
     createCentre(),

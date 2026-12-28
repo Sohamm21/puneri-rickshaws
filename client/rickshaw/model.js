@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { RICKSHAW } from '../../shared/config.js';
 import { createBody } from './body.js';
 import { createContactShadow } from '../world/contactShadow.js';
+import { createCockpit, HANDLEBAR } from './cockpit.js';
 import { createDecals } from './decals.js';
 import { createDriver } from './driver.js';
+import { createHornPress } from './hornPress.js';
 import { createHeadlight } from './headlight.js';
 import { createRickshawMaterials } from './materials.js';
 import { createFrontFork, createWheel } from './wheels.js';
@@ -32,9 +34,13 @@ export function createRickshawModel() {
 
   const driver = createDriver();
   const headlight = createHeadlight();
+  const cockpit = createCockpit(materials);
+  const hornPress = createHornPress();
+  let isSeenFromInside = false;
   const chassis = new THREE.Group();
   chassis.add(
     createBody(materials),
+    cockpit.group,
     driver.root,
     headlight.group,
     createDecals(['MH 12', 'PR 0000']),
@@ -50,6 +56,7 @@ export function createRickshawModel() {
 
   const tiltAxis = new THREE.Vector3();
   const mouthPlace = new THREE.Vector3();
+  const eyesPlace = new THREE.Vector3();
 
   // Rolls about the line from the front wheel to the outer rear wheel, so both stay on the road.
   function applyTilt(tilt) {
@@ -62,9 +69,17 @@ export function createRickshawModel() {
       .add(FRONT_CONTACT);
   }
 
-  // `bump` comes from suspension.js, and `lean` is how far the driver leans out, from 0 to 1.
-  function update(state, { bump, lean }, dt) {
+  // `bump` comes from suspension.js, `bar` from handlebarShake.js, and `lean` is how far the driver
+  // leans out, from 0 to 1.
+  function update(state, { bump, bar, lean }, dt) {
     driver.setLean(lean);
+    const { reach, press } = hornPress.update(dt);
+    if (isSeenFromInside) {
+      const barTurn = state.steer * HANDLEBAR.turn + bar.turn;
+      driver.setHold({ ...HANDLEBAR, y: HANDLEBAR.y + bar.lift }, barTurn);
+      driver.setThumb(reach);
+      cockpit.update(state.speed, { barTurn, barLift: bar.lift, press });
+    }
     root.position.set(state.x, state.y, state.z);
     root.rotation.set(0, state.yaw, state.crossfall);
     suspension.position.y = bump.lift;
@@ -84,5 +99,27 @@ export function createRickshawModel() {
     return driver.mouth.getWorldPosition(mouthPlace);
   }
 
-  return { root, update, getMouth, setNightfall: headlight.setNightfall };
+  // Prepares the rickshaw for a camera in the driver's head: without the head, and with the cockpit.
+  function showFromInside(isInside) {
+    isSeenFromInside = isInside;
+    driver.setHeadVisible(!isInside);
+    driver.setHold(isInside ? HANDLEBAR : null);
+    driver.setThumb(0);
+    cockpit.setVisible(isInside);
+  }
+
+  // Where the driver looks from, in the world.
+  function getEyes() {
+    return driver.eyes.getWorldPosition(eyesPlace);
+  }
+
+  return {
+    root,
+    update,
+    getMouth,
+    getEyes,
+    pressHorn: hornPress.start,
+    showFromInside,
+    setNightfall: headlight.setNightfall
+  };
 }

@@ -12,6 +12,8 @@ export const JOINTS = {
   wrist: { x: 0.22, y: 0.835, z: -0.004 },
   neck: { x: 0, y: 1.47, z: 0.01 }
 };
+// How far below the wrist and behind the palm the middle of a gripped bar is.
+export const GRIP = { down: 0.092, back: 0.026 };
 
 // The chest and shoulders below the clothes' collar, as [height, half width, how far the front and
 // the back are from the middle].

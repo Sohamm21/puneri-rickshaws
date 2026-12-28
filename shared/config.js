@@ -471,6 +471,21 @@ export const RICKSHAW = {
   // How quickly it straightens up again after such a turn.
   turnRecovery: 5,
 
+  // How the handlebar moves in the driver's hands, only to be seen. It is a spring each way: `swings`
+  // a second, `calming` from 0 for never to 1 for without swinging back, and the `most` it can move
+  // in metres or radians. A `kick` is its change of speed from the hardest hit of the front wheel.
+  handlebarShake: {
+    // `wheelShare` is how much of the front wheel's way up and down the bar goes along with.
+    lift: { swings: 5.5, calming: 0.22, most: 0.045, kick: 2, wheelShare: 0.22 },
+    // The kick is for the very edge of a hole, and `wobble` comes with every hit.
+    turn: { swings: 5, calming: 0.28, most: 0.21, kick: 13, wobble: 1.2 },
+    // Share of a hit of a back wheel that the bar feels through the frame.
+    rearShare: 0.25
+  },
+
+  // The driver's thumb on the horn button, in seconds: going there, holding it in and going back.
+  hornPress: { reach: 0.08, hold: 0.2, back: 0.16 },
+
   // Wheels climbing over someone lying on the road, in metres.
   bump: {
     bodyHalfLength: 0.75,
@@ -668,6 +683,7 @@ export const CAMERA = {
   // A wide view stretches the screen edges and causes motion sickness, so it is capped.
   maxHorizontalFov: 72,
   verticalFov: 48,
+  near: 0.3,
   distance: 9,
   minDistance: 5,
   maxDistance: 18,
@@ -691,6 +707,24 @@ export const CAMERA = {
   closestToWall: 3,
   moveInRate: 14,
   moveOutRate: 1.8
+};
+
+// The view through the driver's eyes. The lens is wider than the one behind the rickshaw, or the
+// cabin would hide the road. Angles of the head are in radians.
+export const DRIVER_CAMERA = {
+  maxHorizontalFov: 94,
+  verticalFov: 62,
+  near: 0.12,
+  pitch: -0.17,
+  dragSensitivity: 0.004,
+  mostYaw: 2.3,
+  mostPitch: 0.7,
+  // How much of the leaning and the bumps of the rickshaw the head goes along with.
+  tiltShare: 0.45,
+  bumpShare: 0.4,
+  returnDelay: 1,
+  returnRate: 4,
+  returnMinSpeed: 1
 };
 
 // The view behind the menus. Angles are in radians and distances in metres.

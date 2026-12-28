@@ -89,7 +89,8 @@ export const PERSON_KINDS = [
 
 // The shapes of a person who stands about 1.74 m tall and faces -z, listed by colour. `detail` is
 // 'close' for the driver, 'near', or 'far' with fewer sides to every shape and no face. Riders have
-// an `addHeadwear` instead of `hair`, and `isGripping` hands hold a bar.
+// an `addHeadwear` instead of `hair`, and `isGripping` hands hold a bar. With a
+// `thumbTip` of [x, y, z] the left thumb is stretched out to there.
 export function createPersonParts(kind, detail) {
   const { parts, add } = createParts();
   const shape = {

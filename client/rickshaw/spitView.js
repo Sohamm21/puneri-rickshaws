@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { SPIT } from '../../shared/config.js';
 import { createRandom } from '../../shared/random.js';
 
-const GUTKA_COLOUR = 0x7a1206;
-const STAIN_COLOUR = 0x6b150a;
+// Rust brown like the old stains on the walls, and never red, or it looks like blood.
+const GUTKA_COLOUR = 0x74481c;
+const STAIN_COLOUR = 0x523617;
 const STAIN_CORNERS = 14;
 // Just above the road, so the two surfaces do not flicker through each other.
 const STAIN_LIFT = 0.012;

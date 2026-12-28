@@ -1,5 +1,5 @@
 import { mergeParts } from '../geometry.js';
-import { createCabin } from './cabin.js';
+import { createCabin, createControls } from './cabin.js';
 import { createFront } from './front.js';
 import { createHood } from './hood.js';
 import { createRear } from './rear.js';
@@ -9,6 +9,7 @@ export function createBody(materials) {
   return mergeParts(materials, [
     ...createFront(),
     createCabin(),
+    createControls(),
     ...createHood(),
     ...createRear()
   ]);

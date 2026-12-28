@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { JOINTS } from './bodyShape.js';
+import { GRIP, JOINTS } from './bodyShape.js';
 import { createLap } from './kurti.js';
-import { GRIP } from './personLimbs.js';
 
 const DOWN = new THREE.Vector3(0, -1, 0);
+const UP = new THREE.Vector3(0, 1, 0);
 const RIGHT = new THREE.Vector3(1, 0, 0);
 const { smoothstep } = THREE.MathUtils;
 // A sitting shirt bunches up in front instead of going through the thighs.
@@ -63,10 +63,20 @@ function createBone(standingStart, standingEnd, start, end) {
   };
 }
 
-// The bones of an arm whose hand holds a bar at `hand`.
-export function poseArm(side, shoulder, hand, elbowHint) {
+// Where a point in the hand of somebody standing has to be, to end up `offset` metres from the
+// middle of the grip once the hand holds a bar.
+export function getPointInHand(side, offset) {
+  return new THREE.Vector3(0, -GRIP.down, GRIP.back)
+    .add(STANDING[side].wrist)
+    .add(offset.clone().applyQuaternion(aim(DOWN, HAND_DIRECTION).invert()));
+}
+
+// The bones of an arm whose hand holds a bar at `hand`, which is turned by `barTurn` radians.
+export function poseArm(side, shoulder, hand, elbowHint, barTurn = 0) {
   const standing = STANDING[side];
-  const handTurn = aim(DOWN, HAND_DIRECTION);
+  const handTurn = new THREE.Quaternion()
+    .setFromAxisAngle(UP, barTurn)
+    .multiply(aim(DOWN, HAND_DIRECTION));
   const wrist = new THREE.Vector3(0, GRIP.down, -GRIP.back)
     .applyQuaternion(handTurn)
     .add(hand);

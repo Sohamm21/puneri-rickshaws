@@ -4,14 +4,17 @@ import { createKeyboard } from '../client/input/keyboard.js';
 describe('keyboard', () => {
   let keyboard;
   let send;
+  let onView;
 
   beforeEach(() => {
+    onView = vi.fn();
     const listeners = {};
     vi.stubGlobal('window', {
       addEventListener: (type, listener) => (listeners[type] = listener)
     });
-    send = (type, code) => listeners[type]({ code, preventDefault() {} });
-    keyboard = createKeyboard({ onHorn() {}, onSpit() {} });
+    send = (type, code, repeat = false) =>
+      listeners[type]({ code, repeat, preventDefault() {} });
+    keyboard = createKeyboard({ onHorn() {}, onSpit() {}, onView });
     keyboard.setEnabled(true);
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -29,6 +32,13 @@ describe('keyboard', () => {
     send('keydown', 'KeyW');
     send('keydown', 'Space');
     send('contextmenu');
+    expect(keyboard.read()).toEqual({ throttle: 0, brake: 0, steer: 0 });
+  });
+
+  it('changes the view once per press, however long the key is held', () => {
+    send('keydown', 'KeyV');
+    send('keydown', 'KeyV', true);
+    expect(onView).toHaveBeenCalledTimes(1);
     expect(keyboard.read()).toEqual({ throttle: 0, brake: 0, steer: 0 });
   });
 

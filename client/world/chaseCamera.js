@@ -74,5 +74,13 @@ export function createChaseCamera(camera, initialYaw = 0) {
     );
   }
 
-  return { update };
+  // Stands right behind the rickshaw at once, without swinging round to it.
+  function reset(yaw) {
+    followYaw = yaw;
+    orbitYaw = 0;
+    wallPull = 0;
+    timeSinceDrag = Infinity;
+  }
+
+  return { update, reset };
 }

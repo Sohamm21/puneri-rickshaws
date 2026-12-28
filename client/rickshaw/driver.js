@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { dressMaterial } from '../world/street/clothShader.js';
 import { createPersonParts } from '../world/street/personModel.js';
 import { mergePerson, PERSON_COLOURS } from '../world/street/personMesh.js';
-import { createSeatedPose, getArmShares, poseArm } from '../world/street/personPose.js';
+import {
+  createSeatedPose,
+  getArmShares,
+  getPointInHand,
+  poseArm
+} from '../world/street/personPose.js';
+import { getHornTouch, HANDLEBAR } from './cockpit.js';
 
 // A middle-aged autowala in khaki, as one of the PERSON_KINDS of personModel.js.
 const DRIVER = {
@@ -36,6 +42,8 @@ const SEAT = {
   hand: toOwnSize([0.25, 1.0, -0.6])
 };
 const MOUTH = new THREE.Vector3(0, 1.557, -0.1);
+// Behind his real eyes, so his hands and arms are in the picture.
+const EYES = new THREE.Vector3(0, 1.635, 0.17);
 const STANDING_NECK = new THREE.Vector3(0, 1.47, 0.01);
 // How he leans all the way out of the right side: shifting along the seat in metres, and bending
 // and turning in radians. The left hand slides along the handlebar, `leftHand` metres.
@@ -87,18 +95,42 @@ function addSkinning(geometry) {
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
 }
 
-// His whole body as one shape, sitting with both hands on the handlebar.
-function createBodyGeometry(pose) {
-  const parts = createPersonParts(DRIVER, 'close');
+// His body as one shape, standing.
+function createStandingGeometry(kind) {
+  const parts = createPersonParts(kind, 'close');
   delete parts.phone;
-  const geometry = mergePerson(parts, COLOURS);
+  return mergePerson(parts, COLOURS);
+}
+
+// How far every number of `to` is from the same one in `from`.
+function subtract(to, from) {
+  const values = to.array.map((value, i) => value - from.array[i]);
+  return new THREE.BufferAttribute(values, from.itemSize);
+}
+
+// His whole body as one shape, sitting with both hands on the handlebar. Its one morph target
+// stretches the left thumb to the horn button.
+function createBodyGeometry(pose) {
+  const geometry = createStandingGeometry(DRIVER);
   addSkinning(geometry);
   geometry.setAttribute('rest', geometry.attributes.position.clone());
-  return pose.bend(geometry);
+  pose.bend(geometry);
+
+  const fromGrip = getHornTouch().setX(getHornTouch().x + HANDLEBAR.hand);
+  const thumbTip = getPointInHand(-1, fromGrip.divideScalar(SIZE)).toArray();
+  const honking = pose.bend(createStandingGeometry({ ...DRIVER, thumbTip }));
+  for (const name of ['position', 'normal']) {
+    const change = subtract(honking.attributes[name], geometry.attributes[name]);
+    geometry.morphAttributes[name] = [change];
+  }
+  geometry.morphTargetsRelative = true;
+  return geometry;
 }
 
 // The driver on his seat. `setLean` takes 0 for sitting up to 1 for his head out of the right
-// side, as when he spits.
+// side, as when he spits. `setHold` moves his hands to another handlebar, and
+// `setThumb` takes 0 for his left thumb round the bar up to 1 for on the horn button.
+// `setHeadVisible` hides his head from a camera inside it.
 export function createDriver() {
   const pose = createSeatedPose(SEAT);
   const material = dressMaterial(
@@ -134,7 +166,11 @@ export function createDriver() {
   body.add(...Object.values(bones));
   const mouth = new THREE.Object3D();
   mouth.position.copy(MOUTH).sub(STANDING_NECK);
-  bones.neck.add(mouth);
+  const eyes = new THREE.Object3D();
+  eyes.position.copy(EYES).sub(STANDING_NECK);
+  // Not on the neck itself, because that shrinks to nothing when the head is hidden.
+  const face = new THREE.Object3D().add(mouth, eyes);
+  body.add(face);
   root.updateMatrixWorld(true);
   body.bind(new THREE.Skeleton(Object.values(bones)));
 
@@ -147,15 +183,23 @@ export function createDriver() {
     bone.quaternion.copy(now.turn).multiply(before.turn.clone().invert());
   }
 
+  // Where his hands are, in his own size. The bar turns about its middle.
+  const hold = { across: SEAT.hand[0], up: SEAT.hand[1], back: SEAT.hand[2], turn: 0 };
+
   // Keeps a hand on the handlebar while the shoulder moves.
   function reach({ side, name, rest, shoulder }, lean) {
     const { waist } = bones;
     const moved = shoulder.clone().applyQuaternion(waist.quaternion).add(waist.position);
     const slide = side < 0 ? LEAN_OUT.leftHand * lean : 0;
-    hand.set(side * SEAT.hand[0] + slide, SEAT.hand[1], SEAT.hand[2]);
+    const across = side * hold.across + slide;
+    hand.set(
+      across * Math.cos(hold.turn),
+      hold.up,
+      hold.back - across * Math.sin(hold.turn)
+    );
     elbowHint.set(side * SEAT.elbow[0], SEAT.elbow[1], SEAT.elbow[2]);
     elbowHint.sub(rest.shoulder).applyQuaternion(waist.quaternion).add(moved);
-    const now = poseArm(side, moved, hand, elbowHint);
+    const now = poseArm(side, moved, hand, elbowHint, hold.turn);
     turnBone(bones[`${name}Upper`], now.shoulder, now.upper, rest.upper);
     turnBone(bones[`${name}Forearm`], now.elbow, now.forearm, rest.forearm);
     turnBone(bones[`${name}Hand`], now.wrist, now.hand, rest.hand);
@@ -173,9 +217,28 @@ export function createDriver() {
     neck.position.copy(restNeck).applyQuaternion(waist.quaternion).add(waist.position);
     const roll = -(LEAN_OUT.waist + LEAN_OUT.neck) * lean;
     neck.rotation.set(0, -LEAN_OUT.turn * lean, roll, 'ZYX');
+    face.position.copy(neck.position);
+    face.quaternion.copy(neck.quaternion);
     for (const arm of arms) reach(arm, lean);
   }
 
+  // Puts both hands on a `bar` of { y, z, hand } in metres that is turned by `turn` radians, or
+  // back on the one seen from outside if there is none.
+  function setHold(bar, turn = 0) {
+    const [across, up, back] = bar ? toOwnSize([bar.hand, bar.y, bar.z]) : SEAT.hand;
+    if (up === hold.up && turn === hold.turn) return;
+    Object.assign(hold, { across, up, back, turn });
+    for (const arm of arms) reach(arm, shownLean);
+  }
+
+  function setThumb(share) {
+    body.morphTargetInfluences[0] = share;
+  }
+
+  function setHeadVisible(isVisible) {
+    bones.neck.scale.setScalar(isVisible ? 1 : 0.001);
+  }
+
   setLean(0);
-  return { root, mouth, setLean };
+  return { root, mouth, eyes, setLean, setHold, setThumb, setHeadVisible };
 }

@@ -73,7 +73,6 @@ function createBars() {
     limb([-0.59, y, PARTITION_Z], [0.59, y, PARTITION_Z], 0.012, THIN)
   );
   const uprights = SIDES.flatMap((side) => [
-    limb([side * 0.565, 0.98, -0.655], [side * 0.56, 1.57, -0.655], 0.018, THIN),
     limb(
       [side * 0.595, 0.33, PARTITION_Z],
       [side * 0.595, 1.52, PARTITION_Z],
@@ -86,11 +85,19 @@ function createBars() {
   return [...rails, ...uprights];
 }
 
-// The open middle of the rickshaw: floor, side panels, bars, seats and controls.
-export function createCabin() {
+// Controls and front posts as seen from outside. The driver himself sees cockpit.js instead.
+export function createControls() {
   const handlebar = limb([-0.3, 1.0, -0.6], [0.3, 1.0, -0.6], 0.018);
   const steeringColumn = limb([0, 0.4, -0.85], [0, 1.0, -0.61], 0.03);
   const fareMeter = box(0.16, 0.13, 0.1, 0.36, 1.08, -0.76);
+  const posts = SIDES.map((side) =>
+    limb([side * 0.565, 0.98, -0.655], [side * 0.56, 1.57, -0.655], 0.018, THIN)
+  );
+  return { trim: [handlebar, steeringColumn, fareMeter, ...posts] };
+}
+
+// The open middle of the rickshaw: floor, side panels, bars and seats.
+export function createCabin() {
   return {
     paint: [
       ...createDoor(),
@@ -107,9 +114,6 @@ export function createCabin() {
     ],
     trim: [
       box(1.18, 0.05, 1.38, 0, 0.31, 0.04),
-      handlebar,
-      steeringColumn,
-      fareMeter,
       ...createBars(),
       box(0.4, 0.24, 0.26, 0, 0.45, -0.16),
       box(0.94, 0.22, 0.38, 0, 0.43, 0.87)

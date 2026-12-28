@@ -1,5 +1,7 @@
+import { clamp, lerp } from '../../../shared/math.js';
 import { box } from '../../geometry.js';
-import { JOINTS } from './bodyShape.js';
+import { GRIP, JOINTS } from './bodyShape.js';
+import { createCloseHand, getCloseForearm } from './closeHand.js';
 import { sculpt, sculptAlong, tint } from './roundedShape.js';
 
 const SIDES = [-1, 1];
@@ -10,8 +12,7 @@ const FINGERS = [
   [0.009, 0.076],
   [0.0265, 0.06]
 ];
-// How far below the wrist and behind the palm a gripped bar is, and how far fingers go round it.
-export const GRIP = { down: 0.092, back: 0.026 };
+// How far fingers go round a gripped bar.
 const GRIP_RADIUS = 0.0255;
 
 const darken = (shade) => [shade, shade * 0.95, shade * 0.93];
@@ -68,7 +69,12 @@ function addGrippingFingers(add, colour, side, swing, sides) {
 }
 
 // Hand below the wrist. Palms face the thighs, or backwards when they hold a bar.
-function addHand({ add, rounded, isDetailed, isClose, isGripping }, colour, side, swing) {
+function addHand(shape, colour, side, swing) {
+  const { add, rounded, isDetailed, isClose, isGripping, thumbTip } = shape;
+  if (isClose && isGripping) {
+    add(colour, createCloseHand(side, side < 0 ? thumbTip : undefined), swing);
+    return;
+  }
   const { x, y, z } = JOINTS.wrist;
   const [thin, wide] = [0.0135, 0.04];
   const across = isGripping ? [wide, thin] : [thin, wide];
@@ -113,10 +119,14 @@ const UPPER_ARM = [
   [1.427, 0.108, 0.014, 0.028]
 ];
 
+// How far from the middle the forearm is at a height. It is straight above the wrist up to 0.9 m.
+const getForearmMiddle = (y) => lerp(0.22, 0.21, clamp((y - 0.9) / 0.19, 0, 1));
+
 // Arms and hands with their sleeves. Skin starts just inside the sleeve, so there is nothing
 // underneath to poke through.
 export function addArms(shape, { sleeveColour, sleeveEnd, swingFor }) {
   const { add, rounded, isDetailed, isWoman, hasGloves } = shape;
+  const isCloseGrip = shape.isClose && shape.isGripping;
   const size = isWoman ? 0.87 : 1;
   const shift = isWoman ? 0.018 : 0;
   // Sun gloves reach up into the sleeves.
@@ -128,13 +138,18 @@ export function addArms(shape, { sleeveColour, sleeveEnd, swingFor }) {
       const inward = shift * Math.max(0, Math.min(1, (y - 0.84) / 0.4));
       return [side * (x - inward), y, 0, halfWidth * size, halfDepth * size];
     };
+    const belowElbow = isCloseGrip
+      ? getCloseForearm().map(([y, ...halves]) => ring(y, getForearmMiddle(y), ...halves))
+      : [
+          ring(0.825, 0.22, 0.02, 0.027),
+          ring(0.87, 0.22, 0.0215, 0.028),
+          ring(0.93, 0.218, 0.028, 0.031),
+          ring(1.0, 0.215, 0.036, 0.039),
+          ring(1.05, 0.212, 0.0385, 0.041),
+          ring(JOINTS.elbow.y, 0.21, 0.036, 0.038)
+        ];
     const forearm = [
-      ring(0.825, 0.22, 0.02, 0.027),
-      ring(0.87, 0.22, 0.0215, 0.028),
-      ring(0.93, 0.218, 0.028, 0.031),
-      ring(1.0, 0.215, 0.036, 0.039),
-      ring(1.05, 0.212, 0.0385, 0.041),
-      ring(JOINTS.elbow.y, 0.21, 0.036, 0.038),
+      ...belowElbow,
       ring(1.14, 0.209, 0.038, 0.041),
       ring(1.24, 0.205, 0.041, 0.046)
     ];
@@ -142,7 +157,7 @@ export function addArms(shape, { sleeveColour, sleeveEnd, swingFor }) {
     const covered = forearm.filter(
       (_, i) => i === 0 || forearm[i - 1][1] < sleeveEnd + 0.01
     );
-    add(colour, rounded(covered, 9), swing);
+    add(colour, rounded(covered, isCloseGrip ? 16 : 9), swing);
     addHand(shape, colour, side, swing);
 
     const cuff = isLong ? [0.218, 0.031, 0.036] : [0.2075, 0.052, 0.057];
