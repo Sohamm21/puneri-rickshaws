@@ -89,13 +89,15 @@ export function createPedestrians(map, buildings) {
     }
     return group;
   });
+  // Only people on the same path can get in each other's way.
+  const groups = Map.groupBy(pedestrians, ({ path }) => path);
 
   // Nobody walks through the person in front. They slow down to match, or wait right behind.
   function getWalkingSpeed(pedestrian) {
     const direction = pedestrian.isHeadingNorth ? 1 : -1;
     let { speed } = pedestrian;
-    for (const other of pedestrians) {
-      if (other === pedestrian || other.path !== pedestrian.path) continue;
+    for (const other of groups.get(pedestrian.path)) {
+      if (other === pedestrian) continue;
       if (Math.abs(getLane(other) - getLane(pedestrian)) >= PEOPLE.bodyWidth) continue;
       const gap = (other.distance - pedestrian.distance) * direction;
       if (gap <= 0 || gap >= PEOPLE.personalSpace) continue;
@@ -109,8 +111,8 @@ export function createPedestrians(map, buildings) {
   function canTurnRound(pedestrian) {
     const { behind, ahead } = PEOPLE.turnRoom;
     const newDirection = pedestrian.isHeadingNorth ? -1 : 1;
-    return pedestrians.every((other) => {
-      if (other === pedestrian || other.path !== pedestrian.path) return true;
+    return groups.get(pedestrian.path).every((other) => {
+      if (other === pedestrian) return true;
       if (other.isStanding || other.isHeadingNorth === pedestrian.isHeadingNorth)
         return true;
       const gap = (other.distance - pedestrian.distance) * newDirection;

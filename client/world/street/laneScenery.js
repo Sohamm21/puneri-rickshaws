@@ -27,8 +27,9 @@ function createPlot(path, from, to, near, far) {
   });
 }
 
-function overlaps(plot, outlines) {
-  const points = samplePlot(plot);
+// Whether a four-cornered plot meets any of the outlines. `count` is how finely it is looked at.
+export function overlaps(plot, outlines, count = 5) {
+  const points = samplePlot(plot, count);
   return outlines.some(
     (outline) =>
       points.some(([x, z]) => isInsideOutline(outline, x, z)) ||
@@ -37,14 +38,16 @@ function overlaps(plot, outlines) {
 }
 
 // Houses where the map has none, and one across the end so a lane does not lead nowhere.
-export function createLaneBuildings(lanes, buildings) {
+export function createLaneBuildings(lanes, buildings, network) {
   const random = createRandom(PLOT_SEED);
   const outlines = buildings.map(({ outline }) => outline);
   const added = [];
 
   function addIfFree(plot) {
     if (overlaps(plot, outlines)) return;
-    if (samplePlot(plot).some(([x, z]) => isNearLane(lanes, x, z, 1))) return;
+    const isInTheWay = ([x, z]) =>
+      isNearLane(lanes, x, z, 1) || network.isNearRoute(x, z, 1);
+    if (samplePlot(plot).some(isInTheWay)) return;
     outlines.push(plot);
     added.push({ outline: plot, levels: null, isResidential: true });
   }

@@ -20,6 +20,20 @@ export const ORDINARY_SHOPS = [
   { name: 'Sports Goods', marathi: 'क्रीडा साहित्य', colour: '#a11d1a', stock: 'sports' }
 ];
 
+// Wider shops on the busiest roads.
+export const SHOWROOMS = [
+  { name: 'Saree Showroom', marathi: 'साडी दालन', colour: '#8f1f4b', stock: 'dresses' },
+  { name: 'Family Restaurant', marathi: 'फॅमिली रेस्टॉरंट', colour: '#7d2a16', stock: 'dining' },
+  { name: 'Pure Veg Restaurant', marathi: 'शुद्ध शाकाहारी', colour: '#1f6a3a', stock: 'dining' },
+  { name: 'Electronics Showroom', marathi: 'इलेक्ट्रॉनिक्स दालन', colour: '#173f7a', stock: 'gadgets' },
+  { name: 'Shoe Showroom', marathi: 'पादत्राणे दालन', colour: '#c9921a', textColour: '#3a1a10', stock: 'shoes' },
+  { name: 'Wedding Wear', marathi: 'लग्नाचे कपडे', colour: '#6e1626', textColour: '#ecc777', stock: 'dresses' },
+  { name: 'Optical Showroom', marathi: 'चष्मा दालन', colour: '#e2e6e4', textColour: '#1c4a6e', stock: 'watches' },
+  { name: 'Book House', marathi: 'पुस्तकालय', colour: '#24523f', stock: 'books' },
+  { name: 'Hotel & Lodging', marathi: 'हॉटेल व लॉजिंग', colour: '#3a2a22', textColour: '#e9bf62', stock: 'dining' },
+  { name: "Men's Wear", marathi: 'पुरुषांचे कपडे', colour: '#20242c', stock: 'clothes' }
+];
+
 // Smaller boards on the first floor.
 export const UPSTAIRS_BOARDS = [
   { name: 'Coaching Classes', marathi: 'शिकवणी वर्ग', colour: '#e8e6dc', textColour: '#a3161a' },

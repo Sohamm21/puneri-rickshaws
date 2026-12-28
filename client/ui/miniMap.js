@@ -1,0 +1,202 @@
+import { STREET } from '../../shared/config.js';
+import { unpackMove } from '../../shared/moves.js';
+import { createMapView, findNorth, stickToEdge } from './miniMapMath.js';
+
+// Seconds between two pictures.
+const PAUSE = 0.05;
+const SHARPEST = 2;
+// Metres between two points of a road, and the least width that can still be seen.
+const ROAD_STEP = 6;
+const NARROWEST = 5;
+// Pixels, for a map with a radius of FULL_RADIUS. Smaller maps get smaller signs, but not by as much.
+const FULL_RADIUS = 85;
+const SMALLEST_SIGNS = 0.8;
+const SIZES = { passenger: 7.5, farPassenger: 5, drop: 8, rival: 5, arrow: 11, north: 7 };
+// Room between the edge and what sticks to it. North has the rim for itself, so nothing covers it.
+const EDGE_ROOM = 22;
+const NORTH_ROOM = 8;
+// One for each of the other players. They differ from the yellow and orange of the passengers.
+const RIVAL_COLOURS = ['#5cc8ff', '#7ee08f', '#e58cff', '#ffffff', '#ff8fb1'];
+
+// All roads of a map as { width, line }, one line for each width, the narrow ones first.
+function drawRoads({ road, lanes, network }) {
+  const lines = new Map();
+  const roads = [
+    { path: road, kerbHalfWidth: STREET.roadHalfWidth },
+    ...lanes,
+    ...network.routes
+  ];
+  for (const { path, kerbHalfWidth } of roads) {
+    const width = Math.max(NARROWEST, 2 * kerbHalfWidth);
+    if (!lines.has(width)) lines.set(width, new Path2D());
+    const line = lines.get(width);
+    const count = Math.ceil(path.length / ROAD_STEP);
+    for (let i = 0; i <= count; i++) {
+      const { x, z } = path.at((i / count) * path.length);
+      if (i === 0) line.moveTo(x, z);
+      else line.lineTo(x, z);
+    }
+  }
+  return [...lines]
+    .map(([width, line]) => ({ width, line }))
+    .sort((one, other) => one.width - other.width);
+}
+
+// The colours of the page by their names in menu.css.
+function readColours() {
+  const style = getComputedStyle(document.documentElement);
+  const names = ['hood', 'meter', 'body', 'chalk', 'chalk-dim'];
+  return Object.fromEntries(
+    names.map((name) => [name, style.getPropertyValue(`--${name}`).trim()])
+  );
+}
+
+// The round map in the corner, which turns with the player. It only shows, and reacts to nothing.
+export function createMiniMap() {
+  const canvas = document.getElementById('mini-map');
+  const context = canvas.getContext('2d');
+  const colours = readColours();
+  let roads = [];
+  // The other players as { x, z, colour }, and the colour that each one keeps.
+  let rivals = [];
+  const rivalColours = new Map();
+  let size = 0;
+  let ratio = 1;
+  let drawnAt = -Infinity;
+
+  // Gives the canvas as many pixels as the screen has for it.
+  function fit() {
+    size = canvas.clientWidth;
+    ratio = Math.min(SHARPEST, window.devicePixelRatio || 1);
+    canvas.width = canvas.height = Math.round(size * ratio);
+    drawnAt = -Infinity;
+  }
+  new ResizeObserver(fit).observe(canvas);
+  // Zooming can change the sharpness and leave the size.
+  window.addEventListener('resize', fit);
+
+  function drawDot({ x, y }, radius, colour) {
+    context.beginPath();
+    context.arc(x, y, radius, 0, 2 * Math.PI);
+    context.fillStyle = colour;
+    context.fill();
+    context.lineWidth = 1.5;
+    context.strokeStyle = colours.body;
+    context.stroke();
+  }
+
+  function drawText(text, { x, y }, height, colour) {
+    context.font = `700 ${height}px system-ui, sans-serif`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillStyle = colour;
+    context.fillText(text, x, y + height * 0.06);
+  }
+
+  // A square on its corner with a white rim, so that it differs from the round passengers.
+  function drawDrop({ x, y }, radius) {
+    context.beginPath();
+    context.moveTo(x, y - radius);
+    context.lineTo(x + radius, y);
+    context.lineTo(x, y + radius);
+    context.lineTo(x - radius, y);
+    context.closePath();
+    context.fillStyle = colours.meter;
+    context.fill();
+    context.lineWidth = 2;
+    context.strokeStyle = colours.chalk;
+    context.stroke();
+  }
+
+  function drawArrow({ x, y }, radius) {
+    context.beginPath();
+    context.moveTo(x, y - radius);
+    context.lineTo(x + radius * 0.75, y + radius * 0.8);
+    context.lineTo(x, y + radius * 0.4);
+    context.lineTo(x - radius * 0.75, y + radius * 0.8);
+    context.closePath();
+    context.lineJoin = 'round';
+    context.lineWidth = 4;
+    context.strokeStyle = colours.body;
+    context.stroke();
+    context.fillStyle = colours.chalk;
+    context.fill();
+  }
+
+  function drawGround(matrix, radius) {
+    context.clearRect(-radius, -radius, 2 * radius, 2 * radius);
+    context.save();
+    context.beginPath();
+    context.arc(0, 0, radius, 0, 2 * Math.PI);
+    context.clip();
+    context.globalAlpha = 0.75;
+    context.fillStyle = colours.body;
+    context.fill();
+    context.globalAlpha = 1;
+    context.transform(...matrix);
+    context.lineCap = context.lineJoin = 'round';
+    context.strokeStyle = colours['chalk-dim'];
+    for (const { width, line } of roads) {
+      context.lineWidth = width;
+      context.stroke(line);
+    }
+    context.restore();
+  }
+
+  function draw(state, { passengers, drop }) {
+    const radius = size / 2;
+    const signs = Math.max(SMALLEST_SIGNS, radius / FULL_RADIUS);
+    const reach = radius - EDGE_ROOM * signs;
+    const { player, matrix, toMap } = createMapView(state, radius);
+    const place = (thing) => stickToEdge(toMap(thing), player, reach);
+    context.setTransform(ratio, 0, 0, ratio, radius * ratio, radius * ratio);
+    drawGround(matrix, radius);
+    const north = findNorth(state, radius - NORTH_ROOM * signs);
+    drawDot(north, SIZES.north * signs, colours.body);
+    drawText('N', north, 1.7 * SIZES.north * signs, colours.chalk);
+
+    for (const spot of passengers) {
+      const dot = place(spot);
+      const dotRadius = (dot.isFar ? SIZES.farPassenger : SIZES.passenger) * signs;
+      drawDot(dot, dotRadius, colours.hood);
+      drawText('₹', dot, dotRadius * 1.5, colours.body);
+    }
+    for (const rival of rivals) drawDot(place(rival), SIZES.rival * signs, rival.colour);
+    if (drop) drawDrop(place(drop), SIZES.drop * signs);
+    drawArrow(player, SIZES.arrow * signs);
+  }
+
+  // Takes the other players, as listed by roomConnection.js. Everybody keeps their colour while
+  // they are in the room, also when somebody else leaves.
+  function showRivals(players) {
+    const ids = new Set(players.map(({ id }) => id));
+    for (const id of rivalColours.keys()) if (!ids.has(id)) rivalColours.delete(id);
+    rivals = players.map(({ id, move }) => {
+      if (!rivalColours.has(id)) {
+        const taken = new Set(rivalColours.values());
+        const free = RIVAL_COLOURS.find((colour) => !taken.has(colour));
+        rivalColours.set(id, free ?? RIVAL_COLOURS[0]);
+      }
+      const { x, z } = unpackMove(move);
+      return { x, z, colour: rivalColours.get(id) };
+    });
+  }
+
+  return {
+    // Call once the street is built.
+    prepare(map) {
+      roads = drawRoads(map);
+    },
+    showRivals,
+    setVisible(isVisible) {
+      canvas.hidden = !isVisible;
+    },
+    // Call every frame with the driving state and the time in seconds. `getPlaces` returns the
+    // { passengers, drop } of matchControl.js, and is only asked when there is something to draw.
+    update(state, now, getPlaces) {
+      if (size === 0 || now - drawnAt < PAUSE) return;
+      drawnAt = now;
+      draw(state, getPlaces());
+    }
+  };
+}

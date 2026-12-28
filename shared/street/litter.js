@@ -110,6 +110,9 @@ function isOnEdge(road, x, z) {
   return [TAR_SLOPE, KERB].some(({ from, to }) => outward > from && outward < to);
 }
 
+// What stands on the main road and its lanes. The roads around them have no litter.
+const isOffRoutes = ({ routeId }) => routeId === undefined;
+
 // All the small litter as { kind, x, z, yaw, size, shape }, where `size` and `shape` are numbers
 // from 0 to 1. `garbage` comes from garbage.js and `snackShops` are places { x, z, yaw } of shops
 // that sell tea and snacks.
@@ -187,7 +190,7 @@ export function placeLitter(map, garbage, snackShops = []) {
     }
   }
 
-  for (const tree of layout.trees) {
+  for (const tree of layout.trees.filter(isOffRoutes)) {
     dropAround('tree', tree, pickCount(LITTER.treePieces, random), LITTER.treeReach);
   }
   for (const stall of layout.stalls) {
@@ -197,7 +200,8 @@ export function placeLitter(map, garbage, snackShops = []) {
     const door = { x: x + Math.sin(yaw) * 1.8, z: z + Math.cos(yaw) * 1.8 };
     dropAround('snackShop', door, pickCount(LITTER.snackShopPieces, random), [0.2, 2]);
   }
-  for (const vehicle of [...layout.parkedScooters, ...layout.parkedCars]) {
+  const parked = [...layout.parkedScooters, ...layout.parkedCars];
+  for (const vehicle of parked.filter(isOffRoutes)) {
     if (random() < LITTER.parkedShare) dropAround('parked', vehicle, 1, [0.4, 1.1]);
   }
   for (const heap of garbage.heaps) {
@@ -227,7 +231,7 @@ export function placeStains(map) {
       add('kerb', place, place.yaw + towardsRoad);
     }
   }
-  for (const lamp of layout.lamps) {
+  for (const lamp of layout.lamps.filter(isOffRoutes)) {
     const towardsRoad = lamp.side === 'east' ? -Math.PI / 2 : Math.PI / 2;
     if (random() < lampShare) add('lamp', lamp, lamp.yaw + towardsRoad);
   }

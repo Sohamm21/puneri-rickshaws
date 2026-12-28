@@ -92,10 +92,12 @@ describe('corners of the lanes', () => {
 
 describe('turning at the lanes', () => {
   const SPEED = 7.5;
+  // The walls of the roads around FC Road are far from these corners, and only cost time.
+  const mapWithoutRoutes = { ...map, network: { ...map.network, routes: [] } };
 
   async function createStreetWorld() {
     const world = await createPhysicsWorld();
-    addStreetColliders(world, map);
+    addStreetColliders(world, mapWithoutRoutes);
     createParkedScooters(world, road, surfaceHeightAt, layout.parkedScooters);
     createParkedCars(world, map, {});
     return world;

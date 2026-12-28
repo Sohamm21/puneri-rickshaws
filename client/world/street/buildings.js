@@ -207,11 +207,21 @@ function createDetails(plan, isNearStreet, random) {
   return details;
 }
 
+let sharedMaterials = null;
+
+// The materials of all buildings, on every road. They are shared to save memory on phones.
+function getBuildingMaterials() {
+  sharedMaterials ??= {
+    facade: createFacadeMaterials(),
+    detail: createDetailMaterials()
+  };
+  return sharedMaterials;
+}
+
 // `replaced` lists the plans that have a model of their own, so they are not drawn here.
 export function createBuildings(plans, road, lanes, replaced = []) {
   const random = createRandom(DETAIL_SEED);
-  const facadeMaterials = createFacadeMaterials();
-  const detailMaterials = createDetailMaterials();
+  const materials = getBuildingMaterials();
 
   const isNearStreet = (x, z) =>
     Math.abs(road.nearest(x, z).offset) < DETAILED_WALL_OFFSET ||
@@ -226,8 +236,8 @@ export function createBuildings(plans, road, lanes, replaced = []) {
       return isDrawn(plan) ? planDetails : [];
     });
     group.add(
-      ...createShells(nearby.filter(isDrawn), facadeMaterials),
-      mergeParts(detailMaterials, details)
+      ...createShells(nearby.filter(isDrawn), materials.facade),
+      mergeParts(materials.detail, details)
     );
   }
   return group;

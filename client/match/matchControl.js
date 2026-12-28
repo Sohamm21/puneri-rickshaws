@@ -19,6 +19,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver }) {
     getName: (spot) => wayFinder?.getName(spot) ?? null
   });
   let wayFinder = null;
+  let spots = [];
   // The match that this page runs itself, or null in a room.
   let local = null;
   // What is known of the match, and when its clock was right.
@@ -29,7 +30,8 @@ export function createMatchControl({ onView, onQuote, onAloneOver }) {
 
   // Call once the street is built.
   function prepare(map) {
-    wayFinder = createWayFinder(map.road, findKerbSpots(map));
+    spots = findKerbSpots(map);
+    wayFinder = createWayFinder(map.road, spots);
   }
 
   // Takes what is new in the view of a match. In a room only a part of it may come.
@@ -86,6 +88,16 @@ export function createMatchControl({ onView, onQuote, onAloneOver }) {
     return [wayFinder.findNearest(state, passengers), 'Passenger'];
   }
 
+  // What the mini map shows of the match: the places { x, z } of everybody who waits, and where the
+  // passenger on board gets off, or null.
+  function getPlaces() {
+    const passengers = view?.passengers ?? [];
+    return {
+      passengers: passengers.flatMap(({ spot }) => spots[spot] ?? []),
+      drop: spots[view?.trip?.to] ?? null
+    };
+  }
+
   // Call every frame with the driving state and the time in seconds.
   function move(state, now) {
     local?.move(state, now);
@@ -101,6 +113,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver }) {
     receive,
     tell,
     move,
+    getPlaces,
     stop,
     setVisible(isVisible) {
       hud.setVisible(isVisible);

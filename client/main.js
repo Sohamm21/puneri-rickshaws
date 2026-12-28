@@ -25,6 +25,7 @@ import { getLoudness, loadSound, saveSound } from './soundSettings.js';
 import { getNextTime, loadTimes, saveTimes } from './timeSettings.js';
 import { createHomeScreen } from './ui/homeScreen.js';
 import { createLobbyScreen } from './ui/lobbyScreen.js';
+import { createMiniMap } from './ui/miniMap.js';
 import { createResultScreen } from './ui/resultScreen.js';
 import { showStartupError } from './ui/startupError.js';
 import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
@@ -102,6 +103,7 @@ const results = createResultScreen({
   onAgain: () => (room ? room.playAgain() : showScreen('driving')),
   onLeave: goHome
 });
+const miniMap = createMiniMap();
 const match = createMatchControl({
   onQuote: (option) => room?.quote(option),
   onView(view) {
@@ -128,6 +130,7 @@ function showScreen(name) {
   lobby.setVisible(name === 'lobby');
   results.setVisible(name === 'results');
   match.setVisible(name === 'driving');
+  miniMap.setVisible(name === 'driving');
   if (name === 'lobby') match.stop();
   if (name === 'results') showResult(room?.describe() ?? null);
   drivingBar.hidden = name !== 'driving';
@@ -191,12 +194,18 @@ function showNextTime() {
   setTimeOfDay(next);
 }
 
+// Shows the other players on the street and on the mini map.
+function showRivals(rivals) {
+  game?.showRivals(rivals);
+  miniMap.showRivals(rivals);
+}
+
 function goHome() {
   room?.leave();
   room = null;
   place = null;
   match.stop();
-  game?.showRivals([]);
+  showRivals([]);
   reconnectingNote.hidden = true;
   showCodeInAddress(null);
   showScreen('home');
@@ -236,7 +245,7 @@ async function enterRoom(getRoom, { message, explain }) {
       onSlow: () =>
         home.setWaiting('The room server is waking up. This can take about a minute.'),
       onChange: handleRoomChange,
-      onRivals: (rivals) => game?.showRivals(rivals),
+      onRivals: showRivals,
       onPutBack: (lastPlace) => game?.putBack(lastPlace),
       onStreet: (bytes, delay) => game?.showStreet(bytes, delay),
       onCrash: (numbers) => game?.showCrash(numbers),
@@ -279,6 +288,7 @@ createGame(
     onMove(state, now) {
       room?.move(state, now);
       match.move(state, now);
+      miniMap.update(state, now, match.getPlaces);
     },
     onRivalHorn: rivalHorns.play,
     onSpit: playSpitSound,
@@ -306,6 +316,7 @@ createGame(
   .then((created) => {
     game = created;
     match.prepare(game.map);
+    miniMap.prepare(game.map);
     // Somebody may have joined a room while the street was being built.
     game.setTimeOfDay(timeOfDay);
     updateGame();

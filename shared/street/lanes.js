@@ -27,9 +27,23 @@ function measureRoom(path, along, direction, buildings) {
   return room;
 }
 
+// The buildings that `measureRoom` can meet beside a path, so that it does not have to look at them all.
+function findBeside(path, buildings) {
+  const samples = [];
+  for (let along = 0; along <= path.length; along += 5) samples.push(path.at(along));
+  return buildings.filter(({ outline }) => {
+    const [xs, zs] = [0, 1].map((axis) => outline.map((corner) => corner[axis]));
+    const reach = MAX_ROOM + 5;
+    const [minX, maxX] = [Math.min(...xs) - reach, Math.max(...xs) + reach];
+    const [minZ, maxZ] = [Math.min(...zs) - reach, Math.max(...zs) + reach];
+    return samples.some(({ x, z }) => x > minX && x < maxX && z > minZ && z < maxZ);
+  });
+}
+
 // Fits the lane between the buildings: moved sideways if one stands too close to the mapped
 // centreline, and cut short if there is no room at all.
-function fitBetweenBuildings(path, road, buildings) {
+function fitBetweenBuildings(path, road, allBuildings) {
+  const buildings = findBeside(path, allBuildings);
   let left = MAX_ROOM;
   let right = MAX_ROOM;
   let length = path.length;
@@ -64,13 +78,14 @@ function isInsideLane({ path, halfWidth }, x, z) {
 }
 
 // Walls along both sides, as lists of [x, z] points. They break where another road joins.
-function traceEdges(lane, lanes, road) {
+function traceEdges(lane, lanes, road, isJoined = () => false) {
   const runs = [];
   for (const offset of [-lane.halfWidth, lane.halfWidth]) {
     let run = [];
     for (let along = 0; along <= lane.path.length; along += EDGE_STEP) {
       const { x, z } = lane.path.at(along, offset);
       const isOpen =
+        isJoined(x, z) ||
         Math.abs(road.nearest(x, z).offset) < STREET.boundaryOffset ||
         lanes.some((other) => other !== lane && isInsideLane(other, x, z));
       if (!isOpen) {
@@ -125,6 +140,11 @@ export function createLanes(sideStreets, road, buildings, joins = []) {
     };
   });
   return lanes.map((lane) => ({ ...lane, edges: traceEdges(lane, lanes, road) }));
+}
+
+// The same lanes with openings in their walls wherever `isOpen(x, z)`, for the roads that join them.
+export function openLanes(lanes, road, isOpen) {
+  return lanes.map((lane) => ({ ...lane, edges: traceEdges(lane, lanes, road, isOpen) }));
 }
 
 // `openings` are gaps in the footpath and kerb. `mouths` are gaps in the wall behind them.

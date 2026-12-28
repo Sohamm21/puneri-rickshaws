@@ -268,7 +268,7 @@ export const RIVALS = {
 };
 
 export const WORLD = {
-  groundSize: 2600
+  groundSize: 3900
 };
 
 // The cross-section of every main road, in metres. OpenStreetMap has no widths for FC Road, so these
@@ -297,6 +297,84 @@ export const STREET = {
     paintedKerb: 5,
     // Over how many metres the edge of the tar flattens out, so that nobody bumps off it.
     rampLength: 3
+  }
+};
+
+// The roads around the main road, by how big they are. Metres from the middle to the kerb and to the
+// walls behind the footpath.
+export const ROUTES = {
+  // Room around a stretch of road before anybody measures exactly how far away it is.
+  boxRoom: 6,
+  // Over how many metres the raised tar of the main road runs down to where a route carries on.
+  endRamp: 10,
+  kinds: {
+    highway: { kerbHalfWidth: 10, halfWidth: 12.6 },
+    avenue: { kerbHalfWidth: 7.6, halfWidth: 10.4 },
+    // As wide as the main road, which it carries on.
+    main: { kerbHalfWidth: 6.4, halfWidth: 9.2 },
+    street: { kerbHalfWidth: 4.6, halfWidth: 6.4 },
+    lane: { kerbHalfWidth: 3.6, halfWidth: 4.8 }
+  }
+};
+
+// What stands beside the roads around the main road, in metres. Pairs are the least and the most. `routes`
+// says by its id where one of them differs from the others of its kind.
+export const ROUTE_LAYOUT = {
+  seed: 1857,
+  // Kept free along the kerb on both sides of every junction.
+  junctionRoom: 12,
+  lampGap: [30, 34],
+  lampFromKerb: 0.55,
+  parking: {
+    // How far a row reaches from the kerb, and what must be left to drive past.
+    depth: 2.4,
+    freeWidth: 5,
+    rowGap: 3,
+    scooters: { rowLength: 11, fromKerb: 0.95 },
+    cars: { rowLength: 17, fromKerb: 0.95 }
+  },
+  // `parkedWithin` is the part of the road, as shares of its length, that has rows of vehicles.
+  kinds: {
+    highway: {
+      treeGap: [45, 75],
+      treeScale: [0.85, 1.05],
+      treeFromKerb: 0.9,
+      lampsOnBothSides: true,
+      parkedWithin: [0, 1],
+      rows: { scooters: 0, cars: 0 }
+    },
+    avenue: {
+      treeGap: [40, 65],
+      treeScale: [0.85, 1.05],
+      treeFromKerb: 0.9,
+      lampsOnBothSides: true,
+      parkedWithin: [0, 1],
+      rows: { scooters: 0, cars: 0 }
+    },
+    main: {
+      treeGap: [11, 16],
+      treeScale: [1, 1.25],
+      treeFromKerb: 0.9,
+      lampsOnBothSides: true,
+      parkedWithin: [0, 1],
+      rows: { scooters: 0, cars: 0 }
+    },
+    street: {
+      treeGap: [12, 18],
+      treeScale: [0.95, 1.2],
+      treeFromKerb: 0.8,
+      lampsOnBothSides: false,
+      parkedWithin: [0, 1],
+      rows: { scooters: 1, cars: 0 }
+    },
+    lane: {
+      treeGap: [22, 38],
+      treeScale: [0.85, 0.95],
+      treeFromKerb: 0.7,
+      lampsOnBothSides: false,
+      parkedWithin: [0, 1],
+      rows: { scooters: 0, cars: 0 }
+    }
   }
 };
 
@@ -449,6 +527,27 @@ export const PEOPLE = {
     lyingTime: 5,
     fadeTime: 1.5,
     returnDelay: 20
+  },
+
+  // The people on the footpaths of ROUTES.
+  routes: {
+    // Metres of footpath for each of them.
+    spacing: { busy: 8, medium: 16, few: 45 },
+    busyness: {
+      highway: 'few',
+      avenue: 'busy',
+      main: 'busy',
+      street: 'medium',
+      lane: 'few'
+    },
+    // Metres per second to the side, while changing lanes and out of the way of a rickshaw.
+    laneSpeed: 0.9,
+    dodgeSpeed: 2,
+    // How far to either side of the rickshaw's path a horn is meant for somebody on a footpath, and
+    // the room they leave beside it.
+    horn: { reachAcross: 2, room: 0.15 },
+    // The most of them that are drawn at the same time with one model.
+    mostPerModel: 48
   }
 };
 

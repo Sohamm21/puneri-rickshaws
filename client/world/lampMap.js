@@ -2,7 +2,8 @@ import { clamp } from '../../shared/math.js';
 
 // Metres from right below a lamp to where its light ends.
 export const LAMP_REACH = 20;
-export const LAMP_MAP = { width: 256, depth: 1024 };
+// A bit more than a metre a pixel for a map with all its roads.
+export const LAMP_MAP = { width: 1024, depth: 1536 };
 
 // How bright a lamp at `height` lights the ground at `away` metres from right below it, from 1 to 0.
 export function getBrightness(away, height) {
@@ -53,11 +54,10 @@ export function drawLampMap(pixels, heads, height) {
   }
   for (let i = 0; i < width * depth; i++) {
     const brightness = sums[i * 3 + 2];
-    const [x, z] = [0, 1].map((axis) =>
-      brightness > 0 ? sums[i * 3 + axis] / brightness / LAMP_REACH : 0
-    );
-    pixels[i * 4] = Math.round((x * 0.5 + 0.5) * 255);
-    pixels[i * 4 + 1] = Math.round((z * 0.5 + 0.5) * 255);
+    // Most of the map is out of reach of every lamp.
+    const share = brightness > 0 ? 0.5 / brightness / LAMP_REACH : 0;
+    pixels[i * 4] = Math.round((sums[i * 3] * share + 0.5) * 255);
+    pixels[i * 4 + 1] = Math.round((sums[i * 3 + 1] * share + 0.5) * 255);
     pixels[i * 4 + 2] = Math.round(Math.sqrt(clamp(brightness, 0, 1)) * 255);
     pixels[i * 4 + 3] = 255;
   }

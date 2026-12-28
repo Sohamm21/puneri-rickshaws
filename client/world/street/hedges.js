@@ -12,7 +12,8 @@ const BUSH_SEED = 10;
 const DRIVE_END = { offset: 42, reach: 45, gap: 4.5, scale: 6.5 };
 const CARD_COUNT = 13;
 
-function createHedge(leafTexture) {
+// One hedge as long as HEDGE_LENGTH, or a bush if it is scaled up.
+export function createHedge(leafTexture) {
   const random = createRandom(SEED);
   const cards = Array.from({ length: CARD_COUNT }, () => ({
     x: (random() - 0.5) * 0.5,

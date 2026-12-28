@@ -111,7 +111,7 @@ describe('street', () => {
 
   it('keeps every building off the open lanes', () => {
     const front = [...map.buildings, ...createInfillBuildings(map)];
-    const buildings = [...front, ...createLaneBuildings(map.lanes, front)];
+    const buildings = [...front, ...createLaneBuildings(map.lanes, front, map.network)];
     for (const { path, end, halfWidth } of map.lanes) {
       for (let along = 0; along < (end ?? path.length); along += 2) {
         for (const offset of [-halfWidth, 0, halfWidth].map((edge) => edge * 0.98)) {

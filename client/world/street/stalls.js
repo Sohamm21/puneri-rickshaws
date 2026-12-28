@@ -18,7 +18,7 @@ const CANOPY = {
   flap: 0.2
 };
 const CANOPY_DETAIL = { near: { across: 6, along: 10 }, far: { across: 1, along: 2 } };
-const DETAIL_DISTANCE = 36;
+const DETAIL_DISTANCE = 30;
 const POST_X = 0.6;
 const RAIL = { x: -POST_X, y: 2.12 };
 const TABLE_TOP = 0.7;

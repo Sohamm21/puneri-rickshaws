@@ -26,13 +26,15 @@ function sampleDistances(from, to) {
   return Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
 }
 
-// Strip along the road through cross-section points of [offset, height].
+// Strip along the road through cross-section points of [offset, height, raised], where `raised` is 1 for
+// what lies on the tar, which runs down at an open end.
 export function stripAlong(road, from, to, crossSection) {
   return loft(
     sampleDistances(from, to).map((distance) =>
-      crossSection.map(([offset, y]) => {
+      crossSection.map(([offset, y, raised = 0]) => {
         const { x, z } = road.at(distance, offset);
-        return [x, y, z];
+        const lost = raised * getTarHeight(offset) * (1 - road.getHeightShare(distance));
+        return [x, y - lost, z];
       })
     )
   );
@@ -70,7 +72,7 @@ function createMarkings({ road, kerbs, crossings, speedBreakers }) {
         road,
         from,
         to,
-        [left, right].map((offset) => [offset, HEIGHTS.marking + getTarHeight(offset)])
+        [left, right].map((offset) => [offset, HEIGHTS.marking + getTarHeight(offset), 1])
       )
     );
   const isOnCrossing = (distance) =>
@@ -98,7 +100,7 @@ function createMarkings({ road, kerbs, crossings, speedBreakers }) {
     const breaks = [...ranges, ...crossingRanges, ...breakerRanges].sort(
       (a, b) => a.from - b.from
     );
-    for (const { from, to } of invertRanges(breaks, -STREET.overrun, road.length)) {
+    for (const { from, to } of invertRanges(breaks, road.drawnFrom, road.length)) {
       const offset = signedOffset(side, STREET.drivingHalfWidth);
       for (const piece of wearAway(from, to, random)) {
         paint(piece.from, piece.to, offset - 0.07, offset + 0.07);
@@ -130,9 +132,9 @@ function createCarriageway(road) {
   const offsets = [...TAR_OFFSETS, -TAR_FOOT, TAR_FOOT].sort((a, b) => a - b);
   return splatStripAlong(
     road,
-    -STREET.overrun,
-    road.length + STREET.overrun,
-    offsets.map((offset) => [offset, HEIGHTS.road + getTarHeight(offset)])
+    road.drawnFrom,
+    road.drawnTo,
+    offsets.map((offset) => [offset, HEIGHTS.road + getTarHeight(offset), 1])
   );
 }
 

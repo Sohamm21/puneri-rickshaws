@@ -10,7 +10,8 @@ const BOLLARD_SPACING = 4;
 const BARRICADE_SPACING = 2.2;
 const CORNER_POST = { height: 1.25, radius: 0.09, bands: 5 };
 
-function createBollard() {
+// A black post with a red band, for the edge of a footpath without a wall.
+export function createBollard() {
   return mergeColoured({ post: 0x222425, band: 0xa33a2c }, [
     {
       post: [new THREE.CylinderGeometry(0.08, 0.09, 0.8, 6).translate(0, 0.4, 0)],
@@ -43,7 +44,7 @@ export function createCornerPosts(places) {
 }
 
 // Yellow police barricade, used wherever the playable street ends.
-function createBarricade() {
+export function createBarricade() {
   const legs = [-0.95, 0.95].flatMap((x) => [
     pole([x, 0, -0.3], [x, 1.15, 0], 0.03),
     pole([x, 0, 0.3], [x, 1.15, 0], 0.03)
@@ -79,7 +80,11 @@ function placeEdges({ road, layout, lanes, places }) {
       bollards.push(...placeInRow(road, side, range, BOLLARD_SPACING));
     }
   }
-  for (const distance of [road.start, road.end]) {
+  const closedEnds = [
+    ...(road.openEnds.start ? [] : [road.start]),
+    ...(road.openEnds.end ? [] : [road.end])
+  ];
+  for (const distance of closedEnds) {
     // Traffic passes through the middle. Players are turned back by the signs beside it.
     for (const offset of [-8, -5.7, 5.7, 8]) barricades.push(road.at(distance, offset));
   }

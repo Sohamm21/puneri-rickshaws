@@ -13,7 +13,7 @@ const GATE_CHANCE = 0.55;
 const RAIL_POST_SPACING = 1.1;
 
 // Every house has its own idea of a compound wall. `base` is the solid part.
-const STYLES = [
+export const WALL_STYLES = [
   { material: 'cream', base: 1.45 },
   { material: 'stone', base: 1.15 },
   { material: 'ochre', base: 1.6 },
@@ -23,10 +23,24 @@ const STYLES = [
   { material: 'brick', base: 1.3 }
 ];
 // Both ends of a run are pale and high enough for the gutka stains in their corners to show.
-const END_STYLES = STYLES.filter(({ material }) =>
+const END_STYLES = WALL_STYLES.filter(({ material }) =>
   ['cream', 'whitewash'].includes(material)
 );
 const GATES = ['gateGreen', 'gateBrown', 'gateGrey'];
+export const WALL_COLOURS = {
+  cream: 0xb9ab8e,
+  ochre: 0xa87f4c,
+  whitewash: 0xc3c4bd,
+  brick: 0x87503c,
+  stone: 0x57544f,
+  coping: 0x8b8579,
+  pillar: 0x9a907d,
+  iron: 0x23292a,
+  gateGreen: 0x2f5340,
+  gateBrown: 0x5a3a28,
+  gateGrey: 0x50565b
+};
+const PLASTERED = ['cream', 'ochre', 'whitewash', 'coping', 'pillar'];
 
 function measure(points) {
   const lengths = [0];
@@ -117,7 +131,19 @@ function createGate(points, colour) {
   };
 }
 
-function buildRun(points, random, parts, sheets) {
+// Adds a wall with gates along a line of [x, z] points to `parts`, for mergeParts, and its tin sheets to
+// `sheets`. It changes its style every few metres, and starts and ends with one of `endStyles`.
+export function buildRun(
+  points,
+  random,
+  parts,
+  sheets,
+  {
+    styles: allStyles = WALL_STYLES,
+    endStyles = END_STYLES,
+    gateChance = GATE_CHANCE
+  } = {}
+) {
   const lengths = measure(points);
   const total = lengths.at(-1);
   let from = 0;
@@ -125,9 +151,9 @@ function buildRun(points, random, parts, sheets) {
     let to = from + MIN_PIECE + random() * (MAX_PIECE - MIN_PIECE);
     if (total - to < MIN_PIECE / 2) to = total;
     const isLast = to === total;
-    const styles = from === 0 || isLast ? END_STYLES : STYLES;
+    const styles = from === 0 || isLast ? endStyles : allStyles;
     const style = styles[Math.floor(random() * styles.length)];
-    const hasGate = to - from > GATE_WIDTH + 3 && random() < GATE_CHANCE && !isLast;
+    const hasGate = to - from > GATE_WIDTH + 3 && random() < gateChance && !isLast;
     const wallEnd = hasGate ? to - GATE_WIDTH : to;
 
     const wall = cut(points, lengths, from, wallEnd);
@@ -146,22 +172,19 @@ function buildRun(points, random, parts, sheets) {
 // Drawn along the same points as the physics walls in streetColliders.js.
 export function createLaneWalls(lanes) {
   const random = createRandom(SEED);
-  const surface = (color) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide });
-  const plastered = (color) => chooseScan(surface(color), 'plaster');
-  const materials = {
-    cream: plastered(0xb9ab8e),
-    ochre: plastered(0xa87f4c),
-    whitewash: plastered(0xc3c4bd),
-    brick: surface(0x87503c),
-    stone: surface(0x57544f),
-    coping: plastered(0x8b8579),
-    pillar: plastered(0x9a907d),
-    iron: surface(0x23292a),
-    gateGreen: surface(0x2f5340),
-    gateBrown: surface(0x5a3a28),
-    gateGrey: surface(0x50565b)
-  };
+  const materials = Object.fromEntries(
+    Object.entries(WALL_COLOURS).map(([name, color]) => {
+      const material = new THREE.MeshStandardMaterial({
+        color,
+        roughness: 1,
+        side: THREE.DoubleSide
+      });
+      return [
+        name,
+        PLASTERED.includes(name) ? chooseScan(material, 'plaster') : material
+      ];
+    })
+  );
   const sheetMaterial = createHoardingMaterial();
   const group = new THREE.Group();
   for (const { edges } of lanes) {

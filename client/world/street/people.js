@@ -8,6 +8,7 @@ import {
   getRestingHeight,
   STANDING_CENTRE
 } from '../../../shared/people/fallenPerson.js';
+import { createRouteWalkers } from '../routes/walkers.js';
 import { findGround, followGround } from './groundContact.js';
 import { createPedestrians } from './pedestrians.js';
 import { createPersonModel, PERSON_KINDS } from './personModel.js';
@@ -86,20 +87,22 @@ export function applyFall(fall, member, slope, position, rotation) {
 
 // One mesh for everybody who shares a model. Each frame it holds only the people whose distance
 // from the viewer is between `from` and `to`, and who are in the view `seen` if that is given.
-export function createCrowd(kind, members, { isDetailed, from, to }) {
+// There is room for `spare` people who are added to `members` later.
+export function createCrowd(kind, members, { isDetailed, from, to, spare = 0 }) {
+  const capacity = members.length + spare;
   const { geometry, material, shadowMaterial } = createPersonModel(kind, { isDetailed });
-  const gaits = createInstanceAttribute(members.length, 4);
-  const clothes = createInstanceAttribute(members.length, 3);
-  const looks = createInstanceAttribute(members.length, 2);
-  const loose = createInstanceAttribute(members.length, 4);
-  const hands = createInstanceAttribute(members.length, 1);
+  const gaits = createInstanceAttribute(capacity, 4);
+  const clothes = createInstanceAttribute(capacity, 3);
+  const looks = createInstanceAttribute(capacity, 2);
+  const loose = createInstanceAttribute(capacity, 4);
+  const hands = createInstanceAttribute(capacity, 1);
   geometry.setAttribute('gait', gaits);
   geometry.setAttribute('look', looks);
   geometry.setAttribute('clothes', clothes);
   geometry.setAttribute('loose', loose);
   geometry.setAttribute('hand', hands);
 
-  const mesh = new THREE.InstancedMesh(geometry, material, members.length);
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.customDepthMaterial = shadowMaterial;
   // They move, so a fixed bounding box would hide people who are on screen.
@@ -114,6 +117,7 @@ export function createCrowd(kind, members, { isDetailed, from, to }) {
   function update({ x: viewerX, z: viewerZ }, seen = null) {
     let count = 0;
     for (const { person: member, getPlacement } of members) {
+      if (count === capacity) break;
       const { x, y = 0, z, yaw, slope = 0, fall, visibility = 1 } = getPlacement(member);
       if (visibility === 0) continue;
       const away = Math.hypot(x - viewerX, z - viewerZ);
@@ -152,15 +156,30 @@ export function createCrowd(kind, members, { isDetailed, from, to }) {
 }
 
 // Everybody on foot. `roadCrossers` are those who cross the road, from shared/people/roadCrossers.js
-// or network/crosserSource.js.
-export function createPeople(map, buildings, roadCrossers) {
+// or network/crosserSource.js. `onWalkerKnockdown` is called when the player on this page knocks over
+// somebody on the footpath of a route.
+export function createPeople(
+  map,
+  buildings,
+  roadCrossers,
+  { onWalkerKnockdown = () => {} } = {}
+) {
   const { potholes, speedBreakers, surfaceHeightAt } = map;
   const walkers = createPedestrians(map, buildings);
+  const routeWalkers = createRouteWalkers(map, { onKnockdown: onWalkerKnockdown });
 
   // Crossers step up onto the footpath. Everyone else stays on level ground.
   function getCrosserPlacement(crosser) {
     const place = roadCrossers.getPlacement(crosser);
     const { height: y, slope } = crosser.ground ?? findGround(getGroundHeight, place);
+    return { ...place, y, slope };
+  }
+
+  // Walkers of the routes stay on level ground too, unless they were thrown off the footpath.
+  function getRouteWalkerPlacement(walker) {
+    const { place, ground } = walker;
+    if (!place.fall) return place;
+    const { height: y, slope } = ground ?? findGround(getGroundHeight, place);
     return { ...place, y, slope };
   }
 
@@ -174,6 +193,10 @@ export function createPeople(map, buildings, roadCrossers) {
 
   // Keeps every crosser's feet, or whole body after a fall, on the ground.
   function updateGround(dt) {
+    for (const walker of routeWalkers.fallen) {
+      const found = findGround(getGroundHeight, walker.place);
+      walker.ground = followGround(walker.ground, found, dt);
+    }
     for (const crosser of roadCrossers.crossers) {
       const found = findGround(getGroundHeight, roadCrossers.getPlacement(crosser));
       crosser.ground = followGround(crosser.ground, found, dt);
@@ -190,9 +213,22 @@ export function createPeople(map, buildings, roadCrossers) {
       getPlacement: getCrosserPlacement
     }))
   ].map((member) => ({ ...member, variant: member.person.look }));
-  const crowds = createVariants(PERSON_KINDS, everyone, (kind, members) =>
-    DETAIL_LEVELS.map((level) => createCrowd(kind, members, level))
-  ).flat();
+  // Everybody who shares a model. Those of the routes join their list only while they are near, so
+  // that the rest of the network costs nothing.
+  const casts = createVariants(PERSON_KINDS, everyone, (kind, members) => ({
+    members,
+    ownCount: members.length,
+    crowds: DETAIL_LEVELS.map((level) =>
+      createCrowd(kind, members, { ...level, spare: PEOPLE.routes.mostPerModel })
+    )
+  }));
+  const crowds = casts.flatMap((cast) => cast.crowds);
+  const routeMembers = new Map(
+    routeWalkers.walkers.map((person) => [
+      person,
+      { person, getPlacement: getRouteWalkerPlacement, variant: person.look }
+    ])
+  );
   let viewer = { x: 0, z: 0 };
   const group = new CrowdGroup(
     crowds.map(({ mesh }) => mesh),
@@ -202,9 +238,24 @@ export function createPeople(map, buildings, roadCrossers) {
     }
   );
 
+  // Puts the walkers of the routes who are near on the lists of those who are drawn.
+  function showNearWalkers() {
+    for (const { members, ownCount } of casts) members.length = ownCount;
+    for (const walker of routeWalkers.near) {
+      pickVariant(casts, walker.look).members.push(routeMembers.get(walker));
+    }
+  }
+
+  // Everybody who can be near the player.
+  function getPresent() {
+    return casts.flatMap(({ members }) => members);
+  }
+
   // Moves everyone on by one frame. `rickshaw` is the driving state of the player on this screen.
   function update(rickshaw, dt, vehicles) {
     walkers.update(dt);
+    routeWalkers.update(rickshaw, dt);
+    showNearWalkers();
     roadCrossers.update([rickshaw], dt, vehicles);
     updateGround(dt);
     viewer = rickshaw;
@@ -212,7 +263,7 @@ export function createPeople(map, buildings, roadCrossers) {
 
   // Everyone within `reach` metres of a place, also those who fell, as { person, place }.
   function getPlacesNear({ x, z }, reach) {
-    return everyone
+    return getPresent()
       .map(({ person, getPlacement }) => ({ person, place: getPlacement(person) }))
       .filter(({ place }) => Math.hypot(place.x - x, place.z - z) < reach);
   }
@@ -220,7 +271,7 @@ export function createPeople(map, buildings, roadCrossers) {
   // Everyone on their feet within `reach` metres of a place, and how high their head is.
   function getPeopleNear({ x, z }, reach) {
     const near = [];
-    for (const { person, variant, getPlacement } of everyone) {
+    for (const { person, variant, getPlacement } of getPresent()) {
       const place = getPlacement(person);
       if (place.fall || Math.hypot(place.x - x, place.z - z) > reach) continue;
       near.push({
@@ -234,7 +285,17 @@ export function createPeople(map, buildings, roadCrossers) {
     return near;
   }
 
-  const { honk, getPeopleOnRoad, getPeopleInTraffic } = roadCrossers;
+  // Lets everyone in front of a rickshaw, given as a driving state, hear its horn.
+  function honk(rickshaw) {
+    roadCrossers.honk(rickshaw);
+    routeWalkers.honk(rickshaw);
+  }
+
+  // Everyone lying where a wheel could go over them.
+  function getPeopleOnRoad() {
+    return [...roadCrossers.getPeopleOnRoad(), ...routeWalkers.getPeopleOnRoad()];
+  }
+
   return {
     group,
     update,
@@ -242,6 +303,6 @@ export function createPeople(map, buildings, roadCrossers) {
     getPlacesNear,
     getPeopleNear,
     getPeopleOnRoad,
-    getPeopleInTraffic
+    getPeopleInTraffic: roadCrossers.getPeopleInTraffic
   };
 }

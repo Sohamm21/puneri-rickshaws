@@ -100,9 +100,11 @@ export function createFeatherTexture() {
   );
 }
 
-// Small oval leaves, as on banyans, hedges and pot plants.
+let leafTexture = null;
+
+// Small oval leaves, as on banyans, hedges and pot plants. Everything with them shares one picture.
 export function createLeafTexture() {
-  return createSpray(
+  leafTexture ??= createSpray(
     { seed: 6, twigs: 13, leavesPerTwig: 34 },
     (context, point, side, random) => {
       const angle = point.angle + side * (0.6 + random() * 0.7);
@@ -118,4 +120,5 @@ export function createLeafTexture() {
       );
     }
   );
+  return leafTexture;
 }

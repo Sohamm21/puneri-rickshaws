@@ -6,6 +6,7 @@ import { createClearDistance } from '../../../shared/street/outlines.js';
 import { signedOffset } from '../../../shared/street/streetLayout.js';
 import { getMapModels } from '../../maps/index.js';
 import { keepDark } from '../nightfall.js';
+import { createRoutesView } from '../routes/index.js';
 import { applyScans } from '../scans.js';
 import { applySplats } from '../splatting.js';
 import { enableShadows } from '../sun.js';
@@ -81,11 +82,12 @@ function createStreetSigns({ road, lanes, kerbs, places }) {
 
 // Boards at both ends of the playable road, where only the traffic may carry on.
 function createEndSigns(road) {
+  const { openEnds } = road;
   return [
-    { distance: road.start, turn: Math.PI },
-    { distance: road.end, turn: 0 }
-  ].flatMap(({ distance, turn }) =>
-    [-5.7, 5.7].map((offset) => {
+    { distance: road.start, turn: Math.PI, isOpen: openEnds.start },
+    { distance: road.end, turn: 0, isOpen: openEnds.end }
+  ].flatMap(({ distance, turn, isOpen }) =>
+    (isOpen ? [] : [-5.7, 5.7]).map((offset) => {
       const { x, z, yaw } = road.at(distance, offset);
       return { ...END_SIGN, x, y: 2.6, z, yaw: yaw + turn, width: 2.6 };
     })
@@ -101,20 +103,22 @@ function markHomes(buildings, road) {
 }
 
 // Builds everything that stands on or beside the road. `scans` are the pictures from scans.js, and
-// without them the surfaces are plain. `crossers` are the people who cross, as in people.js.
+// without them the surfaces are plain. `crossers` are the people who cross, as in people.js, and
+// `onWalkerKnockdown` is called when the player knocks over somebody on a footpath.
 export function createStreet(
   map,
   {
     crossers = createRoadCrossers(map.road, map.layout, map.crossings),
-    scans = null
+    scans = null,
+    onWalkerKnockdown
   } = {}
 ) {
-  const { road, lanes, layout, buildings, potholes, speedBreakers } = map;
+  const { road, lanes, layout, buildings, potholes, speedBreakers, network } = map;
   const models = getMapModels(map.id);
   const frontBuildings = [...markHomes(buildings, road), ...createInfillBuildings(map)];
   const plans = planBuildings([
     ...frontBuildings,
-    ...createLaneBuildings(lanes, frontBuildings)
+    ...createLaneBuildings(lanes, frontBuildings, network)
   ]);
   const streetSigns = [
     ...createStreetSigns(map),
@@ -139,7 +143,8 @@ export function createStreet(
   const people = createPeople(
     map,
     garbage.wall ? [...plans, garbage.wall] : plans,
-    crossers
+    crossers,
+    { onWalkerKnockdown }
   );
   const signals = createSignals(layout.signals);
   const scooters = createScooterView(layout.parkedScooters);
@@ -196,6 +201,7 @@ export function createStreet(
   roadWear.add(createTyreMarks(map));
   enableShadows(roadWear, { cast: false });
   street.add(surfaces, roadWear);
+  if (network.routes.length > 0) street.add(createRoutesView(map));
   if (scans) {
     applyScans(street, scans);
     applySplats(surfaces, createGroundMix(map), scans);

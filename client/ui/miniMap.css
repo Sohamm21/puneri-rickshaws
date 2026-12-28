@@ -1,0 +1,42 @@
+/* The map in the bottom left corner while driving. It never reacts to a click or a tap. */
+:root {
+  --mini-map-size: clamp(6.75rem, 24vmin, 10.625rem);
+  --mini-map-left: max(1rem, env(safe-area-inset-left));
+}
+
+.mini-map {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: var(--mini-map-left);
+  box-sizing: border-box;
+  width: var(--mini-map-size);
+  height: var(--mini-map-size);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--line);
+  pointer-events: none;
+}
+
+/* The keys stand beside it. */
+.keys {
+  left: calc(var(--mini-map-left) + var(--mini-map-size) + 1.25rem);
+}
+
+/* On phones the thumbs and the fares need the bottom, so the map goes below the button to leave. */
+@media ((hover: none) and (pointer: coarse)) or (width <= 56rem) {
+  .mini-map {
+    top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.5rem);
+    bottom: auto;
+    left: max(0.75rem, env(safe-area-inset-left));
+  }
+
+  .keys {
+    left: max(1rem, env(safe-area-inset-left));
+  }
+}
+
+/* Held upright, the clock and the trip are there already. */
+@media (orientation: portrait) and (width <= 40rem) {
+  .mini-map {
+    top: calc(max(0.75rem, env(safe-area-inset-top)) + 14.5rem);
+  }
+}

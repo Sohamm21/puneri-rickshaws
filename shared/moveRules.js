@@ -4,12 +4,13 @@ import { isNearLane } from './street/lanes.js';
 
 const FASTEST = RICKSHAW.maxSpeed * MOVES.speedSlack;
 
-// Whether a rickshaw can be here at all: on the main road or in one of its lanes.
-export function isOnStreet({ road, lanes }, x, z) {
+// Whether a rickshaw can be here at all: on the main road, in one of its lanes
+// or on one of the roads around it.
+export function isOnStreet({ road, lanes, network }, x, z) {
   const margin = MOVES.streetMargin;
   const { offset } = road.nearest(x, z);
   if (Math.abs(offset) <= STREET.boundaryOffset + margin) return true;
-  return isNearLane(lanes, x, z, margin);
+  return isNearLane(lanes, x, z, margin) || network.isNearRoute(x, z, margin);
 }
 
 // Judges the moves of one driver, who starts at `startTime`. Nobody gets further than the time

@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="/client/ui/menu.css" />
     <link rel="stylesheet" href="/client/ui/volume.css" />
     <link rel="stylesheet" href="/client/ui/match.css" />
+    <link rel="stylesheet" href="/client/ui/miniMap.css" />
   </head>
   <body>
     <div id="app"></div>
@@ -173,6 +174,8 @@
       </div>
       <ol id="hud-ranking" class="hud-ranking" aria-label="Ranking" hidden></ol>
     </div>
+
+    <canvas id="mini-map" class="mini-map" aria-hidden="true" hidden></canvas>
 
     <div id="quote" class="quote" role="group" aria-labelledby="quote-text" hidden>
       <p id="quote-text"></p>

@@ -1,4 +1,5 @@
 import data from './mapData.json' with { type: 'json' };
+import { ROUTE_BUILDINGS, ROUTES } from './routes.js';
 import {
   BILLBOARDS,
   CAMPUSES,
@@ -25,6 +26,10 @@ export const FC_ROAD = {
   end: 942,
   spawn: 24,
   data,
+  // The roads around it carry on where it starts and ends.
+  openEnds: { start: true, end: true },
+  routes: ROUTES,
+  routeBuildings: ROUTE_BUILDINGS,
   places: {
     shops: SHOPS,
     billboards: BILLBOARDS,

@@ -1,0 +1,20 @@
+import * as THREE from 'three';
+import { enableShadows } from '../sun.js';
+import { weatherGroup } from '../weathering.js';
+import { createRouteBuildings } from './buildings.js';
+import { createRouteFurniture } from './furniture.js';
+import { createRouteSurfaces } from './surfaces.js';
+
+const GROUND_WEAR = { grime: 0.6, bump: 0.008 };
+const WALL_WEAR = { grime: 0.5, splash: 0.5, bump: 0.01 };
+
+// Everything along the roads of `map.network`, which lead from the main road and back to it.
+export function createRoutesView(map) {
+  const surfaces = weatherGroup(createRouteSurfaces(map), GROUND_WEAR);
+  const buildings = weatherGroup(createRouteBuildings(map), WALL_WEAR);
+  enableShadows(surfaces, { cast: false });
+  const furniture = createRouteFurniture(map);
+  enableShadows(buildings);
+  enableShadows(furniture);
+  return new THREE.Group().add(surfaces, buildings, furniture);
+}

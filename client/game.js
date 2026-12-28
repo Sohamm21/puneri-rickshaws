@@ -105,7 +105,7 @@ export async function createGame(
     sky.prepareTimeOfDay(timeOfDay)
   ]);
   const map = loadMap(mapId);
-  addStreetColliders(world, map);
+  const streetColliders = addStreetColliders(world, map);
   addGarbageColliders(world, placeGarbage(map));
   const parkedScooters = createParkedScooters(
     world,
@@ -117,13 +117,16 @@ export async function createGame(
   const traffic = createTrafficSource(map.road, { speedBreakers: map.speedBreakers });
   const crossers = createCrosserSource(map, {
     onKnockdown(numbers) {
-      driving.loseSpeed(ride.numbers.speedAfterHit);
-      onOwnKnockdown();
+      feelKnockdown();
       if (numbers) onSharedKnockdown(numbers);
     },
     getTiming: traffic.getTiming
   });
-  const street = createStreet(map, { crossers, scans });
+  const street = createStreet(map, {
+    crossers,
+    scans,
+    onWalkerKnockdown: feelKnockdown
+  });
   const getHoleDepth = (x, z) => getPotholeDepth(map.potholes, x, z);
   const getBreaker = (x, z) => getBreakerHeight(map.speedBreakers, x, z);
   const getDepth = (x, z) => getHoleDepth(x, z) - getBreaker(x, z);
@@ -174,6 +177,12 @@ export async function createGame(
   const menuCamera = createMenuCamera(camera);
   const passengers = createPassengerView(map);
   scene.add(passengers.group);
+  // Slows down whoever has just run somebody over, and lets the match know.
+  function feelKnockdown() {
+    driving.loseSpeed(ride.numbers.speedAfterHit);
+    onOwnKnockdown();
+  }
+
   // The vehicles that the player has driven, by their kind, and the one of now.
   const rides = {};
   let ride = prepareRide(DEFAULT_VEHICLE);
@@ -441,6 +450,7 @@ export async function createGame(
         ]
       });
       parkedCars.update(dt);
+      streetColliders.keepNear(currentState);
       world.step();
       feelHit(driving.getStruck());
       keepOutOfTraffic(dt);

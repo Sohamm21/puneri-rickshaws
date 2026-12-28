@@ -6,7 +6,9 @@ import { createPhysicsWorld } from '../client/world/physics.js';
 import { addStreetColliders } from '../client/world/streetColliders.js';
 import { PHYSICS, STREET } from '../shared/config.js';
 import { angleDifference, clamp } from '../shared/math.js';
+import { FC_ROAD } from '../shared/maps/fcRoad/index.js';
 import { loadMap } from '../shared/maps/index.js';
+import { createMap } from '../shared/street/createMap.js';
 import { isNearLane } from '../shared/street/lanes.js';
 
 const MIN_LANE_LENGTH = 40;
@@ -15,17 +17,18 @@ describe('street edges', () => {
   const map = loadMap();
 
   // Everything a rickshaw can run into, except traffic.
-  async function createStreetWorld() {
+  async function createStreetWorld(street = map) {
     const world = await createPhysicsWorld();
-    addStreetColliders(world, map);
-    createParkedScooters(world, map.road, map.surfaceHeightAt, map.layout.parkedScooters);
-    createParkedCars(world, map, {});
+    const { road, surfaceHeightAt, layout } = street;
+    addStreetColliders(world, street);
+    createParkedScooters(world, road, surfaceHeightAt, layout.parkedScooters);
+    createParkedCars(world, street, {});
     return world;
   }
 
   // All the rickshaws share one world, because building the street is the slow part.
-  async function driveFullSpeed(spawns, seconds) {
-    const world = await createStreetWorld();
+  async function driveFullSpeed(spawns, seconds, street = map) {
+    const world = await createStreetWorld(street);
     const rickshaws = spawns.map((spawn) => createDriving(world, spawn));
     for (let i = 0; i < seconds / PHYSICS.timestep; i++) {
       for (const rickshaw of rickshaws) {
@@ -125,10 +128,20 @@ describe('street edges', () => {
     expect(map.lanes).toHaveLength(14);
   });
 
-  it('stops rickshaws at both ends', async () => {
+  it('lets rickshaws drive on past both ends of FC Road', async () => {
     const places = await driveFullSpeed(
       [spawnOn(map.road, 900), spawnOn(map.road, 50, Math.PI)],
       6
+    );
+    for (const { x, z } of places) expect(map.network.isNearRoute(x, z)).toBe(true);
+  });
+
+  it('stops rickshaws at both ends of a road that leads nowhere', async () => {
+    const closed = createMap({ ...FC_ROAD, openEnds: {}, routes: [] });
+    const places = await driveFullSpeed(
+      [spawnOn(map.road, 900), spawnOn(map.road, 50, Math.PI)],
+      6,
+      closed
     );
     const [north, south] = places.map(({ x, z }) => map.road.nearest(x, z));
     expect(north.distance).toBeLessThan(map.road.end);

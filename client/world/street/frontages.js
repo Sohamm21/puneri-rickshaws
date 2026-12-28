@@ -15,14 +15,20 @@ const MAX_INFILL_WIDTH = 15;
 const ORDINARY_SHOP_SEED = 1950;
 const FAMOUS_SHOP_WIDTH = 8;
 const ORDINARY_SHOP_WIDTH = 5.6;
-const MIN_FACING = 0.75;
+export const MIN_FACING = 0.75;
 // How many shops in a row have to sell different things.
 const DIFFERENT_NEIGHBOURS = 4;
 
-// The first building wall seen when looking sideways from the road.
-export function findFrontage(buildings, road, side, distance) {
-  const start = road.at(distance, signedOffset(side, SEARCH_START));
-  const ahead = road.at(distance, signedOffset(side, SEARCH_START + 1));
+// The first building wall seen when looking sideways from the road, between two distances from its middle.
+export function findFrontage(
+  buildings,
+  road,
+  side,
+  distance,
+  { searchStart = SEARCH_START, searchEnd = MAX_FRONTAGE_OFFSET } = {}
+) {
+  const start = road.at(distance, signedOffset(side, searchStart));
+  const ahead = road.at(distance, signedOffset(side, searchStart + 1));
   const dx = ahead.x - start.x;
   const dz = ahead.z - start.z;
 
@@ -35,7 +41,7 @@ export function findFrontage(buildings, road, side, distance) {
       if (hit && (!nearest || hit.along < nearest.along)) nearest = { ...hit, building };
     });
   }
-  if (!nearest || SEARCH_START + nearest.along > MAX_FRONTAGE_OFFSET) return null;
+  if (!nearest || searchStart + nearest.along > searchEnd) return null;
   return { ...nearest, towardsRoadX: -dx, towardsRoadZ: -dz };
 }
 
@@ -49,10 +55,17 @@ function splitEvenly({ from, to }) {
 }
 
 // OpenStreetMap is missing some buildings. Fills those gaps, except along campus walls.
-export function createInfillBuildings({ buildings, road, layout, lanes, places }) {
+export function createInfillBuildings({
+  buildings,
+  road,
+  layout,
+  lanes,
+  places,
+  network
+}) {
   const infill = [];
-  const from = -STREET.overrun;
-  const to = road.length + STREET.overrun;
+  const from = road.drawnFrom;
+  const to = road.drawnTo;
   for (const side of ['west', 'east']) {
     const covered = [];
     for (let distance = from; distance < to; distance++) {
@@ -85,12 +98,17 @@ export function createInfillBuildings({ buildings, road, layout, lanes, places }
   }
   // Slanted lanes can cut across a plot behind the footpath.
   return infill.filter(({ outline }) =>
-    samplePlot(outline).every(([x, z]) => !isNearLane(lanes, x, z, 1))
+    samplePlot(outline).every(
+      ([x, z]) => !isNearLane(lanes, x, z, 1) && !network.isNearRoute(x, z, 0.5)
+    )
   );
 }
 
 // Fixes a shopfront to the wall that was found, facing the road.
-function placeOnWall({ a, b, position, building, towardsRoadX, towardsRoadZ }, width) {
+export function placeOnWall(
+  { a, b, position, building, towardsRoadX, towardsRoadZ },
+  width
+) {
   const wallLength = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const margin = Math.min(0.5, width / 2 / wallLength);
   const spot = clamp(position, margin, 1 - margin);
@@ -157,11 +175,7 @@ export function placeOrdinaryShops(buildings, { road, layout, places }, famousSh
       ...layout.openings[side],
       ...places.campuses.filter((campus) => campus.side === side)
     ].sort((a, b) => a.from - b.from);
-    for (const { from, to } of invertRanges(
-      blocked,
-      -STREET.overrun,
-      road.length + STREET.overrun
-    )) {
+    for (const { from, to } of invertRanges(blocked, road.drawnFrom, road.drawnTo)) {
       for (let distance = from; distance < to; distance++) {
         const frontage = findFrontage(buildings, road, side, distance);
         if (!frontage) continue;

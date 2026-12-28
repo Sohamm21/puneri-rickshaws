@@ -104,11 +104,14 @@ export function chooseKinds(placements) {
 // All the trees on the street, in the lanes and on the campuses. `leafTexture` is the picture of
 // oval leaves that the hedges use too.
 export function createTrees(map, leafTexture) {
+  const { trees } = map.layout;
+  // Those along the other roads come last, because the kind of a tree depends on the one before.
   const placements = [
-    ...placeStreetTrees(map.layout.trees),
+    ...placeStreetTrees(trees.filter(({ routeId }) => !routeId)),
     ...placeCampusTrees(map),
     ...placeDriveTrees(map),
-    ...placeLaneTrees(map.lanes, map.road)
+    ...placeLaneTrees(map.lanes, map.road),
+    ...placeStreetTrees(trees.filter(({ routeId }) => routeId))
   ];
   const kinds = chooseKinds(placements);
   const pictures = { leaf: leafTexture, feather: createFeatherTexture() };

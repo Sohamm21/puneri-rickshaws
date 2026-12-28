@@ -144,31 +144,47 @@ function createLaneFootpath({ path, side, kerb, wall, from, to }) {
   return { footpath: [createStrip(path, from, to, slab, LANE_ROW_LENGTH)] };
 }
 
+// The parts of a lane's footpath that do not lie on a road that the lane runs into.
+function cutAtRoutes(straight, { getRouteGround }) {
+  const { path, side, kerb, wall, from, to } = straight;
+  const count = Math.max(1, Math.ceil(to - from));
+  const parts = [];
+  let start = null;
+  for (let i = 0; i <= count; i++) {
+    const distance = from + ((to - from) * i) / count;
+    const isFree = [kerb, wall].every((offset) => {
+      const { x, z } = path.at(distance, side * offset);
+      return getRouteGround(x, z) !== 'tar';
+    });
+    if (isFree) start ??= distance;
+    if (start === null || (isFree && i < count)) continue;
+    if (distance - start > 0.1) parts.push({ ...straight, from: start, to: distance });
+    start = null;
+  }
+  return parts;
+}
+
 // Every footpath and kerb: along the main road and its lanes, and round the corners between them.
-export function createFootpaths({ road, kerbs }) {
+export function createFootpaths({ road, kerbs, network }) {
   const { corners, straights } = kerbs;
   // The main road carries on past both ends of the map.
   const stretch = ({ from, to }) => ({
-    from: from <= 0 ? -STREET.overrun : from,
-    to: to >= road.length - 1 ? road.length + STREET.overrun : to
+    from: from <= 0 ? road.drawnFrom : from,
+    to: to >= road.length - 1 ? road.drawnTo : to
   });
   return [
     ...corners.map(createCorner),
     ...straights
       .filter(({ from, to }) => to - from > 0.1)
-      .map((straight) =>
+      .flatMap((straight) =>
         straight.lane
-          ? createLaneFootpath(straight)
-          : createRoadFootpath(straight, stretch(straight))
+          ? cutAtRoutes(straight, network).map(createLaneFootpath)
+          : [createRoadFootpath(straight, stretch(straight))]
       )
   ];
 }
 
 // Stretches of the parking strip and the edge line on one side, which stop at every corner.
 export function findClosedEdges(road, kerbs, side) {
-  return invertRanges(
-    kerbs.openings[side],
-    -STREET.overrun,
-    road.length + STREET.overrun
-  );
+  return invertRanges(kerbs.openings[side], road.drawnFrom, road.drawnTo);
 }
