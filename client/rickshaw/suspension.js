@@ -61,6 +61,8 @@ export function createSuspension({
   let wheels;
   let lastState;
   let lastYawRate;
+  // How fast the rickshaw is going over on two wheels, in radians a second.
+  let lastTiltRate;
   let pose;
   let previousPose;
 
@@ -89,6 +91,7 @@ export function createSuspension({
     wheels = Object.fromEntries(Object.keys(WHEELS).map((name) => [name, createWheel()]));
     lastState = null;
     lastYawRate = 0;
+    lastTiltRate = 0;
     pose = getPose();
     previousPose = pose;
   }
@@ -213,6 +216,16 @@ export function createSuspension({
     velocity.roll += clamp(across * roll, -hardest, hardest);
   }
 
+  // A wheel that was up in the air comes down, and the body above it sinks into its springs.
+  function feelLanding(from, state, dt) {
+    if (state.tilt === 0 && from.tilt !== 0) {
+      const wheel = from.tilt > 0 ? WHEELS.rearLeft : WHEELS.rearRight;
+      const speed = Math.abs(lastTiltRate) * RICKSHAW.rearWheelX * 2;
+      pushCorner(wheel, -speed * SPRINGS.landingShare);
+    }
+    lastTiltRate = (state.tilt - from.tilt) / dt;
+  }
+
   // Call once per physics step with the new state. `people` are those lying on the road.
   function update(state, people, dt) {
     const from = lastState ?? state;
@@ -231,6 +244,7 @@ export function createSuspension({
       -SPRINGS.hardestBend,
       SPRINGS.hardestBend
     );
+    feelLanding(from, state, dt);
     const partTime = dt / PARTS_PER_STEP;
     for (let i = 1; i <= PARTS_PER_STEP; i++) {
       const place = interpolateState(from, state, i / PARTS_PER_STEP);

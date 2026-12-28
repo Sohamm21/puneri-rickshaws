@@ -95,6 +95,25 @@ describe('suspension', () => {
   });
 });
 
+describe('coming down after a turn on two wheels', () => {
+  it('dips the side that lands a little, and settles again', () => {
+    const suspension = createSuspension();
+    const state = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, steer: 0 };
+    // Leaning to the right, so the left wheel is up.
+    for (const tilt of [0.03, 0.02, 0.01, 0]) {
+      suspension.update({ ...state, tilt }, [], PHYSICS.timestep);
+    }
+    let furthest = 0;
+    for (let i = 0; i < 180; i++) {
+      suspension.update({ ...state, tilt: 0 }, [], PHYSICS.timestep);
+      furthest = Math.max(furthest, suspension.read(1).roll);
+    }
+    expect(furthest).toBeGreaterThan(0.005);
+    expect(furthest).toBeLessThan(0.06);
+    expect(suspension.read(1).roll).toBeCloseTo(0, 3);
+  });
+});
+
 describe('driving over someone lying on the road', () => {
   it('lifts the front, then the back, and settles again', () => {
     const { highest, noseUp, noseDown, last, hits } = driveOver({

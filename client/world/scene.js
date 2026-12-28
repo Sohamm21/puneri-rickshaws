@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { CAMERA, WORLD } from '../../shared/config.js';
 import { enableAerialPerspective, setHaze } from './aerialPerspective.js';
 import { DAYLIGHT } from './daylight.js';
@@ -6,22 +7,16 @@ import { applyGroundUvs, createDirtTexture } from './groundTextures.js';
 import { enableLampLight } from './lampLight.js';
 import { setNightfall } from './nightfall.js';
 import { enableSmoothShadows } from './smoothShadows.js';
-import { createScatteredSky, createSky } from './sky.js';
+import { createScatteredSky } from './sky.js';
 import { createSun } from './sun.js';
+import { createSurroundings } from './surroundings.js';
+import { balanceLight, createPlainPicture, getTurn } from './surroundingsPicture.js';
 import { weatherMaterial } from './weathering.js';
 
 const MAX_PIXEL_RATIO = 2;
 const EXPOSURE = 1.12;
 // Haze hides the street before it is cut off, which keeps phones from drawing all of it.
 const VIEW_DISTANCE = 320;
-// The colours of the light from the sky by day, which are kept greyer than the sky itself.
-const SURROUNDINGS = {
-  horizon: '#c9d3d6',
-  // Light bounced up from the street.
-  ground: '#7d7263',
-  // Dusty city air. A clear blue sky here would turn every shadow blue.
-  zenith: '#93a9b5'
-};
 
 function createRenderer(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -37,15 +32,16 @@ function createRenderer(container) {
   return renderer;
 }
 
-// Makes the picture that lights everything from the sky and the street around it, and that gives
-// paint, chrome and glass something to reflect.
-function renderSurroundings(renderer, tint) {
+// Turns a picture of the surroundings into light for all materials, from sharp reflections to matt
+// ones, with the brightness and colour that daylight.js wants at this time of day.
+function renderSurroundings(renderer, picture, name) {
+  balanceLight(picture.image, DAYLIGHT[name].surroundings);
+  picture.needsUpdate = true;
   const generator = new THREE.PMREMGenerator(renderer);
-  const sky = createSky({ ...SURROUNDINGS, tint });
-  const surroundings = generator.fromEquirectangular(sky);
-  sky.dispose();
+  const light = generator.fromEquirectangular(picture);
+  picture.dispose();
   generator.dispose();
-  return surroundings;
+  return light;
 }
 
 function addGround(scene) {
@@ -90,21 +86,40 @@ export function createScene(container) {
   fitToWindow();
   window.addEventListener('resize', fitToWindow);
 
-  let surroundings = null;
+  const loader = new RGBELoader();
+  const surroundings = createSurroundings({
+    load: async (name) =>
+      renderSurroundings(
+        renderer,
+        await loader.loadAsync(`/surroundings/${name}.hdr`),
+        name
+      ),
+    createPlain: (name) => renderSurroundings(renderer, createPlainPicture(), name),
+    show(light, name) {
+      const { sunAcross } = DAYLIGHT[name].surroundings;
+      scene.environment = light.texture;
+      scene.environmentRotation.y = getTurn(sunAcross, DAYLIGHT[name].light.from);
+    }
+  });
 
   // Changes the sky, the haze and all light to one of the times in daylight.js.
   function setTimeOfDay(name) {
-    const { sky, clouds, light, surroundings: around, nightfall } = DAYLIGHT[name];
+    const { sky, clouds, light, nightfall } = DAYLIGHT[name];
     scene.background?.dispose();
     scene.background = createScatteredSky(sky, clouds);
     setHaze(sky);
     sun.setLight(light);
-    surroundings?.dispose();
-    surroundings = renderSurroundings(renderer, around.tint);
-    scene.environment = surroundings.texture;
-    scene.environmentIntensity = around.strength;
+    surroundings.choose(name);
     setNightfall(nightfall);
   }
 
-  return { scene, camera, renderer, sun, setTimeOfDay };
+  return {
+    scene,
+    camera,
+    renderer,
+    sun,
+    setTimeOfDay,
+    prepareSurroundings: surroundings.prepare,
+    holdSurroundings: surroundings.setHeld
+  };
 }

@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { RICKSHAW } from '../../shared/config.js';
 import { clamp, lerp, moveTowards, smoothingFactor } from '../../shared/math.js';
+import { createTilt, getSidewaysAcceleration } from './tilt.js';
 
 const ORIGIN = { x: 0, z: 0, yaw: 0 };
 
@@ -41,6 +42,7 @@ function createSkidShape() {
   ).setMass(RICKSHAW.mass);
 }
 
+// The rickshaw as something solid. `bodywork` is the collider with its real outline.
 function createBody(world, spawn) {
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
@@ -51,12 +53,12 @@ function createBody(world, spawn) {
       .enabledTranslations(true, false, true)
       .setCanSleep(false)
   );
-  for (const shape of [createBodyShape(), createSkidShape()]) {
+  const [bodywork] = [createBodyShape(), createSkidShape()].map((shape) => {
     // Zero friction because grip is simulated below, not by the box dragging on the road.
     shape.setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
-    world.createCollider(shape, body);
-  }
-  return body;
+    return world.createCollider(shape, body);
+  });
+  return { body, bodywork };
 }
 
 // Speed after one step. The brake wins over the throttle and never reverses.
@@ -86,27 +88,14 @@ function turnRate(speed, steer) {
   return (speed / RICKSHAW.wheelbase) * Math.tan(steerAngle);
 }
 
-// How far a value has come from `from` to `to`, as a share from 0 to 1.
-function getShare(value, { from, to }) {
-  return clamp((value - from) / (to - from), 0, 1);
-}
-
-// How far the rickshaw goes up on two wheels, which takes both a high speed and a sharp turn.
-function getWantedTilt(speed, steer) {
-  const tooFast = getShare(speed, RICKSHAW.tiltSpeed);
-  const tooSharp = getShare(Math.abs(steer), RICKSHAW.tiltSteer);
-  return Math.sign(steer) * RICKSHAW.maxTilt * tooFast * tooSharp;
-}
-
-// The physics body only turns left and right. Tilt is a separate spring, which keeps
-// two-wheel driving controllable.
+// The physics body only turns left and right. Going up on two wheels is worked out by tilt.js, and
+// does not change where it drives.
 // Forward is -Z at yaw 0. Positive steer is left; positive tilt leans right.
 export function createDriving(world, spawn = ORIGIN) {
-  const body = createBody(world, spawn);
+  const { body, bodywork } = createBody(world, spawn);
   let push = 0;
   let steer = 0;
-  let tilt = 0;
-  let tiltVelocity = 0;
+  const tilt = createTilt();
   // Extra turning after a wheel hit something, in radians a second.
   let knockedTurn = 0;
 
@@ -138,15 +127,8 @@ export function createDriving(world, spawn = ORIGIN) {
     body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     push = 0;
     steer = 0;
-    tilt = 0;
-    tiltVelocity = 0;
+    tilt.reset();
     knockedTurn = 0;
-  }
-
-  function updateTilt(speed, dt) {
-    const pull = (getWantedTilt(speed, steer) - tilt) * RICKSHAW.tiltStiffness;
-    tiltVelocity += (pull - tiltVelocity * RICKSHAW.tiltDamping) * dt;
-    tilt += tiltVelocity * dt;
   }
 
   // Call once per physics step, before world.step().
@@ -160,7 +142,8 @@ export function createDriving(world, spawn = ORIGIN) {
     const slip = motion.slip * (1 - smoothingFactor(RICKSHAW.grip, dt));
     steer = lerp(steer, input.steer, smoothingFactor(RICKSHAW.steerResponse, dt));
     knockedTurn = lerp(knockedTurn, 0, smoothingFactor(RICKSHAW.turnRecovery, dt));
-    const yawRate = turnRate(speed, steer) + knockedTurn;
+    const steeredTurn = turnRate(speed, steer);
+    const yawRate = steeredTurn + knockedTurn;
 
     body.setLinvel(
       {
@@ -171,7 +154,8 @@ export function createDriving(world, spawn = ORIGIN) {
       true
     );
     body.setAngvel({ x: 0, y: yawRate, z: 0 }, true);
-    updateTilt(speed, dt);
+    // Knocks make it skid round, which does not throw it over.
+    tilt.update(getSidewaysAcceleration(speed, steeredTurn), dt);
   }
 
   // Touching a vehicle: slides out of it, stops driving into it, and gets no more than a small
@@ -203,6 +187,23 @@ export function createDriving(world, spawn = ORIGIN) {
     knockedTurn += turn;
   }
 
+  // Where the bodywork touches or almost touches another collider, up to `reach` metres away. `away`
+  // { x, z } leads out of it, and `distance` is below 0 if they overlap. Null if there is nothing.
+  function getTouch(collider, reach) {
+    const contact = bodywork.contactCollider(collider, reach);
+    if (!contact) return null;
+    const { x, z } = contact.normal1;
+    const length = Math.hypot(x, z) || 1;
+    return { away: { x: -x / length, z: -z / length }, distance: contact.distance };
+  }
+
+  // Goes on at the same speed for a part of a step, up to what it is about to hit.
+  function rollOn(time) {
+    const { x, y, z } = body.translation();
+    const velocity = body.linvel();
+    body.setTranslation({ x: x + velocity.x * time, y, z: z + velocity.z * time }, true);
+  }
+
   // Over the ground, in metres a second.
   function getVelocity() {
     const { x, z } = body.linvel();
@@ -230,7 +231,7 @@ export function createDriving(world, spawn = ORIGIN) {
       yaw: getYaw(),
       speed: getMotion().speed,
       steer,
-      tilt
+      tilt: tilt.get()
     };
   }
 
@@ -242,6 +243,8 @@ export function createDriving(world, spawn = ORIGIN) {
     loseSpeed,
     hitBump,
     getState,
-    getVelocity
+    getVelocity,
+    getTouch,
+    rollOn
   };
 }

@@ -68,7 +68,7 @@ describe('driving', () => {
     drive(3, 1, 0);
     const state = drive(0.8, 1, 1);
     expect(state.yaw).toBeGreaterThan(0.3);
-    expect(state.tilt).toBeGreaterThan(0.2);
+    expect(state.tilt).toBeGreaterThan(0.02);
   });
 
   it('keeps three wheels down in a slow turn', () => {
@@ -90,9 +90,26 @@ describe('driving', () => {
     expect(Math.abs(drive(1, 1, 0.6).tilt)).toBeLessThan(0.02);
   });
 
+  it('never leans too far, however wildly it is steered', () => {
+    let furthest = 0;
+    for (const seconds of [0.3, 0.5, 0.8, 1.2, 3]) {
+      driving.returnToStart();
+      drive(3, 1, 0);
+      for (let i = 0; i < 8; i++) {
+        for (let time = 0; time < seconds; time += 0.05) {
+          const { tilt } = drive(0.05, 1, i % 2 === 0 ? 1 : -1);
+          furthest = Math.max(furthest, Math.abs(tilt));
+        }
+      }
+    }
+    // Between 4 and 10 degrees.
+    expect(furthest).toBeGreaterThan(0.07);
+    expect(furthest).toBeLessThan(0.175);
+  });
+
   it('settles level after the turn ends', () => {
     drive(3, 1, 0);
     drive(1, 1, -1);
-    expect(Math.abs(drive(2, 1, 0).tilt)).toBeLessThan(0.02);
+    expect(drive(1, 1, 0).tilt).toBe(0);
   });
 });

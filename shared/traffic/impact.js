@@ -42,7 +42,8 @@ function getTurn(box, push, point, { turnShare, hardestTurn }) {
 
 // Decides whether a rickshaw and a vehicle that touch have had an accident. Both are boxes
 // { x, z, yaw, halfWidth, halfLength } with their `velocity` { x, z } just before, and the vehicle
-// also has its `kind`. `away` is the direction in which the rickshaw is pushed out of the vehicle.
+// also has its `kind`. It can have a `mass` and a `rebound` that differ from others of its kind, as
+// a parked car does. `away` is the direction in which the rickshaw is pushed out of the vehicle.
 //
 // Only the speed at which they come together counts, so brushing past at full speed is no
 // accident. Returns null for a light touch, or else:
@@ -58,8 +59,8 @@ export function judgeImpact(rickshaw, vehicle, away) {
   if (closing < ACCIDENT.leastClosing[vehicle.kind]) return null;
 
   // The heavier one keeps more of its speed.
-  const { mass } = TRAFFIC.kinds[vehicle.kind];
-  const exchanged = (closing * (1 + ACCIDENT.rebound)) / (mass + RICKSHAW.mass);
+  const { mass = TRAFFIC.kinds[vehicle.kind].mass, rebound = ACCIDENT.rebound } = vehicle;
+  const exchanged = (closing * (1 + rebound)) / (mass + RICKSHAW.mass);
   const thrownAt = Math.min(rickshawSpeed + exchanged * mass, RICKSHAW.maxKnock);
   const rickshawAfter = Math.max(rickshawSpeed, thrownAt);
   // The rickshaw may not be thrown away, so whatever hits it has to give up the rest.

@@ -88,6 +88,24 @@ describe('what casts them', () => {
       rotation: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)
     });
     expect(findNear(500, 500)[0].top).toBeLessThan(0.5);
-    expect(casters.fixed.length).toBeGreaterThan(map.layout.trees.length);
+    expect(casters.getFixed().length).toBeGreaterThan(map.layout.trees.length);
+  });
+
+  it('follows a parked car that was shoved', () => {
+    const map = loadFcRoad();
+    const accidents = {
+      riders: { riders: [], getPlacement: () => null },
+      scooters: { getPlaces: () => [] }
+    };
+    const casters = createLampCasters(map, { vehicles: [] }, accidents, () => []);
+    const before = casters.getFixed().length;
+    const shoved = { index: 3, x: 500, z: 500, yaw: 0 };
+    expect(casters.moveCars([])).toBe(false);
+    expect(casters.moveCars([shoved])).toBe(true);
+    expect(casters.moveCars([shoved])).toBe(false);
+    // The body and the roof.
+    expect(casters.getFixed()).toHaveLength(before - 2);
+    const rickshaw = { x: 0, z: 0, yaw: 0 };
+    expect(casters.getMovingNear(shoved, 1, rickshaw, 1)).toHaveLength(3);
   });
 });

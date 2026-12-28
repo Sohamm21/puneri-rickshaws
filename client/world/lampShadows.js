@@ -111,7 +111,7 @@ function createShadowMesh(material, most) {
 // Draws the shadows of everything around the camera in the light of the street lamps, seen from
 // above, into the picture that lampLight.js takes away from that light. So they never flicker
 // against the road, lie on holes and kerbs too, and leave the light of the sky as it is. `heads`
-// are the lamps, and `fixed` the things that never move, as boxes for lampShadowShape.js.
+// are the lamps, and `fixed` the things that have not moved, as boxes for lampShadowShape.js.
 export function createLampShadows(heads, fixed) {
   const area = new THREE.Vector3(0, 0, 1 / SIZE);
   const material = new THREE.ShaderMaterial({
@@ -134,6 +134,11 @@ export function createLampShadows(heads, fixed) {
   const moving = createShadowMesh(material, MOST_MOVING);
   const shadows = new THREE.Scene().add(still.mesh, moving.mesh);
   const view = new THREE.Vector3();
+
+  // Leaves out things that have started to move. `things` are what is left of `fixed`.
+  function showFixed(things) {
+    still.show(castAll(things, heads));
+  }
 
   // Call once per frame, before the street is drawn. `getMovingNear(place, reach)` returns what
   // moves. By day it does nothing.
@@ -158,5 +163,5 @@ export function createLampShadows(heads, fixed) {
     renderer.setRenderTarget(null);
   }
 
-  return { update };
+  return { update, showFixed };
 }

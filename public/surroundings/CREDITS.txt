@@ -1,0 +1,7 @@
+Photos of real surroundings (HDRI) from Poly Haven (https://polyhaven.com), free to use under CC0.
+They only light the game and show up in reflections. They were made smaller, and the sun was
+taken out of them, with tools/shrinkSurroundings.js.
+
+day      Wide Street 01         Sergej Majboroda
+golden   Tears of Steel Bridge  Greg Zaal
+blue     Golden Bay             Greg Zaal

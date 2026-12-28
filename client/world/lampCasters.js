@@ -74,7 +74,7 @@ export function describePerson({ height, build }, place, y) {
   };
 }
 
-// Everything that casts a shadow in the light of the street lamps. `fixed` never moves.
+// Everything that casts a shadow in the light of the street lamps.
 // `getPlacesNear` is the one from people.js.
 export function createLampCasters(map, traffic, accidents, getPlacesNear) {
   const { layout, surfaceHeightAt } = map;
@@ -82,7 +82,7 @@ export function createLampCasters(map, traffic, accidents, getPlacesNear) {
   const isNear = ({ x, z }, middle, reach) =>
     Math.hypot(x - middle.x, z - middle.z) < reach;
 
-  const fixed = [
+  const alwaysFixed = [
     ...layout.trees.flatMap((tree) => {
       const radius = TREE_TRUNK_RADIUS * tree.scale;
       return place([{ halfWidth: radius, halfLength: radius, top: TRUNK_TOP }], tree);
@@ -92,9 +92,11 @@ export function createLampCasters(map, traffic, accidents, getPlacesNear) {
     ...layout.stalls.flatMap((stall) =>
       // They all face the road.
       place(STALL, { ...stall, yaw: stall.yaw + (stall.side === 'east' ? Math.PI : 0) })
-    ),
-    ...layout.parkedCars.flatMap((car) => place(CAR, car))
+    )
   ];
+  const parkedCars = layout.parkedCars.map((car) => place(CAR, car));
+  // The parked cars that were hit in this session, by their number.
+  const movedCars = new Map();
   const parked = layout.parkedScooters.map((scooter) => place([SCOOTER], scooter)[0]);
 
   // A scooter without riders, as it is drawn: standing, tipping over or lying.
@@ -115,9 +117,25 @@ export function createLampCasters(map, traffic, accidents, getPlacesNear) {
   }
 
   // Keeps the shadow of a parked scooter below it after it was hit. It takes the same as
-  // `moveScooter` in street/parked.js.
+  // `moveScooter` in street/parkedScooterView.js.
   function moveScooter({ index, position, rotation }) {
     parked[index] = describeScooter({ position, rotation });
+  }
+
+  // Everything that has never moved.
+  function getFixed() {
+    return [...alwaysFixed, ...parkedCars.flat()];
+  }
+
+  // Keeps the shadows below parked cars that were hit, as listed by `getMoved` in parkedCars.js.
+  // Returns whether one of them has been taken out of `getFixed` for that.
+  function moveCars(moved) {
+    const before = movedCars.size;
+    for (const car of moved) {
+      movedCars.set(car.index, place(CAR, car));
+      parkedCars[car.index] = [];
+    }
+    return movedCars.size > before;
   }
 
   // Everything that can move within `reach` metres of `middle`. `rickshaw` is the driving state
@@ -136,7 +154,9 @@ export function createLampCasters(map, traffic, accidents, getPlacesNear) {
     return [
       ...place(RICKSHAW_BOX, rickshaw),
       ...vehicles.flatMap(({ boxes, spot }) => place(boxes, spot)),
-      ...parked.filter((scooter) => isNear(scooter, middle, reach)),
+      ...[...parked, ...[...movedCars.values()].flat()].filter((thing) =>
+        isNear(thing, middle, reach)
+      ),
       ...accidents.scooters.getPlaces(progress).map(describeScooter),
       ...[...getPlacesNear(middle, reach), ...riders].map(({ person, place: spot }) =>
         describePerson(person, spot, surfaceHeightAt(spot.x, spot.z))
@@ -144,5 +164,5 @@ export function createLampCasters(map, traffic, accidents, getPlacesNear) {
     ];
   }
 
-  return { fixed, getMovingNear, moveScooter };
+  return { getFixed, getMovingNear, moveScooter, moveCars };
 }

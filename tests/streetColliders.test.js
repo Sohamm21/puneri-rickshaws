@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDriving } from '../client/rickshaw/driving.js';
+import { createParkedCars } from '../client/world/parkedCars.js';
 import { createParkedScooters } from '../client/world/parkedScooters.js';
 import { createPhysicsWorld } from '../client/world/physics.js';
 import { addStreetColliders } from '../client/world/streetColliders.js';
@@ -18,6 +19,7 @@ describe('street edges', () => {
     const world = await createPhysicsWorld();
     addStreetColliders(world, map);
     createParkedScooters(world, map.road, map.surfaceHeightAt, map.layout.parkedScooters);
+    createParkedCars(world, map, {});
     return world;
   }
 

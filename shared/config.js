@@ -369,13 +369,27 @@ export const RICKSHAW = {
   steerResponse: 8,
   grip: 9,
 
-  // It goes up on two wheels only when it is this fast, in metres a second, and the handlebar is
-  // turned this far, where 1 is all the way. Both reach their full effect at `to`.
-  tiltSpeed: { from: 9.5, to: 13 },
-  tiltSteer: { from: 0.85, to: 1 },
-  maxTilt: 0.4,
-  tiltStiffness: 40,
-  tiltDamping: 9,
+  // What the weight is made of, to work out where its centre is: metres above the road and behind
+  // the front axle. Most of an auto is its engine and body above the rear axle. Passengers on the
+  // back seat would each add about { mass: 65, height: 0.85, back: 1.6 }.
+  loads: [
+    { name: 'auto', mass: 380, height: 0.5, back: 1.35 },
+    { name: 'driver', mass: 70, height: 0.85, back: 0.85 }
+  ],
+  // Going up on two wheels in a turn, as worked out by client/rickshaw/tilt.js.
+  tilt: {
+    // How far the mass is spread out around its centre, in metres.
+    turningRadius: 0.55,
+    // Turns in the game are about twice as sharp as real tyres can hold. Only this share of the
+    // sideways acceleration throws the rickshaw over, and the rest slides away under the tyres.
+    // At low speed the handlebar turns further, so the front tyre scrubs more. Without that, a
+    // full turn at 9 metres a second would throw it over as hard as one at top speed.
+    heldShare: { slow: 0.5, fast: 0.62 },
+    heldSpeed: { from: 9.5, to: 13 },
+    // The driver gives way the further it leans, by this share for each radian, looking this many
+    // seconds ahead. It therefore stays up at a small angle instead of going over.
+    driver: { caution: 3.4, foresight: 0.25 }
+  },
 
   // Most speed, in metres a second, that being hit by a vehicle can give it, and how fast it
   // slides out of a vehicle it overlaps.
@@ -403,6 +417,8 @@ export const RICKSHAW = {
     diveHeight: 0.45,
     leanHeight: 0.05,
     hardestBend: 10,
+    // How much of the speed of a wheel that comes down after a tilt goes into the springs.
+    landingShare: 0.2,
     // Hitting the far edge of a hole this deep at top speed: how hard the body is thrown up,
     // the share of the speed that is lost, and how fast it turns the rickshaw.
     leastDrop: 0.02,
@@ -451,6 +467,27 @@ export const PARKED_SCOOTER = {
   // Someone stands a scooter up again after this long, if the rickshaw is this far away.
   returnDelay: 20,
   returnDistance: 90
+};
+
+// Parked cars that a rickshaw runs into. Kilograms, seconds, metres and radians. ACCIDENT.leastClosing
+// decides from which speed on it is an accident, which shoves the car.
+export const PARKED_CAR = {
+  // As heavy as a car feels while its handbrake holds the tyres, and the share of the speed at
+  // which the rickshaw bounces off.
+  mass: 2600,
+  rebound: 0.3,
+  // How quickly the locked tyres stop it from sliding, in metres a second squared, and turning.
+  friction: 7,
+  turnFriction: 10,
+  // Speed at which they have to come together before the car rocks at all, and how much of it
+  // rocks the body. After `rockTime` it stands still again.
+  leastClosing: 0.6,
+  rockShare: 0.25,
+  rockTime: 2,
+  // Lighter touches that can be heard, and the loudest one of them.
+  knock: { least: 1.5, loudest: 14 },
+  // The alarm goes off from this `hardness` on, which is 6 metres a second.
+  alarm: { leastHardness: 0.43, time: 4.5 }
 };
 
 // Accidents between a rickshaw and the moving traffic. Metres, seconds and radians.

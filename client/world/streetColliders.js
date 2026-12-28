@@ -6,7 +6,6 @@ import {
   signedOffset,
   TREE_TRUNK_RADIUS
 } from '../../shared/map/streetLayout.js';
-import { CAR_FOOTPRINT } from '../../shared/map/carParking.js';
 
 const WALL_SECTION_LENGTH = 6;
 const WALL_HALF_HEIGHT = 2;
@@ -80,7 +79,8 @@ function addRoadEnds(world, road) {
   }
 }
 
-// Everything on the street that never moves. Parked scooters can, so parkedScooters.js has them.
+// Everything on the street that never moves. Parked scooters and cars can, so parkedScooters.js and
+// parkedCars.js have them.
 export function addStreetColliders(world, { road, layout, lanes }) {
   addEdges(world, road, layout.mouths);
   lanes.forEach((lane) => addLane(world, lane));
@@ -93,7 +93,4 @@ export function addStreetColliders(world, { road, layout, lanes }) {
   layout.stalls.forEach((stall) => addBox(world, stall, 0.6, 1.2, 1.05));
   layout.signals.forEach((signal) => addBox(world, signal, 0.1, 2, 0.1));
   layout.hedges.forEach((hedge) => addBox(world, hedge, 0.35, 0.4, HEDGE_LENGTH / 2));
-  layout.parkedCars.forEach((car) =>
-    addBox(world, car, CAR_FOOTPRINT.halfWidth, 0.75, CAR_FOOTPRINT.halfLength)
-  );
 }

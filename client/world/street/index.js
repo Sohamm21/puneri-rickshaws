@@ -24,7 +24,8 @@ import { createLaneWalls } from './laneWalls.js';
 import { createLamps } from './lamps.js';
 import { createLandmarks } from './landmarks.js';
 import { createLeafTexture } from './leafTextures.js';
-import { createParkedVehicles } from './parked.js';
+import { createCarView } from './parkedCarView.js';
+import { createScooterView } from './parkedScooterView.js';
 import { createPeople } from './people.js';
 import { createPotholeView } from './potholes.js';
 import { createRoadWear } from './roadWear.js';
@@ -109,8 +110,9 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   const landmarks = createLandmarks(famousShops, road, leafTexture);
   const people = createPeople(map, plans, onKnockdown);
   const signals = createSignals(layout.signals);
-  const parked = createParkedVehicles(layout);
-  keepDark(parked.group);
+  const scooters = createScooterView(layout.parkedScooters);
+  const cars = createCarView(layout.parkedCars);
+  const parked = keepDark(new THREE.Group().add(scooters.group, cars.group));
   const lamps = createLamps(layout.lamps);
 
   const street = new THREE.Group();
@@ -140,7 +142,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
     createLanePoles(lanes),
     lamps.group,
     signals.group,
-    weatherGroup(parked.group, VEHICLE_WEAR),
+    weatherGroup(parked, VEHICLE_WEAR),
     people.group,
     createWires(road),
     createSignPosts(streetSigns),
@@ -165,7 +167,8 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
     getPlacesNear: people.getPlacesNear,
     getPeopleOnRoad: people.getPeopleOnRoad,
     getPeopleInTraffic: people.getPeopleInTraffic,
-    moveScooter: parked.moveScooter,
+    moveScooter: scooters.moveScooter,
+    showMovedCars: cars.showMoved,
     showSignals: signals.show,
     setNightfall: lamps.setNightfall,
     getClearDistance: createClearDistance(plans)
