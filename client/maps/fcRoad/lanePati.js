@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { box, mergeColoured } from '../../geometry.js';
 import { createLanePatiTexture } from './lanePatiPicture.js';
-import { pole } from './pole.js';
+import { pole } from '../../world/street/pole.js';
 
 const BOARD = { width: 3.2, height: 2.1, depth: 0.03, bottom: 1.7 };
 const POLE_ABOVE = 0.16;
 
-// A banner on a rusty pipe that asks drivers to slow down. `place` is from shared/map/lanePati.js.
+// A banner on a rusty pipe that asks drivers to slow down. `place` is from shared/maps/fcRoad/lanePati.js.
 export function createLanePati({ x, z, yaw }) {
   const { width, height, depth, bottom } = BOARD;
   const middle = bottom + height / 2;

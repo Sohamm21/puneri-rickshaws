@@ -1,5 +1,5 @@
 import { createCanvasTexture } from '../../canvasTexture.js';
-import { FONT } from './signAtlas.js';
+import { FONT } from '../../world/street/signAtlas.js';
 
 const WIDTH = 1024;
 const INK = '#c3202a';

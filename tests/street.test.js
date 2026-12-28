@@ -10,10 +10,11 @@ import {
 import { createLeafTexture } from '../client/world/street/leafTextures.js';
 import { createLandmarks } from '../client/world/street/landmarks.js';
 import { createLaneBuildings } from '../client/world/street/laneScenery.js';
-import { isNearLane } from '../shared/map/lanes.js';
-import { isInsideOutline } from '../shared/map/outlines.js';
+import { isNearLane } from '../shared/street/lanes.js';
+import { isInsideOutline } from '../shared/street/outlines.js';
 import { createTrafficView } from '../client/world/traffic/trafficView.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { getMapModels } from '../client/maps/index.js';
+import { loadMap } from '../shared/maps/index.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
 
 const MAX_TRIANGLES_IN_VIEW = 400_000;
@@ -49,7 +50,7 @@ function countTrianglesInView(group, { x, z, yaw }) {
 }
 
 describe('street', () => {
-  const map = loadFcRoad();
+  const map = loadMap();
 
   beforeAll(() => vi.stubGlobal('document', { createElement: createFakeCanvas }));
   afterAll(() => vi.unstubAllGlobals());
@@ -71,8 +72,13 @@ describe('street', () => {
   });
 
   it('keeps the modelled famous places off the footpath and the lanes', () => {
-    const famous = placeFamousShops(map.buildings, map.road);
-    const { group } = createLandmarks(famous, map.road, createLeafTexture());
+    const famous = placeFamousShops(map.buildings, map);
+    const { group } = createLandmarks(
+      famous,
+      getMapModels(map.id).landmarks,
+      map.road,
+      createLeafTexture()
+    );
     const modelled = famous.filter(({ hasOwnBuilding }) => hasOwnBuilding);
     expect(group.children).toHaveLength(modelled.length);
     group.updateMatrixWorld(true);
@@ -92,13 +98,8 @@ describe('street', () => {
   });
 
   it('turns every shop to face the road, outside the drivable area', () => {
-    const famous = placeFamousShops(map.buildings, map.road);
-    const ordinary = placeOrdinaryShops(
-      map.buildings,
-      map.road,
-      map.layout.openings,
-      famous
-    );
+    const famous = placeFamousShops(map.buildings, map);
+    const ordinary = placeOrdinaryShops(map.buildings, map, famous);
     expect(ordinary.length).toBeGreaterThan(40);
     for (const { x, z, yaw, distance } of [...famous, ...ordinary]) {
       const centre = map.road.at(distance);
@@ -109,10 +110,7 @@ describe('street', () => {
   });
 
   it('keeps every building off the open lanes', () => {
-    const front = [
-      ...map.buildings,
-      ...createInfillBuildings(map.buildings, map.road, map.layout.openings, map.lanes)
-    ];
+    const front = [...map.buildings, ...createInfillBuildings(map)];
     const buildings = [...front, ...createLaneBuildings(map.lanes, front)];
     for (const { path, end, halfWidth } of map.lanes) {
       for (let along = 0; along < (end ?? path.length); along += 2) {

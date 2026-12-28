@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STREET } from '../shared/config.js';
-import { CAR_FOOTPRINT, parkCars } from '../shared/map/carParking.js';
-import { areTouching } from '../shared/map/footprint.js';
+import { CAR_FOOTPRINT, parkCars } from '../shared/street/carParking.js';
+import { areTouching } from '../shared/street/footprint.js';
 import { createRandom } from '../shared/random.js';
 
 // A straight road heading north, with the row along its right-hand side.

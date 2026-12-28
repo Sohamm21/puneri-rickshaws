@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { createCanvasTexture } from '../../canvasTexture.js';
 import { box, loft, mergeColoured } from '../../geometry.js';
-import { createLitSign } from '../nightfall.js';
-import { pole } from './pole.js';
-import { drawText } from './signAtlas.js';
+import { createLitSign } from '../../world/nightfall.js';
+import { pole } from '../../world/street/pole.js';
+import { drawText } from '../../world/street/signAtlas.js';
 
 // Everything here is in metres, seen from FC Road: x runs to the right along the front, z comes
 // towards the road, and the building curves round the corner on the right into the side street.

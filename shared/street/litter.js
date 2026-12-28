@@ -154,12 +154,7 @@ export function placeLitter(map, garbage, snackShops = []) {
       ['wall', LITTER.footpathWall]
     ]) {
       const { gap, pieces: count, offset, spread } = strip;
-      for (const along of walkAlong(
-        STREET.startDistance,
-        STREET.endDistance,
-        gap,
-        random
-      )) {
+      for (const along of walkAlong(road.start, road.end, gap, random)) {
         for (let i = pickCount(count, random); i > 0; i--) {
           const distance = along + (random() - 0.5) * 2 * spread;
           drop(mix, road.at(distance, signedOffset(side, pickBetween(offset, random))));
@@ -167,12 +162,7 @@ export function placeLitter(map, garbage, snackShops = []) {
       }
     }
     const { gap, offset } = LITTER.roadMiddle;
-    for (const along of walkAlong(
-      STREET.startDistance,
-      STREET.endDistance,
-      gap,
-      random
-    )) {
+    for (const along of walkAlong(road.start, road.end, gap, random)) {
       drop('road', road.at(along, signedOffset(side, pickBetween(offset, random))));
     }
   }
@@ -232,12 +222,7 @@ export function placeStains(map) {
 
   for (const side of SIDES) {
     const towardsRoad = side === 'east' ? -Math.PI / 2 : Math.PI / 2;
-    for (const along of walkAlong(
-      STREET.startDistance,
-      STREET.endDistance,
-      kerbGap,
-      random
-    )) {
+    for (const along of walkAlong(road.start, road.end, kerbGap, random)) {
       const place = road.at(along, signedOffset(side, STREET.roadHalfWidth));
       add('kerb', place, place.yaw + towardsRoad);
     }

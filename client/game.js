@@ -1,8 +1,8 @@
-import { CAMERA, DRIVER_CAMERA, PHYSICS, RICKSHAW, STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { placeGarbage } from '../shared/map/garbage.js';
-import { getPotholeDepth } from '../shared/map/potholes.js';
-import { getBreakerHeight } from '../shared/map/speedBreakers.js';
+import { CAMERA, DRIVER_CAMERA, PHYSICS, RICKSHAW } from '../shared/config.js';
+import { loadMap } from '../shared/maps/index.js';
+import { placeGarbage } from '../shared/street/garbage.js';
+import { getPotholeDepth } from '../shared/street/potholes.js';
+import { getBreakerHeight } from '../shared/street/speedBreakers.js';
 import { getDirections } from '../shared/traffic/impact.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
 import { createFixedTimestep } from './fixedTimestep.js';
@@ -53,10 +53,11 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // `onCarAlarm` every frame with how many metres away a car is whose alarm is on, or null,
 // `onBump` with how hard a wheel hits a pothole or somebody on the road, also from 0 to 1, and
 // `onEngineStarted` when the engine runs and the rickshaw can move. From then on `onEngineTurn`
-// gets the engine's { revs, load } every frame. `timeOfDay` is one of shared/timeOfDay.js.
+// gets the engine's { revs, load } every frame. `timeOfDay` is one of shared/timeOfDay.js,
+// and `mapId` one of shared/maps/index.js, or nothing for the default map.
 export async function createGame(
   container,
-  timeOfDay,
+  { mapId, timeOfDay },
   {
     onHorn,
     onSpit,
@@ -78,7 +79,7 @@ export async function createGame(
     loadScans(),
     sky.prepareSurroundings(timeOfDay)
   ]);
-  const map = loadFcRoad();
+  const map = loadMap(mapId);
   addStreetColliders(world, map);
   addGarbageColliders(world, placeGarbage(map));
   const parkedScooters = createParkedScooters(
@@ -99,7 +100,7 @@ export async function createGame(
   const trafficView = createTrafficView(traffic, map.surfaceHeightAt, getDepth);
   scene.add(street.group, trafficView.group);
 
-  const spawn = map.road.at(STREET.spawnDistance);
+  const spawn = map.road.at(map.road.spawn);
   const gutka = createGutkaSpit(map.surfaceHeightAt, {
     onSpit,
     onHit: onSpitHit,

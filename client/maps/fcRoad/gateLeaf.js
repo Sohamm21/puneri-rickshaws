@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { box } from '../../geometry.js';
-import { bar } from './landmarkParts.js';
+import { bar } from '../../world/street/landmarkParts.js';
 
 const BAR = 0.03;
 const FRAME = 0.06;

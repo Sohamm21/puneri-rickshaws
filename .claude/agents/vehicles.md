@@ -10,7 +10,7 @@ You look after the vehicles in Puneri Rickshaws.
 - `shared/traffic/`: how the traffic thinks. It has no drawing code, and must stay that way.
 - In `client/world/street/`: `carModel.js`, `carShapes.js`, `carPatches.js`, `taxiDetails.js`, `scooterModel.js`, `parked.js`.
 - In `client/rickshaw/`: the model (`body.js`, `model.js`, `wheels.js`, `materials.js`, `decals.js`, `headlight.js`), smoke and gutka.
-- `shared/map/carParking.js`, `laneParking.js`, `scooterParking.js`, and `TRAFFIC` in `shared/config.js`.
+- `shared/street/carParking.js`, `laneParking.js`, `scooterParking.js`, and `TRAFFIC` in `shared/config.js`.
 
 ## What matters here
 - Keep the present car shapes. Smooth, rounded cars made in code were tried and the owner rejected them, so ask before reshaping any car.

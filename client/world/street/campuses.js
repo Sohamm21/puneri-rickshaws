@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
-import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
-import { invertRanges, signedOffset } from '../../../shared/map/streetLayout.js';
+import { invertRanges, signedOffset } from '../../../shared/street/streetLayout.js';
 import { box, mergeParts } from '../../geometry.js';
-import { ARCH_GATE_HALF_WIDTH, createCollegeGate } from './collegeGate.js';
 import { createHoardingMaterial, createHoardingStrip } from './hoarding.js';
 import { stripAlong } from './surfaces.js';
 
@@ -13,17 +11,19 @@ const GATE_HALF_WIDTH = 4;
 const GATE_OFFSET = WALL_OFFSET + 0.3;
 // Far enough back that the thick pillars stay off the footpath.
 const ARCH_GATE_OFFSET = STREET.boundaryOffset + 0.55;
-const PLAIN_CAMPUSES = CAMPUSES.filter(({ hasArch }) => !hasArch);
-const ARCH_CAMPUSES = CAMPUSES.filter(({ hasArch }) => hasArch);
 const HOARDING_SAMPLE_LENGTH = 4;
 
-function getGateRange({ gate, hasArch }) {
-  const halfWidth = hasArch ? ARCH_GATE_HALF_WIDTH : GATE_HALF_WIDTH;
+const getPlainCampuses = ({ campuses }) => campuses.filter(({ hasArch }) => !hasArch);
+const getArchCampuses = ({ campuses }) => campuses.filter(({ hasArch }) => hasArch);
+
+// `gates` are the arch gates by campus, from the models of the map in client/maps.
+function getGateRange({ name, gate, hasArch }, gates) {
+  const halfWidth = hasArch ? gates[name].halfWidth : GATE_HALF_WIDTH;
   return { from: gate - halfWidth, to: gate + halfWidth };
 }
 
-function getWallRanges(openings, campus) {
-  const blocked = [...openings[campus.side], getGateRange(campus)].sort(
+function getWallRanges(openings, campus, gates) {
+  const blocked = [...openings[campus.side], getGateRange(campus, gates)].sort(
     (a, b) => a.from - b.from
   );
   return invertRanges(blocked, campus.from, campus.to);
@@ -71,8 +71,8 @@ function createGate(road, campus) {
 }
 
 // The boards over the plain gates.
-export function createCampusSigns(road) {
-  return PLAIN_CAMPUSES.map((campus) => ({
+export function createCampusSigns({ road, places }) {
+  return getPlainCampuses(places).map((campus) => ({
     name: campus.name,
     marathi: campus.marathi,
     colour: '#5a3a22',
@@ -83,31 +83,35 @@ export function createCampusSigns(road) {
 }
 
 // The gates with an arch, each facing the road.
-export function createArchGates(road) {
-  const gates = new THREE.Group();
-  for (const campus of ARCH_CAMPUSES) {
+export function createArchGates({ road, places }, gates) {
+  const group = new THREE.Group();
+  for (const campus of getArchCampuses(places)) {
     const { x, z, yaw } = getGatePlacement(road, campus, ARCH_GATE_OFFSET);
-    const gate = createCollegeGate();
+    const gate = gates[campus.name].create();
     gate.position.set(x, 0, z);
     gate.rotation.y = yaw;
-    gates.add(gate);
+    group.add(gate);
   }
-  return gates;
+  return group;
 }
 
-export function createCampuses(road, openings) {
+// The walls around every campus, and the plain gates.
+export function createCampuses({ road, layout, places }, gates) {
   const doubleSided = { side: THREE.DoubleSide, roughness: 1 };
   const materials = {
     stone: new THREE.MeshStandardMaterial({ color: 0x5b5a57, ...doubleSided }),
     coping: new THREE.MeshStandardMaterial({ color: 0x8b877e, ...doubleSided }),
     iron: new THREE.MeshStandardMaterial({ color: 0x23302a, roughness: 0.6 })
   };
-  const walls = CAMPUSES.flatMap((campus) =>
-    getWallRanges(openings, campus).map((range) => ({ side: campus.side, range }))
+  const walls = places.campuses.flatMap((campus) =>
+    getWallRanges(layout.openings, campus, gates).map((range) => ({
+      side: campus.side,
+      range
+    }))
   );
   const group = mergeParts(materials, [
     ...walls.map(({ side, range }) => createWall(road, side, range)),
-    ...PLAIN_CAMPUSES.map((campus) => createGate(road, campus))
+    ...getPlainCampuses(places).map((campus) => createGate(road, campus))
   ]);
   const hoardingMaterial = createHoardingMaterial();
   for (const { side, range } of walls) {

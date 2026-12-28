@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRoadCrossers, isCrossable } from '../client/world/street/roadCrossers.js';
-import { PEOPLE, RICKSHAW, STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { PEOPLE, RICKSHAW } from '../shared/config.js';
+import { loadMap } from '../shared/maps/index.js';
 import { angleDifference } from '../shared/math.js';
 
 const FRAME = 1 / 30;
@@ -9,7 +9,7 @@ const FAR_AWAY = { x: 5000, z: 5000, yaw: 0, speed: 0 };
 const { waitOffset } = PEOPLE.crossing;
 
 describe('people crossing the road', () => {
-  const { road, layout, crossings } = loadFcRoad();
+  const { road, layout, crossings } = loadMap();
   const create = () => createRoadCrossers(road, layout, crossings);
 
   function startCrossing(crosser, offset) {
@@ -50,7 +50,7 @@ describe('people crossing the road', () => {
   function driveThrough(people, lane) {
     const { crossers, update } = people;
     const hit = new Set();
-    for (let along = STREET.startDistance; along < 900; along += 14 * FRAME) {
+    for (let along = road.start; along < 900; along += 14 * FRAME) {
       update({ ...road.at(along, lane), speed: RICKSHAW.maxSpeed }, FRAME);
       for (const crosser of crossers) if (crosser.fall) hit.add(crosser);
     }

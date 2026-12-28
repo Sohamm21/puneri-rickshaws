@@ -1,12 +1,14 @@
-// Downloads FC Road from OpenStreetMap and saves it as shared/map/fcRoad.json.
-// Run with `npm run import-map`. Output is in metres: x is east, -z is north.
+// Downloads the street of a map from OpenStreetMap and saves it as the mapData.json of that map.
+// Run with `npm run import-map -- fcRoad`, or the id of another map with an osm.js. Output is in metres: x is east, -z is north.
 import { writeFile } from 'node:fs/promises';
-import { createRoadPath } from '../shared/map/roadPath.js';
+import { createRoadPath } from '../shared/street/roadPath.js';
 
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
-const OUTPUT = new URL('../shared/map/fcRoad.json', import.meta.url);
-const MAIN_ROAD_ID = 281308015;
-const MAIN_ROAD_NAME = 'Gopal Krushna Gokhale Path';
+const [mapId = 'fcRoad'] = process.argv.slice(2);
+if (!/^\w+$/.test(mapId)) throw new Error(`"${mapId}" is not the id of a map`);
+const MAP_FOLDER = new URL(`../shared/maps/${mapId}/`, import.meta.url);
+const { MAIN_ROAD_ID, MAIN_ROAD_NAME } = await import(new URL('osm.js', MAP_FOLDER));
+const OUTPUT = new URL('mapData.json', MAP_FOLDER);
 const BUILDING_RANGE = 45;
 const MIN_BUILDING_OFFSET = 9.5;
 const SIDE_STREET_LENGTH = 110;
@@ -43,7 +45,7 @@ function createProjection(origin) {
   ];
 }
 
-// Keeps buildings beside FC Road or beside one of its side streets.
+// Keeps buildings beside the main road or beside one of its side streets.
 function importBuildings(ways, project, road, sideStreets) {
   const sidePaths = sideStreets.map(({ path }) => createRoadPath(path));
   const getGap = (path, outline) =>

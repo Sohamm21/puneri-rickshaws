@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { ORDINARY_SHOPS, SHOPS } from '../shared/map/fcRoadPlaces.js';
-import { isNearLane } from '../shared/map/lanes.js';
+import { loadMap } from '../shared/maps/index.js';
+import { SHOPS } from '../shared/maps/fcRoad/places.js';
+import { ORDINARY_SHOPS } from '../shared/street/ordinaryShops.js';
+import { isNearLane } from '../shared/street/lanes.js';
 import { planBuildings } from '../client/world/street/buildings.js';
 import {
   createInfillBuildings,
@@ -27,14 +28,11 @@ function createFakeCanvas() {
 }
 
 describe('shops', () => {
-  const map = loadFcRoad();
-  const { road, lanes, layout } = map;
-  const plans = planBuildings([
-    ...map.buildings,
-    ...createInfillBuildings(map.buildings, road, layout.openings, lanes)
-  ]);
-  const famous = placeFamousShops(plans, road);
-  const ordinary = placeOrdinaryShops(plans, road, layout.openings, famous);
+  const map = loadMap();
+  const { road, lanes } = map;
+  const plans = planBuildings([...map.buildings, ...createInfillBuildings(map)]);
+  const famous = placeFamousShops(plans, map);
+  const ordinary = placeOrdinaryShops(plans, map, famous);
   const shops = [...famous.filter((shop) => !shop.hasOwnBuilding), ...ordinary];
 
   beforeAll(() => vi.stubGlobal('document', { createElement: createFakeCanvas }));
@@ -83,8 +81,7 @@ describe('shops', () => {
 
   it('leave the road, the footpath and the lanes free', () => {
     const onStreet = shops.filter(
-      ({ isBoard, distance }) =>
-        !isBoard && distance > STREET.startDistance && distance < STREET.endDistance
+      ({ isBoard, distance }) => !isBoard && distance > road.start && distance < road.end
     );
     for (const shop of onStreet.map(planShop)) {
       const parts = [

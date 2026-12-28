@@ -1,5 +1,5 @@
 import { createArchPath } from './archCurve.js';
-import { FONT } from './signAtlas.js';
+import { FONT } from '../../world/street/signAtlas.js';
 
 const LETTER_COLOUR = '#1b2350';
 const LETTER_SIDE_COLOUR = '#8a8d99';

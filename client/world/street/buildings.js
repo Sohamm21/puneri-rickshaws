@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { isNearLane } from '../../../shared/map/lanes.js';
+import { isNearLane } from '../../../shared/street/lanes.js';
 import { createRandom } from '../../../shared/random.js';
 import { groupByArea, mergeParts } from '../../geometry.js';
 import {

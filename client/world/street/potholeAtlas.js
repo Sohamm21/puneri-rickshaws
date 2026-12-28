@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { getPotholeDepth } from '../../../shared/map/potholes.js';
-import { getEdgeDistance, getFloorDepth } from '../../../shared/map/potholeShape.js';
+import { getPotholeDepth } from '../../../shared/street/potholes.js';
+import { getEdgeDistance, getFloorDepth } from '../../../shared/street/potholeShape.js';
 import { clamp, easeBetween, lerp } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
 import { createNoiseLayer } from '../../noise.js';

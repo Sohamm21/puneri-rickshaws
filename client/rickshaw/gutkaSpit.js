@@ -1,5 +1,5 @@
 import { PHYSICS, SPIT } from '../../shared/config.js';
-import { isInside } from '../../shared/map/footprint.js';
+import { isInside } from '../../shared/street/footprint.js';
 import { clamp, lerp } from '../../shared/math.js';
 
 // Starts and ends gently, as a body does.

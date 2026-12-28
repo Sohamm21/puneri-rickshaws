@@ -7,7 +7,7 @@ const ARC_PIECES = 8;
 // Enough for lines that meet at 25 degrees.
 const MEET_STEPS = 80;
 
-// FC Road and the lanes in one form: `kerb` and `wall` are how far those are from the middle.
+// The main road and the lanes in one form: `kerb` and `wall` are how far those are from the middle.
 function createRegions(road, lanes) {
   const main = {
     path: road,
@@ -207,7 +207,7 @@ function findOtherKerb(kerb, other, runs) {
   )[0];
 }
 
-// The rounded corners between FC Road, the lanes, and lanes that meet, and the `straights` between
+// The rounded corners between the main road, the lanes, and lanes that meet, and the `straights` between
 // them: { path, lane, side, kerb, wall, from, to }, with `arcFrom` and `arcTo` where the arcs begin.
 export function createLaneCorners(road, lanes) {
   const regions = createRegions(road, lanes);

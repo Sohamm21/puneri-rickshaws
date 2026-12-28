@@ -1,7 +1,7 @@
-import { LANE_PATI } from './fcRoadPlaces.js';
+import { LANE_PATI } from './places.js';
 
 // Where the pati that asks drivers to slow down stands: behind the far wall of its lane, turned
-// towards those who come up FC Road, so that they can read it before they turn in.
+// towards those who come up the road, so that they can read it before they turn in.
 export function placeLanePati({ road, lanes }) {
   const { side, laneDistance, along, behindWall, readFrom } = LANE_PATI;
   const lane = lanes.find(

@@ -4,7 +4,7 @@ const { speedBreakers: SLOWING } = TRAFFIC;
 
 // How hard a driver brakes for the speed breakers in front or below, as an acceleration. Infinity
 // means that none of them matters now. Those that nobody painted are noticed late. `breakers` come
-// from shared/map/speedBreakers.js.
+// from shared/street/speedBreakers.js.
 export function getBreakerAcceleration(vehicle, breakers) {
   let acceleration = Infinity;
   for (const { distance, halfLength, kind, paint } of breakers) {

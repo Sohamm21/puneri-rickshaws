@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
-import { invertRanges, signedOffset } from '../../../shared/map/streetLayout.js';
-import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
+import { invertRanges, signedOffset } from '../../../shared/street/streetLayout.js';
 import { box, createInstances, mergeColoured } from '../../geometry.js';
 import { pole } from './pole.js';
 import { SIGN_ASPECT } from './signs.js';
@@ -70,17 +69,17 @@ function placeInRow(road, side, { from, to }, spacing) {
   });
 }
 
-function placeEdges(road, mouths, lanes) {
+function placeEdges({ road, layout, lanes, places }) {
   const bollards = [];
   const barricades = [];
   for (const side of ['west', 'east']) {
-    const walls = CAMPUSES.filter((campus) => campus.side === side);
-    const taken = [...mouths[side], ...walls].sort((a, b) => a.from - b.from);
-    for (const range of invertRanges(taken, STREET.startDistance, STREET.endDistance)) {
+    const walls = places.campuses.filter((campus) => campus.side === side);
+    const taken = [...layout.mouths[side], ...walls].sort((a, b) => a.from - b.from);
+    for (const range of invertRanges(taken, road.start, road.end)) {
       bollards.push(...placeInRow(road, side, range, BOLLARD_SPACING));
     }
   }
-  for (const distance of [STREET.startDistance, STREET.endDistance]) {
+  for (const distance of [road.start, road.end]) {
     // Traffic passes through the middle. Players are turned back by the signs beside it.
     for (const offset of [-8, -5.7, 5.7, 8]) barricades.push(road.at(distance, offset));
   }
@@ -94,13 +93,13 @@ function placeEdges(road, mouths, lanes) {
   return { bollards, barricades };
 }
 
-export function createFurniture(road, { mouths, stalls }, lanes) {
-  const { bollards, barricades } = placeEdges(road, mouths, lanes);
+export function createFurniture(map) {
+  const { bollards, barricades } = placeEdges(map);
   const group = new THREE.Group();
   group.add(
     createInstances(createBollard(), bollards),
     createInstances(createBarricade(), barricades),
-    createStalls(stalls)
+    createStalls(map.layout.stalls)
   );
   return group;
 }

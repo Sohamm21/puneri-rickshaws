@@ -38,11 +38,11 @@ function createPatchiness(random) {
     ) / layers.length;
 }
 
-// Stretches of { from, to } with gaps in between, both picked between [least, most] metres.
-function createStretches(lengths, gaps, random) {
+// Stretches of { from, to } up to `end`, with gaps in between, both picked between [least, most] metres.
+function createStretches(end, lengths, gaps, random) {
   const stretches = [];
   let from = lerp(...gaps, random());
-  while (from < STREET.endDistance) {
+  while (from < end) {
     const to = from + lerp(...lengths, random());
     stretches.push({ from, to });
     from = to + lerp(...gaps, random());
@@ -52,18 +52,19 @@ function createStretches(lengths, gaps, random) {
 
 // Repairs in newer tar, as rectangles of { from, to, left, right }: long trenches for pipes, some
 // straight across the road, and square patches.
-function createRepairs(crossings, speedBreakers, random) {
+function createRepairs({ road, crossings, speedBreakers }, random) {
+  const { end } = road;
   const { edgeOffset } = STREET.tar;
-  const trenches = createStretches([14, 46], [35, 90], random).map((stretch) => {
+  const trenches = createStretches(end, [14, 46], [35, 90], random).map((stretch) => {
     const left = lerp(-3.9, 3, random());
     return { ...stretch, left, right: left + lerp(0.6, 1.1, random()) };
   });
-  const cuts = createStretches([0.8, 1.2], [70, 150], random).map((stretch) => ({
+  const cuts = createStretches(end, [0.8, 1.2], [70, 150], random).map((stretch) => ({
     ...stretch,
     left: -edgeOffset,
     right: edgeOffset
   }));
-  const patches = createStretches([1.4, 4], [14, 48], random).map((stretch) => {
+  const patches = createStretches(end, [1.4, 4], [14, 48], random).map((stretch) => {
     const left = lerp(-4, 2, random());
     return { ...stretch, left, right: left + lerp(1.2, 2.2, random()) };
   });
@@ -138,7 +139,7 @@ function getLaneCorner(index) {
 // numbers from 0 to 255 per pixel: dust, fresh tar, wear and concrete. Rows go along the road and
 // columns across it, from west to east. The lanes have columns of their own, see LANE_SPOT.
 export function paintGroundMix(map) {
-  const { road, lanes, kerbs, crossings, potholes, speedBreakers } = map;
+  const { road, lanes, kerbs, potholes } = map;
   const random = createRandom(SEED);
   const length = road.length + 2 * STREET.overrun;
   const height = Math.round(length / PIXEL.along);
@@ -147,8 +148,8 @@ export function paintGroundMix(map) {
     kerbs,
     getPatchiness: createPatchiness(random),
     concrete: {
-      west: createStretches([14, 42], [25, 80], random),
-      east: createStretches([14, 42], [25, 80], random)
+      west: createStretches(road.end, [14, 42], [25, 80], random),
+      east: createStretches(road.end, [14, 42], [25, 80], random)
     }
   };
   const data = new Uint8Array(WIDTH * height * 4);
@@ -195,7 +196,7 @@ export function paintGroundMix(map) {
       }
     }
   });
-  for (const repair of createRepairs(crossings, speedBreakers, random)) {
+  for (const repair of createRepairs(map, random)) {
     paint('freshTar', repair, () => 1);
     // Newer tar has neither been polished nor collected as much dust.
     paint('wear', repair, (wear) => wear * 0.3);

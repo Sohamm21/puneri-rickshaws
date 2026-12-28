@@ -23,38 +23,6 @@ export const SHOPS = [
   { distance: 867, side: 'east', name: 'Third Wave Coffee', marathi: 'थर्ड वेव्ह कॉफी', colour: '#3c342c', stock: 'dining' }
 ];
 
-// Every other shopfront gets one of these made-up, unbranded boards.
-// `stock` says what is sold inside, by its name in shopShelves.js.
-// `hangsClothes` is for shops that display their stock outside the door.
-export const ORDINARY_SHOPS = [
-  { name: 'Ready-made Garments', marathi: 'तयार कपडे', colour: '#b3201c', hangsClothes: true, stock: 'clothes' },
-  { name: 'Mobile Repairing', marathi: 'मोबाईल दुरुस्ती', colour: '#1c4f9c', stock: 'gadgets' },
-  { name: 'Footwear', marathi: 'पादत्राणे', colour: '#e0a80c', textColour: '#7a1210', stock: 'shoes' },
-  { name: 'Books & Stationery', marathi: 'पुस्तके व स्टेशनरी', colour: '#12613f', stock: 'books' },
-  { name: 'Tea & Snacks', marathi: 'अमृततुल्य चहा', colour: '#8c3a10', stock: 'snacks' },
-  { name: 'Xerox & Printing', marathi: 'झेरॉक्स', colour: '#e8e4d8', textColour: '#15326e', stock: 'copies' },
-  { name: 'Medical Store', marathi: 'औषधालय', colour: '#e9ece6', textColour: '#14713c', stock: 'medicines' },
-  { name: 'Jeans Corner', marathi: 'जीन्स कॉर्नर', colour: '#1d2534', hangsClothes: true, stock: 'clothes' },
-  { name: 'Ladies Wear', marathi: 'लेडीज वेअर', colour: '#a3245e', hangsClothes: true, stock: 'dresses' },
-  { name: 'Ice Cream & Juice', marathi: 'आइस्क्रीम व ज्यूस', colour: '#c43f62', stock: 'snacks' },
-  { name: 'Watches & Spectacles', marathi: 'घड्याळे व चष्मे', colour: '#2c2a28', textColour: '#e5bd55', stock: 'watches' },
-  { name: 'Travel Agency', marathi: 'सहल केंद्र', colour: '#d8611a', stock: 'travel' },
-  { name: 'Hair Salon', marathi: 'केश कर्तनालय', colour: '#1b6d78', stock: 'salon' },
-  { name: 'Bags & Luggage', marathi: 'बॅग हाऊस', colour: '#5a2468', stock: 'bags' },
-  { name: 'Sweets & Farsan', marathi: 'मिठाई व फरसाण', colour: '#ecc02e', textColour: '#8c1a12', stock: 'sweets' },
-  { name: 'Sports Goods', marathi: 'क्रीडा साहित्य', colour: '#a11d1a', stock: 'sports' }
-];
-
-// Smaller boards on the first floor.
-export const UPSTAIRS_BOARDS = [
-  { name: 'Coaching Classes', marathi: 'शिकवणी वर्ग', colour: '#e8e6dc', textColour: '#a3161a' },
-  { name: 'Dental Clinic', marathi: 'दंत चिकित्सालय', colour: '#dfe9ec', textColour: '#17558a' },
-  { name: 'Computer Institute', marathi: 'संगणक संस्था', colour: '#1d3f86' },
-  { name: 'Beauty Parlour', marathi: 'ब्युटी पार्लर', colour: '#a32c68' },
-  { name: 'Lodging', marathi: 'लॉजिंग', colour: '#e2b11c', textColour: '#30241a' },
-  { name: 'Tailors', marathi: 'शिंपी', colour: '#2e5a35' }
-];
-
 // Our own jokes. The road is full of hoardings, but no real advert is copied.
 export const BILLBOARDS = [
   { distance: 186, side: 'east', marathi: 'दुपारी १ ते ४ बंद', name: 'Closed 1 to 4. Do not ask why.', colour: '#5b2a86' },
@@ -131,3 +99,39 @@ export const STREET_NAMES = {
   'Wrangler Parajape Path': { name: 'Wrangler Paranjape Road', marathi: 'रँग्लर परांजपे रस्ता' },
   'Madhavrao Shirole Path': { name: 'Shirole Road', marathi: 'शिरोळे रस्ता' }
 };
+
+// Metres along the road: before junctions, zebra crossings and college gates. `paint` is null where
+// nobody ever marked them, or the paint is long gone. `signSide` is the side of the road with a warning sign, if there is one.
+export const ROAD_BREAKERS = [
+  { distance: 132, kind: 'wide', paint: 'yellow', signSide: 'east' },
+  { distance: 301, kind: 'narrow', paint: null },
+  { distance: 362.4, kind: 'narrow', paint: 'white' },
+  { distance: 512, kind: 'rumble', paint: 'band' },
+  { distance: 714, kind: 'wide', paint: 'yellow' },
+  { distance: 873, kind: 'narrow', paint: 'yellow' }
+];
+
+// Metres along a side lane, just before it comes out on the main road.
+export const LANE_BREAKERS = [
+  { name: 'Gopal Ganesh Agarkar Path', along: 13.5, kind: 'narrow', paint: 'white' },
+  { name: 'Sudhabhau Kelkar Path', along: 15.2, kind: 'narrow', paint: 'yellow' },
+  { name: 'Wrangler Parajape Path', along: 13.5, kind: 'narrow', paint: null }
+];
+
+// Where people have agreed to throw their garbage: lane corners and lamp posts, far from every
+// famous place. `hasSign` asks them not to, and `hasBin` has a full bin.
+export const GARBAGE_HEAPS = [
+  { side: 'west', distance: 46, hasBin: true },
+  { side: 'west', distance: 270, hasSign: true },
+  { side: 'east', distance: 438, hasBin: true },
+  { side: 'west', distance: 466 },
+  { side: 'east', distance: 651 },
+  { side: 'east', distance: 750, hasBin: true },
+  { side: 'east', distance: 820, hasSign: true }
+];
+
+// Lanes with a heap behind the barricades that close them.
+export const LANES_WITH_HEAP = ['Aravind Ranade Path', 'Sudhabhau Kelkar Path'];
+
+// The wall with the Puneri pati about garbage, and a heap right below it.
+export const PATI_WALL = { side: 'west', distance: 187.4 };

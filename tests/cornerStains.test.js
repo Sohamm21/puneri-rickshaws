@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { LITTER, STREET } from '../shared/config.js';
-import { isCleanFront } from '../shared/map/cleanPlaces.js';
-import { placeCornerStains } from '../shared/map/cornerStains.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { isInsideOutline } from '../shared/map/outlines.js';
+import { isCleanFront } from '../shared/street/cleanPlaces.js';
+import { placeCornerStains } from '../shared/street/cornerStains.js';
+import { loadMap } from '../shared/maps/index.js';
+import { isInsideOutline } from '../shared/street/outlines.js';
 
 describe('gutka on the corners of walls', () => {
-  const map = loadFcRoad();
+  const map = loadMap();
   const stains = placeCornerStains(map, map.buildings);
   const { building } = LITTER.stains.corners;
 
@@ -43,7 +43,9 @@ describe('gutka on the corners of walls', () => {
     for (const { x, z } of stains) {
       const { distance, offset } = map.road.nearest(x, z);
       if (Math.abs(offset) > STREET.boundaryOffset + 6) continue;
-      expect(isCleanFront(offset > 0 ? 'east' : 'west', distance)).toBe(false);
+      expect(isCleanFront(map.places, offset > 0 ? 'east' : 'west', distance)).toBe(
+        false
+      );
     }
   });
 });

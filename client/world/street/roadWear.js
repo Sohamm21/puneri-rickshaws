@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
-import { getTarHeight } from '../../../shared/map/roadSurface.js';
-import { isOnBreaker } from '../../../shared/map/speedBreakers.js';
+import { getTarHeight } from '../../../shared/street/roadSurface.js';
+import { isOnBreaker } from '../../../shared/street/speedBreakers.js';
 import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
 import { createInstances } from '../../geometry.js';

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { BILLBOARDS } from '../../../shared/map/fcRoadPlaces.js';
-import { signedOffset } from '../../../shared/map/streetLayout.js';
+import { signedOffset } from '../../../shared/street/streetLayout.js';
 import { box, createInstances, mergeParts } from '../../geometry.js';
 import { pole } from './pole.js';
 import { createSignAtlas, drawText } from './signAtlas.js';
@@ -35,8 +34,9 @@ function createFrame() {
   ]);
 }
 
-export function createBillboards(road) {
-  const billboards = BILLBOARDS.map((billboard) => {
+export function createBillboards({ road, places }) {
+  if (places.billboards.length === 0) return new THREE.Group();
+  const billboards = places.billboards.map((billboard) => {
     const { side, distance } = billboard;
     const { x, z, yaw } = road.at(distance, signedOffset(side, OFFSET));
     return {

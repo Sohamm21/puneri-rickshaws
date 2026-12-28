@@ -6,9 +6,9 @@ import { createParkedScooters } from '../client/world/parkedScooters.js';
 import { createPhysicsWorld } from '../client/world/physics.js';
 import { addStreetColliders } from '../client/world/streetColliders.js';
 import { PARKED_CAR, PHYSICS } from '../shared/config.js';
-import { CAR_FOOTPRINT } from '../shared/map/carParking.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { getPushOut } from '../shared/map/footprint.js';
+import { CAR_FOOTPRINT } from '../shared/street/carParking.js';
+import { loadMap } from '../shared/maps/index.js';
+import { getPushOut } from '../shared/street/footprint.js';
 
 const dt = PHYSICS.timestep;
 const TOP_SPEED = 14;
@@ -234,7 +234,7 @@ describe('a parked car', () => {
 describe('the parked cars of the street', () => {
   // Rams many of the cars from the road side and from its end, and looks where it stops.
   it('never end up inside anything', async () => {
-    const map = loadFcRoad();
+    const map = loadMap();
     const world = await createPhysicsWorld();
     addStreetColliders(world, map);
     let hitter = null;

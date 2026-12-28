@@ -1,5 +1,5 @@
 import { ACCIDENT, RICKSHAW } from '../../../shared/config.js';
-import { getPushOut } from '../../../shared/map/footprint.js';
+import { getPushOut } from '../../../shared/street/footprint.js';
 import { getDirections, judgeImpact } from '../../../shared/traffic/impact.js';
 
 const RICKSHAW_SIZE = {

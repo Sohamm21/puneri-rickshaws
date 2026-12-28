@@ -7,15 +7,15 @@ import {
 import { getMixSpot, paintGroundMix } from '../client/world/street/groundMix.js';
 import { HEIGHTS } from '../client/world/street/surfaces.js';
 import { SPEED_BREAKERS, STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { getTarHeight } from '../shared/map/roadSurface.js';
+import { loadMap } from '../shared/maps/index.js';
+import { getTarHeight } from '../shared/street/roadSurface.js';
 import {
   getBreakerHeight,
   getBreakerPoint,
   isOnBreaker
-} from '../shared/map/speedBreakers.js';
+} from '../shared/street/speedBreakers.js';
 
-const map = loadFcRoad();
+const map = loadMap();
 const { road, lanes, layout, crossings, potholes, speedBreakers } = map;
 const onRoad = speedBreakers.filter(({ lane }) => lane === null);
 const inLanes = speedBreakers.filter(({ lane }) => lane !== null);
@@ -41,9 +41,9 @@ describe('places of speed breakers', () => {
     for (const { distance, halfLength } of onRoad) {
       const gapTo = (from, to = from) =>
         Math.max(from - distance, distance - to) - halfLength;
-      expect(gapTo(STREET.startDistance)).toBeGreaterThan(20);
-      expect(gapTo(STREET.endDistance)).toBeGreaterThan(20);
-      expect(gapTo(STREET.spawnDistance)).toBeGreaterThan(20);
+      expect(gapTo(road.start)).toBeGreaterThan(20);
+      expect(gapTo(road.end)).toBeGreaterThan(20);
+      expect(gapTo(road.spawn)).toBeGreaterThan(20);
       for (const crossing of crossings) {
         expect(gapTo(crossing - 1.6, crossing + 1.6)).toBeGreaterThan(2);
       }
@@ -91,7 +91,7 @@ describe('the height of speed breakers', () => {
       expect(heightOn(breaker, 0, halfWidth - 0.001)).toBeLessThan(0.0001);
       expect(heightOn(breaker, 0, -halfWidth - 0.01)).toBe(0);
     }
-    const spawn = road.at(STREET.spawnDistance);
+    const spawn = road.at(road.spawn);
     expect(getBreakerHeight(speedBreakers, spawn.x, spawn.z)).toBe(0);
   });
 
@@ -168,7 +168,7 @@ describe('the look of speed breakers', () => {
   });
 
   it('has a warning sign that no tree or stall hides', () => {
-    const [sign] = createBreakerSigns(road);
+    const [sign] = createBreakerSigns(map);
     for (const { x, z } of [...layout.trees, ...layout.stalls, ...layout.lamps]) {
       expect(Math.hypot(x - sign.x, z - sign.z)).toBeGreaterThan(1.6);
     }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getEdgeDistance } from '../../../shared/map/potholeShape.js';
+import { getEdgeDistance } from '../../../shared/street/potholeShape.js';
 import { lerp } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
 import { box } from '../../geometry.js';

@@ -6,7 +6,7 @@ import { isInsideOutline } from './outlines.js';
 const SIDE_NAMES = { '-1': 'west', 1: 'east' };
 const CORNER_REACH = 22;
 
-// Gaps in the kerb of FC Road on one side, from where one arc begins to where the next one ends.
+// Gaps in the kerb of the main road on one side, from where one arc begins to where the next one ends.
 function findOpenings(straights, side) {
   const own = straights
     .filter((straight) => !straight.lane && straight.side === side)
@@ -42,8 +42,8 @@ function getBounds({ path, halfWidth }) {
   };
 }
 
-// Where the kerbs of FC Road and its lanes run, round the corners too. `openings` are the gaps in
-// those of FC Road, for each side. Everything that is drawn or driven on follows these.
+// Where the kerbs of the main road and its lanes run, round the corners too. `openings` are the gaps in
+// those of the main road, for each side. Everything that is drawn or driven on follows these.
 export function createKerbs(road, lanes) {
   const { corners, straights } = createLaneCorners(road, lanes);
   const openings = {
@@ -54,7 +54,7 @@ export function createKerbs(road, lanes) {
   const cornersNear = (x, z, reach) =>
     corners.filter(({ centre }) => Math.hypot(centre.x - x, centre.z - z) < reach);
 
-  // Whether a place beside FC Road is the tar of a lane, on its footpath or neither.
+  // Whether a place beside the main road is the tar of a lane, on its footpath or neither.
   function getLaneGround(x, z) {
     let ground = null;
     for (const [i, { path, halfWidth, kerbHalfWidth }] of lanes.entries()) {
@@ -71,7 +71,7 @@ export function createKerbs(road, lanes) {
     return isCutOff ? 'tar' : ground;
   }
 
-  // How far a place on FC Road lies in the mouth of a lane, from 0 outside to 1 well inside.
+  // How far a place on the main road lies in the mouth of a lane, from 0 outside to 1 well inside.
   function getMouthShare(offset, distance) {
     const side = SIDE_NAMES[Math.sign(offset) || 1];
     const mouth = openings[side].find(({ from, to }) => distance > from && distance < to);

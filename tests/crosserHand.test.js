@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createHand, updateHand } from '../client/world/street/crosserHand.js';
 import { createRoadCrossers } from '../client/world/street/roadCrossers.js';
 import { PEOPLE, RICKSHAW } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { loadMap } from '../shared/maps/index.js';
 
 const FRAME = 1 / 30;
 const { hand: HAND } = PEOPLE.crossing;
@@ -97,7 +97,7 @@ describe('the hand people show while crossing', () => {
   });
 
   it('is shown by most people, also to the rickshaw of the player', () => {
-    const { road, layout, crossings } = loadFcRoad();
+    const { road, layout, crossings } = loadMap();
     const { crossers, update } = createRoadCrossers(road, layout, crossings);
     const share = crossers.filter(({ showsHand }) => showsHand).length / crossers.length;
     expect(share).toBeGreaterThan(0.6);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { isNearLane } from '../../../shared/map/lanes.js';
-import { isInsideOutline, samplePlot } from '../../../shared/map/outlines.js';
+import { isNearLane } from '../../../shared/street/lanes.js';
+import { isInsideOutline, samplePlot } from '../../../shared/street/outlines.js';
 import { createRandom } from '../../../shared/random.js';
 import { createInstances, mergeColoured } from '../../geometry.js';
 import { pole } from './pole.js';

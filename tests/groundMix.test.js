@@ -4,14 +4,13 @@ import { applyScans, chooseScan } from '../client/world/scans.js';
 import { applySplats, chooseSplat } from '../client/world/splatting.js';
 import { getMixSpot, paintGroundMix } from '../client/world/street/groundMix.js';
 import { weatherGroup } from '../client/world/weathering.js';
-import { STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { loadMap } from '../shared/maps/index.js';
 
 const PHONE_TEXTURE_LIMIT = 4096;
 const [DUST, FRESH_TAR, , CONCRETE] = [0, 1, 2, 3];
 
 describe('what lies on the ground', () => {
-  const map = loadFcRoad();
+  const map = loadMap();
   const { data, width, height } = paintGroundMix(map);
 
   function valueAt(channel, distance, offset) {
@@ -24,7 +23,7 @@ describe('what lies on the ground', () => {
   function average(channel, offset) {
     let sum = 0;
     let count = 0;
-    for (let d = STREET.startDistance; d < STREET.endDistance; d++, count++) {
+    for (let d = map.road.start; d < map.road.end; d++, count++) {
       sum += valueAt(channel, d, offset);
     }
     return sum / count;

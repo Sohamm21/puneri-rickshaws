@@ -5,15 +5,6 @@ import { parkCars } from './carParking.js';
 import { createLaneParking } from './laneParking.js';
 import { isInOpening, moveOutOfOpening } from './kerbs.js';
 import { findLaneOpenings } from './lanes.js';
-import {
-  BILLBOARDS,
-  CAMPUSES,
-  CAR_ZONES,
-  HEDGE_ZONES,
-  SHOPS,
-  SIGNAL_DISTANCES,
-  STALL_ZONES
-} from './fcRoadPlaces.js';
 import { parkScooters } from './scooterParking.js';
 import { isOnBreaker } from './speedBreakers.js';
 import { dressTrees, findTreeGaps } from './treeGaps.js';
@@ -79,8 +70,8 @@ export function invertRanges(ranges, from, to) {
 function scatter({ road, random, offset, minGap, maxGap, isAllowed }) {
   return SIDES.flatMap((side) => {
     const items = [];
-    let distance = STREET.startDistance + random() * maxGap;
-    while (distance < STREET.endDistance) {
+    let distance = road.start + random() * maxGap;
+    while (distance < road.end) {
       if (isAllowed(side, distance)) {
         items.push({
           side,
@@ -97,17 +88,26 @@ function scatter({ road, random, offset, minGap, maxGap, isAllowed }) {
 }
 
 // Decides where everything on the street stands. Used for both drawing and collisions.
-export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
+export function createStreetLayout({
+  road,
+  lanes,
+  kerbs,
+  speedBreakers,
+  crossings,
+  places
+}) {
+  const { shops, billboards, campuses, stallZones, hedgeZones, carZones, patiWall } =
+    places;
   const random = createRandom(SEED);
   const { openings, mouths } = findLaneOpenings(lanes, road);
   const laneParking = createLaneParking(lanes);
 
   function isClear(side, distance, margin) {
     const isNear = ({ from, to }) => distance > from - margin && distance < to + margin;
-    const isNearCrossing = map.crossings.some(
+    const isNearCrossing = crossings.some(
       (crossing) => Math.abs(crossing - distance) < margin + 2
     );
-    const isNearGate = CAMPUSES.some(
+    const isNearGate = campuses.some(
       (campus) => campus.side === side && Math.abs(campus.gate - distance) < margin + 5
     );
     return !openings[side].some(isNear) && !isNearCrossing && !isNearGate;
@@ -120,8 +120,8 @@ export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
   // Keeps trees from hiding the famous signs, and billboards from drivers coming towards them.
   function hidesSign(side, distance) {
     return (
-      SHOPS.some((shop) => isCloseTo(shop, side, distance, { before: 10, after: 5 })) ||
-      BILLBOARDS.some((board) =>
+      shops.some((shop) => isCloseTo(shop, side, distance, { before: 10, after: 5 })) ||
+      billboards.some((board) =>
         isCloseTo(board, side, distance, { before: 20, after: 5 })
       )
     );
@@ -129,9 +129,9 @@ export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
 
   function canPark(side, distance) {
     return (
-      !isInZone(HEDGE_ZONES, side, distance) &&
+      !isInZone(hedgeZones, side, distance) &&
       isClear(side, distance, 3) &&
-      Math.abs(distance - STREET.spawnDistance) > 14
+      Math.abs(distance - road.spawn) > 14
     );
   }
 
@@ -141,18 +141,18 @@ export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
     distance < sign.distance + after;
 
   function hidesBillboard({ side, distance }) {
-    return BILLBOARDS.some((board) =>
+    return billboards.some((board) =>
       isCloseTo(board, side, distance, TREE_ROOM.billboard)
     );
   }
 
   // Whether another tree may stand between those that were scattered.
   function canAddTree(side, distance) {
-    const hidesShop = SHOPS.some((shop) => {
+    const hidesShop = shops.some((shop) => {
       const room = shop.hasOwnBuilding ? TREE_ROOM.ownBuilding : TREE_ROOM.shop;
       return isCloseTo(shop, side, distance, room);
     });
-    const hidesGate = CAMPUSES.some((campus) =>
+    const hidesGate = campuses.some((campus) =>
       isCloseTo(
         { side: campus.side, distance: campus.gate },
         side,
@@ -160,7 +160,7 @@ export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
         TREE_ROOM.gate
       )
     );
-    const hidesSignal = SIGNAL_DISTANCES.some((signal) =>
+    const hidesSignal = road.signals.some((signal) =>
       isCloseTo({ side, distance: signal }, side, distance, TREE_ROOM.signal)
     );
     return (
@@ -187,8 +187,8 @@ export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
         distances: scatteredTrees
           .filter((tree) => tree.side === side)
           .map(({ distance }) => distance),
-        from: STREET.startDistance,
-        to: STREET.endDistance,
+        from: road.start,
+        to: road.end,
         isAllowed: (distance) => canAddTree(side, distance)
       }).map((distance) => ({
         side,
@@ -221,21 +221,21 @@ export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
     minGap: 2.8,
     maxGap: 4.5,
     isAllowed: (side, distance) =>
-      isInZone(STALL_ZONES, side, distance) && isClear(side, distance, 2)
+      isInZone(stallZones, side, distance) && isClear(side, distance, 2)
   });
   const scooterRandom = createRandom(SCOOTER_SEED);
   const parkedScooters = SIDES.flatMap((side) =>
     parkScooters({
       placeAt: road.at,
-      from: STREET.startDistance,
-      to: STREET.endDistance,
+      from: road.start,
+      to: road.end,
       offset: signedOffset(side, PARKING_OFFSET),
       random: scooterRandom,
       allowsDoubleParking: true,
       // Long sine waves leave stretches of free kerb between the rows.
       isFree: (place, distance) =>
         Math.sin(distance / 11 + (side === 'east' ? 2 : 0)) > -0.45 &&
-        !isInZone(CAR_ZONES, side, distance) &&
+        !isInZone(carZones, side, distance) &&
         canPark(side, distance)
     })
   );
@@ -243,13 +243,13 @@ export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
   const parkedCars = SIDES.flatMap((side) =>
     parkCars({
       placeAt: road.at,
-      from: STREET.startDistance,
-      to: STREET.endDistance,
+      from: road.start,
+      to: road.end,
       offset: signedOffset(side, PARKING_OFFSET),
       random: carRandom,
       allowsKerbClimbing: true,
       isFree: (place, distance) =>
-        isInZone(CAR_ZONES, side, distance) && canPark(side, distance)
+        isInZone(carZones, side, distance) && canPark(side, distance)
     })
   );
   const hedges = scatter({
@@ -259,9 +259,9 @@ export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
     minGap: HEDGE_LENGTH,
     maxGap: HEDGE_LENGTH,
     isAllowed: (side, distance) =>
-      isInZone(HEDGE_ZONES, side, distance) && isClear(side, distance, 1)
+      isInZone(hedgeZones, side, distance) && isClear(side, distance, 1)
   });
-  const signals = SIGNAL_DISTANCES.flatMap((distance) =>
+  const signals = road.signals.flatMap((distance) =>
     SIDES.map((side) => ({
       side,
       distance,
@@ -311,24 +311,20 @@ export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
     )
   );
 
-  const {
-    side: patiSide,
-    distance: patiDistance,
-    view,
-    heapView,
-    lampBefore
-  } = GARBAGE.wall;
+  const { view, heapView, lampBefore } = GARBAGE.wall;
 
   // Whether something stands in front of the wall with the Puneri pati, or of its heap.
   function hidesPati({ side, distance }, room) {
-    return isCloseTo({ side: patiSide, distance: patiDistance }, side, distance, room);
+    return patiWall !== null && isCloseTo(patiWall, side, distance, room);
   }
 
   // Drivers can read the pati after dark by this one.
-  function createPatiLamp() {
-    const distance = patiDistance - lampBefore;
-    const place = road.at(distance, signedOffset(patiSide, KERB_OFFSET));
-    return { side: patiSide, distance, size: 0.5, variant: 0.3, ...place };
+  function createPatiLamps() {
+    if (!patiWall) return [];
+    const { side } = patiWall;
+    const distance = patiWall.distance - lampBefore;
+    const place = road.at(distance, signedOffset(side, KERB_OFFSET));
+    return [{ side, distance, size: 0.5, variant: 0.3, ...place }];
   }
 
   return {
@@ -338,7 +334,7 @@ export function createStreetLayout(map, road, lanes, speedBreakers, kerbs) {
     // Gaps in the kerb, which are wider than the lanes because of the rounded corners.
     kerbOpenings: kerbs.openings,
     trees: [...treesOffCorners, ...movedTrees].filter((tree) => !hidesPati(tree, view)),
-    lamps: [...clearCorners(lamps, KERB_OFFSET, CORNER_ROOM.post), createPatiLamp()],
+    lamps: [...clearCorners(lamps, KERB_OFFSET, CORNER_ROOM.post), ...createPatiLamps()],
     stalls: stalls.filter(isOffCorners(CORNER_ROOM.stall)),
     parkedScooters: [
       ...parkedScooters.filter(isOffCorners(CORNER_ROOM.scooter, VIEW_ROOM)),

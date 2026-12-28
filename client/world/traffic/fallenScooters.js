@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
 import { ACCIDENT, PARKED_SCOOTER } from '../../../shared/config.js';
-import { getPushOut } from '../../../shared/map/footprint.js';
+import { getPushOut } from '../../../shared/street/footprint.js';
 import { clamp } from '../../../shared/math.js';
 import { getDirections } from '../../../shared/traffic/impact.js';
 import {

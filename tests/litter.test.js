@@ -3,14 +3,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createGarbageHeaps } from '../client/world/street/garbageHeaps.js';
 import { createLitter, getDrawnHeight } from '../client/world/street/litter.js';
 import { GARBAGE, LITTER, STREET } from '../shared/config.js';
-import { isCleanFront } from '../shared/map/cleanPlaces.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { CAMPUSES, SHOPS } from '../shared/map/fcRoadPlaces.js';
-import { placeGarbage } from '../shared/map/garbage.js';
-import { isInOpening } from '../shared/map/kerbs.js';
-import { isNearLane } from '../shared/map/lanes.js';
-import { placeLitter, placeStains } from '../shared/map/litter.js';
-import { getPotholeDepth } from '../shared/map/potholes.js';
+import { isCleanFront } from '../shared/street/cleanPlaces.js';
+import { loadMap } from '../shared/maps/index.js';
+import { CAMPUSES, SHOPS } from '../shared/maps/fcRoad/places.js';
+import { placeGarbage } from '../shared/street/garbage.js';
+import { isInOpening } from '../shared/street/kerbs.js';
+import { isNearLane } from '../shared/street/lanes.js';
+import { placeLitter, placeStains } from '../shared/street/litter.js';
+import { getPotholeDepth } from '../shared/street/potholes.js';
 
 const MOST_TRIANGLES_NEAR = 4000;
 
@@ -21,7 +21,7 @@ function createFakeCanvas() {
 }
 
 describe('litter', () => {
-  const map = loadFcRoad();
+  const map = loadMap();
   const garbage = placeGarbage(map);
   const litter = placeLitter(map, garbage);
   const stains = placeStains(map);
@@ -45,7 +45,7 @@ describe('litter', () => {
       ...CAMPUSES.map(({ side, gate }) => ({ side, distance: gate }))
     ];
     for (const { side, distance } of fronts) {
-      expect(isCleanFront(side, distance)).toBe(true);
+      expect(isCleanFront(map.places, side, distance)).toBe(true);
       const nearby = everything.filter(
         ({ spot }) =>
           getSide(spot) === side &&
@@ -115,7 +115,7 @@ describe('litter', () => {
     const { group } = createLitter(map, garbage, []);
     const heaps = createGarbageHeaps(garbage.heaps, () => 0).children[0];
     const camera = new PerspectiveCamera();
-    for (let distance = 20; distance < STREET.endDistance; distance += 15) {
+    for (let distance = 20; distance < map.road.end; distance += 15) {
       const { x, z } = map.road.at(distance);
       camera.position.set(x, 3, z);
       camera.updateMatrixWorld();

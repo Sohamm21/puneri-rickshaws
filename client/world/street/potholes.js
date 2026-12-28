@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { getTarHeight } from '../../../shared/map/roadSurface.js';
-import { getPotholeDepth } from '../../../shared/map/potholes.js';
+import { getTarHeight } from '../../../shared/street/roadSurface.js';
+import { getPotholeDepth } from '../../../shared/street/potholes.js';
 import { groupByArea, loft, mergeColoured, mergeParts } from '../../geometry.js';
 import { createGritTexture } from './gritTexture.js';
 import { createPotholeAtlas, TILE } from './potholeAtlas.js';
@@ -42,7 +42,7 @@ function createPatch({ x, z, yaw, depth, form }, middle, heightAt) {
   return geometry;
 }
 
-// Draws the potholes from shared/map/potholes.js. The road itself has no holes: a shader shows
+// Draws the potholes from shared/street/potholes.js. The road itself has no holes: a shader shows
 // the depth, on one flat piece of road for each of them.
 export function createPotholeView(road, potholes) {
   const atlas = createPotholeAtlas(potholes);

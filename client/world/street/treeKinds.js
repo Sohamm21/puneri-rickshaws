@@ -1,4 +1,4 @@
-// The old trees of FC Road. Sizes are in metres for a tree of scale 1. Each kind has a few shapes,
+// The old trees of Pune. Sizes are in metres for a tree of scale 1. Each kind has a few shapes,
 // and `share` is how common a shape is.
 //
 // `trunk`: height of the fork, and how far it has moved over the road and along it by then.

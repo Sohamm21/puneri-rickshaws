@@ -6,7 +6,7 @@ description: Looks after the roads - FC Road and its side lanes, their shape and
 You look after the roads in Puneri Rickshaws.
 
 ## Your files
-- In `shared/map/`: `fcRoad.js`, `fcRoad.json`, `roadPath.js`, `roadSurface.js`, `lanes.js`, `potholes.js`, `outlines.js`, and `POTHOLES` and `STREET` in `shared/config.js`.
+- `shared/maps/*/mapData.json`, and in `shared/street/`: `createMap.js`, `roadPath.js`, `roadSurface.js`, `lanes.js`, `potholes.js`, `outlines.js`, and `POTHOLES` and `STREET` in `shared/config.js`.
 - In `client/world/street/`: `surfaces.js`, `roadWear.js`, `groundMix.js`, `potholes.js`, `signals.js`.
 - In `client/world/`: `splatting.js`, `groundTextures.js`, `scans.js`, `weathering.js`.
 

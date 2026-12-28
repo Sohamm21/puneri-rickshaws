@@ -4,19 +4,16 @@ import {
   findWalkingPaths
 } from '../client/world/street/pedestrians.js';
 import { STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { loadMap } from '../shared/maps/index.js';
 
 const FRAME = 1 / 30;
 
 describe('pedestrians', () => {
-  const { road, buildings, layout } = loadFcRoad();
+  const map = loadMap();
+  const { road, buildings } = map;
 
   it('stay on their path, out of reach of rickshaws, for two minutes', () => {
-    const { pedestrians, update, getPlacement } = createPedestrians(
-      road,
-      buildings,
-      layout.openings
-    );
+    const { pedestrians, update, getPlacement } = createPedestrians(map, buildings);
     expect(pedestrians.length).toBeGreaterThan(50);
     for (let time = 0; time < 120; time += FRAME) update(FRAME);
     for (const pedestrian of pedestrians) {
@@ -29,11 +26,7 @@ describe('pedestrians', () => {
   });
 
   it('never walk through each other', () => {
-    const { pedestrians, update, getPlacement } = createPedestrians(
-      road,
-      buildings,
-      layout.openings
-    );
+    const { pedestrians, update, getPlacement } = createPedestrians(map, buildings);
     const bySide = Map.groupBy(pedestrians, ({ path }) => path);
     let closest = Infinity;
     for (let time = 0; time < 120; time += FRAME) {
@@ -50,7 +43,7 @@ describe('pedestrians', () => {
   });
 
   it('keep moving instead of all waiting for each other', () => {
-    const { pedestrians, update } = createPedestrians(road, buildings, layout.openings);
+    const { pedestrians, update } = createPedestrians(map, buildings);
     for (let time = 0; time < 120; time += FRAME) update(FRAME);
     const walkers = pedestrians.filter(({ isStanding }) => !isStanding);
     const moving = walkers.filter(({ currentSpeed }) => currentSpeed > 0.3);
@@ -58,7 +51,7 @@ describe('pedestrians', () => {
   });
 
   it('turn round at the end of their path', () => {
-    const { pedestrians, update } = createPedestrians(road, buildings, layout.openings);
+    const { pedestrians, update } = createPedestrians(map, buildings);
     const walker = pedestrians.find(({ isStanding }) => !isStanding);
     Object.assign(walker, {
       distance: walker.path.to - 1,
@@ -77,11 +70,17 @@ describe('pedestrians', () => {
       [20, -60],
       [9.5, -60]
     ];
-    const straightRoad = { at: (distance, offset) => ({ x: offset, z: -distance }) };
-    const paths = findWalkingPaths(straightRoad, [{ outline: wall }], {
-      west: [],
-      east: []
-    });
+    const straight = {
+      road: {
+        start: 12,
+        end: 200,
+        at: (distance, offset) => ({ x: offset, z: -distance })
+      },
+      layout: { openings: { west: [], east: [] } },
+      places: { campuses: [], billboards: [] }
+    };
+    const paths = findWalkingPaths(straight, [{ outline: wall }]);
+    expect(paths.length).toBeGreaterThan(0);
     const crossesWall = paths.some(
       ({ side, from, to }) => side === 'east' && from < 60 && to > 40
     );

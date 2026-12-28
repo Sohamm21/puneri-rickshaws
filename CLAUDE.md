@@ -37,6 +37,7 @@ Part of step 3 is done early: the landing page (name, horn, create or join a roo
 
 ## Architecture
 - `client/` draws and handles the player's own driving. `server/` decides clock, passengers, fares, steals, crashes and warnings. `shared/` holds config, rules and map data used by both.
+- Maps: FC Road is the default and so far the only one. `shared/maps/<id>/` holds what is true for one map (road data, shops, signals, speed breakers), `client/maps/<id>/` its own models, and `shared/street/` and `client/world/street/` build any street from that. Never put a place, name or distance of one map in the general code. [docs/MAPS.md](docs/MAPS.md) says how to add a map.
 - Never trust money or results sent by a client.
 - Add tests for the money rules.
 
@@ -69,7 +70,7 @@ Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehi
 6. Launch
 
 ## Tone
-Jokes target everyone: drivers, passengers, cops and roads. Original voice lines only; no film clips. Only famous places (Vaishali, Roopali, Goodluck and the like) keep their real names, as plain text; every other shop gets a generic sign (Soham's decision, 27 December 2026); no real logos or copied sign designs. Vaishali, Roopali, Haldiram's and Goodluck are modelled on photos of the real buildings (`client/world/street/landmarks.js`). Never joke at a real shop's expense.
+Jokes target everyone: drivers, passengers, cops and roads. Original voice lines only; no film clips. Only famous places (Vaishali, Roopali, Goodluck and the like) keep their real names, as plain text; every other shop gets a generic sign (Soham's decision, 27 December 2026); no real logos or copied sign designs. Vaishali, Roopali, Haldiram's and Goodluck are modelled on photos of the real buildings (`client/maps/fcRoad/`). Never joke at a real shop's expense.
 
 ## Still open
 Final name, first area (FC Road and Deccan suggested), language mix, swearing.

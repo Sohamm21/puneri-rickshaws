@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRoadCrossers } from '../client/world/street/roadCrossers.js';
 import { PHYSICS, RICKSHAW, TRAFFIC } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { SIGNAL_DISTANCES } from '../shared/map/fcRoadPlaces.js';
+import { loadMap } from '../shared/maps/index.js';
 import { getAcceleration } from '../shared/traffic/following.js';
 import { getSignalColour } from '../shared/traffic/signalTimer.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
@@ -47,7 +46,7 @@ function findOverlaps(vehicles) {
 }
 
 describe('traffic', () => {
-  const { road, layout, crossings } = loadFcRoad();
+  const { road, layout, crossings } = loadMap();
 
   it('keeps flowing without vehicles driving through each other', () => {
     const traffic = createTraffic(road);
@@ -201,7 +200,7 @@ describe('traffic', () => {
     const crossedOnRed = [];
     simulate(traffic, 120, {}, () => {
       const colours = traffic.getSignalColours();
-      SIGNAL_DISTANCES.forEach((distance, i) => {
+      road.signals.forEach((distance, i) => {
         if (colours[i] !== 'red') return;
         const line = distance - TRAFFIC.signal.stopBefore;
         const crossing = traffic.vehicles.filter(

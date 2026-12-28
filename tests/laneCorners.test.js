@@ -5,14 +5,14 @@ import { createParkedScooters } from '../client/world/parkedScooters.js';
 import { createPhysicsWorld } from '../client/world/physics.js';
 import { addStreetColliders } from '../client/world/streetColliders.js';
 import { PHYSICS, STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { isInOpening, moveOutOfOpening } from '../shared/map/kerbs.js';
-import { isNearLane } from '../shared/map/lanes.js';
-import { isInsideOutline } from '../shared/map/outlines.js';
-import { createRoadPath } from '../shared/map/roadPath.js';
+import { loadMap } from '../shared/maps/index.js';
+import { isInOpening, moveOutOfOpening } from '../shared/street/kerbs.js';
+import { isNearLane } from '../shared/street/lanes.js';
+import { isInsideOutline } from '../shared/street/outlines.js';
+import { createRoadPath } from '../shared/street/roadPath.js';
 import { angleDifference, clamp } from '../shared/math.js';
 
-const map = loadFcRoad();
+const map = loadMap();
 const { road, lanes, kerbs, layout, surfaceHeightAt } = map;
 const openLanes = lanes.filter(({ end }) => end !== null);
 

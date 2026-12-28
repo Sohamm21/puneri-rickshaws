@@ -1,6 +1,5 @@
-import { GARBAGE, STREET } from '../config.js';
+import { GARBAGE } from '../config.js';
 import { isCleanFront } from './cleanPlaces.js';
-import { CAMPUSES, HEDGE_ZONES } from './fcRoadPlaces.js';
 import { isInOpening } from './kerbs.js';
 import { signedOffset } from './streetLayout.js';
 
@@ -15,24 +14,9 @@ const BOARD_ROOM = 3.4;
 const HEAP_ROOM = 12;
 const LANE_HEAP = { behindBarricade: 1.6, fromKerb: 0.75 };
 
-// Where people have agreed to throw their garbage, in metres along FC Road: lane corners and lamp
-// posts, far from every famous place. One more lies below the wall with the pati. `hasSign` asks them not to, and `hasBin` has a full bin.
-const HEAP_PLACES = [
-  { side: 'west', distance: 46, hasBin: true },
-  { side: 'west', distance: 270, hasSign: true },
-  { side: 'east', distance: 438, hasBin: true },
-  { side: 'west', distance: 466 },
-  { side: 'east', distance: 651 },
-  { side: 'east', distance: 750, hasBin: true },
-  { side: 'east', distance: 820, hasSign: true }
-];
-
-// Lanes with a heap behind the barricades that close them.
-const LANES_WITH_HEAP = ['Aravind Ranade Path', 'Sudhabhau Kelkar Path'];
-
 // Whether something can stand here on the footpath without being in anyone's way.
 function isFree(map, side, distance) {
-  const { layout, kerbs, crossings } = map;
+  const { road, layout, kerbs, crossings, places } = map;
   const isBlocked = Object.entries(ROOM).some(([kind, room]) =>
     layout[kind].some(
       (thing) => thing.side === side && Math.abs(thing.distance - distance) < room
@@ -45,10 +29,10 @@ function isFree(map, side, distance) {
     !isBlocked &&
     !isBeforeLane &&
     !isInOpening(kerbs.openings, side, distance, MOUTH_ROOM) &&
-    !isCleanFront(side, distance) &&
+    !isCleanFront(places, side, distance) &&
     crossings.every((crossing) => Math.abs(crossing - distance) > CROSSING_ROOM) &&
-    distance > STREET.startDistance + 2 &&
-    distance < STREET.endDistance - 2
+    distance > road.start + 2 &&
+    distance < road.end - 2
   );
 }
 
@@ -67,8 +51,8 @@ function findPlace(map, side, wanted, isAllowed = () => true) {
 }
 
 // Heaps at the closed ends of lanes, beside the kerb.
-function placeLaneHeaps(lanes) {
-  return LANES_WITH_HEAP.flatMap((name) => {
+function placeLaneHeaps({ lanes, places }) {
+  return places.lanesWithHeap.flatMap((name) => {
     const lane = lanes.find((candidate) => candidate.name === name && candidate.end);
     if (!lane) return [];
     const { x, z, yaw } = lane.path.at(
@@ -82,8 +66,9 @@ function placeLaneHeaps(lanes) {
 // The wall with the Puneri pati, as { x, z, yaw } of the foot of its painted side, which faces +z.
 // `bend` is where the plain piece begins that goes on along the road to `end`, and `outline` goes
 // around both, so that nobody walks through them.
-function placeWall(road) {
-  const { side, distance, offset, turn, width, thickness, returnLength } = GARBAGE.wall;
+function placeWall({ road, places }) {
+  const { side, distance } = places.patiWall;
+  const { offset, turn, width, thickness, returnLength } = GARBAGE.wall;
   const { x, z, yaw: roadYaw } = road.at(distance, signedOffset(side, offset));
   const towardsRoad = side === 'east' ? -1 : 1;
   const yaw = roadYaw + towardsRoad * (Math.PI / 2 - turn);
@@ -116,36 +101,38 @@ function placeWallHeap({ side, distance, x, z, yaw }) {
 }
 
 // Garbage heaps, municipal litter bins and the wall with the pati, as { heaps, bins, wall }. Each
-// has { side, distance, x, z, yaw }, but `side` and `distance` are null for a heap in a lane.
+// has { side, distance, x, z, yaw }, but `side` and `distance` are null for a heap in a lane, and
+// `wall` is null on a map without one.
 export function placeGarbage(map) {
-  const wall = placeWall(map.road);
-  const ordinaryHeaps = HEAP_PLACES.flatMap(({ side, distance, ...look }) => {
+  const { road, places } = map;
+  const wall = places.patiWall && placeWall(map);
+  const ordinaryHeaps = places.garbageHeaps.flatMap(({ side, distance, ...look }) => {
     const place = findPlace(map, side, distance);
     return place ? [{ ...place, ...look }] : [];
   });
-  const heaps = [placeWallHeap(wall), ...ordinaryHeaps];
+  const heaps = [...(wall ? [placeWallHeap(wall)] : []), ...ordinaryHeaps];
   const isAwayFromHeaps = (side) => (distance) =>
     heaps.every(
       (heap) => heap.side !== side || Math.abs(heap.distance - distance) > HEAP_ROOM
     );
   // Colleges look after their own walls and hedges.
   const isMunicipal = (side) => (distance) =>
-    [...CAMPUSES, ...HEDGE_ZONES].every(
+    [...places.campuses, ...places.hedgeZones].every(
       (zone) => zone.side !== side || distance < zone.from || distance > zone.to
     );
   const bins = SIDES.flatMap((side, i) => {
-    const places = [];
-    const start = STREET.startDistance + GARBAGE.binSpacing * (0.4 + i / 2);
-    for (let wanted = start; wanted < STREET.endDistance; wanted += GARBAGE.binSpacing) {
+    const found = [];
+    const start = road.start + GARBAGE.binSpacing * (0.4 + i / 2);
+    for (let wanted = start; wanted < road.end; wanted += GARBAGE.binSpacing) {
       const place = findPlace(
         map,
         side,
         wanted,
         (distance) => isAwayFromHeaps(side)(distance) && isMunicipal(side)(distance)
       );
-      if (place) places.push(place);
+      if (place) found.push(place);
     }
-    return places;
+    return found;
   });
-  return { heaps: [...heaps, ...placeLaneHeaps(map.lanes)], bins, wall };
+  return { heaps: [...heaps, ...placeLaneHeaps(map)], bins, wall };
 }

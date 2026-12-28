@@ -1,4 +1,4 @@
-import { UPSTAIRS_BOARDS } from '../../../shared/map/fcRoadPlaces.js';
+import { UPSTAIRS_BOARDS } from '../../../shared/street/ordinaryShops.js';
 import { createRandom } from '../../../shared/random.js';
 import { box } from '../../geometry.js';
 import { getBoardPlace } from './shopfronts.js';

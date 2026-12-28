@@ -4,10 +4,10 @@ import { growTree } from '../client/world/street/treeGrowth.js';
 import { TREE_KINDS } from '../client/world/street/treeKinds.js';
 import { chooseKinds } from '../client/world/street/trees.js';
 import { STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { BILLBOARDS } from '../shared/map/fcRoadPlaces.js';
-import { TREE_TRUNK_RADIUS } from '../shared/map/streetLayout.js';
-import { findTreeGaps } from '../shared/map/treeGaps.js';
+import { loadMap } from '../shared/maps/index.js';
+import { BILLBOARDS } from '../shared/maps/fcRoad/places.js';
+import { TREE_TRUNK_RADIUS } from '../shared/street/streetLayout.js';
+import { findTreeGaps } from '../shared/street/treeGaps.js';
 import { createRandom } from '../shared/random.js';
 
 // Taller than any bus, and than the view of the chase camera.
@@ -18,7 +18,7 @@ describe('trees', () => {
     kind,
     tree: growTree(kind, createRandom(kind.seed))
   }));
-  const { road, layout } = loadFcRoad();
+  const { road, layout } = loadMap();
   const { trees } = layout;
 
   it('reach further over the road than back to the houses', () => {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { placeLanePati } from '../shared/map/lanePati.js';
-import { isNearLane } from '../shared/map/lanes.js';
-import { isInsideOutline } from '../shared/map/outlines.js';
+import { loadMap } from '../shared/maps/index.js';
+import { placeLanePati } from '../shared/maps/fcRoad/lanePati.js';
+import { isNearLane } from '../shared/street/lanes.js';
+import { isInsideOutline } from '../shared/street/outlines.js';
 
 describe('the pati of the lane that is not an airport', () => {
-  const map = loadFcRoad();
+  const map = loadMap();
   const { x, z, yaw } = placeLanePati(map);
 
   it('stands behind the wall, in nobody’s way and in no building', () => {

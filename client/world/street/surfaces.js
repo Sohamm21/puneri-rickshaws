@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
-import { invertRanges, signedOffset } from '../../../shared/map/streetLayout.js';
-import { getTarHeight } from '../../../shared/map/roadSurface.js';
+import { invertRanges, signedOffset } from '../../../shared/street/streetLayout.js';
+import { getTarHeight } from '../../../shared/street/roadSurface.js';
 import { createRandom } from '../../../shared/random.js';
 import { loft, mergeParts } from '../../geometry.js';
 import { chooseScan } from '../scans.js';
@@ -136,7 +136,7 @@ function createCarriageway(road) {
   );
 }
 
-// The ground of the street. FC Road and its lanes share one tar, which groundMix.js wears down.
+// The ground of the street. The main road and its lanes share one tar, which groundMix.js wears down.
 export function createSurfaces(map) {
   const { road, kerbs } = map;
   const surface = (color, scan) =>

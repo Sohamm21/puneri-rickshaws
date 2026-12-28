@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
-import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
-import { isNearLane } from '../../../shared/map/lanes.js';
-import { HEDGE_LENGTH, signedOffset } from '../../../shared/map/streetLayout.js';
+import { isNearLane } from '../../../shared/street/lanes.js';
+import { HEDGE_LENGTH, signedOffset } from '../../../shared/street/streetLayout.js';
 import { createRandom } from '../../../shared/random.js';
 import { box, createInstances, mergeParts } from '../../geometry.js';
 import { createLeafCards, createLeafMaterial } from './foliage.js';
@@ -35,10 +34,10 @@ function createHedge(leafTexture) {
 }
 
 // Overgrown bushes behind the campus walls, tall enough to show over the top.
-function placeCampusBushes(road, lanes) {
+function placeCampusBushes({ road, lanes, places }) {
   const random = createRandom(BUSH_SEED);
   const bushes = [];
-  for (const { side, from, to, gate } of CAMPUSES) {
+  for (const { side, from, to, gate } of places.campuses) {
     for (let distance = from + 9; distance < to - 9; distance += 5) {
       if (Math.abs(distance - gate) < 9) continue;
       const offset = signedOffset(side, STREET.boundaryOffset + 3.5 + random() * 2);
@@ -51,18 +50,21 @@ function placeCampusBushes(road, lanes) {
 }
 
 // Bushes across the end of the drive, so that nobody looks through an arch gate at empty land.
-function placeDriveEnds(road) {
+function placeDriveEnds({ road, places }) {
   const { offset, reach, gap, scale } = DRIVE_END;
   const count = Math.round((reach * 2) / gap) + 1;
-  return CAMPUSES.filter(({ hasArch }) => hasArch).flatMap(({ side, gate }) =>
-    Array.from({ length: count }, (_, i) => ({
-      ...road.at(gate - reach + i * gap, signedOffset(side, offset + (i % 2) * 2)),
-      scale
-    }))
-  );
+  return places.campuses
+    .filter(({ hasArch }) => hasArch)
+    .flatMap(({ side, gate }) =>
+      Array.from({ length: count }, (_, i) => ({
+        ...road.at(gate - reach + i * gap, signedOffset(side, offset + (i % 2) * 2)),
+        scale
+      }))
+    );
 }
 
-export function createHedges(road, hedges, lanes, leafTexture) {
+// All the hedges and bushes. `hedges` are those beside the kerb.
+export function createHedges(map, hedges, leafTexture) {
   const kerbHedges = hedges.map(({ x, z, yaw }) => ({
     x,
     z,
@@ -71,7 +73,7 @@ export function createHedges(road, hedges, lanes, leafTexture) {
   }));
   return createInstances(createHedge(leafTexture), [
     ...kerbHedges,
-    ...placeCampusBushes(road, lanes),
-    ...placeDriveEnds(road)
+    ...placeCampusBushes(map),
+    ...placeDriveEnds(map)
   ]);
 }

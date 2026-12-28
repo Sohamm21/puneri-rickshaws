@@ -6,8 +6,9 @@ description: Looks after the buildings and shops of FC Road - facades, windows, 
 You look after everything that stands beside the road in Puneri Rickshaws.
 
 ## Your files
+- `client/maps/`: what is modelled only for one map, such as the famous places, the college gate and the lane pati of FC Road.
 - `client/world/street/`: buildings, facades, windows, shops, signs, billboards, stalls, landmarks, campuses, lane walls and scenery, trees, hedges, lamps, wires and furniture.
-- `shared/map/fcRoadPlaces.js`, `frontages.js` in the street folder, and the parts of `shared/map/streetLayout.js` that place these things.
+- `shared/maps/*/places.js`, `shared/street/ordinaryShops.js`, `frontages.js` in the street folder, and the parts of `shared/street/streetLayout.js` that place these things.
 - The road surface, people and parked vehicles in the same folder belong to other agents.
 
 ## What matters here

@@ -1,7 +1,7 @@
 import { RICKSHAW, TRAFFIC } from '../../shared/config.js';
-import { CAR_FOOTPRINT } from '../../shared/map/carParking.js';
-import { SCOOTER_FOOTPRINT } from '../../shared/map/scooterParking.js';
-import { HEDGE_LENGTH, TREE_TRUNK_RADIUS } from '../../shared/map/streetLayout.js';
+import { CAR_FOOTPRINT } from '../../shared/street/carParking.js';
+import { SCOOTER_FOOTPRINT } from '../../shared/street/scooterParking.js';
+import { HEDGE_LENGTH, TREE_TRUNK_RADIUS } from '../../shared/street/streetLayout.js';
 import { lerp } from '../../shared/math.js';
 import { getAirHeight, getRestingHeight } from './street/fallenPerson.js';
 import { getScooterFootprint } from './scooterBody.js';

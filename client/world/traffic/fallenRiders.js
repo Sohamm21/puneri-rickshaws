@@ -1,5 +1,5 @@
 import { ACCIDENT, STREET } from '../../../shared/config.js';
-import { getPushOut } from '../../../shared/map/footprint.js';
+import { getPushOut } from '../../../shared/street/footprint.js';
 import { clamp, lerp } from '../../../shared/math.js';
 import { getVisibility, isLying, startFall, updateFall } from '../street/fallenPerson.js';
 import { findGround, followGround } from '../street/groundContact.js';

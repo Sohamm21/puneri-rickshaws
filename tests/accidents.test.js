@@ -5,8 +5,8 @@ import { createPhysicsWorld } from '../client/world/physics.js';
 import { createAccidents } from '../client/world/traffic/accidents.js';
 import { createTrafficContact } from '../client/world/traffic/trafficContact.js';
 import { ACCIDENT, PHYSICS, STREET, TRAFFIC } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { getPushOut } from '../shared/map/footprint.js';
+import { loadMap } from '../shared/maps/index.js';
+import { getPushOut } from '../shared/street/footprint.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
 
 const dt = PHYSICS.timestep;
@@ -14,7 +14,7 @@ const PLACE = 220;
 const GO = { throttle: 1, steer: 0 };
 const WAIT = { throttle: 0, steer: 0 };
 const BRAKE = { throttle: 0, brake: 1, steer: 0 };
-const { road } = loadFcRoad();
+const { road } = loadMap();
 
 // A stretch of road with a rickshaw at PLACE, turned by `turn`, and the chosen vehicles.
 async function createScene({ turn = 0, offset = 0 } = {}) {
@@ -151,7 +151,7 @@ describe('an accident with the traffic', () => {
     scene.run(ACCIDENT.scooter.lyingTime + ACCIDENT.scooter.fadeTime + 4, BRAKE);
     expect(scooter.isDown).toBe(false);
     expect(scooter.isAway).toBe(false);
-    expect(scooter.distance).toBeLessThan(STREET.startDistance);
+    expect(scooter.distance).toBeLessThan(road.start);
     expect(scene.accidents.getObstacles()).toHaveLength(0);
   });
 

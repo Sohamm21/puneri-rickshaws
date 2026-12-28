@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PEOPLE } from '../../../shared/config.js';
-import { getPotholeDepth } from '../../../shared/map/potholes.js';
-import { getBreakerHeight } from '../../../shared/map/speedBreakers.js';
+import { getPotholeDepth } from '../../../shared/street/potholes.js';
+import { getBreakerHeight } from '../../../shared/street/speedBreakers.js';
 import {
   getAirHeight,
   getLooseness,
@@ -152,7 +152,7 @@ export function createCrowd(kind, members, { isDetailed, from, to }) {
 
 export function createPeople(map, buildings, onKnockdown) {
   const { road, layout, crossings, potholes, speedBreakers, surfaceHeightAt } = map;
-  const walkers = createPedestrians(road, buildings, layout.openings);
+  const walkers = createPedestrians(map, buildings);
   const roadCrossers = createRoadCrossers(road, layout, crossings, onKnockdown);
 
   // Crossers step up onto the footpath. Everyone else stays on level ground.

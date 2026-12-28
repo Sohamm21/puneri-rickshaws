@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { box, mergeColoured } from '../../geometry.js';
-import { createPotPlants, createSignFace } from './landmarkParts.js';
-import { pole } from './pole.js';
+import { createPotPlants, createSignFace } from '../../world/street/landmarkParts.js';
+import { pole } from '../../world/street/pole.js';
 
 // Everything here is in metres, seen from the road: x runs to the right along the front, and z
 // comes towards the road from the wall of the office building behind.

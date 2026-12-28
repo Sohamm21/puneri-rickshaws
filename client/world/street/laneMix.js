@@ -34,7 +34,7 @@ function getKerbGap(kerbs, sides, { x, z }, along, offset) {
 }
 
 // Returns a function that tells how much of each layer from splatting.js lies at a place in a lane.
-// `getPatchiness` takes a place in the world, so that patches run on from FC Road into the lane.
+// `getPatchiness` takes a place in the world, so that patches run on from the main road into the lane.
 export function createLaneMix({ road, lanes, kerbs }, index, getPatchiness) {
   const lane = lanes[index];
   const sides = kerbs.straights.filter((straight) => straight.lane === lane);
@@ -49,7 +49,7 @@ export function createLaneMix({ road, lanes, kerbs }, index, getPatchiness) {
     const track = Math.max(
       ...WHEEL_TRACKS.map((middle) => Math.exp(-(((offset - middle) / TRACK_WIDTH) ** 2)))
     );
-    // The tracks begin where the ones that turn in from FC Road have become straight.
+    // The tracks begin where the ones that turn in from the main road have become straight.
     const outward =
       along < MOUTH_LENGTH ? Math.abs(road.nearest(place.x, place.z).offset) : Infinity;
     const worn = track * easeBetween(STREET.roadHalfWidth, 13, outward);

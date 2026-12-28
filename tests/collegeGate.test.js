@@ -1,12 +1,13 @@
 import { Vector3 } from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ARCH, createArchPath } from '../client/world/street/archCurve.js';
-import { layOutRow, splitIntoLetters } from '../client/world/street/archLettering.js';
+import { ARCH, createArchPath } from '../client/maps/fcRoad/archCurve.js';
+import { layOutRow, splitIntoLetters } from '../client/maps/fcRoad/archLettering.js';
 import { createArchGates } from '../client/world/street/campuses.js';
-import { ARCH_GATE_HALF_WIDTH } from '../client/world/street/collegeGate.js';
+import { ARCH_GATE_HALF_WIDTH } from '../client/maps/fcRoad/collegeGate.js';
 import { STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { CAMPUSES } from '../shared/map/fcRoadPlaces.js';
+import { getMapModels } from '../client/maps/index.js';
+import { loadMap } from '../shared/maps/index.js';
+import { CAMPUSES } from '../shared/maps/fcRoad/places.js';
 
 const MAX_TRIANGLES = 6000;
 
@@ -45,8 +46,9 @@ describe('college gate', () => {
   });
 
   it('stands clear of the footpath and the lanes, with its name towards the road', () => {
-    const { road, layout } = loadFcRoad();
-    const gates = createArchGates(road);
+    const map = loadMap();
+    const { road, layout } = map;
+    const gates = createArchGates(map, getMapModels(map.id).gates);
     gates.updateMatrixWorld(true);
     const point = new Vector3();
     let triangles = 0;

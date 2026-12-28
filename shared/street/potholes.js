@@ -1,4 +1,4 @@
-import { POTHOLES, STREET } from '../config.js';
+import { POTHOLES } from '../config.js';
 import { lerp } from '../math.js';
 import { createRandom } from '../random.js';
 import { createPotholeShape, getShapeDepth } from './potholeShape.js';
@@ -37,10 +37,10 @@ export function createPotholes(road, crossings, seed = POTHOLES.seed) {
   const potholes = [];
   const isAllowed = (distance) =>
     crossings.every((crossing) => Math.abs(crossing - distance) > POTHOLES.crossingGap) &&
-    Math.abs(distance - STREET.spawnDistance) > POTHOLES.spawnGap;
+    Math.abs(distance - road.spawn) > POTHOLES.spawnGap;
 
-  let start = STREET.startDistance;
-  while (start < STREET.endDistance) {
+  let start = road.start;
+  while (start < road.end) {
     const count = 1 + Math.floor(random() * POTHOLES.mostTogether);
     for (let i = 0; i < count; i++) {
       const pothole = createPothole(road, start + random() * 4, random);

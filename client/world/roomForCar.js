@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CAR_FOOTPRINT } from '../../shared/map/carParking.js';
-import { areTouching } from '../../shared/map/footprint.js';
+import { CAR_FOOTPRINT } from '../../shared/street/carParking.js';
+import { areTouching } from '../../shared/street/footprint.js';
 import { getDirections } from '../../shared/traffic/impact.js';
 
 const { halfWidth, halfLength } = CAR_FOOTPRINT;

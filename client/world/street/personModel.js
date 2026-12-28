@@ -37,7 +37,7 @@ const drape =
     push: clamp(z / halfDepth, -1, 1) * swing
   });
 
-// Who walks down FC Road: mostly students, with everyone else in between.
+// Who walks down the street: mostly students, with everyone else in between.
 export const PERSON_KINDS = [
   {
     hair: 'short',

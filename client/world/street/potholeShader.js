@@ -53,7 +53,7 @@ vHoleRay = vec3(
   holeRay.x * holeFacing.y + holeRay.z * holeFacing.x);
 `;
 
-// Directions are to the right, up and back, as in shared/map/potholeShape.js.
+// Directions are to the right, up and back, as in shared/street/potholeShape.js.
 const FRAGMENT_SETUP = /* glsl */ `
 #include <common>
 uniform sampler2D holeMap;

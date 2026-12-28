@@ -153,17 +153,21 @@ async function enterRoom(chosen, getRoom, code) {
 }
 
 showNextTime();
-createGame(container, timeOfDay, {
-  onHorn: () => hornSound.play(player.horn),
-  onSpit: playSpitSound,
-  onSpitHit: victimSound.play,
-  onScooterKnock: crashSound.play,
-  onAccident: accidentSound.play,
-  onBump: potholeSound.play,
-  onCarAlarm: carAlarmSound.update,
-  onEngineStarted: () => (ignitionNote.hidden = true),
-  onEngineTurn: engineSound.update
-})
+createGame(
+  container,
+  { timeOfDay },
+  {
+    onHorn: () => hornSound.play(player.horn),
+    onSpit: playSpitSound,
+    onSpitHit: victimSound.play,
+    onScooterKnock: crashSound.play,
+    onAccident: accidentSound.play,
+    onBump: potholeSound.play,
+    onCarAlarm: carAlarmSound.update,
+    onEngineStarted: () => (ignitionNote.hidden = true),
+    onEngineTurn: engineSound.update
+  }
+)
   .then((created) => {
     game = created;
     // Somebody may have joined a room while the street was being built.

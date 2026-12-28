@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { POTHOLES, STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { createPotholes, getPotholeDepth } from '../shared/map/potholes.js';
-import { getEdgeDistance } from '../shared/map/potholeShape.js';
-import { getCrossfall, getTarHeight } from '../shared/map/roadSurface.js';
+import { loadMap } from '../shared/maps/index.js';
+import { createPotholes, getPotholeDepth } from '../shared/street/potholes.js';
+import { getEdgeDistance } from '../shared/street/potholeShape.js';
+import { getCrossfall, getTarHeight } from '../shared/street/roadSurface.js';
 
-const { road, crossings, potholes, surfaceHeightAt } = loadFcRoad();
+const { road, crossings, potholes, surfaceHeightAt } = loadMap();
 
 describe('potholes', () => {
   it('are all along the road, but not at the start or on zebra crossings', () => {
     expect(potholes.length).toBeGreaterThan(40);
     for (const { distance, offset, halfWidth } of potholes) {
       expect(Math.abs(offset) + halfWidth).toBeLessThan(STREET.tar.edgeOffset);
-      expect(Math.abs(distance - STREET.spawnDistance)).toBeGreaterThan(5);
+      expect(Math.abs(distance - road.spawn)).toBeGreaterThan(5);
       for (const crossing of crossings) {
         expect(Math.abs(distance - crossing)).toBeGreaterThan(3);
       }

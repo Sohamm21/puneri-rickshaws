@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { createSuspension } from '../client/rickshaw/suspension.js';
 import { createVehicleBounce } from '../client/world/traffic/vehicleBounce.js';
 import { PHYSICS, RICKSHAW, TRAFFIC } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { getBreakerHeight } from '../shared/map/speedBreakers.js';
+import { loadMap } from '../shared/maps/index.js';
+import { getBreakerHeight } from '../shared/street/speedBreakers.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
 
 const dt = PHYSICS.timestep;
-const { road, speedBreakers } = loadFcRoad();
+const { road, speedBreakers } = loadMap();
 const onRoad = speedBreakers.filter(({ lane }) => lane === null);
 const heightAt = (x, z) => getBreakerHeight(speedBreakers, x, z);
 

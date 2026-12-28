@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { box, mergeColoured } from '../../geometry.js';
-import { chooseScan } from '../scans.js';
+import { chooseScan } from '../../world/scans.js';
 import { ARCH } from './archCurve.js';
 import { createArchBody, createArchFront } from './gateArch.js';
 import { createGateLeaf } from './gateLeaf.js';
-import { pole } from './pole.js';
-import { HEIGHTS } from './surfaces.js';
+import { pole } from '../../world/street/pole.js';
+import { HEIGHTS } from '../../world/street/surfaces.js';
 
 const PILLAR = { width: 1, depth: 0.8, height: 3.7, capital: 0.5 };
 const PILLAR_X = ARCH.inner.halfWidth + PILLAR.width / 2;

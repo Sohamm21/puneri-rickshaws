@@ -30,7 +30,7 @@ export function createLaneParking(lanes) {
         random,
         ...options
       });
-      // Distances along a lane mean nothing on FC Road.
+      // Distances along a lane mean nothing on the main road.
       return row.map((vehicle) => ({ ...vehicle, distance: undefined }));
     };
     cars.push(

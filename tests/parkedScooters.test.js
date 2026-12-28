@@ -4,8 +4,8 @@ import { createDriving } from '../client/rickshaw/driving.js';
 import { createParkedScooters } from '../client/world/parkedScooters.js';
 import { createPhysicsWorld } from '../client/world/physics.js';
 import { PARKED_SCOOTER, PHYSICS } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { areTouching } from '../shared/map/footprint.js';
+import { loadMap } from '../shared/maps/index.js';
+import { areTouching } from '../shared/street/footprint.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
 
 const dt = PHYSICS.timestep;
@@ -119,7 +119,7 @@ describe('parked scooters', () => {
 
 describe('a scooter lying on the road', () => {
   it('is driven round by the traffic', () => {
-    const { road } = loadFcRoad();
+    const { road } = loadMap();
     const traffic = createTraffic(road);
     const car = traffic.vehicles.find(({ kind }) => kind === 'car');
     traffic.vehicles.splice(0, traffic.vehicles.length, car);

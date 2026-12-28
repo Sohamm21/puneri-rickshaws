@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { CAMPUSES } from '../../../shared/map/fcRoadPlaces.js';
-import { isNearLane } from '../../../shared/map/lanes.js';
-import { signedOffset } from '../../../shared/map/streetLayout.js';
+import { isNearLane } from '../../../shared/street/lanes.js';
+import { signedOffset } from '../../../shared/street/streetLayout.js';
 import { createRandom } from '../../../shared/random.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
 import { createLeafMaterial } from './foliage.js';
@@ -39,19 +38,21 @@ function isInGateway(distance, gate, row) {
 }
 
 // The trees that fill the view through an arch gate.
-function placeDriveTrees(road) {
-  return CAMPUSES.filter(({ hasArch }) => hasArch).flatMap(({ side, gate }) =>
-    DRIVE_TREES.map(([along, offset, scale, variant], i) => {
-      const { x, z } = road.at(gate + along, signedOffset(side, offset));
-      return { x, z, yaw: i * 1.9, scale, variant };
-    })
-  );
+function placeDriveTrees({ road, places }) {
+  return places.campuses
+    .filter(({ hasArch }) => hasArch)
+    .flatMap(({ side, gate }) =>
+      DRIVE_TREES.map(([along, offset, scale, variant], i) => {
+        const { x, z } = road.at(gate + along, signedOffset(side, offset));
+        return { x, z, yaw: i * 1.9, scale, variant };
+      })
+    );
 }
 
-function placeCampusTrees(road, lanes) {
+function placeCampusTrees({ road, lanes, places }) {
   const random = createRandom(CAMPUS_TREE_SEED);
   const placements = [];
-  for (const { side, from, to, gate, hasArch } of CAMPUSES) {
+  for (const { side, from, to, gate, hasArch } of places.campuses) {
     for (let distance = from + 4; distance < to - 4; distance += 12 + random() * 6) {
       for (const row of CAMPUS_ROWS) {
         const offset = signedOffset(side, row + random() * 5);
@@ -102,12 +103,12 @@ export function chooseKinds(placements) {
 
 // All the trees on the street, in the lanes and on the campuses. `leafTexture` is the picture of
 // oval leaves that the hedges use too.
-export function createTrees(road, trees, lanes, leafTexture) {
+export function createTrees(map, leafTexture) {
   const placements = [
-    ...placeStreetTrees(trees),
-    ...placeCampusTrees(road, lanes),
-    ...placeDriveTrees(road),
-    ...placeLaneTrees(lanes, road)
+    ...placeStreetTrees(map.layout.trees),
+    ...placeCampusTrees(map),
+    ...placeDriveTrees(map),
+    ...placeLaneTrees(map.lanes, map.road)
   ];
   const kinds = chooseKinds(placements);
   const pictures = { leaf: leafTexture, feather: createFeatherTexture() };

@@ -1,5 +1,5 @@
 import { TRAFFIC } from '../config.js';
-import { areTouching } from '../map/footprint.js';
+import { areTouching } from '../street/footprint.js';
 import { lerp, moveTowards } from '../math.js';
 import { steerTowards } from './steering.js';
 

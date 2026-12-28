@@ -3,15 +3,15 @@ import { createDriving } from '../client/rickshaw/driving.js';
 import { createPhysicsWorld } from '../client/world/physics.js';
 import { createTrafficContact } from '../client/world/traffic/trafficContact.js';
 import { PHYSICS, RICKSHAW } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { getPushOut } from '../shared/map/footprint.js';
+import { loadMap } from '../shared/maps/index.js';
+import { getPushOut } from '../shared/street/footprint.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
 
 const PLACE = 300;
 const dt = PHYSICS.timestep;
 
 describe('touching traffic', () => {
-  const { road } = loadFcRoad();
+  const { road } = loadMap();
 
   // One vehicle arrives at full speed right behind a slow rickshaw whose driver lets go. Returns
   // how the rickshaw moved from then on.

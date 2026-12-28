@@ -1,8 +1,12 @@
 import * as THREE from 'three';
-import { HEDGE_LENGTH } from '../../../shared/map/streetLayout.js';
+import { HEDGE_LENGTH } from '../../../shared/street/streetLayout.js';
 import { box, mergeColoured, sphere } from '../../geometry.js';
-import { bar, createSignFace, createTiledRoof } from './landmarkParts.js';
-import { pole } from './pole.js';
+import {
+  bar,
+  createSignFace,
+  createTiledRoof
+} from '../../world/street/landmarkParts.js';
+import { pole } from '../../world/street/pole.js';
 
 // Everything here is in metres, seen from the road: x runs to the right along the front wall, z
 // comes towards the road and the middle of the wall is at 0.

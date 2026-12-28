@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createLampCasters, describePerson } from '../client/world/lampCasters.js';
 import { getLampShadows } from '../client/world/lampShadowShape.js';
 import { startFall, updateFall } from '../client/world/street/fallenPerson.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
+import { loadMap } from '../shared/maps/index.js';
 
 const LAMP_HEIGHT = 7;
 const PERSON = { y: 0, z: 0, yaw: 0, halfWidth: 0.2, halfLength: 0.2, top: 1.7 };
@@ -72,7 +72,7 @@ describe('what casts them', () => {
   });
 
   it('follows a parked scooter that was knocked over', () => {
-    const map = loadFcRoad();
+    const map = loadMap();
     const accidents = {
       riders: { riders: [], getPlacement: () => null },
       scooters: { getPlaces: () => [] }
@@ -92,7 +92,7 @@ describe('what casts them', () => {
   });
 
   it('follows a parked car that was shoved', () => {
-    const map = loadFcRoad();
+    const map = loadMap();
     const accidents = {
       riders: { riders: [], getPlacement: () => null },
       scooters: { getPlaces: () => [] }

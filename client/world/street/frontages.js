@@ -1,10 +1,10 @@
 import { STREET } from '../../../shared/config.js';
-import { CAMPUSES, ORDINARY_SHOPS, SHOPS } from '../../../shared/map/fcRoadPlaces.js';
-import { invertRanges, signedOffset } from '../../../shared/map/streetLayout.js';
+import { ORDINARY_SHOPS } from '../../../shared/street/ordinaryShops.js';
+import { invertRanges, signedOffset } from '../../../shared/street/streetLayout.js';
 import { clamp } from '../../../shared/math.js';
-import { isNearLane } from '../../../shared/map/lanes.js';
+import { isNearLane } from '../../../shared/street/lanes.js';
 import { createRandom } from '../../../shared/random.js';
-import { hitWall, samplePlot } from '../../../shared/map/outlines.js';
+import { hitWall, samplePlot } from '../../../shared/street/outlines.js';
 
 export const SEARCH_START = 9;
 const MAX_FRONTAGE_OFFSET = 24;
@@ -49,7 +49,7 @@ function splitEvenly({ from, to }) {
 }
 
 // OpenStreetMap is missing some buildings. Fills those gaps, except along campus walls.
-export function createInfillBuildings(buildings, road, openings, lanes) {
+export function createInfillBuildings({ buildings, road, layout, lanes, places }) {
   const infill = [];
   const from = -STREET.overrun;
   const to = road.length + STREET.overrun;
@@ -60,8 +60,8 @@ export function createInfillBuildings(buildings, road, openings, lanes) {
         covered.push({ from: distance - 1, to: distance + 1 });
       }
     }
-    const campuses = CAMPUSES.filter((campus) => campus.side === side);
-    const taken = [...covered, ...openings[side], ...campuses].sort(
+    const campuses = places.campuses.filter((campus) => campus.side === side);
+    const taken = [...covered, ...layout.openings[side], ...campuses].sort(
       (a, b) => a.from - b.from
     );
     const plots = invertRanges(taken, from, to)
@@ -118,8 +118,8 @@ function placeOnWall({ a, b, position, building, towardsRoadX, towardsRoadZ }, w
 
 // The famous places. Those set far back, or without a wide wall
 // facing the road, get a board beside the footpath instead.
-export function placeFamousShops(buildings, road) {
-  return SHOPS.map((place) => {
+export function placeFamousShops(buildings, { road, places }) {
+  return places.shops.map((place) => {
     const shop = { ...place, isFamous: true };
     const frontage = findFrontage(buildings, road, shop.side, shop.distance);
     const shopfront = frontage && placeOnWall(frontage, FAMOUS_SHOP_WIDTH);
@@ -142,7 +142,7 @@ export function placeFamousShops(buildings, road) {
 }
 
 // Fills every other wall along the road with shops, side by side.
-export function placeOrdinaryShops(buildings, road, openings, famousShops) {
+export function placeOrdinaryShops(buildings, { road, layout, places }, famousShops) {
   const random = createRandom(ORDINARY_SHOP_SEED);
   const shops = [...famousShops];
 
@@ -154,8 +154,8 @@ export function placeOrdinaryShops(buildings, road, openings, famousShops) {
 
   for (const side of ['west', 'east']) {
     const blocked = [
-      ...openings[side],
-      ...CAMPUSES.filter((campus) => campus.side === side)
+      ...layout.openings[side],
+      ...places.campuses.filter((campus) => campus.side === side)
     ].sort((a, b) => a.from - b.from);
     for (const { from, to } of invertRanges(
       blocked,

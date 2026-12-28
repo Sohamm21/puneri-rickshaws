@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TREE_TRUNK_RADIUS } from '../../../shared/map/streetLayout.js';
+import { TREE_TRUNK_RADIUS } from '../../../shared/street/streetLayout.js';
 import { createRandom } from '../../../shared/random.js';
 import { mergeColoured } from '../../geometry.js';
 import { chooseScan } from '../scans.js';

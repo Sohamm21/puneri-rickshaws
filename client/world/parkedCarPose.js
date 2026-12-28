@@ -1,4 +1,4 @@
-import { getCrossfall } from '../../shared/map/roadSurface.js';
+import { getCrossfall } from '../../shared/street/roadSurface.js';
 import { lerp, smoothingFactor } from '../../shared/math.js';
 import { getDirections } from '../../shared/traffic/impact.js';
 

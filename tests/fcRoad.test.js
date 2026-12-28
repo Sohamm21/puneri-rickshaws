@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { STREET } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { SHOPS } from '../shared/map/fcRoadPlaces.js';
-import { createRoadPath } from '../shared/map/roadPath.js';
-import { invertRanges } from '../shared/map/streetLayout.js';
+import { loadMap } from '../shared/maps/index.js';
+import { SHOPS } from '../shared/maps/fcRoad/places.js';
+import { createRoadPath } from '../shared/street/roadPath.js';
+import { invertRanges } from '../shared/street/streetLayout.js';
 
 describe('road path', () => {
   const road = createRoadPath([
@@ -26,7 +26,7 @@ describe('road path', () => {
 });
 
 describe('FC Road', () => {
-  const map = loadFcRoad();
+  const map = loadMap();
 
   it('is about 950 metres long and heads north', () => {
     expect(map.road.length).toBeGreaterThan(900);
@@ -44,7 +44,7 @@ describe('FC Road', () => {
   });
 
   it('is identical every time it loads', () => {
-    expect(loadFcRoad().layout).toEqual(map.layout);
+    expect(loadMap().layout).toEqual(map.layout);
   });
 
   it('keeps the middle of the road free of obstacles', () => {

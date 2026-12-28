@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { ACCIDENT, PARKED_CAR, PHYSICS, RICKSHAW, STREET } from '../../shared/config.js';
-import { CAR_FOOTPRINT } from '../../shared/map/carParking.js';
+import { CAR_FOOTPRINT } from '../../shared/street/carParking.js';
 import { clamp } from '../../shared/math.js';
 import { getDirections, judgeImpact } from '../../shared/traffic/impact.js';
 import { slideLocked } from '../../shared/traffic/lockedSlide.js';

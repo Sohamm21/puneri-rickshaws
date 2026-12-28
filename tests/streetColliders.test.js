@@ -6,13 +6,13 @@ import { createPhysicsWorld } from '../client/world/physics.js';
 import { addStreetColliders } from '../client/world/streetColliders.js';
 import { PHYSICS, STREET } from '../shared/config.js';
 import { angleDifference, clamp } from '../shared/math.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { isNearLane } from '../shared/map/lanes.js';
+import { loadMap } from '../shared/maps/index.js';
+import { isNearLane } from '../shared/street/lanes.js';
 
 const MIN_LANE_LENGTH = 40;
 
 describe('street edges', () => {
-  const map = loadFcRoad();
+  const map = loadMap();
 
   // Everything a rickshaw can run into, except traffic.
   async function createStreetWorld() {
@@ -45,7 +45,7 @@ describe('street edges', () => {
 
   it('keeps rickshaws on the street or in an open lane', async () => {
     const spawns = [];
-    for (let distance = 20; distance < STREET.endDistance; distance += 12) {
+    for (let distance = 20; distance < map.road.end; distance += 12) {
       spawns.push(spawnOn(map.road, distance, spawns.length % 2 === 0 ? 1.4 : -1.4));
     }
     const places = await driveFullSpeed(spawns, 4);
@@ -131,9 +131,9 @@ describe('street edges', () => {
       6
     );
     const [north, south] = places.map(({ x, z }) => map.road.nearest(x, z));
-    expect(north.distance).toBeLessThan(STREET.endDistance);
-    expect(north.distance).toBeGreaterThan(STREET.endDistance - 5);
-    expect(south.distance).toBeGreaterThan(STREET.startDistance);
-    expect(south.distance).toBeLessThan(STREET.startDistance + 5);
+    expect(north.distance).toBeLessThan(map.road.end);
+    expect(north.distance).toBeGreaterThan(map.road.end - 5);
+    expect(south.distance).toBeGreaterThan(map.road.start);
+    expect(south.distance).toBeLessThan(map.road.start + 5);
   });
 });

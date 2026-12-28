@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getCrossfall } from '../../../shared/map/roadSurface.js';
+import { getCrossfall } from '../../../shared/street/roadSurface.js';
 import { clamp } from '../../../shared/math.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
 import { createCar, createDistantCar } from '../street/carModel.js';

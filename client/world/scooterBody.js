@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
 import { PARKED_SCOOTER } from '../../shared/config.js';
-import { SCOOTER_FOOTPRINT } from '../../shared/map/scooterParking.js';
+import { SCOOTER_FOOTPRINT } from '../../shared/street/scooterParking.js';
 import { clamp, lerp } from '../../shared/math.js';
 
 const { halfWidth: HALF_WIDTH, halfLength: HALF_LENGTH } = SCOOTER_FOOTPRINT;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
-import { invertRanges } from '../../../shared/map/streetLayout.js';
+import { invertRanges } from '../../../shared/street/streetLayout.js';
 import { loft } from '../../geometry.js';
 
 const PATH_HEIGHT = STREET.footpathHeight;
@@ -8,7 +8,7 @@ const KERB_TOP = PATH_HEIGHT + 0.06;
 const KERB_WIDTH = 0.2;
 const KERB_BLOCK_LENGTH = 2.4;
 const ROW_LENGTH = 3;
-// Lanes bend less than FC Road.
+// Lanes bend less than the main road.
 const LANE_ROW_LENGTH = 10;
 
 // Rows along a road between two distances, through the points of [offset, height].
@@ -116,7 +116,7 @@ function createCorner(corner) {
   };
 }
 
-// A footpath along FC Road, with a painted kerb.
+// A footpath along the main road, with a painted kerb.
 function createRoadFootpath({ path, side, kerb, wall }, { from, to }) {
   const count = Math.max(1, Math.ceil((to - from) / ROW_LENGTH));
   const line = Array.from({ length: count + 1 }, (_, i) => {
@@ -144,10 +144,10 @@ function createLaneFootpath({ path, side, kerb, wall, from, to }) {
   return { footpath: [createStrip(path, from, to, slab, LANE_ROW_LENGTH)] };
 }
 
-// Every footpath and kerb: along FC Road and its lanes, and round the corners between them.
+// Every footpath and kerb: along the main road and its lanes, and round the corners between them.
 export function createFootpaths({ road, kerbs }) {
   const { corners, straights } = kerbs;
-  // FC Road carries on past both ends of the map.
+  // The main road carries on past both ends of the map.
   const stretch = ({ from, to }) => ({
     from: from <= 0 ? -STREET.overrun : from,
     to: to >= road.length - 1 ? road.length + STREET.overrun : to

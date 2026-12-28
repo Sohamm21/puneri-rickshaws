@@ -1,19 +1,5 @@
 import * as THREE from 'three';
-import { signedOffset } from '../../../shared/map/streetLayout.js';
-import { createGoodluck } from './goodluck.js';
-import { createHaldirams } from './haldirams.js';
-import { createRoopali } from './roopali.js';
-import { createVaishali, placeVaishaliHedges } from './vaishali.js';
-
-// Famous places modelled on the real building, for the shops that have `hasOwnBuilding`. Most
-// stand in front of the taller building behind them, but a model with `isWhole` replaces it.
-const MODELS = {
-  Vaishali: { create: createVaishali, placeHedges: placeVaishaliHedges, isWhole: true },
-  'Hotel Roopali': { create: createRoopali },
-  "Haldiram's": { create: createHaldirams },
-  // Missing from the map data, so its spot is given here: the corner of its own lane.
-  'Cafe Goodluck': { create: createGoodluck, spot: { distance: 140.2, offset: 11.6 } }
-};
+import { signedOffset } from '../../../shared/street/streetLayout.js';
 
 // Middle of the front of a building, turned to face the road.
 function getPlace({ side, wallMiddle, yaw }, spot, road) {
@@ -23,14 +9,17 @@ function getPlace({ side, wallMiddle, yaw }, spot, road) {
   return { x, z, yaw: Math.atan2(roadX - x, roadZ - z) };
 }
 
+// Famous places modelled on the real building, for the shops that have `hasOwnBuilding`. `models`
+// describes them by name, as in client/maps. Most stand in front of the taller building behind them,
+// but one with `isWhole` replaces it, and one with a `spot` is missing from the map data.
 // Returns the models, the hedges that belong to them, and the plain buildings they replace.
-export function createLandmarks(famousShops, road, leafTexture) {
+export function createLandmarks(famousShops, models, road, leafTexture) {
   const group = new THREE.Group();
   const hedges = [];
   const replaced = [];
   for (const shop of famousShops) {
     if (!shop.hasOwnBuilding) continue;
-    const { create, placeHedges, spot, isWhole } = MODELS[shop.name];
+    const { create, placeHedges, spot, isWhole } = models[shop.name];
     const place = getPlace(shop, spot, road);
     group.add(create(place, leafTexture));
     if (placeHedges) hedges.push(...placeHedges(place));

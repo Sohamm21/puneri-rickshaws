@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
-import { findMeeting } from '../../../shared/map/laneCorners.js';
-import { getTarHeight } from '../../../shared/map/roadSurface.js';
-import { signedOffset } from '../../../shared/map/streetLayout.js';
+import { findMeeting } from '../../../shared/street/laneCorners.js';
+import { getTarHeight } from '../../../shared/street/roadSurface.js';
+import { signedOffset } from '../../../shared/street/streetLayout.js';
 import { loft } from '../../geometry.js';
 import { getLaneMixSpot, getMixSpot } from './groundMix.js';
 import { HEIGHTS } from './heights.js';
@@ -13,7 +13,7 @@ const APRON = {
   rowLength: 1.5,
   offsets: [edgeOffset, edgeOffset + shoulderWidth, 5.6, STREET.roadHalfWidth]
 };
-// Worn paint across the mouth, measured from the middle of FC Road. Stripes lie where people walk
+// Worn paint across the mouth, measured from the middle of the main road. Stripes lie where people walk
 // on along the footpath, and the line in front of them only on the half that comes out.
 const ZEBRA = { near: 7, far: 9.1, gap: 1.1, halfWidth: 0.26, edgeRoom: 0.5 };
 const STOP_LINE = { offset: 10.1, width: 0.3 };
@@ -37,7 +37,7 @@ function createSplatSurface(rows) {
   );
 }
 
-// A point on a lane, `outward` metres from the middle of FC Road in a line along the lane.
+// A point on a lane, `outward` metres from the middle of the main road in a line along the lane.
 function findOnLane(road, { path, side }, offset, outward) {
   return findMeeting(
     { path, offset },
@@ -51,7 +51,7 @@ function getLaneSpot(road, lane, index, { x, z }) {
   return getLaneMixSpot(road, index, distance, offset);
 }
 
-// The tar of a lane, from the edge of FC Road to its end.
+// The tar of a lane, from the edge of the main road to its end.
 function createLaneTar(road, lane, index) {
   const { path, kerbHalfWidth, end } = lane;
   // A lane that runs into another one ends below its tar.
@@ -89,7 +89,7 @@ function createCornerTar(road, lanes, { arc, tip, ends }) {
   return geometry;
 }
 
-// Tar over the parking strip at the mouth of a lane. It runs down from the edge of FC Road without
+// Tar over the parking strip at the mouth of a lane. It runs down from the edge of the main road without
 // a step.
 function createApron(road, side, { from, to }, kerbs) {
   return createSplatSurface(
@@ -138,7 +138,7 @@ export function createLaneMarkings({ road, lanes }) {
           )
         )
       );
-    // Paints between two distances from FC Road and two offsets from the middle of the lane.
+    // Paints between two distances from the main road and two offsets from the middle of the lane.
     const paintAcross = (near, far, left, right) =>
       paint(
         [near, far].map((outward) =>
@@ -155,7 +155,7 @@ export function createLaneMarkings({ road, lanes }) {
         paintAcross(near, far, offset - half, offset + half);
       }
     }
-    // Everybody keeps left, so whoever comes out does so on the right seen from FC Road.
+    // Everybody keeps left, so whoever comes out does so on the right seen from the main road.
     const { offset: stop, width } = STOP_LINE;
     paintAcross(stop, stop + width, 0.15, kerbHalfWidth - 0.3);
 

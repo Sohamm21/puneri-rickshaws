@@ -2,7 +2,7 @@ import { createCanvasTexture } from '../../canvasTexture.js';
 import { drawCounterPicture } from './shopCounters.js';
 import { drawShelfPicture, PICTURE, SHELVES } from './shopShelves.js';
 
-// One picture of the inside for each kind of `stock` in fcRoadPlaces.js. The last is a shutter.
+// One picture of the inside for each kind of `stock` that a shop can have. The last is a shutter.
 export const STOCKS = Object.keys(SHELVES);
 export const PICTURE_COLUMNS = 4;
 export const PICTURE_ROWS = (STOCKS.length * 2) / PICTURE_COLUMNS;

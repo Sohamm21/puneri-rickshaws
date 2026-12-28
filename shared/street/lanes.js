@@ -1,6 +1,5 @@
 import { STREET } from '../config.js';
 import { clamp } from '../math.js';
-import { LANE_JOINS } from './fcRoadPlaces.js';
 import { isInsideOutline } from './outlines.js';
 import { createRoadPath } from './roadPath.js';
 
@@ -86,7 +85,7 @@ function traceEdges(lane, lanes, road) {
   return runs.filter((run) => run.length > 1);
 }
 
-// Stretches of FC Road's edge that lie on a lane, checked at each of the given offsets.
+// Stretches of the main road's edge that lie on a lane, checked at each of the given offsets.
 function findGaps(lanes, road, side, offsets) {
   const step = 0.25;
   const gaps = [];
@@ -104,10 +103,10 @@ function findGaps(lanes, road, side, offsets) {
 }
 
 // Every side street, ready to drive into. `end` is how far along it is closed off, or null
-// where it runs into another lane.
-export function createLanes(sideStreets, road, buildings) {
+// where it runs into another lane. `joins` says which ones do, and after how many metres.
+export function createLanes(sideStreets, road, buildings, joins = []) {
   const lanes = sideStreets.map(({ name, side, distance, path: points }) => {
-    const join = LANE_JOINS.find(
+    const join = joins.find(
       (candidate) =>
         candidate.side === side && Math.abs(candidate.distance - distance) < 1
     );

@@ -10,14 +10,14 @@ const MARK_WIDTH = 0.34;
 const HALF_TRACK = 0.62;
 const COLOUR = [0.012, 0.011, 0.01];
 const DARKNESS = 0.42;
-// Where a turn starts on FC Road and ends in the lane, in metres past the arc of the corner and
+// Where a turn starts on the main road and ends in the lane, in metres past the arc of the corner and
 // from the middle of each road.
 const ON_ROAD = { past: 5, offset: 2.9 };
 const IN_LANE = { past: 6, offset: 1.5 };
 // How far towards the corner of the two paths the curve is pulled.
 const PULL = 0.75;
 
-// Places along a turn round one corner, from FC Road into the lane.
+// Places along a turn round one corner, from the main road into the lane.
 function createTurn([lane, road]) {
   const [start, finish] = [
     [road, ON_ROAD],
@@ -60,7 +60,7 @@ function createMark(turn, shift, getHeight) {
   return loft(rows).setAttribute('color', new THREE.Float32BufferAttribute(colours, 4));
 }
 
-// The dark bands that tyres have left at every corner where vehicles turn between FC Road and a
+// The dark bands that tyres have left at every corner where vehicles turn between the main road and a
 // lane.
 export function createTyreMarks({ kerbs, road, surfaceHeightAt }) {
   const getHeight = (x, z) => HEIGHTS.road + surfaceHeightAt(x, z);

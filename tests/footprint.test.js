@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areTouching, getPushOut } from '../shared/map/footprint.js';
+import { areTouching, getPushOut } from '../shared/street/footprint.js';
 
 it('knows vehicles side by side from overlapping ones', () => {
   const size = { halfWidth: 0.3, halfLength: 0.9 };

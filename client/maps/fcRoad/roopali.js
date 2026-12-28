@@ -5,8 +5,8 @@ import {
   createPotPlants,
   createSignFace,
   createTiledRoof
-} from './landmarkParts.js';
-import { pole } from './pole.js';
+} from '../../world/street/landmarkParts.js';
+import { pole } from '../../world/street/pole.js';
 
 // Everything here is in metres, seen from the road: x runs to the right along the front, and z
 // comes towards the road from the wall of the taller building behind.

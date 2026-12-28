@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { STREET } from '../../../shared/config.js';
 import { createRandom } from '../../../shared/random.js';
 
 const SEED = 64;
@@ -24,11 +23,7 @@ export function createWires(road) {
     const { x, z } = road.at(distance, offset);
     return new THREE.Vector3(x, 8.5 + random() * 2.5, z);
   };
-  for (
-    let distance = STREET.startDistance;
-    distance < STREET.endDistance;
-    distance += 12 + random() * 16
-  ) {
+  for (let distance = road.start; distance < road.end; distance += 12 + random() * 16) {
     const from = anchor(distance, -OFFSET);
     const slant = (random() - 0.5) * 30;
     addWire(points, from, anchor(distance + slant, OFFSET), 0.8 + random());

@@ -19,7 +19,8 @@ export const WORLD = {
   groundSize: 2600
 };
 
-// Metres. OpenStreetMap has no widths for FC Road, so these are estimates.
+// The cross-section of every main road, in metres. OpenStreetMap has no widths for FC Road, so these
+// are estimates. How long a road is and where one begins belong to its map, in shared/maps.
 export const STREET = {
   // The outer strip of the road, past the white edge line, is taken up by parking.
   roadHalfWidth: 6.4,
@@ -27,9 +28,6 @@ export const STREET = {
   footpathWidth: 2.8,
   footpathHeight: 0.1,
   boundaryOffset: 9.2,
-  startDistance: 12,
-  endDistance: 942,
-  spawnDistance: 24,
   // Scenery carries on this far past each end, so the road does not stop at nothing.
   overrun: 90,
   // The tar stands above the parking strips, slopes down to them past its edge, and is highest
@@ -89,7 +87,7 @@ export const SPEED_BREAKERS = {
     // Higher than real strips, which could be heard but not seen in the game.
     rumble: { height: 0.027, bumpLength: 0.3, bumps: 5, spacing: 0.8 }
   },
-  // From the middle of FC Road to the ends beside the kerb, and how much of that they slope down.
+  // From the middle of the main road to the ends beside the kerb, and how much of that they slope down.
   halfWidth: 6.1,
   taper: 0.9,
   // Room between the ends and the walls of a side lane.
@@ -200,7 +198,7 @@ export const PEOPLE = {
   }
 };
 
-// Moving vehicles. FC Road is one-way, so everyone heads north except the wrong-side riders.
+// Moving vehicles. The road is one-way, so everyone heads north except the wrong-side riders.
 // Speeds are in metres a second, and room is in metres.
 export const TRAFFIC = {
   counts: { scooter: 17, car: 9, tempo: 3, bus: 2 },
@@ -745,7 +743,7 @@ export const LITTER = {
   seed: 1857,
   // Kept clean before and after the middle of every shop with a real name and every college gate.
   cleanFront: { shop: 6, ownBuilding: 10, gate: 7 },
-  // How far beside FC Road those clean fronts reach.
+  // How far beside the main road those clean fronts reach.
   cleanDepth: 25,
   holeRoom: 0.25,
   // Litter gathers in heaps of a few pieces with free kerb between them.
@@ -791,7 +789,7 @@ export const LITTER = {
   gust: { reach: 2.6, push: 0.4, lift: 0.09, fullSpeed: 9, mostVehicles: 4 }
 };
 
-// Garbage heaps and municipal bins beside FC Road.
+// Garbage heaps and municipal bins beside the main road.
 export const GARBAGE = {
   // How far from the middle of the road they stand, behind the trees and the stalls.
   offset: 8.55,
@@ -809,8 +807,6 @@ export const GARBAGE = {
   // The compound wall with a Puneri pati behind one of the heaps. It is turned towards the drivers
   // who come up the road, by `turn` radians, and `offset` is the middle of its painted side.
   wall: {
-    side: 'west',
-    distance: 187.4,
     offset: 10.4,
     turn: 0.44,
     width: 4.2,

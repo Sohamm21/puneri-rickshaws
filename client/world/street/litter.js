@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LITTER, STREET } from '../../../shared/config.js';
-import { placeLitter } from '../../../shared/map/litter.js';
+import { placeLitter } from '../../../shared/street/litter.js';
 import { createNearbyOnly } from './nearbyOnly.js';
 import { createLitterTexture } from './litterPictures.js';
 import { buildPiece } from './litterShapes.js';

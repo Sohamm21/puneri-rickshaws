@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
-import { STREET_NAMES } from '../../../shared/map/fcRoadPlaces.js';
-import { placeGarbage } from '../../../shared/map/garbage.js';
-import { placeLanePati } from '../../../shared/map/lanePati.js';
-import { createClearDistance } from '../../../shared/map/outlines.js';
-import { signedOffset } from '../../../shared/map/streetLayout.js';
+import { placeGarbage } from '../../../shared/street/garbage.js';
+import { createClearDistance } from '../../../shared/street/outlines.js';
+import { signedOffset } from '../../../shared/street/streetLayout.js';
+import { getMapModels } from '../../maps/index.js';
 import { keepDark } from '../nightfall.js';
 import { applyScans } from '../scans.js';
 import { applySplats } from '../splatting.js';
@@ -24,7 +23,6 @@ import { createGutkaStains } from './gutkaStains.js';
 import { createGroundMix } from './groundMix.js';
 import { createHedges } from './hedges.js';
 import { createLaneBuildings, createLanePoles } from './laneScenery.js';
-import { createLanePati } from './lanePati.js';
 import { createLaneWalls } from './laneWalls.js';
 import { createLamps } from './lamps.js';
 import { createLandmarks } from './landmarks.js';
@@ -67,8 +65,8 @@ const VEHICLE_WEAR = { grime: 0.16, splash: 0.4, bump: 0 };
 
 // Name boards at the far corner of side streets, facing drivers coming up the one-way road, so
 // that they never stand in front of the mouth. An arrow points into the lane.
-function createStreetSigns(road, lanes, kerbs) {
-  return Object.entries(STREET_NAMES).map(([mapName, label]) => {
+function createStreetSigns({ road, lanes, kerbs, places }) {
+  return Object.entries(places.streetNames).map(([mapName, label]) => {
     const { distance, side } = lanes.find(({ name }) => name === mapName);
     const { to } = kerbs.openings[side].find((opening) => opening.to > distance);
     const { x, z, yaw } = road.at(
@@ -83,8 +81,8 @@ function createStreetSigns(road, lanes, kerbs) {
 // Boards at both ends of the playable road, where only the traffic may carry on.
 function createEndSigns(road) {
   return [
-    { distance: STREET.startDistance, turn: Math.PI },
-    { distance: STREET.endDistance, turn: 0 }
+    { distance: road.start, turn: Math.PI },
+    { distance: road.end, turn: 0 }
   ].flatMap(({ distance, turn }) =>
     [-5.7, 5.7].map((offset) => {
       const { x, z, yaw } = road.at(distance, offset);
@@ -93,7 +91,7 @@ function createEndSigns(road) {
   );
 }
 
-// Buildings that do not face FC Road are homes.
+// Buildings that do not face the main road are homes.
 function markHomes(buildings, road) {
   return buildings.map((building) => {
     const offsets = building.outline.map(([x, z]) => Math.abs(road.nearest(x, z).offset));
@@ -104,22 +102,20 @@ function markHomes(buildings, road) {
 // Builds everything that stands on or beside the road. `scans` are the pictures from scans.js, and
 // without them the surfaces are plain.
 export function createStreet(map, { onKnockdown, scans = null } = {}) {
-  const { road, lanes, kerbs, layout, buildings, potholes, speedBreakers } = map;
-  const frontBuildings = [
-    ...markHomes(buildings, road),
-    ...createInfillBuildings(buildings, road, layout.openings, lanes)
-  ];
+  const { road, lanes, layout, buildings, potholes, speedBreakers } = map;
+  const models = getMapModels(map.id);
+  const frontBuildings = [...markHomes(buildings, road), ...createInfillBuildings(map)];
   const plans = planBuildings([
     ...frontBuildings,
     ...createLaneBuildings(lanes, frontBuildings)
   ]);
   const streetSigns = [
-    ...createStreetSigns(road, lanes, kerbs),
+    ...createStreetSigns(map),
     ...createEndSigns(road),
-    ...createBreakerSigns(road)
+    ...createBreakerSigns(map)
   ];
-  const famousShops = placeFamousShops(plans, road);
-  const ordinaryShops = placeOrdinaryShops(plans, road, layout.openings, famousShops);
+  const famousShops = placeFamousShops(plans, map);
+  const ordinaryShops = placeOrdinaryShops(plans, map, famousShops);
   const shops = createShops([
     ...famousShops.filter(({ hasOwnBuilding }) => !hasOwnBuilding),
     ...ordinaryShops
@@ -132,13 +128,20 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   );
   const getHeight = (x, z) => getDrawnHeight(map, x, z);
   const leafTexture = createLeafTexture();
-  const landmarks = createLandmarks(famousShops, road, leafTexture);
-  const people = createPeople(map, [...plans, garbage.wall], onKnockdown);
+  const landmarks = createLandmarks(famousShops, models.landmarks, road, leafTexture);
+  const people = createPeople(
+    map,
+    garbage.wall ? [...plans, garbage.wall] : plans,
+    onKnockdown
+  );
   const signals = createSignals(layout.signals);
   const scooters = createScooterView(layout.parkedScooters);
   const cars = createCarView(layout.parkedCars);
   const parked = keepDark(new THREE.Group().add(scooters.group, cars.group));
   const lamps = createLamps(layout.lamps);
+  const boards = new THREE.Group();
+  for (const board of models.createBoards(map)) boards.add(board);
+  if (garbage.wall) boards.add(createPatiWall(garbage.wall));
 
   const street = new THREE.Group();
   const surfaces = weatherGroup(
@@ -153,18 +156,18 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   structures.add(
     createBuildings(plans, road, lanes, landmarks.replaced),
     shops.group,
-    createCampuses(road, layout.openings),
+    createCampuses(map, models.gates),
     createLaneWalls(lanes),
-    createFurniture(road, layout, lanes),
+    createFurniture(map),
     createCornerPosts(layout.cornerPosts)
   );
   street.add(
     weatherGroup(structures, WALL_WEAR),
     weatherGroup(landmarks.group, CLEAN_WALL_WEAR),
-    weatherGroup(createArchGates(road), CLEAN_WALL_WEAR),
-    createBillboards(road),
-    weatherGroup(createTrees(road, layout.trees, lanes, leafTexture), BARK_WEAR),
-    createHedges(road, [...layout.hedges, ...landmarks.hedges], lanes, leafTexture),
+    weatherGroup(createArchGates(map, models.gates), CLEAN_WALL_WEAR),
+    createBillboards(map),
+    weatherGroup(createTrees(map, leafTexture), BARK_WEAR),
+    createHedges(map, [...layout.hedges, ...landmarks.hedges], leafTexture),
     createLanePoles(lanes),
     lamps.group,
     signals.group,
@@ -174,11 +177,10 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
     litter.group,
     createGutkaStains(map, plans, [...ordinaryShops, ...findOpenFronts(plans)]),
     createLitterBins(garbage.bins, getHeight),
-    weatherGroup(createPatiWall(garbage.wall), PATI_WEAR),
-    weatherGroup(createLanePati(placeLanePati(map)), PATI_WEAR),
+    weatherGroup(boards, PATI_WEAR),
     weatherGroup(createGarbageHeaps(garbage.heaps, getHeight), VEHICLE_WEAR),
     createSignPosts(streetSigns),
-    createSigns([...shops.signs, ...createCampusSigns(road), ...streetSigns])
+    createSigns([...shops.signs, ...createCampusSigns(map), ...streetSigns])
   );
   enableShadows(street);
   enableShadows(surfaces, { cast: false });

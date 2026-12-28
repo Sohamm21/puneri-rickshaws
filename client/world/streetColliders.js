@@ -5,7 +5,7 @@ import {
   invertRanges,
   signedOffset,
   TREE_TRUNK_RADIUS
-} from '../../shared/map/streetLayout.js';
+} from '../../shared/street/streetLayout.js';
 
 const WALL_SECTION_LENGTH = 6;
 const WALL_HALF_HEIGHT = 2;
@@ -29,8 +29,8 @@ function addEdges(world, road, mouths) {
   for (const side of ['west', 'east']) {
     const walls = invertRanges(
       mouths[side],
-      STREET.startDistance - WALL_SECTION_LENGTH,
-      STREET.endDistance + WALL_SECTION_LENGTH
+      road.start - WALL_SECTION_LENGTH,
+      road.end + WALL_SECTION_LENGTH
     );
     for (const { from, to } of walls) {
       const count = Math.ceil((to - from) / WALL_SECTION_LENGTH);
@@ -70,10 +70,7 @@ function addLane(world, { edges, path, end, halfWidth }) {
 
 function addRoadEnds(world, road) {
   const halfWidth = STREET.boundaryOffset + 1;
-  const ends = [
-    STREET.startDistance - WALL_HALF_THICKNESS,
-    STREET.endDistance + WALL_HALF_THICKNESS
-  ];
+  const ends = [road.start - WALL_HALF_THICKNESS, road.end + WALL_HALF_THICKNESS];
   for (const distance of ends) {
     addBox(world, road.at(distance), halfWidth, WALL_HALF_HEIGHT, WALL_HALF_THICKNESS);
   }

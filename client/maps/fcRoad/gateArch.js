@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { createCanvasTexture } from '../../canvasTexture.js';
 import { box, loft } from '../../geometry.js';
-import { glowAtNight } from '../nightfall.js';
+import { glowAtNight } from '../../world/nightfall.js';
 import { ARCH, getArchPoint } from './archCurve.js';
 import { drawArchLettering } from './archLettering.js';
-import { pole } from './pole.js';
+import { pole } from '../../world/street/pole.js';
 
 const SEGMENTS = 40;
 const LATTICE_STEPS = 26;

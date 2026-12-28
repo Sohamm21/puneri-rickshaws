@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { PHYSICS, RICKSHAW } from '../shared/config.js';
-import { loadFcRoad } from '../shared/map/fcRoad.js';
-import { getPushOut } from '../shared/map/footprint.js';
+import { loadMap } from '../shared/maps/index.js';
+import { getPushOut } from '../shared/street/footprint.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
 
 const dt = PHYSICS.timestep;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 describe('drivers who hear a horn', () => {
-  const { road } = loadFcRoad();
+  const { road } = loadMap();
 
   // Follows one vehicle closely for a few seconds. Returns whether it cleared the way.
   function follow(kind, seed, { isHonking, isFacingAway = false }) {

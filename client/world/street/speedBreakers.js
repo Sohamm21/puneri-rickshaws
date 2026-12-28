@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SPEED_BREAKERS, STREET } from '../../../shared/config.js';
-import { getTarHeight } from '../../../shared/map/roadSurface.js';
+import { getTarHeight } from '../../../shared/street/roadSurface.js';
 import {
   getBreakerHeight,
   getBreakerPoint,
   getBumpMiddles
-} from '../../../shared/map/speedBreakers.js';
-import { signedOffset } from '../../../shared/map/streetLayout.js';
+} from '../../../shared/street/speedBreakers.js';
+import { signedOffset } from '../../../shared/street/streetLayout.js';
 import { groupByArea, loft } from '../../geometry.js';
 import { chooseScan } from '../scans.js';
 import { createBreakerTexture, getPaintSpot } from './breakerPaint.js';
@@ -17,10 +17,8 @@ import { HEIGHTS } from './surfaces.js';
 const PIECES = { wide: 10, narrow: 6, rumble: 4 };
 const { edgeOffset, shoulderWidth } = STREET.tar;
 const SIGN = {
-  // The breaker it warns of, and how many metres before it the sign stands.
-  distance: 132,
+  // How many metres before the breaker it stands.
   before: 16,
-  side: 'east',
   name: 'Speed Breaker',
   marathi: 'गतिरोधक',
   colour: '#d9a514',
@@ -66,7 +64,7 @@ function createBump(breaker, middle) {
   return geometry.setAttribute('uv', new THREE.Float32BufferAttribute(spots, 2));
 }
 
-// Draws the speed breakers from shared/map/speedBreakers.js, as high as they feel.
+// Draws the speed breakers from shared/street/speedBreakers.js, as high as they feel.
 export function createBreakerView(breakers) {
   const material = chooseScan(
     new THREE.MeshStandardMaterial({
@@ -93,10 +91,14 @@ export function createBreakerView(breakers) {
   return group;
 }
 
-// The one warning sign that the city got round to, for signs.js.
-export function createBreakerSigns(road) {
-  const { distance, before, side, ...label } = SIGN;
-  const offset = signedOffset(side, STREET.boundaryOffset - 1);
-  const { x, z, yaw } = road.at(distance - before, offset);
-  return [{ ...label, x, y: 2.6, z, yaw, width: 2.6 }];
+// The warning signs that the city got round to, for signs.js: only breakers with a `signSide`.
+export function createBreakerSigns({ road, places }) {
+  const { before, ...label } = SIGN;
+  return places.roadBreakers
+    .filter(({ signSide }) => signSide)
+    .map(({ distance, signSide }) => {
+      const offset = signedOffset(signSide, STREET.boundaryOffset - 1);
+      const { x, z, yaw } = road.at(distance - before, offset);
+      return { ...label, x, y: 2.6, z, yaw, width: 2.6 };
+    });
 }

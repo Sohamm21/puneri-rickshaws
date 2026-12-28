@@ -1,5 +1,5 @@
 import { PEOPLE, RICKSHAW, STREET } from '../../../shared/config.js';
-import { isInOpening } from '../../../shared/map/kerbs.js';
+import { isInOpening } from '../../../shared/street/kerbs.js';
 import { clamp, lerp } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
 import {
@@ -73,10 +73,10 @@ function placeOnZebras(layout, crossings, random) {
   });
 }
 
-function placeJaywalkers(layout, random) {
+function placeJaywalkers(road, layout, random) {
   const places = [];
-  let distance = STREET.startDistance + CROSSING.jaywalkerSpacing / 2;
-  while (distance < STREET.endDistance - 5) {
+  let distance = road.start + CROSSING.jaywalkerSpacing / 2;
+  while (distance < road.end - 5) {
     if (isCrossable(layout, distance)) {
       places.push(distance);
       distance += CROSSING.jaywalkerSpacing * (0.6 + random() * 0.8);
@@ -155,7 +155,7 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
   const random = createRandom(SEED);
   const crossers = [
     ...placeOnZebras(layout, crossings, random).map((home) => ({ home, isBold: false })),
-    ...placeJaywalkers(layout, random).map((home) => ({ home, isBold: true }))
+    ...placeJaywalkers(road, layout, random).map((home) => ({ home, isBold: true }))
   ].map(({ home, isBold }) => createCrosser(home, isBold, random));
 
   // Compares the crosser's next few seconds with the rickshaw's.

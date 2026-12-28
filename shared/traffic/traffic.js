@@ -1,5 +1,4 @@
-import { ACCIDENT, RICKSHAW, STREET, TRAFFIC } from '../config.js';
-import { SIGNAL_DISTANCES } from '../map/fcRoadPlaces.js';
+import { ACCIDENT, RICKSHAW, TRAFFIC } from '../config.js';
 import { angleDifference, clamp, lerp } from '../math.js';
 import { createRandom } from '../random.js';
 import { getBreakerAcceleration } from './breakerSpeed.js';
@@ -12,8 +11,6 @@ import { steerTowards } from './steering.js';
 import { findWayAround, isTouchingAny, roll, rollBack } from './wayAround.js';
 
 const SEED = 5150;
-const SOUTH_END = STREET.startDistance - TRAFFIC.runUp;
-const NORTH_END = STREET.endDistance + TRAFFIC.runUp;
 // Nobody starts this close to where the players do.
 const CLEAR_OF_SPAWN = 26;
 // Metres behind somebody that a driver needs to cross over to their other side.
@@ -111,7 +108,13 @@ function shuffle(items, random) {
     .map(({ item }) => item);
 }
 
-function createVehicles(random) {
+// Where vehicles come onto the road and leave it, out of the players' sight.
+function getEnds({ start, end }) {
+  return { southEnd: start - TRAFFIC.runUp, northEnd: end + TRAFFIC.runUp };
+}
+
+function createVehicles(road, random) {
+  const { southEnd, northEnd } = getEnds(road);
   const northbound = Object.entries(TRAFFIC.counts).flatMap(([kind, count]) =>
     Array.from({ length: count }, () => createVehicle(kind, false, random))
   );
@@ -119,21 +122,22 @@ function createVehicles(random) {
     createVehicle('scooter', true, random)
   );
   for (const group of [shuffle(northbound, random), wrongWay]) {
-    const spacing = (NORTH_END - SOUTH_END) / group.length;
+    const spacing = (northEnd - southEnd) / group.length;
     group.forEach((vehicle, i) => {
-      placeVehicle(vehicle, SOUTH_END + (i + 0.3 + random() * 0.4) * spacing);
-      vehicle.isAway = Math.abs(vehicle.distance - STREET.spawnDistance) < CLEAR_OF_SPAWN;
+      placeVehicle(vehicle, southEnd + (i + 0.3 + random() * 0.4) * spacing);
+      vehicle.isAway = Math.abs(vehicle.distance - road.spawn) < CLEAR_OF_SPAWN;
     });
   }
   return [...northbound, ...wrongWay];
 }
 
-// All the moving traffic on FC Road. It has no graphics or physics in it, so a server can run it.
+// All the moving traffic on the main road of a map. It has no graphics or physics in it, so a server can run it.
 // Drivers slow down for the `speedBreakers` of the map.
 export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
   const random = createRandom(seed);
   const breakers = speedBreakers.filter(({ lane }) => lane === null);
-  const vehicles = createVehicles(random);
+  const { southEnd, northEnd } = getEnds(road);
+  const vehicles = createVehicles(road, random);
   let time = 0;
 
   // A rickshaw or something lying on the road, wider when it is across it. `footprint` is the
@@ -158,7 +162,7 @@ export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
   // Metres to the stop line of a signal this driver has to obey now, or Infinity.
   function getStopGap(vehicle) {
     if (vehicle.jumpsSignals) return Infinity;
-    const gaps = SIGNAL_DISTANCES.map((distance, i) => {
+    const gaps = road.signals.map((distance, i) => {
       const line = distance - TRAFFIC.signal.stopBefore;
       const gap = line - vehicle.distance - vehicle.halfLength;
       if (gap < -0.5 || getSignalColour(time, i) === 'green') return Infinity;
@@ -277,7 +281,7 @@ export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
   }
 
   function comeBack(vehicle) {
-    const start = vehicle.direction > 0 ? SOUTH_END : NORTH_END;
+    const start = vehicle.direction > 0 ? southEnd : northEnd;
     const isRoom = vehicles.every(
       (other) =>
         other.isAway ||
@@ -468,7 +472,7 @@ export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
 
   // Whether a vehicle has reached the end of the road.
   function hasLeft({ direction, distance }) {
-    return direction > 0 ? distance > NORTH_END : distance < SOUTH_END;
+    return direction > 0 ? distance > northEnd : distance < southEnd;
   }
 
   // `rickshaws` are driving states with { x, z, yaw, speed }. `people` are those on the road, as
@@ -546,7 +550,7 @@ export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
     };
   }
 
-  const getSignalColours = () => SIGNAL_DISTANCES.map((_, i) => getSignalColour(time, i));
+  const getSignalColours = () => road.signals.map((_, i) => getSignalColour(time, i));
 
   return {
     vehicles,
