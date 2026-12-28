@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLampCasters, describePerson } from '../client/world/lampCasters.js';
 import { getLampShadows } from '../client/world/lampShadowShape.js';
-import { startFall, updateFall } from '../client/world/street/fallenPerson.js';
+import { startFall, updateFall } from '../shared/people/fallenPerson.js';
 import { loadMap } from '../shared/maps/index.js';
 
 const LAMP_HEIGHT = 7;

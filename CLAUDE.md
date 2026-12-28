@@ -6,7 +6,7 @@ Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to th
 
 ## Status
 Step 1, the driving test, is in progress. Done: driving, FC Road with its side lanes, walking people, moving traffic with signals, horn sounds, engine start with smoke, running engine sound with gears, spitting gutka, horn moving traffic, rash delivery riders and bike taxis (no brand names), potholes with suspension, scanned (CC0) road, wall and bark textures. Left: touch controls, phone testing.
-Part of step 3 is done early: the landing page (name, horn, create or join a room by code) and the room server. Unique codes, reconnecting, reloads and host changes are handled. Rivals do not see each other yet; each player drives on their own copy of the street.
+Part of step 3 is done early: the landing page (name, horn, create or join a room by code) and the room server. Unique codes, reconnecting, reloads and host changes are handled. Players in a room see and hear each other drive; the server checks every position. The server also runs the traffic and the people who cross, the same for the whole room. Rivals still pass through each other, and people on the footpath differ per page.
 
 ## Stack
 - JavaScript only. No TypeScript, no React.

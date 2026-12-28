@@ -7,10 +7,9 @@ import {
   getLooseness,
   getRestingHeight,
   STANDING_CENTRE
-} from './fallenPerson.js';
+} from '../../../shared/people/fallenPerson.js';
 import { findGround, followGround } from './groundContact.js';
 import { createPedestrians } from './pedestrians.js';
-import { createRoadCrossers } from './roadCrossers.js';
 import { createPersonModel, PERSON_KINDS } from './personModel.js';
 import { createVariants, pickVariant } from './variants.js';
 
@@ -150,10 +149,11 @@ export function createCrowd(kind, members, { isDetailed, from, to }) {
   return { mesh, update };
 }
 
-export function createPeople(map, buildings, onKnockdown) {
-  const { road, layout, crossings, potholes, speedBreakers, surfaceHeightAt } = map;
+// Everybody on foot. `roadCrossers` are those who cross the road, from shared/people/roadCrossers.js
+// or network/crosserSource.js.
+export function createPeople(map, buildings, roadCrossers) {
+  const { potholes, speedBreakers, surfaceHeightAt } = map;
   const walkers = createPedestrians(map, buildings);
-  const roadCrossers = createRoadCrossers(road, layout, crossings, onKnockdown);
 
   // Crossers step up onto the footpath. Everyone else stays on level ground.
   function getCrosserPlacement(crosser) {
@@ -200,9 +200,10 @@ export function createPeople(map, buildings, onKnockdown) {
     }
   );
 
+  // Moves everyone on by one frame. `rickshaw` is the driving state of the player on this screen.
   function update(rickshaw, dt, vehicles) {
     walkers.update(dt);
-    roadCrossers.update(rickshaw, dt, vehicles);
+    roadCrossers.update([rickshaw], dt, vehicles);
     updateGround(dt);
     viewer = rickshaw;
   }

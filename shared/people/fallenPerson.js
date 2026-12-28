@@ -1,5 +1,5 @@
-import { PEOPLE, PHYSICS } from '../../../shared/config.js';
-import { angleDifference, clamp, smoothingFactor } from '../../../shared/math.js';
+import { PEOPLE, PHYSICS } from '../config.js';
+import { angleDifference, clamp, smoothingFactor } from '../math.js';
 
 const { accident: ACCIDENT } = PEOPLE;
 const FLAT = Math.PI / 2;

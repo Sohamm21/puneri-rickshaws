@@ -1,7 +1,9 @@
-import { PEOPLE, RICKSHAW, STREET } from '../../../shared/config.js';
-import { isInOpening } from '../../../shared/street/kerbs.js';
-import { clamp, lerp } from '../../../shared/math.js';
-import { createRandom } from '../../../shared/random.js';
+// Everyone who crosses the road. What changes while playing, and shows: distance, offset, turn,
+// stride, pace, run, hand and fall. Only for deciding: direction, isWaiting, waitLeft, hornLeft,
+// velocity, plan, planLeft, handChoice and the shared random. All else follows from the seed.
+import { PEOPLE, RICKSHAW, STREET } from '../config.js';
+import { clamp, lerp } from '../math.js';
+import { createRandom } from '../random.js';
 import {
   createStride,
   easeVelocity,
@@ -9,85 +11,27 @@ import {
   takeSteps,
   turnTowards
 } from './bodyMotion.js';
+import { BODY_ROOM, placeCrossers } from './crosserPlaces.js';
+import {
+  describeRickshaw,
+  findRowMiddle,
+  isTouching,
+  seenFrom
+} from './crosserRickshaws.js';
 import { asVehicle, createHand, updateHand } from './crosserHand.js';
 import { getCrossingSpeed, getPlannedSpeed, PLANS, updatePlan } from './crosserPlan.js';
 import { getVisibility, isLying, startFall, updateFall } from './fallenPerson.js';
 import { createLook } from './personLook.js';
 
 const { crossing: CROSSING, accident: ACCIDENT } = PEOPLE;
-const SEED = 1077;
-const BODY_ROOM = 0.35;
-const SPREAD = 0.9;
-// How far from a zebra crossing people walk to avoid waiting in a lane, in metres.
-const MOST_DETOUR = 12;
+const DEFAULT_SEED = 1077;
 const TURN_BACK_TIME = 1.2;
 // Metres before the waiting place where their last step ends.
 const KERB_REACHED = 0.04;
-// How much of the road's length each thing beside the kerb blocks, either side of its middle.
-const OBSTACLE_REACH = {
-  parkedCars: 2.6,
-  parkedScooters: 1.2,
-  hedges: 1.5,
-  stalls: 1.8,
-  trees: 0.9,
-  lamps: 0.7,
-  signals: 0.7
-};
+const SAFE = { isInPath: false, willMeet: false, escape: 1, arrival: Infinity };
 
-// Where someone can walk straight across without going through anything on either side, and
-// without waiting in the mouth of a lane.
-export function isCrossable(layout, distance) {
-  const isFree = Object.entries(OBSTACLE_REACH).every(([kind, reach]) =>
-    layout[kind].every((item) => !(Math.abs(item.distance - distance) < reach))
-  );
-  const isAtMouth = Object.keys(layout.kerbOpenings).some((side) =>
-    isInOpening(layout.kerbOpenings, side, distance, BODY_ROOM)
-  );
-  return isFree && !isAtMouth;
-}
-
-// The nearest free place to cross beside a zebra crossing that ends in the mouth of a lane.
-function findBesideMouth(layout, wanted, taken) {
-  for (let away = 0; away <= MOST_DETOUR; away += 0.5) {
-    for (const distance of [wanted - away, wanted + away]) {
-      const isTaken = taken.some((other) => Math.abs(other - distance) < SPREAD);
-      if (!isTaken && isCrossable(layout, distance)) return distance;
-    }
-  }
-  return null;
-}
-
-function placeOnZebras(layout, crossings, random) {
-  return crossings.flatMap((crossing) => {
-    const count = CROSSING.minPerZebra + Math.floor(random() * CROSSING.extraPerZebra);
-    const isAtMouth = Object.keys(layout.kerbOpenings).some((side) =>
-      isInOpening(layout.kerbOpenings, side, crossing)
-    );
-    const places = [];
-    for (let i = 0; i < count; i++) {
-      const wanted = crossing + (i - (count - 1) / 2) * SPREAD;
-      const place = isAtMouth ? findBesideMouth(layout, wanted, places) : wanted;
-      if (place !== null && isCrossable(layout, place)) places.push(place);
-    }
-    return places;
-  });
-}
-
-function placeJaywalkers(road, layout, random) {
-  const places = [];
-  let distance = road.start + CROSSING.jaywalkerSpacing / 2;
-  while (distance < road.end - 5) {
-    if (isCrossable(layout, distance)) {
-      places.push(distance);
-      distance += CROSSING.jaywalkerSpacing * (0.6 + random() * 0.8);
-    } else {
-      distance += 1;
-    }
-  }
-  return places;
-}
-
-function createCrosser(home, isBold, random) {
+// Someone waiting at the kerb. `id` is their place in the list, the same for the same seed.
+function createCrosser({ home, isBold }, id, random) {
   const side = random() < 0.5 ? -1 : 1;
   const isDistracted = random() < CROSSING.distractedShare;
   const look = createLook(random);
@@ -95,6 +39,7 @@ function createCrosser(home, isBold, random) {
   const isOnPhone = isDistracted && random() < 0.7;
   return {
     ...look,
+    id,
     isDistracted,
     isOnPhone,
     home,
@@ -121,53 +66,37 @@ function createCrosser(home, isBold, random) {
   };
 }
 
-// The rickshaw's own directions, and how it is moving along them.
-function describeRickshaw(road, { x, z, yaw, speed = 0 }) {
-  return {
-    x,
-    z,
-    speed: Math.abs(speed),
-    travel: speed < 0 ? -1 : 1,
-    forward: { x: -Math.sin(yaw), z: -Math.cos(yaw) },
-    right: { x: Math.cos(yaw), z: -Math.sin(yaw) },
-    roadDistance: road.nearest(x, z).distance
-  };
+// Whether one danger needs an answer before another: whoever is in the way first, then whoever
+// will be, and the rickshaw that arrives soonest.
+function isMoreUrgent(danger, other) {
+  if (danger.isInPath !== other.isInPath) return danger.isInPath;
+  if (danger.willMeet !== other.willMeet) return danger.willMeet;
+  return danger.arrival < other.arrival;
 }
 
-function seenFrom(rickshaw, { x, z }) {
-  const dx = x - rickshaw.x;
-  const dz = z - rickshaw.z;
-  return {
-    ahead: dx * rickshaw.forward.x + dz * rickshaw.forward.z,
-    across: dx * rickshaw.right.x + dz * rickshaw.right.z
-  };
-}
-
-function isTouching({ ahead, across }, room) {
-  return (
-    Math.abs(ahead) < RICKSHAW.halfLength + room &&
-    Math.abs(across) < RICKSHAW.halfWidth + room
+// `onKnockdown` is called with { rickshawIndex, crosser } whenever a rickshaw hits someone hard
+// enough to knock them over. Without `canKnockDown` that never happens by itself, only by
+// `throwOver`. The same `seed` always gives the same people.
+export function createRoadCrossers(
+  road,
+  layout,
+  crossings,
+  { onKnockdown = () => {}, canKnockDown = true, seed = DEFAULT_SEED } = {}
+) {
+  const random = createRandom(seed);
+  const crossers = placeCrossers(road, layout, crossings, random).map((place, id) =>
+    createCrosser(place, id, random)
   );
-}
-
-// `onKnockdown` is called whenever the rickshaw hits someone hard enough to knock them over.
-export function createRoadCrossers(road, layout, crossings, onKnockdown = () => {}) {
-  const random = createRandom(SEED);
-  const crossers = [
-    ...placeOnZebras(layout, crossings, random).map((home) => ({ home, isBold: false })),
-    ...placeJaywalkers(road, layout, random).map((home) => ({ home, isBold: true }))
-  ].map(({ home, isBold }) => createCrosser(home, isBold, random));
 
   // Compares the crosser's next few seconds with the rickshaw's.
   // `escape` is the quicker way out for someone already in front of it: 1 onwards, -1 back.
-  function judgeDanger(crosser, rickshaw, notice) {
-    const safe = { isInPath: false, willMeet: false, escape: 1 };
-    if (rickshaw.speed < CROSSING.slowSpeed) return safe;
+  function judgeRickshaw(crosser, rickshaw, notice) {
+    if (rickshaw.speed < CROSSING.slowSpeed) return SAFE;
     const place = road.at(crosser.distance, crosser.offset);
     const { ahead, across } = seenFrom(rickshaw, place);
     const gap = ahead * rickshaw.travel - RICKSHAW.halfLength;
     const hasPassed = gap < -2 * RICKSHAW.halfLength - BODY_ROOM;
-    if (hasPassed || gap > rickshaw.speed * notice) return safe;
+    if (hasPassed || gap > rickshaw.speed * notice) return SAFE;
 
     const eastward =
       Math.cos(place.yaw) * rickshaw.right.x - Math.sin(place.yaw) * rickshaw.right.z;
@@ -185,8 +114,19 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
       isInPath: Math.abs(across) < CROSSING.safeGap,
       willMeet: closest < room,
       // People would rather finish crossing than turn round.
-      escape: onwards > -0.4 ? 1 : -1
+      escape: onwards > -0.4 ? 1 : -1,
+      arrival
     };
+  }
+
+  // The most urgent danger from any of the rickshaws.
+  function judgeDanger(crosser, rickshaws, notice) {
+    let worst = SAFE;
+    for (const rickshaw of rickshaws) {
+      const danger = judgeRickshaw(crosser, rickshaw, notice);
+      if (isMoreUrgent(danger, worst)) worst = danger;
+    }
+    return worst;
   }
 
   // Whether a moving vehicle will reach the crosser too soon for stepping out.
@@ -245,7 +185,8 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     return isBold ? CROSSING.boldNotice : CROSSING.carefulNotice;
   }
 
-  function wait(crosser, rickshaw, vehicles, dt) {
+  // Stands at the kerb until it is their turn and the road looks clear.
+  function wait(crosser, rickshaws, vehicles, dt) {
     const fromHome = crosser.home - crosser.distance;
     if (Math.abs(fromHome) > 0.2) {
       // They had to walk round something on the way over.
@@ -261,11 +202,12 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     if (crosser.waitLeft > 0) return;
     const notice = chooseNotice(crosser);
     const isSafe =
-      !judgeDanger(crosser, rickshaw, notice).willMeet &&
+      !judgeDanger(crosser, rickshaws, notice).willMeet &&
       !isTrafficComing(crosser, vehicles);
     if (isSafe) Object.assign(crosser, { isWaiting: false, plan: PLANS.go, planLeft: 0 });
   }
 
+  // Whether they are about to walk into the side of this rickshaw.
   function isBlockedByRickshaw(crosser, rickshaw, across, dt) {
     const next = road.at(crosser.distance, getNextOffset(crosser, across, dt));
     const now = seenFrom(rickshaw, road.at(crosser.distance, crosser.offset));
@@ -296,8 +238,9 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     return isDistracted ? CROSSING.distractedReactionTime : CROSSING.reactionTime;
   }
 
-  function cross(crosser, rickshaw, vehicles, dt) {
-    const danger = judgeDanger(crosser, rickshaw, getReactionTime(crosser));
+  // Walks on across the road, giving way to whatever comes.
+  function cross(crosser, rickshaws, vehicles, dt) {
+    const danger = judgeDanger(crosser, rickshaws, getReactionTime(crosser));
     updatePlan(crosser, danger, dt);
     const planned = getPlannedSpeed(crosser);
     const heading = Math.sign(planned);
@@ -305,10 +248,14 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     const across =
       heading * slowDownFor(toKerb, Math.abs(planned), CROSSING.acceleration);
     const vehicle = findVehicleInTheWay(crosser, vehicles, across, dt);
+    const blocker =
+      across !== 0 &&
+      rickshaws.find((rickshaw) => isBlockedByRickshaw(crosser, rickshaw, across, dt));
     if (vehicle) {
       walkRound(crosser, vehicle, vehicles, dt);
-    } else if (across !== 0 && isBlockedByRickshaw(crosser, rickshaw, across, dt)) {
-      const away = crosser.distance < rickshaw.roadDistance ? -1 : 1;
+    } else if (blocker) {
+      const middle = findRowMiddle(blocker, rickshaws, BODY_ROOM);
+      const away = crosser.distance < middle ? -1 : 1;
       step(crosser, { along: away * crosser.speed }, dt);
     } else {
       step(crosser, { across }, dt);
@@ -320,7 +267,8 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     crosser.direction = -Math.sign(crosser.offset);
   }
 
-  function knockOver(crosser, rickshaw, { across }) {
+  // Throws them the way the rickshaw was going.
+  function throwFrom(crosser, rickshaw, { across }, pose) {
     const { yaw } = getPlacement(crosser);
     const speed = rickshaw.speed * ACCIDENT.throwShare;
     // Mostly forwards. A hit near one corner also throws them out to that side.
@@ -333,11 +281,20 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     crosser.fall = startFall({
       velocity: { x: push('x'), z: push('z') },
       yaw,
-      pose: crosser.random()
+      pose
     });
-    onKnockdown();
   }
 
+  // Knocks somebody over exactly as it happened on another page: `rickshaw` is the driving state that
+  // hit them, `place` where they were, as { distance, offset, turn }, and `pose` how they end up.
+  function throwOver(crosser, { rickshaw: state, place, pose }) {
+    Object.assign(crosser, place);
+    const rickshaw = describeRickshaw(road, state);
+    const seen = seenFrom(rickshaw, road.at(crosser.distance, crosser.offset));
+    throwFrom(crosser, rickshaw, seen, pose);
+  }
+
+  // Moves them by metres on the map instead of along and across the road.
   function moveOnRoad(crosser, moveX, moveZ) {
     const { x, z } = road.at(crosser.distance, crosser.offset);
     const { distance, offset } = road.nearest(x + moveX, z + moveZ);
@@ -345,19 +302,28 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     crosser.offset = offset;
   }
 
-  function lieOnRoad(crosser, rickshaw, dt) {
+  // Falls, slides and lies there.
+  function slideOn(crosser, dt) {
     // Parked vehicles stop them sliding off the road.
     const furthest = Math.max(Math.abs(crosser.offset), STREET.drivingHalfWidth);
     const { x, z } = updateFall(crosser.fall, dt);
     moveOnRoad(crosser, x, z);
     crosser.offset = clamp(crosser.offset, -furthest, furthest);
+  }
 
-    const { x: placeX, z: placeZ } = road.at(crosser.distance, crosser.offset);
-    const away = Math.hypot(placeX - rickshaw.x, placeZ - rickshaw.z);
+  // Lets somebody lie there. Someone new comes once every rickshaw is out of sight.
+  function lieOnRoad(crosser, rickshaws, dt) {
+    slideOn(crosser, dt);
     const isLongGone =
       crosser.fall.stillFor >
       ACCIDENT.lyingTime + ACCIDENT.fadeTime + ACCIDENT.returnDelay;
-    if (isLongGone && away > PEOPLE.viewDistance) startAgain(crosser);
+    if (!isLongGone) return;
+    const place = road.at(crosser.distance, crosser.offset);
+    const isOutOfSight = rickshaws.every(
+      (rickshaw) =>
+        Math.hypot(place.x - rickshaw.x, place.z - rickshaw.z) > PEOPLE.viewDistance
+    );
+    if (isOutOfSight) startAgain(crosser);
   }
 
   // Someone else with the same clothes turns up at the kerb.
@@ -373,11 +339,13 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
   }
 
   // Someone the rickshaw reaches is knocked over at speed, or nudged aside when it is slow.
-  function meetRickshaw(crosser, rickshaw) {
+  function meet(crosser, rickshaw) {
     const seen = seenFrom(rickshaw, road.at(crosser.distance, crosser.offset));
     if (!isTouching(seen, BODY_ROOM)) return;
     if (rickshaw.speed > ACCIDENT.knockdownSpeed) {
-      knockOver(crosser, rickshaw, seen);
+      if (!canKnockDown) return;
+      throwFrom(crosser, rickshaw, seen, crosser.random());
+      onKnockdown({ rickshawIndex: rickshaw.index, crosser });
       return;
     }
     const side = Math.sign(seen.across) || 1;
@@ -385,21 +353,40 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     moveOnRoad(crosser, rickshaw.right.x * push, rickshaw.right.z * push);
   }
 
-  // `vehicles` are the moving ones from shared/traffic.
-  function update(rickshawState, dt, vehicles = []) {
-    const rickshaw = describeRickshaw(road, rickshawState);
-    const ownVehicle = asVehicle(road, rickshaw);
-    const oncoming = ownVehicle ? [...vehicles, ownVehicle] : vehicles;
+  // Lets a rickshaw, given as a driving state, meet everybody who is on their feet.
+  function meetRickshaw(state) {
+    const rickshaw = { ...describeRickshaw(road, state), index: 0 };
+    for (const crosser of crossers) if (!crosser.fall) meet(crosser, rickshaw);
+  }
+
+  // Lets everybody wait for another while than usual before they first cross.
+  function shuffleWaits(randomWait) {
+    for (const crosser of crossers) crosser.waitLeft = randomWait() * CROSSING.maxWait;
+  }
+
+  // `rickshawStates` are the driving states { x, z, yaw, speed } of all rickshaws, and `vehicles`
+  // the moving ones from shared/traffic.
+  function update(rickshawStates, dt, vehicles = []) {
+    const rickshaws = rickshawStates.map((state, index) => ({
+      ...describeRickshaw(road, state),
+      index
+    }));
+    const ownVehicles = rickshaws
+      .map((rickshaw) => asVehicle(road, rickshaw))
+      .filter(Boolean);
+    const oncoming = [...vehicles, ...ownVehicles];
     for (const crosser of crossers) {
       updateHand(crosser, oncoming, crossers, dt);
       if (crosser.fall) {
-        lieOnRoad(crosser, rickshaw, dt);
+        lieOnRoad(crosser, rickshaws, dt);
         continue;
       }
       crosser.hornLeft = Math.max(0, crosser.hornLeft - dt);
-      if (crosser.isWaiting) wait(crosser, rickshaw, vehicles, dt);
-      else cross(crosser, rickshaw, vehicles, dt);
-      meetRickshaw(crosser, rickshaw);
+      if (crosser.isWaiting) wait(crosser, rickshaws, vehicles, dt);
+      else cross(crosser, rickshaws, vehicles, dt);
+      for (const rickshaw of rickshaws) {
+        if (!crosser.fall) meet(crosser, rickshaw);
+      }
     }
   }
 
@@ -419,6 +406,7 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     }
   }
 
+  // Where to draw them, which way they face, and their fall if they are down.
   function getPlacement({ distance, offset, turn, fall }) {
     const { x, z, yaw } = road.at(distance, offset);
     if (!fall) return { x, z, yaw: yaw + turn };
@@ -443,5 +431,16 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
     );
   }
 
-  return { crossers, update, honk, getPlacement, getPeopleOnRoad, getPeopleInTraffic };
+  return {
+    crossers,
+    update,
+    honk,
+    throwOver,
+    slideOn,
+    meetRickshaw,
+    shuffleWaits,
+    getPlacement,
+    getPeopleOnRoad,
+    getPeopleInTraffic
+  };
 }

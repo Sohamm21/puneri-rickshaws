@@ -2,9 +2,9 @@ import { PEOPLE } from '../../../shared/config.js';
 import { signedOffset } from '../../../shared/street/streetLayout.js';
 import { lerp, moveTowards } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
-import { createStride, takeSteps } from './bodyMotion.js';
+import { createStride, takeSteps } from '../../../shared/people/bodyMotion.js';
 import { findFrontage, SEARCH_START } from './frontages.js';
-import { createLook } from './personLook.js';
+import { createLook } from '../../../shared/people/personLook.js';
 
 const SEED = 88;
 const SIDES = ['west', 'east'];

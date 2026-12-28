@@ -1,13 +1,16 @@
-import { CAMERA, DRIVER_CAMERA, PHYSICS, RICKSHAW } from '../shared/config.js';
+import { ACCIDENT, CAMERA, DRIVER_CAMERA, PHYSICS, RICKSHAW } from '../shared/config.js';
 import { loadMap } from '../shared/maps/index.js';
 import { placeGarbage } from '../shared/street/garbage.js';
 import { getPotholeDepth } from '../shared/street/potholes.js';
 import { getBreakerHeight } from '../shared/street/speedBreakers.js';
 import { getDirections } from '../shared/traffic/impact.js';
-import { createTraffic } from '../shared/traffic/traffic.js';
+import { packCrash } from '../shared/traffic/crashMessage.js';
+import { getTrafficBytes } from '../shared/traffic/snapshot.js';
 import { createFixedTimestep } from './fixedTimestep.js';
 import { createCameraDrag } from './input/cameraDrag.js';
 import { createKeyboard } from './input/keyboard.js';
+import { createCrosserSource } from './network/crosserSource.js';
+import { createTrafficSource } from './network/trafficSource.js';
 import { createDriving } from './rickshaw/driving.js';
 import { createEngine } from './rickshaw/engine.js';
 import { createExhaustSmoke } from './rickshaw/exhaustSmoke.js';
@@ -33,6 +36,7 @@ import { createPhysicsWorld } from './world/physics.js';
 import { loadScans } from './world/scans.js';
 import { createScene } from './world/scene.js';
 import { enableShadows } from './world/sun.js';
+import { createRivals } from './world/rivals/index.js';
 import { createSpitTargets } from './world/spitTargets.js';
 import { createStreet } from './world/street/index.js';
 import { addStreetColliders } from './world/streetColliders.js';
@@ -53,7 +57,10 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // `onCarAlarm` every frame with how many metres away a car is whose alarm is on, or null,
 // `onBump` with how hard a wheel hits a pothole or somebody on the road, also from 0 to 1, and
 // `onEngineStarted` when the engine runs and the rickshaw can move. From then on `onEngineTurn`
-// gets the engine's { revs, load } every frame. `timeOfDay` is one of shared/timeOfDay.js,
+// gets the engine's { revs, load } every frame. `onMove` gets the driving state and the time in
+// seconds every frame while somebody drives, and `onRivalHorn` the { id, horn, distance } of another
+// player's horn. `onSharedCrash` gets the numbers of crashMessage.js for each accident with the
+// traffic of a room, and `onSharedKnockdown` those of knockdownMessage.js. `timeOfDay` is one of shared/timeOfDay.js,
 // and `mapId` one of shared/maps/index.js, or nothing for the default map.
 export async function createGame(
   container,
@@ -64,10 +71,14 @@ export async function createGame(
     onSpitHit,
     onScooterKnock,
     onAccident,
+    onSharedCrash,
+    onSharedKnockdown,
     onBump,
     onCarAlarm,
     onEngineStarted,
-    onEngineTurn
+    onEngineTurn,
+    onMove,
+    onRivalHorn
   }
 ) {
   let isDriving = false;
@@ -89,11 +100,15 @@ export async function createGame(
     map.layout.parkedScooters,
     onScooterKnock
   );
-  const street = createStreet(map, {
-    onKnockdown: () => driving.loseSpeed(RICKSHAW.speedAfterHit),
-    scans
+  const traffic = createTrafficSource(map.road, { speedBreakers: map.speedBreakers });
+  const crossers = createCrosserSource(map, {
+    onKnockdown(numbers) {
+      driving.loseSpeed(RICKSHAW.speedAfterHit);
+      if (numbers) onSharedKnockdown(numbers);
+    },
+    getTiming: traffic.getTiming
   });
-  const traffic = createTraffic(map.road, { speedBreakers: map.speedBreakers });
+  const street = createStreet(map, { crossers, scans });
   const getHoleDepth = (x, z) => getPotholeDepth(map.potholes, x, z);
   const getBreaker = (x, z) => getBreakerHeight(map.speedBreakers, x, z);
   const getDepth = (x, z) => getHoleDepth(x, z) - getBreaker(x, z);
@@ -165,6 +180,8 @@ export async function createGame(
   const lampShadows = createLampShadows(street.lampHeads, lampCasters.getFixed());
 
   let shownTime = null;
+  // The other players. Only built for a room, so driving alone costs nothing extra.
+  let rivals = null;
 
   // Changes the light and what is lit. The picture stops for a moment, so not while driving.
   function setTimeOfDay(name) {
@@ -173,11 +190,31 @@ export async function createGame(
     sky.setTimeOfDay(name);
     const { nightfall } = DAYLIGHT[name];
     for (const lit of [street, trafficView, rickshaw]) lit.setNightfall(nightfall);
+    rivals?.setNightfall(nightfall);
     // The headlight changes every shader. This prepares also those that are not in view yet.
     renderer.compile(scene, camera);
   }
   setTimeOfDay(timeOfDay);
   warmUp(renderer, scene, camera);
+
+  // Builds the rickshaws of the other players ahead of time, because it stops the picture for a
+  // moment.
+  function prepareRivals() {
+    if (rivals) return;
+    rivals = createRivals({
+      getRoadHeight: (x, z) => map.surfaceHeightAt(x, z) + getBreaker(x, z),
+      onHorn: onRivalHorn
+    });
+    rivals.setNightfall(DAYLIGHT[shownTime].nightfall);
+    scene.add(rivals.group);
+    warmUp(renderer, scene, camera);
+  }
+
+  // Shows the other players as listed by roomConnection.js, or nobody.
+  function showRivals(players) {
+    if (players.length > 0) prepareRivals();
+    rivals?.receive(players, performance.now() / 1000, currentState);
+  }
 
   let previousState = driving.getState();
   let currentState = previousState;
@@ -218,8 +255,40 @@ export async function createGame(
   // Shows what an accident does to a vehicle of the traffic.
   function showImpact(vehicle, impact, away) {
     const lean = getLean(traffic.getPlacement(vehicle));
-    accidents.add(vehicle, impact, away, driving.getState(), lean);
+    const state = driving.getState();
+    accidents.add(vehicle, impact, away, state, { lean });
     feelAccident(vehicle.kind, impact);
+    if (!traffic.isShared()) return;
+    onSharedCrash(packCrash(traffic.vehicles.indexOf(vehicle), impact, state));
+  }
+
+  // Shows an accident of another player with the traffic of the room, from the numbers of
+  // crashMessage.js. Own accidents come back as well, but have been shown already.
+  function showCrash(numbers) {
+    const crash = traffic.receiveCrash(numbers);
+    if (!crash) return;
+    const { vehicle, impact, rickshaw: other } = crash;
+    const placement = traffic.getPlacement(vehicle);
+    const { x, z } = currentState;
+    // Too far away to be seen, and nobody should hear it.
+    if (Math.hypot(placement.x - x, placement.z - z) > ACCIDENT.goneDistance) return;
+    const lean = getLean(placement);
+    const nowhere = { x: 0, z: 0, depth: 0 };
+    accidents.add(vehicle, impact, nowhere, other, { lean, isOwn: false });
+  }
+
+  // Changes between the street of a room, which the server runs, and the page's own.
+  function shareStreet(isOn) {
+    traffic.share(isOn);
+    crossers.share(isOn);
+  }
+
+  // Takes the bytes from the server about the street, which were `delay` seconds on their way: first
+  // the traffic, then the people.
+  function showStreet(bytes, delay) {
+    const end = getTrafficBytes(traffic.vehicles.length);
+    traffic.receive(bytes.subarray(0, end), delay);
+    crossers.receive(bytes.subarray(end));
   }
 
   const advancePhysics = createFixedTimestep({
@@ -228,7 +297,7 @@ export async function createGame(
     step(dt) {
       driving.update(ignition.isCranking() ? HANDS_OFF : keyboard.read(), dt);
       traffic.update(dt, {
-        rickshaws: [currentState],
+        rickshaws: [currentState, ...(rivals?.getStates() ?? [])],
         people: street.getPeopleInTraffic(),
         obstacles: [
           ...parkedScooters.getObstacles(),
@@ -259,8 +328,10 @@ export async function createGame(
     lastTime = now;
 
     ignition.update(frameTime);
+    rivals?.update(now / 1000, frameTime);
     const progress = advancePhysics(frameTime);
     const visibleState = interpolateState(previousState, currentState, progress);
+    if (isDriving) onMove(visibleState, now / 1000);
     const bump = suspension.read(progress);
     const drawnState = applyRideHeight(visibleState, frameTime);
     const bar = handlebarShake.read(progress);
@@ -287,6 +358,7 @@ export async function createGame(
     } else {
       menuCamera.update(visibleState, frameTime);
     }
+    rivals?.draw(camera, window.innerHeight);
     sun.follow(visibleState);
     street.update(visibleState, frameTime, [
       ...traffic.vehicles,
@@ -310,30 +382,47 @@ export async function createGame(
     renderer.render(scene, camera);
   });
 
-  // Starts the engine and hands the controls to the driver, or takes them back and parks the
-  // rickshaw for the menus.
-  function setDriving(isOn) {
+  // Puts the rickshaw at { x, z, yaw } without sliding there.
+  function putBack(place) {
+    driving.placeAt(place);
+    suspension.reset();
+    handlebarShake.reset();
+    // Both states move, or the rickshaw would be drawn sliding across the street.
+    currentState = driving.getState();
+    previousState = currentState;
+    chaseCamera.reset(currentState.yaw);
+  }
+
+  // Starts the engine and hands the controls to the driver at `place`, or the usual start if there is
+  // none. Otherwise takes them back and parks the rickshaw for the menus.
+  function setDriving(isOn, place = null) {
     isDriving = isOn;
     keyboard.setEnabled(isOn);
     sky.holdSurroundings(isOn);
     if (isOn) {
+      if (place) putBack(place);
       engine.reset();
       ignition.start();
       prepareView();
       return;
     }
     ignition.cancel();
-    driving.returnToStart();
+    putBack(spawn);
     parkedScooters.reset();
     parkedCars.reset();
     accidents.reset();
-    suspension.reset();
-    handlebarShake.reset();
-    // Both states move, or the rickshaw would be drawn sliding across the street.
-    currentState = driving.getState();
-    previousState = currentState;
     prepareView();
   }
 
-  return { setDriving, setTimeOfDay };
+  return {
+    setDriving,
+    setTimeOfDay,
+    prepareRivals,
+    showRivals,
+    putBack,
+    shareStreet,
+    showStreet,
+    showCrash,
+    showKnockdown: crossers.receiveKnockdown
+  };
 }

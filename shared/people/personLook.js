@@ -1,4 +1,4 @@
-import { PEOPLE } from '../../../shared/config.js';
+import { PEOPLE } from '../config.js';
 
 // Clothes, skin and build, each picked by a number from 0 to 1.
 export function createLook(random) {

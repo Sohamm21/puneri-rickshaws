@@ -108,7 +108,7 @@ function placeVehicle(vehicle, distance) {
 }
 
 // Keeps the last position, so the screen can show moments in between.
-function rememberPlace(vehicle) {
+export function rememberPlace(vehicle) {
   const { distance, offset, speed, heading, turnRate, travelled } = vehicle;
   vehicle.previous = { distance, offset, speed, heading, turnRate, travelled };
 }
@@ -122,11 +122,12 @@ function shuffle(items, random) {
 }
 
 // Where vehicles come onto the road and leave it, out of the players' sight.
-function getEnds({ start, end }) {
+export function getEnds({ start, end }) {
   return { southEnd: start - TRAFFIC.runUp, northEnd: end + TRAFFIC.runUp };
 }
 
-function createVehicles(road, random) {
+// `keepClear` are the distances along the road that nobody starts close to.
+function createVehicles(road, random, keepClear) {
   const { southEnd, northEnd } = getEnds(road);
   const createFleet = (counts, isWrongWay) =>
     Object.entries(counts).flatMap(([kind, count]) =>
@@ -138,7 +139,9 @@ function createVehicles(road, random) {
     const spacing = (northEnd - southEnd) / group.length;
     group.forEach((vehicle, i) => {
       placeVehicle(vehicle, southEnd + (i + 0.3 + random() * 0.4) * spacing);
-      vehicle.isAway = Math.abs(vehicle.distance - road.spawn) < CLEAR_OF_SPAWN;
+      vehicle.isAway = keepClear.some(
+        (distance) => Math.abs(vehicle.distance - distance) < CLEAR_OF_SPAWN
+      );
     });
   }
   for (const rider of wrongWay) {
@@ -181,12 +184,16 @@ function findTouched(road, vehicle, others) {
 }
 
 // All the moving traffic on the main road of a map. It has no graphics or physics in it, so a server can run it.
-// Drivers slow down for the `speedBreakers` of the map.
-export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
+// Drivers slow down for the `speedBreakers` of the map. `keepClear` says where players start, as
+// distances along the road.
+export function createTraffic(
+  road,
+  { seed = SEED, speedBreakers = [], keepClear = [road.spawn] } = {}
+) {
   const random = createRandom(seed);
   const breakers = speedBreakers.filter(({ lane }) => lane === null);
   const { southEnd, northEnd } = getEnds(road);
-  const vehicles = createVehicles(road, random);
+  const vehicles = createVehicles(road, random, keepClear);
   let time = 0;
 
   // A rickshaw or something lying on the road, wider when it is across it. `footprint` is the
@@ -638,6 +645,8 @@ export function createTraffic(road, { seed = SEED, speedBreakers = [] } = {}) {
     bringBack,
     clearAccidents,
     getPlacement,
-    getSignalColours
+    getSignalColours,
+    // Seconds since it started.
+    getTime: () => time
   };
 }

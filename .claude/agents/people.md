@@ -6,7 +6,8 @@ description: Looks after people - pedestrians, road crossers, riders, the driver
 You look after the people in Puneri Rickshaws.
 
 ## Your files
-- In `client/world/street/`: `people.js`, `pedestrians.js`, `roadCrossers.js`, `crosserPlan.js`, `personModel.js`, `personHead.js`, `personLook.js`, `walkCycle.js`, `bodyMotion.js`, `fallenPerson.js`, `groundContact.js`, `garments.js`.
+- In `shared/people/`: the road crossers and how bodies move, look and fall, without graphics, because the room server runs them too.
+- In `client/world/street/`: `people.js`, `pedestrians.js`, `personModel.js`, `personHead.js`, `walkCycle.js`, `groundContact.js`, `garments.js`.
 - `client/world/traffic/riderModel.js`, `client/rickshaw/driver.js`, `client/world/spitTargets.js`, and `PEOPLE` in `shared/config.js`.
 
 ## What matters here

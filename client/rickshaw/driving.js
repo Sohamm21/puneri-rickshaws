@@ -119,16 +119,21 @@ export function createDriving(world, spawn = ORIGIN) {
     };
   }
 
-  // Puts the rickshaw back where it started, standing still.
-  function returnToStart() {
-    body.setTranslation({ x: spawn.x, y: RICKSHAW.halfHeight, z: spawn.z }, true);
-    body.setRotation(rotationFromYaw(spawn.yaw), true);
+  // Puts the rickshaw at { x, z, yaw }, standing still.
+  function placeAt({ x, z, yaw }) {
+    body.setTranslation({ x, y: RICKSHAW.halfHeight, z }, true);
+    body.setRotation(rotationFromYaw(yaw), true);
     body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     push = 0;
     steer = 0;
     tilt.reset();
     knockedTurn = 0;
+  }
+
+  // Puts the rickshaw back where it started.
+  function returnToStart() {
+    placeAt(spawn);
   }
 
   // Call once per physics step, before world.step().
@@ -237,6 +242,7 @@ export function createDriving(world, spawn = ORIGIN) {
 
   return {
     update,
+    placeAt,
     returnToStart,
     leanAway,
     takeHit,

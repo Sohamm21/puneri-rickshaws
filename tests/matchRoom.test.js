@@ -4,12 +4,18 @@ import { matchMaker } from '@colyseus/core';
 import { joinRoom, openRoom, returnToRoom } from '../client/network/roomConnection.js';
 import { describeError, describeReturnError } from '../client/network/roomErrors.js';
 import { createGameServer } from '../server/createGameServer.js';
-import { ROOM } from '../shared/config.js';
+import { MOVES, ROOM } from '../shared/config.js';
+import { packMove, unpackMove } from '../shared/moves.js';
 import { countConnected, PHASES } from '../shared/room.js';
 import { DEFAULT_HORN } from '../shared/horns.js';
+import { loadMap } from '../shared/maps/index.js';
+import { packCrash } from '../shared/traffic/crashMessage.js';
+import { getTrafficBytes, readTraffic } from '../shared/traffic/snapshot.js';
+import { createTraffic } from '../shared/traffic/traffic.js';
 
 // Away from the usual port, so a running game does not get in the way.
 const PORT = 2599;
+const { road } = loadMap();
 
 describe('match room', () => {
   const server = createGameServer({ gracefullyShutdown: false });
@@ -166,12 +172,119 @@ describe('match room', () => {
     }
   });
 
+  // Two friends on the road.
+  async function startDriving() {
+    const host = await open();
+    const friend = await join(host);
+    await vi.waitFor(() => expect(getNames(host)).toHaveLength(2));
+    host.send('start');
+    await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
+    return { host, friend };
+  }
+  const getPlace = (room, { sessionId }) => unpackMove(room.state.players.get(sessionId));
+  const pause = (time) => new Promise((resolve) => setTimeout(resolve, time));
+
+  it('gives everybody their own place, and shows the others where they drive', async () => {
+    const { host, friend } = await startDriving();
+    const start = getPlace(friend, host);
+    const other = getPlace(friend, friend);
+    expect(Math.hypot(start.x - other.x, start.z - other.z)).toBeGreaterThan(2);
+
+    await pause(200);
+    const moved = { ...start, x: start.x + 0.5, speed: 3 };
+    host.send('move', packMove(moved, 1));
+    host.send('horn');
+    host.send('horn');
+    await vi.waitFor(() => expect(getPlace(friend, host).x).toBeCloseTo(moved.x));
+    await pause(100);
+    expect(friend.state.players.get(host.sessionId).horns).toBe(1);
+
+    // Dropping out leaves the rickshaw standing there, and a reload gets the same place back.
+    const { reconnectionToken } = host;
+    await drop(host);
+    await vi.waitFor(() => expect(getPlace(friend, host).speed).toBe(0));
+    const back = await client.reconnect(reconnectionToken);
+    await vi.waitFor(() => expect(getPlace(back, host).x).toBeCloseTo(moved.x));
+    await back.leave();
+    await vi.waitFor(() => expect(getNames(friend)).toHaveLength(1));
+    await friend.leave();
+  });
+
+  it('puts somebody back who cannot be where they say', async () => {
+    const { host, friend } = await startDriving();
+    const putBack = vi.fn();
+    host.onMessage('putBack', putBack);
+    const start = getPlace(friend, host);
+    host.send('move', packMove({ ...start, z: start.z - 200 }, 1));
+    host.send('move', packMove({ ...start, z: start.z - 201 }, 1.05));
+    host.send('move', ['x', NaN, {}]);
+    await vi.waitFor(() => expect(putBack).toHaveBeenCalledOnce());
+    await pause(100);
+    expect(getPlace(friend, host).z).toBe(start.z);
+    await Promise.all([host.leave(), friend.leave()]);
+  });
+
+  it('sends everybody the same traffic, and tells them about a crash that can be true', async () => {
+    const { host, friend } = await startDriving();
+    const count = createTraffic(road).vehicles.length;
+    const latest = new Map();
+    const crashes = [];
+    for (const room of [host, friend]) {
+      room.onMessage('street', (bytes) =>
+        latest.set(room, bytes.slice(0, getTrafficBytes(count)))
+      );
+      room.onMessage('crash', (numbers) => crashes.push(numbers));
+      room.onMessage('knockdown', (numbers) => crashes.push(numbers));
+    }
+    await vi.waitFor(() => {
+      expect(latest.size).toBe(2);
+      expect(latest.get(host)).toEqual(latest.get(friend));
+    });
+    expect(readTraffic(latest.get(host), road, count).time).toBeGreaterThan(0);
+
+    // Nothing starts near the players, so nobody can have hit anything yet.
+    const impact = {
+      hardness: 1,
+      vehicle: { push: { x: 1, z: 0 }, velocity: { x: 0, z: -5 }, turn: 0 }
+    };
+    const { vehicles } = readTraffic(latest.get(host), road, count);
+    const start = getPlace(host, host);
+    vehicles.forEach((_, i) => host.send('crash', packCrash(i, impact, start)));
+    host.send('crash', { index: 'x' });
+    // Nor does anybody believe that they knocked somebody over far away, or nobody at all.
+    host.send('knockdown', [0, 90000, 0, 0, 50, 0, 0, 0, 1000]);
+    host.send('knockdown', 'x');
+    await pause(200);
+    expect(crashes).toEqual([]);
+
+    // Whoever comes back gets the traffic again.
+    const { reconnectionToken } = friend;
+    await drop(friend);
+    const back = await client.reconnect(reconnectionToken);
+    const onTraffic = vi.fn();
+    back.onMessage('street', onTraffic);
+    await vi.waitFor(() => expect(onTraffic).toHaveBeenCalled());
+    await Promise.all([host.leave(), back.leave()]);
+  });
+
+  it('does not cut off somebody who drives and honks all the time', async () => {
+    const { host, friend } = await startDriving();
+    const start = getPlace(friend, host);
+    // Everything that a line held up for a few seconds.
+    for (let i = 0; i < 5 * MOVES.perSecond; i++) host.send('move', packMove(start, i));
+    for (let i = 0; i < 10; i++) host.send('horn');
+    await pause(300);
+    expect(countConnected(getPlayers(friend))).toBe(2);
+    await Promise.all([host.leave(), friend.leave()]);
+  });
+
   it('goes on when somebody sends nonsense or far too much', async () => {
     const host = await open();
     const [nonsense, flood] = [await join(host), await join(host)];
     await vi.waitFor(() => expect(getNames(host)).toHaveLength(3));
     nonsense.send('money', { amount: 1e9 });
-    for (let i = 0; i < 200; i++) flood.send('start', { deep: [i] });
+    for (let i = 0; i < 2 * ROOM.mostMessagesPerSecond; i++)
+      flood.send('start', { deep: [i] });
     await vi.waitFor(() => expect(countConnected(getPlayers(host))).toBe(1));
     expect(host.state.phase).toBe(PHASES.lobby);
     const friend = await join(host, 'Mina');

@@ -18,11 +18,13 @@ export function createRecordings(folder, parts) {
     return loading.get(name);
   }
 
-  // Starts a recording and returns a function that cuts it short.
-  async function play(name) {
+  // Starts a recording and returns a function that cuts it short. `share` is how loud it is, from
+  // 0 to 1.
+  async function play(name, share = 1) {
     const recording = await load(name);
     const context = getAudioContext();
-    const { from, to, volume } = parts[name];
+    const { from, to } = parts[name];
+    const volume = parts[name].volume * share;
     const now = context.currentTime;
     const end = now + to - from;
     const loudness = context.createGain();

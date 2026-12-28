@@ -1,5 +1,5 @@
-import { PEOPLE } from '../../../shared/config.js';
-import { angleDifference, clamp } from '../../../shared/math.js';
+import { PEOPLE } from '../config.js';
+import { angleDifference, clamp } from '../math.js';
 
 const { stride: STRIDE } = PEOPLE;
 const FULL_TURN = Math.PI * 2;

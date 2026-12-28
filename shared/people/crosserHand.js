@@ -1,5 +1,5 @@
-import { PEOPLE, RICKSHAW } from '../../../shared/config.js';
-import { clamp } from '../../../shared/math.js';
+import { PEOPLE, RICKSHAW } from '../config.js';
+import { clamp } from '../math.js';
 
 const { waitOffset: ROAD_EDGE, hand: HAND } = PEOPLE.crossing;
 
@@ -12,8 +12,8 @@ export function createHand({ isOnPhone, pattern }) {
   return { showsHand, hand: 0, handChoice: { side: 0, keepLeft: 0 } };
 }
 
-// The player's rickshaw as one of the vehicles of shared/traffic, or null when it is not driving
-// along the road. `rickshaw` is as in roadCrossers.js.
+// A player's rickshaw as one of the vehicles of shared/traffic, or null when it is not driving
+// along the road. `rickshaw` is as in crosserRickshaws.js.
 export function asVehicle(road, { x, z, forward, travel, speed }) {
   const { distance, offset } = road.nearest(x, z);
   if (Math.abs(offset) > ROAD_EDGE) return null;
@@ -70,7 +70,7 @@ export function chooseArm(crosser, vehicles, crossers) {
   return vehicle.direction * crosser.direction;
 }
 
-// Moves the arms of a crosser on by one frame. One arm goes down before the other goes up.
+// Lets a crosser choose an arm, and moves their arms on by one frame.
 export function updateHand(crosser, vehicles, crossers, dt) {
   const { handChoice: choice } = crosser;
   if (canShowHand(crosser)) {
@@ -83,8 +83,14 @@ export function updateHand(crosser, vehicles, crossers, dt) {
   } else {
     Object.assign(choice, { side: 0, keepLeft: 0 });
   }
+  moveHand(crosser, dt);
+}
+
+// Moves the arms of a crosser towards what they chose. One arm goes down before the other goes up.
+export function moveHand(crosser, dt) {
+  const { side } = crosser.handChoice;
   const most = dt / HAND.raiseTime;
-  const isChanging = crosser.hand * choice.side < 0;
-  const wanted = isChanging ? 0 : choice.side;
+  const isChanging = crosser.hand * side < 0;
+  const wanted = isChanging ? 0 : side;
   crosser.hand += clamp(wanted - crosser.hand, -most, most);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getRestingHeight } from '../client/world/street/fallenPerson.js';
+import { getRestingHeight } from '../shared/people/fallenPerson.js';
 import { findGround, followGround } from '../client/world/street/groundContact.js';
 
 describe('the ground under people', () => {

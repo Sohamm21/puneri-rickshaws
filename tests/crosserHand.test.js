@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createHand, updateHand } from '../client/world/street/crosserHand.js';
-import { createRoadCrossers } from '../client/world/street/roadCrossers.js';
+import { createHand, updateHand } from '../shared/people/crosserHand.js';
+import { createRoadCrossers } from '../shared/people/roadCrossers.js';
 import { PEOPLE, RICKSHAW } from '../shared/config.js';
 import { loadMap } from '../shared/maps/index.js';
 
@@ -110,7 +110,7 @@ describe('the hand people show while crossing', () => {
     crosser.turn = -Math.PI / 2;
     const place = road.at(crosser.distance - 20, 3);
     for (let i = 0; i < 20; i++)
-      update({ ...place, speed: RICKSHAW.maxSpeed / 4 }, FRAME);
+      update([{ ...place, speed: RICKSHAW.maxSpeed / 4 }], FRAME);
     expect(crosser.hand).toBeGreaterThan(0.9);
   });
 });

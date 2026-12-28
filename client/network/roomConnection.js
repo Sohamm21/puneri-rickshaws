@@ -1,5 +1,9 @@
 import { ROOM } from '../../shared/config.js';
+import { unpackMove } from '../../shared/moves.js';
+import { PHASES } from '../../shared/room.js';
 import { cleanTimeOfDay } from '../../shared/timeOfDay.js';
+import { createLineDelay } from './lineDelay.js';
+import { createMoveSender } from './moveSender.js';
 import { limitTime, untilAborted, waitForServer } from './serverWait.js';
 
 const ROOM_TYPE = 'match';
@@ -31,6 +35,25 @@ function describeRoom(room) {
   };
 }
 
+// Where this player was last according to the server, as { x, z, yaw }, or null in the lobby.
+function getOwnPlace({ state, sessionId }) {
+  const player = state.players.get(sessionId);
+  if (state.phase !== PHASES.driving || !player) return null;
+  const { x, z, yaw } = unpackMove(player);
+  return { x, z, yaw };
+}
+
+// The other players on the road, with where they are as whole numbers of shared/moves.js.
+function listRivals({ state, sessionId }) {
+  if (state.phase !== PHASES.driving) return [];
+  return [...state.players.entries()]
+    .filter(([id]) => id !== sessionId)
+    .map(([id, player]) => {
+      const { name, horn, horns, time, x, z, yaw, speed, steer, tilt } = player;
+      return { id, name, horn, horns, move: { time, x, z, yaw, speed, steer, tilt } };
+    });
+}
+
 // Keeps trying to come back for as long as the server may keep the seat. The server ends it sooner
 // by turning a late player away.
 function setUpReconnection({ reconnection }) {
@@ -39,23 +62,73 @@ function setUpReconnection({ reconnection }) {
   reconnection.maxRetries = Math.ceil(ROOM.lobbyReconnectTime / ROOM.reconnectPause);
 }
 
-// Wraps a joined room. `onChange` gets the room each time it changes, and `onClosed` is called
-// if the connection ends for good without the player leaving.
-function wrapRoom(room, { onChange, onClosed }) {
+// Wraps a joined room. `onChange` gets the room each time that something other than a position
+// changes, and the player's own place. `onRivals` gets the others each time one of them moves, and
+// `onPutBack` the last good place if the server did not believe a move. `onStreet` gets the
+// bytes of the traffic and the people and how many seconds they were on their way, `onCrash` the
+// numbers of shared/traffic/crashMessage.js and `onKnockdown` those of
+// shared/people/knockdownMessage.js. `onClosed` is called if the connection ends for good
+// without the player leaving.
+function wrapRoom(
+  room,
+  { onChange, onRivals, onPutBack, onStreet, onCrash, onKnockdown, onClosed }
+) {
   let hasLeft = false;
+  let shown = null;
   const showChange = () => {
-    if (!hasLeft && room.state?.players) onChange(describeRoom(room));
+    if (hasLeft || !room.state?.players) return;
+    const description = describeRoom(room);
+    const text = JSON.stringify(description);
+    // Positions change many times a second, which is nothing for the menus.
+    if (text !== shown) {
+      shown = text;
+      onChange(description, getOwnPlace(room));
+    }
+    onRivals?.(listRivals(room));
   };
+  // Colyseus would keep some of what is sent while the line is down, and send it much too late.
+  const isOpen = () => !hasLeft && !room.reconnection.isReconnecting;
+  const sendMove = createMoveSender((message) => room.send('move', message));
+  const lineDelay = createLineDelay((callback) => room.ping(callback));
   setUpReconnection(room);
   room.onStateChange(showChange);
   // Colyseus only notes that it is reconnecting after telling us about the drop.
   room.onDrop(() => queueMicrotask(showChange));
   room.onReconnect(showChange);
+  room.onMessage('putBack', () => {
+    if (!hasLeft) onPutBack?.(getOwnPlace(room));
+  });
+  room.onMessage('street', (bytes) => {
+    if (hasLeft) return;
+    lineDelay.measure(performance.now() / 1000);
+    onStreet?.(bytes, lineDelay.read());
+  });
+  room.onMessage('crash', (numbers) => {
+    if (!hasLeft) onCrash?.(numbers);
+  });
+  room.onMessage('knockdown', (numbers) => {
+    if (!hasLeft) onKnockdown?.(numbers);
+  });
   room.onLeave(() => {
     if (!hasLeft) onClosed();
   });
   return {
     start: () => room.send('start'),
+    // Call every frame with the driving state and the time in seconds.
+    move(state, now) {
+      if (isOpen()) sendMove(state, now);
+    },
+    honk() {
+      if (isOpen()) room.send('horn');
+    },
+    // Tells the others about an accident with the traffic, as packed by crashMessage.js.
+    crash(numbers) {
+      if (isOpen()) room.send('crash', numbers);
+    },
+    // The same for somebody who was knocked over, as packed by knockdownMessage.js.
+    knockDown(numbers) {
+      if (isOpen()) room.send('knockdown', numbers);
+    },
     // What a reloaded page needs to get the same seat back.
     getSeat: () => ({ code: room.roomId, token: room.reconnectionToken }),
     leave() {

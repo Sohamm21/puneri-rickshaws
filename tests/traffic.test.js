@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRoadCrossers } from '../client/world/street/roadCrossers.js';
+import { createRoadCrossers } from '../shared/people/roadCrossers.js';
 import { PHYSICS, RICKSHAW, TRAFFIC } from '../shared/config.js';
 import { loadMap } from '../shared/maps/index.js';
 import { getAcceleration } from '../shared/traffic/following.js';
@@ -124,7 +124,7 @@ describe('traffic', () => {
     const stoppedFor = new Map();
     let longest = 0;
     simulate(traffic, 180, surroundings, () => {
-      crossers.update(farAway, PHYSICS.timestep, traffic.vehicles);
+      crossers.update([farAway], PHYSICS.timestep, traffic.vehicles);
       surroundings.people = crossers.getPeopleInTraffic();
       for (const vehicle of traffic.vehicles) {
         const isStopped = !vehicle.isAway && vehicle.speed < 0.3;

@@ -4,7 +4,17 @@ import { schema, t } from '@colyseus/schema';
 export const PlayerState = schema({
   name: t.string(),
   horn: t.string(),
-  isConnected: t.boolean()
+  isConnected: t.boolean(),
+  // Where they drive, in the whole numbers of shared/moves.js, and by whose clock.
+  time: t.uint32(),
+  x: t.int32(),
+  z: t.int32(),
+  yaw: t.int16(),
+  speed: t.int16(),
+  steer: t.int8(),
+  tilt: t.int16(),
+  // How often they have sounded their horn. After 255 it starts again at 0.
+  horns: t.uint8()
 });
 
 // Colyseus sends changes to this to everybody in the room.

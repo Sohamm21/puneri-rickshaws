@@ -1,4 +1,4 @@
-import { PEOPLE } from '../../../shared/config.js';
+import { PEOPLE } from '../config.js';
 
 const { crossing: CROSSING } = PEOPLE;
 

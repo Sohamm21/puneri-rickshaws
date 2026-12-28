@@ -5,7 +5,7 @@ import {
   slowDownFor,
   takeSteps,
   turnTowards
-} from '../client/world/street/bodyMotion.js';
+} from '../shared/people/bodyMotion.js';
 
 describe('how a body moves', () => {
   // Someone who has moved at `speed` for one second.

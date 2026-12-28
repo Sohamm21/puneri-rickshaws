@@ -5,7 +5,7 @@ import {
   getVisibility,
   startFall,
   updateFall
-} from '../client/world/street/fallenPerson.js';
+} from '../shared/people/fallenPerson.js';
 import { PEOPLE } from '../shared/config.js';
 import { angleDifference } from '../shared/math.js';
 

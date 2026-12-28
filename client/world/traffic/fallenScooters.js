@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
-import { ACCIDENT, PARKED_SCOOTER } from '../../../shared/config.js';
+import { ACCIDENT, PARKED_SCOOTER, RIVALS } from '../../../shared/config.js';
 import { getPushOut } from '../../../shared/street/footprint.js';
 import { clamp } from '../../../shared/math.js';
 import { getDirections } from '../../../shared/traffic/impact.js';
@@ -39,6 +39,14 @@ function createShape() {
   );
 }
 
+// How much of the clatter of a scooter somebody at `listener` hears, from 0 to 1.
+function getLoudness({ isOwn, pose: { position } }, listener) {
+  if (isOwn) return 1;
+  const { halfVolumeDistance, reach } = RIVALS.crash;
+  const distance = Math.hypot(position.x - listener.x, position.z - listener.z);
+  return distance > reach ? 0 : 1 / (1 + distance / halfVolumeDistance);
+}
+
 // Limits how fast something goes without changing its direction.
 function limitSpeed({ x, z }, fastest) {
   const share = Math.min(1, fastest / Math.max(Math.hypot(x, z), 0.001));
@@ -53,8 +61,8 @@ export function createFallenScooters(world, surfaceHeightAt, onKnock = () => {})
 
   // Lets the scooter of `vehicle` fall at `place` { x, z, yaw, roll }, going at `velocity` { x, z }.
   // `side` is 1 to land on its right-hand side and -1 for its left, and `turn` is how fast it
-  // turns to the left.
-  function add(vehicle, { place, previousPlace, velocity, side, turn }) {
+  // turns to the left. `isOwn` is whether the player on this page did it.
+  function add(vehicle, { place, previousPlace, velocity, side, turn, isOwn = true }) {
     const { forward } = getDirections(place.yaw);
     const { x, z } = limitSpeed(velocity, FALL.fastest);
     const rotation = getRotation(place.yaw, place.roll);
@@ -74,6 +82,7 @@ export function createFallenScooters(world, surfaceHeightAt, onKnock = () => {})
     world.createCollider(createShape(), body);
     fallen.set(vehicle, {
       vehicle,
+      isOwn,
       body,
       pose: readPose(body),
       previous: {
@@ -116,21 +125,23 @@ export function createFallenScooters(world, surfaceHeightAt, onKnock = () => {})
     }
   }
 
-  // Call once per physics step, after world.step(). `boxes` are the vehicles of the traffic.
-  function update(boxes, dt) {
-    let hardest = 0;
+  // Call once per physics step, after world.step(). `boxes` are the vehicles of the traffic, and
+  // `listener` is where the player is.
+  function update(boxes, listener, dt) {
+    let loudest = null;
     for (const scooter of fallen.values()) {
       keepOutOf(boxes, scooter, dt);
       const motion = readMotion(scooter.body);
-      hardest = Math.max(hardest, getKnock(scooter.motion, motion));
+      const strength = getKnockStrength(getKnock(scooter.motion, motion));
+      const share = getLoudness(scooter, listener);
+      if (strength !== null && share > 0) loudest = Math.max(loudest, strength * share);
       const isStill = motion.move.length() < STILL && motion.turn.length() < STILL;
       scooter.motion = motion;
       scooter.previous = scooter.pose;
       scooter.pose = readPose(scooter.body);
       scooter.stillFor = isStill ? scooter.stillFor + dt : scooter.stillFor;
     }
-    const strength = getKnockStrength(hardest);
-    if (strength !== null) onKnock(strength);
+    if (loudest !== null) onKnock(loudest);
   }
 
   // 1 until a scooter has lain there for a while, then fading to 0.

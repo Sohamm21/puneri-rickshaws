@@ -23,7 +23,7 @@ export function createTrafficContact(
 ) {
   // How fast a vehicle was going just before it touched anything, over the ground.
   function getVelocityBefore(vehicle, place, dt) {
-    if (vehicle.impactSpeed) {
+    if (Number.isFinite(vehicle.impactSpeed)) {
       const { forward } = getDirections(place.yaw);
       const speed = vehicle.impactSpeed;
       return { x: forward.x * speed, z: forward.z * speed };

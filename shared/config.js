@@ -26,7 +26,122 @@ export const ROOM = {
   wakeNoticeTime: 3,
   // How long opening or joining may take once the server is awake.
   enterTime: 15,
-  serverPort: 2567
+  serverPort: 2567,
+  // More than this and somebody is cut off. It has to be far above what a page sends, because after
+  // a bad moment on a phone everything from the last seconds arrives at once.
+  mostMessagesPerSecond: 150
+};
+
+// Where each player begins, in metres: rows of rickshaws, the first one at the start of the map.
+export const START_GRID = {
+  rowGap: 4.5,
+  mostRows: 8,
+  offsets: [0, -2.4, 2.4],
+  // Room to anything parked, and to the middle of a crossing.
+  parkedRoom: 0.5,
+  crossingRoom: 5
+};
+
+// What players tell the server about their driving, and how it checks that. Seconds and metres.
+export const MOVES = {
+  perSecond: 20,
+  // How much further than at top speed somebody may get, for knocks and uneven clocks.
+  speedSlack: 1.3,
+  // How much driving can arrive at once after a bad moment on the line.
+  lagTime: 5,
+  // How far past the walls of the street a position may be.
+  streetMargin: 1.5,
+  // The least time between two horns, and between two orders to go back to the last good place.
+  hornPause: 0.5,
+  putBackPause: 1
+};
+
+// The street of a room, with its traffic and the people who cross, which the server runs for
+// everybody.
+export const STREET_SHARING = {
+  // How often the pages hear where everybody is. Each time costs a player about 480 bytes.
+  perSecond: 12,
+  // Seconds for which a page believes its own accident when the server says nothing about it.
+  confirmTime: 1.5
+};
+
+// The people who cross the road in a room. Seconds and metres.
+export const CROSSER_SHARING = {
+  // They move once in this many steps of the traffic.
+  stepsBetween: 2,
+  knockdown: {
+    // How far apart the places of the page and the server may be.
+    playerSlack: 6,
+    crosserSlack: 3,
+    touchSlack: 0.3,
+    // More than this in that time are not believed.
+    mostInLimitTime: 6,
+    limitTime: 3
+  },
+  // How a page walks them between two messages.
+  follow: {
+    // The share of what is missing that they make up for per second, and how fast at most.
+    rate: 4,
+    fastestCorrection: 0.7,
+    // Somebody who stands this near to their place does not shuffle any closer.
+    closeEnough: 0.12,
+    // Further off than this, they are put in their place at once.
+    jump: 3
+  }
+};
+
+// The traffic of a room. Seconds and metres.
+export const TRAFFIC_SHARING = {
+  // The most that the server makes up for after it was busy.
+  mostCatchUp: 0.25,
+  crash: {
+    // How far apart the places of the page and the server may be.
+    slack: 6,
+    fastestVehicle: 20,
+    // More accidents than this in that time are not believed.
+    mostInLimitTime: 6,
+    limitTime: 3
+  },
+  // What the server guesses about a two-wheeler and its rider lying on the road.
+  fallen: { toppleTime: 0.45, scooterHalfWidth: 0.5, spareTime: 2 },
+  // How a page moves the vehicles between two messages. The rates are per second.
+  follow: {
+    // How long they drive on when nothing newer arrives, before they stand still.
+    rollOnTime: 0.6,
+    // After a longer silence the clocks are compared afresh.
+    longSilence: 1,
+    // How much of the difference between the clocks goes away in each step.
+    clockShare: 0.03,
+    rate: 5,
+    turnRate: 12,
+    speedRate: 20,
+    // Metres a second that a correction adds at most. Slower than what counts as an accident.
+    fastestCorrection: 2.5,
+    acrossShare: 0.3,
+    // Slower than this counts as standing.
+    standing: 0.07,
+    // Whoever stands this far ahead of their place stays there, or else backs up this fast.
+    leftAhead: 0.4,
+    backingSpeed: 1,
+    // Further off than this, they are put in their place at once.
+    jump: 8
+  }
+};
+
+// How the other players are shown. Seconds and metres.
+export const RIVALS = {
+  // They are drawn this long ago, so that there is nearly always a newer position to move towards.
+  showDelay: 0.13,
+  // How long they roll on when nothing newer arrives, before they stand still.
+  rollOnTime: 0.12,
+  // After a longer silence, or a longer way between two positions, they jump instead of sliding.
+  longSilence: 1,
+  longestSlide: 5,
+  viewDistance: 300,
+  name: { height: 22, fadeFrom: 55, fadeTo: 70 },
+  horn: { halfVolumeDistance: 14, reach: 120 },
+  // The clatter of a scooter that one of them has knocked over.
+  crash: { halfVolumeDistance: 10, reach: 45 }
 };
 
 export const WORLD = {

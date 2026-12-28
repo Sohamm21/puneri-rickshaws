@@ -24,7 +24,8 @@ function createWheelMount(materials, x, z) {
   return { mount, wheel };
 }
 
-export function createRickshawModel() {
+// The whole rickshaw. `driverDetail` is how finely its driver is made, as in personModel.js.
+export function createRickshawModel({ driverDetail = 'close' } = {}) {
   const materials = createRickshawMaterials();
   const front = createWheelMount(materials, 0, FRONT_WHEEL_Z);
   const rearLeft = createWheelMount(materials, -REAR_WHEEL_X, REAR_WHEEL_Z);
@@ -32,7 +33,7 @@ export function createRickshawModel() {
   const wheels = [front, rearLeft, rearRight];
   front.mount.add(createFrontFork(materials));
 
-  const driver = createDriver();
+  const driver = createDriver(driverDetail);
   const headlight = createHeadlight();
   const cockpit = createCockpit(materials);
   const hornPress = createHornPress();
@@ -115,6 +116,7 @@ export function createRickshawModel() {
 
   return {
     root,
+    wheels: wheels.map(({ wheel }) => wheel),
     update,
     getMouth,
     getEyes,

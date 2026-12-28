@@ -1,4 +1,5 @@
 import { ACCIDENT, RICKSHAW } from '../../../shared/config.js';
+import { describeRoadblock } from '../../../shared/street/roadblock.js';
 import { getDirections } from '../../../shared/traffic/impact.js';
 import { createFallenRiders } from './fallenRiders.js';
 import { createFallenScooters } from './fallenScooters.js';
@@ -28,14 +29,17 @@ export function createAccidents(
 
   // Shows what happens to a vehicle in the accident `impact` from impact.js. `away` { x, z, depth }
   // is how the rickshaw has to move to come out of it, and `rickshaw` is its driving state.
-  // `lean` is how far a scooter leaned to its left just before.
-  function add(vehicle, impact, away, rickshaw, lean = 0) {
+  // `lean` is how far a scooter leaned to its left just before, and `isOwn` whether the player on this
+  // page did it, who then hears it best.
+  function add(vehicle, impact, away, rickshaw, { lean = 0, isOwn = true } = {}) {
     if (!vehicle.size.isTwoWheeler) return;
     const place = traffic.getPlacement(vehicle);
     const { velocity } = impact.vehicle;
     const speed = Math.max(Math.hypot(velocity.x, velocity.z), 0.001);
     // To the right of the way it goes.
     const right = { x: -velocity.z / speed, z: velocity.x / speed };
+    // In a room it can be hit again while it still lies here from the last time.
+    scooters.remove(vehicle);
     const beside =
       (place.x - rickshaw.x) * right.x + (place.z - rickshaw.z) * right.z ||
       vehicle.look - 0.5;
@@ -54,7 +58,8 @@ export function createAccidents(
       previousPlace: traffic.getPlacement(vehicle, 0),
       velocity: thrown,
       side: isToItsRight ? 1 : -1,
-      turn: impact.vehicle.turn - side * FALL.spin
+      turn: impact.vehicle.turn - side * FALL.spin,
+      isOwn
     });
     riders.throwOff(vehicle, { place: { x, z, yaw: place.yaw }, velocity, side });
   }
@@ -83,7 +88,7 @@ export function createAccidents(
       .filter(({ isAway }) => !isAway)
       .map((vehicle) => createBox(traffic.getPlacement(vehicle), vehicle))
       .filter(({ x, z }) => Math.hypot(x - rickshaw.x, z - rickshaw.z) < NEARBY);
-    scooters.update(vehicleBoxes, dt);
+    scooters.update(vehicleBoxes, rickshaw, dt);
     tidyUp(rickshaw);
   }
 
@@ -101,17 +106,9 @@ export function createAccidents(
 
   // The same for people who walk across: things like standing vehicles, measured along the road.
   function getRoadblocks() {
-    return scooters.getFootprints().map(({ x, z, halfLength }) => {
-      const { distance, offset } = road.nearest(x, z);
-      return {
-        distance,
-        offset,
-        halfWidth: halfLength,
-        halfLength,
-        speed: 0,
-        direction: 1
-      };
-    });
+    return scooters
+      .getFootprints()
+      .map((footprint) => describeRoadblock(road, footprint));
   }
 
   // Clears the road, for a new game.

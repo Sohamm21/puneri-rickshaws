@@ -96,8 +96,8 @@ function addSkinning(geometry) {
 }
 
 // His body as one shape, standing.
-function createStandingGeometry(kind) {
-  const parts = createPersonParts(kind, 'close');
+function createStandingGeometry(kind, detail) {
+  const parts = createPersonParts(kind, detail);
   delete parts.phone;
   return mergePerson(parts, COLOURS);
 }
@@ -110,15 +110,15 @@ function subtract(to, from) {
 
 // His whole body as one shape, sitting with both hands on the handlebar. Its one morph target
 // stretches the left thumb to the horn button.
-function createBodyGeometry(pose) {
-  const geometry = createStandingGeometry(DRIVER);
+function createBodyGeometry(pose, detail) {
+  const geometry = createStandingGeometry(DRIVER, detail);
   addSkinning(geometry);
   geometry.setAttribute('rest', geometry.attributes.position.clone());
   pose.bend(geometry);
 
   const fromGrip = getHornTouch().setX(getHornTouch().x + HANDLEBAR.hand);
   const thumbTip = getPointInHand(-1, fromGrip.divideScalar(SIZE)).toArray();
-  const honking = pose.bend(createStandingGeometry({ ...DRIVER, thumbTip }));
+  const honking = pose.bend(createStandingGeometry({ ...DRIVER, thumbTip }, detail));
   for (const name of ['position', 'normal']) {
     const change = subtract(honking.attributes[name], geometry.attributes[name]);
     geometry.morphAttributes[name] = [change];
@@ -130,8 +130,8 @@ function createBodyGeometry(pose) {
 // The driver on his seat. `setLean` takes 0 for sitting up to 1 for his head out of the right
 // side, as when he spits. `setHold` moves his hands to another handlebar, and
 // `setThumb` takes 0 for his left thumb round the bar up to 1 for on the horn button.
-// `setHeadVisible` hides his head from a camera inside it.
-export function createDriver() {
+// `setHeadVisible` hides his head from a camera inside it. `detail` is one of personModel.js.
+export function createDriver(detail = 'close') {
   const pose = createSeatedPose(SEAT);
   const material = dressMaterial(
     new THREE.MeshStandardMaterial({
@@ -141,7 +141,7 @@ export function createDriver() {
     }),
     { isDetailed: true, hasOwnLimbs: true }
   );
-  const body = new THREE.SkinnedMesh(createBodyGeometry(pose), material);
+  const body = new THREE.SkinnedMesh(createBodyGeometry(pose, detail), material);
   // He is always next to the camera, and leaning would outgrow a fixed box.
   body.frustumCulled = false;
   const root = new THREE.Group().add(body);

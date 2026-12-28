@@ -1,7 +1,12 @@
 import { ACCIDENT, STREET } from '../../../shared/config.js';
 import { getPushOut } from '../../../shared/street/footprint.js';
 import { clamp, lerp } from '../../../shared/math.js';
-import { getVisibility, isLying, startFall, updateFall } from '../street/fallenPerson.js';
+import {
+  getVisibility,
+  isLying,
+  startFall,
+  updateFall
+} from '../../../shared/people/fallenPerson.js';
 import { findGround, followGround } from '../street/groundContact.js';
 import { getTwoWheelerLook } from './twoWheelerLooks.js';
 
@@ -53,7 +58,7 @@ function getFootprint({ x, z, fall: { direction, lean } }) {
 }
 
 // Everybody who rides a scooter in the traffic, once they have come off it. They fall like the
-// people in street/roadCrossers.js, but never get up again: after a while they are gone.
+// people in shared/people/roadCrossers.js, but never get up again: after a while they are gone.
 // `getGroundHeight` says how high the road is at x, z.
 export function createFallenRiders(traffic, road, getGroundHeight) {
   const riders = traffic.vehicles

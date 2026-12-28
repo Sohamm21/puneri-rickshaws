@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRoadCrossers } from '../../../shared/people/roadCrossers.js';
 import { STREET } from '../../../shared/config.js';
 import { placeGarbage } from '../../../shared/street/garbage.js';
 import { createClearDistance } from '../../../shared/street/outlines.js';
@@ -100,8 +101,14 @@ function markHomes(buildings, road) {
 }
 
 // Builds everything that stands on or beside the road. `scans` are the pictures from scans.js, and
-// without them the surfaces are plain.
-export function createStreet(map, { onKnockdown, scans = null } = {}) {
+// without them the surfaces are plain. `crossers` are the people who cross, as in people.js.
+export function createStreet(
+  map,
+  {
+    crossers = createRoadCrossers(map.road, map.layout, map.crossings),
+    scans = null
+  } = {}
+) {
   const { road, lanes, layout, buildings, potholes, speedBreakers } = map;
   const models = getMapModels(map.id);
   const frontBuildings = [...markHomes(buildings, road), ...createInfillBuildings(map)];
@@ -132,7 +139,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
   const people = createPeople(
     map,
     garbage.wall ? [...plans, garbage.wall] : plans,
-    onKnockdown
+    crossers
   );
   const signals = createSignals(layout.signals);
   const scooters = createScooterView(layout.parkedScooters);

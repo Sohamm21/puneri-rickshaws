@@ -6,6 +6,7 @@ import { createCrashSound } from './audio/crashSound.js';
 import { createEngineSound } from './audio/engineSound.js';
 import { createHornSound } from './audio/hornSound.js';
 import { createPotholeSound } from './audio/potholeSound.js';
+import { createRivalHorns } from './audio/rivalHorns.js';
 import { playSpitSound } from './audio/spitSound.js';
 import { createStartSound } from './audio/startSound.js';
 import { createVictimSound } from './audio/victimSound.js';
@@ -32,6 +33,7 @@ const ignitionNote = document.getElementById('ignition');
 const reconnectingNote = document.getElementById('reconnecting');
 const loadingNote = document.getElementById('loading');
 const hornSound = createHornSound();
+const rivalHorns = createRivalHorns();
 const startSound = createStartSound();
 const engineSound = createEngineSound();
 const victimSound = createVictimSound();
@@ -42,6 +44,8 @@ const carAlarmSound = createCarAlarmSound();
 const sound = loadSound();
 let player = loadPlayer();
 let room = null;
+// Where the room server says that the player is, or null for the usual start.
+let place = null;
 // Stops the wait for the room server. Only set during that wait.
 let waiting = null;
 let times = loadTimes();
@@ -118,7 +122,9 @@ function updateGame() {
     potholeSound.prepare();
     carAlarmSound.prepare();
   } else startSound.stop();
-  game.setDriving(isDriving);
+  if (place || currentScreen === 'lobby') game.prepareRivals();
+  game.shareStreet(isDriving && place !== null);
+  game.setDriving(isDriving, place);
 }
 
 function remember(chosen) {
@@ -143,13 +149,16 @@ function showNextTime() {
 function goHome() {
   room?.leave();
   room = null;
+  place = null;
+  game?.showRivals([]);
   reconnectingNote.hidden = true;
   showCodeInAddress(null);
   showScreen('home');
   showNextTime();
 }
 
-function handleRoomChange(state) {
+function handleRoomChange(state, ownPlace) {
+  place = ownPlace;
   lobby.show(state);
   reconnectingNote.hidden = !state.isReconnecting;
   // The same for everybody in the room.
@@ -179,6 +188,11 @@ async function enterRoom(getRoom, { message, explain }) {
       onSlow: () =>
         home.setWaiting('The room server is waking up. This can take about a minute.'),
       onChange: handleRoomChange,
+      onRivals: (rivals) => game?.showRivals(rivals),
+      onPutBack: (lastPlace) => game?.putBack(lastPlace),
+      onStreet: (bytes, delay) => game?.showStreet(bytes, delay),
+      onCrash: (numbers) => game?.showCrash(numbers),
+      onKnockdown: (numbers) => game?.showKnockdown(numbers),
       onClosed: handleRoomClosed
     });
     showCodeInAddress(room.getSeat().code);
@@ -207,11 +221,18 @@ createGame(
   container,
   { timeOfDay },
   {
-    onHorn: () => hornSound.play(player.horn),
+    onHorn() {
+      hornSound.play(player.horn);
+      room?.honk();
+    },
+    onMove: (state, now) => room?.move(state, now),
+    onRivalHorn: rivalHorns.play,
     onSpit: playSpitSound,
     onSpitHit: victimSound.play,
     onScooterKnock: crashSound.play,
     onAccident: accidentSound.play,
+    onSharedCrash: (numbers) => room?.crash(numbers),
+    onSharedKnockdown: (numbers) => room?.knockDown(numbers),
     onBump: potholeSound.play,
     onCarAlarm: carAlarmSound.update,
     onEngineStarted: () => (ignitionNote.hidden = true),
