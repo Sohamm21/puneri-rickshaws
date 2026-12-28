@@ -10,6 +10,8 @@ const KERB_BLOCK_LENGTH = 2.4;
 const ROW_LENGTH = 3;
 // Lanes bend less than the main road.
 const LANE_ROW_LENGTH = 10;
+// Metres to which the end of a footpath is looked for.
+const CUT_EXACTNESS = 0.02;
 
 // Rows along a road between two distances, through the points of [offset, height].
 function createStrip(path, from, to, crossSection, rowLength) {
@@ -147,19 +149,31 @@ function createLaneFootpath({ path, side, kerb, wall, from, to }) {
 // The parts of a lane's footpath that do not lie on a road that the lane runs into.
 function cutAtRoutes(straight, { getRouteGround }) {
   const { path, side, kerb, wall, from, to } = straight;
-  const count = Math.max(1, Math.ceil(to - from));
-  const parts = [];
-  let start = null;
-  for (let i = 0; i <= count; i++) {
-    const distance = from + ((to - from) * i) / count;
-    const isFree = [kerb, wall].every((offset) => {
+  const isFree = (distance) =>
+    [kerb, wall].every((offset) => {
       const { x, z } = path.at(distance, side * offset);
       return getRouteGround(x, z) !== 'tar';
     });
-    if (isFree) start ??= distance;
-    if (start === null || (isFree && i < count)) continue;
-    if (distance - start > 0.1) parts.push({ ...straight, from: start, to: distance });
-    start = null;
+  // The last free place between one that is and one that is not.
+  const findEdge = (free, taken) => {
+    if (Math.abs(free - taken) < CUT_EXACTNESS) return free;
+    const middle = (free + taken) / 2;
+    return isFree(middle) ? findEdge(middle, taken) : findEdge(free, middle);
+  };
+  const count = Math.max(1, Math.ceil(to - from));
+  const parts = [];
+  let start = null;
+  let last = from;
+  for (let i = 0; i <= count; i++) {
+    const distance = from + ((to - from) * i) / count;
+    const isIn = isFree(distance);
+    if (isIn && start === null) start = i === 0 ? from : findEdge(distance, last);
+    if (start !== null && (!isIn || i === count)) {
+      const end = isIn ? distance : findEdge(last, distance);
+      if (end - start > 0.1) parts.push({ ...straight, from: start, to: end });
+      start = null;
+    }
+    last = distance;
   }
   return parts;
 }

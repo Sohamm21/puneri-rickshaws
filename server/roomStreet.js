@@ -12,9 +12,9 @@ import { createTraffic } from '../shared/traffic/traffic.js';
 // traffic starts clear of the places in `startSlots`, and a different `seed` lets everybody do
 // something else.
 export function createRoomStreet(map, { seed, startSlots }) {
-  const { road, layout, crossings, speedBreakers } = map;
+  const { road, layout, crossings, speedBreakers, trips } = map;
   const keepClear = startSlots.map(({ x, z }) => road.nearest(x, z).distance);
-  const traffic = createTraffic(road, { seed, speedBreakers, keepClear });
+  const traffic = createTraffic(road, { seed, speedBreakers, keepClear, trips });
   const fallen = createFallenTwoWheelers(traffic, road);
   // The same people as on every page, so their seed stays the usual one.
   const people = createRoadCrossers(road, layout, crossings, { canKnockDown: false });
@@ -26,7 +26,7 @@ export function createRoomStreet(map, { seed, startSlots }) {
   function step(dt, rickshaws) {
     fallen.update(dt);
     if (steps++ % CROSSER_SHARING.stepsBetween === 0) {
-      const things = [...traffic.vehicles, ...fallen.getRoadblocks()];
+      const things = [...traffic.getMainRoadTraffic(), ...fallen.getRoadblocks()];
       people.update(rickshaws, dt * CROSSER_SHARING.stepsBetween, things);
     }
     traffic.update(dt, {
@@ -72,7 +72,7 @@ export function createRoomStreet(map, { seed, startSlots }) {
 
   // Everything that the pages have to know, in one message: first the traffic, then the people.
   function pack() {
-    const parts = [packTraffic(traffic, road), packCrossers(people.crossers)];
+    const parts = [packTraffic(traffic), packCrossers(people.crossers)];
     const bytes = new Uint8Array(parts[0].length + parts[1].length);
     bytes.set(parts[0]);
     bytes.set(parts[1], parts[0].length);

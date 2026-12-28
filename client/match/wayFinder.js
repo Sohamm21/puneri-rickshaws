@@ -1,36 +1,38 @@
 import { PASSENGERS } from '../../shared/config.js';
 import { getKilometres } from '../../shared/match/fares.js';
+import { createRouteFinder } from './routeFinder.js';
 
-const { pickupReach, dropReach } = PASSENGERS;
+// The main road is the first one of the route finder.
+const MAIN_ROAD = 0;
 
-// Says how to get to spots of kerbSpots.js along the `road`.
-export function createWayFinder(road, spots) {
-  // How to get from a driving state to a spot: kilometres of the game along the road, which way it is
-  // in radians clockwise from the nose, and whether it is within `reach` metres.
-  function find({ x, z, yaw }, index, reach) {
-    const spot = spots[index];
-    const [dx, dz] = [spot.x - x, spot.z - z];
-    const ahead = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
-    const right = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-    const metres = Math.abs(road.nearest(x, z).distance - spot.distance);
+// Says how to get to spots of kerbSpots.js along the roads of the map.
+export function createWayFinder(map, spots) {
+  const routeFinder = createRouteFinder(map);
+  // The guides to all spots that somebody had to go to so far, by their numbers.
+  const guides = new Map();
+
+  function getGuide(index) {
+    if (!guides.has(index)) {
+      guides.set(index, routeFinder.createGuide(MAIN_ROAD, spots[index].distance));
+    }
+    return guides.get(index);
+  }
+
+  // The way from a driving state to where the passenger on board gets off, or null while nobody is on
+  // board or no road leads there. `spot` is where it ends, `legs` are those of routeFinder.js,
+  // `kilometres` are those of the game, and `isThere` says whether it is time to stop.
+  function findWay(state, trip) {
+    if (!trip) return null;
+    const route = routeFinder.findRoute(state, getGuide(trip.to));
+    if (!route) return null;
+    const spot = spots[trip.to];
     return {
-      kilometres: getKilometres(metres),
-      turn: Math.atan2(right, ahead),
-      isThere: Math.hypot(dx, dz) <= reach
+      spot,
+      legs: route.legs,
+      kilometres: getKilometres(route.metres),
+      isThere: Math.hypot(spot.x - state.x, spot.z - state.z) <= PASSENGERS.dropReach
     };
   }
 
-  // The same for the nearest of several passengers, or null without any.
-  function findNearest(state, passengers) {
-    const ways = passengers.map(({ spot }) => find(state, spot, pickupReach));
-    return ways.reduce(
-      (best, way) => (best && best.kilometres <= way.kilometres ? best : way),
-      null
-    );
-  }
-
-  // The same for where the passenger on board gets off.
-  const findDrop = (state, index) => find(state, index, dropReach);
-
-  return { findDrop, findNearest, getName: (index) => spots[index].name };
+  return { findWay, getName: (index) => spots[index].name };
 }

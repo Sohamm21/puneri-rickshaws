@@ -150,13 +150,6 @@
           <span id="hud-clock" class="hud-clock">5:00</span>
           <span id="hud-money" class="hud-money">₹0</span>
         </div>
-        <div class="hud-line hud-way" id="hud-way" hidden>
-          <svg id="hud-arrow" class="hud-arrow" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2 20 21 12 16.5 4 21z" />
-          </svg>
-          <span id="hud-place" class="hud-place"></span>
-          <span id="hud-distance" class="hud-distance"></span>
-        </div>
         <div class="hud-line" id="hud-trip" hidden>
           <span id="hud-fare"></span>
           <span id="hud-mood" class="hud-mood" role="img" data-face="happy">
@@ -175,7 +168,13 @@
       <ol id="hud-ranking" class="hud-ranking" aria-label="Ranking" hidden></ol>
     </div>
 
-    <canvas id="mini-map" class="mini-map" aria-hidden="true" hidden></canvas>
+    <div id="mini-map" class="mini-map" hidden>
+      <canvas id="mini-map-picture" class="mini-map-picture" aria-hidden="true"></canvas>
+      <p id="mini-map-way" class="mini-map-way" hidden>
+        <span id="mini-map-place" class="mini-map-place"></span>
+        <span id="mini-map-distance"></span>
+      </p>
+    </div>
 
     <div id="quote" class="quote" role="group" aria-labelledby="quote-text" hidden>
       <p id="quote-text"></p>

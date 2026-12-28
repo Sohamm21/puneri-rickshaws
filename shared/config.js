@@ -783,6 +783,80 @@ export const TRAFFIC = {
   }
 };
 
+// How the traffic uses the main road and the roads around it, for trips over several of them. Metres are
+// to the right of the middle, as its own drivers see it. Everybody keeps left.
+export const TRIPS = {
+  // `lanes` are the middles of the painted lanes, and `room` is the part of the road that they normally use.
+  // To get past something they may go as far as `passing`. `pace` is how fast they go, times their usual
+  // speed.
+  kinds: {
+    highway: {
+      lanes: [-8, -5.1, -2.1],
+      room: [-9.2, -0.8],
+      passing: [-9.3, -0.8],
+      pace: 1.25
+    },
+    avenue: {
+      isOneWay: true,
+      lanes: [-4.4, -1.8, 1.8, 4.4],
+      room: [-5.3, 5.3],
+      passing: [-5.6, 5.6],
+      pace: 1.15
+    },
+    main: {
+      isOneWay: true,
+      lanes: [-2.1, 2.1],
+      room: [-3.5, 3.5],
+      passing: [-4.1, 4.1],
+      pace: 1
+    },
+    street: { lanes: [-1.4], room: [-2.5, -0.2], passing: [-3, 3], pace: 0.9 },
+    lane: { lanes: [-1.25], room: [-2.3, -0.2], passing: [-2.6, 2.6], pace: 0.7 }
+  },
+  // Beside the kerb, for somebody who goes the wrong way on a one-way road.
+  wrongWay: { lanes: [-3.05], room: [-3.5, -2.5], passing: [-4.1, 4.1], pace: 1 },
+  turn: {
+    // Two roads at a smaller angle than this carry on into each other.
+    leastAngle: 0.55,
+    // They are in the lane for a turn this far before it, and start going there `moveOver` metres before it.
+    // After it, they spread over the lanes again within `spread` metres.
+    readyFrom: 14,
+    moveOver: 75,
+    spread: 45,
+    // How far beyond the kerb of the other road a turn begins and ends, and the room to either side in it.
+    margin: 1.5,
+    room: 1.3,
+    // How hard they corner, in metres per second squared, how slowly they go at least, and how gently
+    // they brake for a bend.
+    cornering: 2.4,
+    slowest: 2.8,
+    braking: 1.6,
+    // They indicate from this many metres before it.
+    signalFrom: 32
+  },
+  // Giving way before a turn: to whoever gets there within `leastTime` seconds, less after waiting for
+  // `patience` seconds, and to nobody after `longestWait`.
+  givingWay: {
+    notice: 26,
+    watch: 38,
+    conflict: 6,
+    leastTime: 2.4,
+    pushyTime: 1,
+    patience: 3,
+    longestWait: 7
+  },
+  // How many metres of clear road each metre beside the middle of a lane costs.
+  laneCost: { calm: 16, rash: 4 },
+  // Vehicles that wait for each other let the first one through after `after` seconds, and it has `time`
+  // seconds for that. Whoever stands for `mostStuck` seconds starts somewhere else.
+  jam: { after: 2, time: 4, mostStuck: 25 },
+  // Those further than this from every player move in bigger steps, `skip` physics steps at once.
+  awake: { reach: 170, skip: 4 },
+  // Nobody comes back closer to a player than this.
+  returnDistance: 130,
+  viewDistance: 330
+};
+
 // Units: metres, seconds, radians.
 export const RICKSHAW = {
   // Kilograms, with the driver. It decides how easily things in the way are shoved aside.

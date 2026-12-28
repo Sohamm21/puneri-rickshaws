@@ -137,7 +137,7 @@ describe('street edges', () => {
   });
 
   it('stops rickshaws at both ends of a road that leads nowhere', async () => {
-    const closed = createMap({ ...FC_ROAD, openEnds: {}, routes: [] });
+    const closed = createMap({ ...FC_ROAD, openEnds: {}, routes: [], trips: [] });
     const places = await driveFullSpeed(
       [spawnOn(map.road, 900), spawnOn(map.road, 50, Math.PI)],
       6,

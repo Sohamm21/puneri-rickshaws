@@ -1,7 +1,8 @@
-import { ACCIDENT, BIKE, TRAFFIC } from '../../../shared/config.js';
+import { ACCIDENT, BIKE } from '../../../shared/config.js';
 import { clamp, moveTowards } from '../../../shared/math.js';
 import { areTouching } from '../../../shared/street/footprint.js';
 import { getDirections } from '../../../shared/traffic/impact.js';
+import { getPassingRange } from '../../../shared/traffic/roomOnRoad.js';
 
 const { meeting: MEETING } = BIKE;
 
@@ -35,11 +36,9 @@ export function createTwoWheelerShoves(traffic) {
   // Whether a sideways position is on the road and not inside another vehicle.
   function isFree(vehicle, offset) {
     const { halfWidth, halfLength } = vehicle;
-    const furthest = Math.max(
-      TRAFFIC.wayAround.halfWidth - halfWidth,
-      Math.abs(vehicle.offset)
-    );
-    if (Math.abs(offset) > furthest) return false;
+    const [least, most] = getPassingRange(vehicle);
+    if (offset > Math.max(most, vehicle.offset)) return false;
+    if (offset < Math.min(least, vehicle.offset)) return false;
     const box = {
       ...traffic.getPlacement({ ...vehicle, offset }),
       halfWidth,

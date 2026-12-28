@@ -38,7 +38,7 @@ const SIDEWAYS = placePose(
     pitch: 0.02,
     headTurn: -0.7,
     hands: [
-      [-0.08, 1.07, -0.24],
+      [-0.08, 1.125, -0.24],
       [0.38, 1.36, -0.08]
     ],
     elbows: [

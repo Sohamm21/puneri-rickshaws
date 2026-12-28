@@ -114,7 +114,10 @@ export async function createGame(
     map.layout.parkedScooters,
     onScooterKnock
   );
-  const traffic = createTrafficSource(map.road, { speedBreakers: map.speedBreakers });
+  const traffic = createTrafficSource(map.road, {
+    speedBreakers: map.speedBreakers,
+    trips: map.trips
+  });
   const crossers = createCrosserSource(map, {
     onKnockdown(numbers) {
       feelKnockdown();
@@ -521,11 +524,11 @@ export async function createGame(
     passengers.update(camera, window.innerHeight, frameTime);
     sun.follow(visibleState);
     street.update(visibleState, frameTime, [
-      ...traffic.vehicles,
+      ...traffic.getMainRoadTraffic(),
       ...accidents.getRoadblocks()
     ]);
     street.showSignals(traffic.getSignalColours());
-    trafficView.update(progress, frameTime);
+    trafficView.update(progress, frameTime, visibleState);
     accidents.updateRiders(frameTime);
     accidentView.update(progress, visibleState);
     for (const scooter of parkedScooters.getMoved(progress)) {

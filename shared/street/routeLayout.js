@@ -3,11 +3,14 @@ import { lerp } from '../math.js';
 import { createRandom } from '../random.js';
 import { parkCars } from './carParking.js';
 import { isNearLane } from './lanes.js';
+import { isAtGate } from './routeLandmarks.js';
 import { parkScooters } from './scooterParking.js';
 
 const { junctionRoom: JUNCTION_ROOM, parking: PARKING } = ROUTE_LAYOUT;
 // Metres between a tree and a lamp post along the kerb.
 const TREE_FROM_LAMP = 2.5;
+// Metres beside a gate without trees, so that what is behind it can be seen.
+const TREE_FROM_GATE = 5;
 // How often another place is tried for a row of vehicles before it is left out.
 const ROW_TRIES = 12;
 
@@ -65,7 +68,8 @@ function placeTrees(route, quietKerbs, { treeGap, treeScale, treeFromKerb }, lam
       const isAtLamp = lamps.some(
         ({ x, z }) => Math.hypot(x - tree.x, z - tree.z) < TREE_FROM_LAMP
       );
-      if (!isAtLamp) trees.push(tree);
+      const isInView = isAtGate(route, side, along, TREE_FROM_GATE);
+      if (!isAtLamp && !isInView) trees.push(tree);
       along += lerp(...treeGap, random());
     }
   }

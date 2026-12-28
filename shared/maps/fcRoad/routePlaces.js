@@ -49,6 +49,82 @@ export const ROUTE_PLACES = {
   joglekarPath: [{ character: 'homes' }]
 };
 
+// The famous places along these roads. `along` is where the gate or the name is, in metres along the road.
+// - `gateWidth`: there is a gate in the wall with the name over it, or beside it at the `boardSide`, which
+//   is -1 for its left and 1 for its right as seen from the road.
+// - `grounds`: the ground behind the wall that stays free of other buildings, `depth` metres deep.
+// - `hasOwnBuilding`: it is modelled in client/maps/fcRoad/, with its origin in the middle of the gate.
+// - `signWidth`: the name is on the wall of the building from the map that stands there,
+//   `signHeight` metres up or as high as fits.
+export const ROUTE_LANDMARKS = {
+  jmRoad: [
+    {
+      name: 'Jangli Maharaj Mandir',
+      marathi: 'जंगली महाराज मंदिर',
+      colour: '#8c2f22',
+      side: 1,
+      along: 409,
+      gateWidth: 7,
+      boardSide: 1,
+      grounds: { from: 394, to: 424, depth: 46 },
+      hasOwnBuilding: true
+    },
+    {
+      name: 'Balgandharva Rangmandir',
+      marathi: 'बालगंधर्व रंगमंदिर',
+      colour: '#5b2318',
+      side: -1,
+      along: 868,
+      gateWidth: 12,
+      boardSide: -1,
+      grounds: { from: 846, to: 908, depth: 104 },
+      hasOwnBuilding: true
+    },
+    {
+      name: 'Sambhaji Park',
+      marathi: 'संभाजी उद्यान',
+      colour: '#24502f',
+      side: -1,
+      along: 1375,
+      gateWidth: 7,
+      grounds: { from: 1369, to: 1381, depth: 16 }
+    }
+  ],
+  modernCollegeRoad: [
+    {
+      name: 'Modern College',
+      marathi: 'मॉडर्न कॉलेज',
+      colour: '#5a3a22',
+      side: 1,
+      along: 341.5,
+      gateWidth: 8,
+      grounds: { from: 336, to: 347, depth: 6 }
+    }
+  ],
+  universityRoad: [
+    {
+      name: 'The Pride Hotel',
+      marathi: 'द प्राईड हॉटेल',
+      colour: '#2b2f3a',
+      side: -1,
+      along: 259.5,
+      signWidth: 9
+    }
+  ],
+  apteRoad: [
+    {
+      name: 'Hotel Shreyas',
+      marathi: 'हॉटेल श्रेयस',
+      colour: '#6a2a24',
+      side: -1,
+      along: 356,
+      signWidth: 7,
+      // Close to the road, a higher one would be out of view.
+      signHeight: 4
+    }
+  ]
+};
+
 // Trees, parked vehicles and people along some of these roads, where they differ from others of their
 // kind in ROUTE_LAYOUT and PEOPLE.routes in shared/config.js.
 export const ROUTE_THINGS = {

@@ -1,0 +1,102 @@
+import { angleDifference, clamp, lerp } from '../math.js';
+
+// Metres between two samples of a trip.
+const STEP = 2;
+// How far behind and ahead of somebody others are looked for along their trip.
+const BEHIND = 30;
+const AHEAD = 62;
+
+// Spreads samples evenly over a closed line of points { x, z, ...numbers }, about STEP metres apart.
+function resample(points) {
+  const starts = [0];
+  points.forEach((point, i) => {
+    const next = points[(i + 1) % points.length];
+    starts.push(starts[i] + Math.hypot(next.x - point.x, next.z - point.z));
+  });
+  const length = starts.at(-1);
+  const count = Math.round(length / STEP);
+  const names = Object.keys(points[0]);
+  let index = 0;
+  const samples = Array.from({ length: count }, (_, i) => {
+    const distance = (i / count) * length;
+    while (starts[index + 1] <= distance) index++;
+    const share = (distance - starts[index]) / (starts[index + 1] - starts[index]);
+    const [from, to] = [points[index], points[(index + 1) % points.length]];
+    // Lists and names cannot be blended, so they change halfway.
+    return Object.fromEntries(
+      names.map((name) => [
+        name,
+        typeof from[name] === 'number'
+          ? lerp(from[name], to[name], share)
+          : (share < 0.5 ? from : to)[name]
+      ])
+    );
+  });
+  return { samples, length, step: length / count };
+}
+
+// A round trip along the closed line of `points`, each { x, z } with any other numbers that `read` should
+// give back. It is used like the path of a road from roadPath.js, but distances go round and round, and
+// only the part of it near a known place is ever looked at.
+export function createTripPath(points) {
+  const { samples, length, step } = resample(points);
+  const count = samples.length;
+  const getSample = (index) => samples[((index % count) + count) % count];
+  for (let i = 0; i < count; i++) {
+    const [before, after] = [getSample(i - 1), getSample(i + 1)];
+    samples[i].yaw = Math.atan2(before.x - after.x, before.z - after.z);
+  }
+  for (let i = 0; i < count; i++) {
+    // How sharply it bends to the right, in radians per metre.
+    const change = angleDifference(getSample(i - 1).yaw, getSample(i + 1).yaw);
+    samples[i].bend = -change / (2 * step);
+  }
+
+  // The place that is this far along the trip and `offset` metres to the right of it.
+  function at(distance, offset = 0) {
+    const place = distance / step;
+    const index = Math.floor(place);
+    const share = place - index;
+    const [from, to] = [getSample(index), getSample(index + 1)];
+    const yaw = from.yaw + angleDifference(from.yaw, to.yaw) * share;
+    return {
+      x: lerp(from.x, to.x, share) + Math.cos(yaw) * offset,
+      z: lerp(from.z, to.z, share) - Math.sin(yaw) * offset,
+      yaw,
+      bend: lerp(from.bend, to.bend, share)
+    };
+  }
+
+  // Everything else that is known about the trip there.
+  const read = (distance) => getSample(Math.round(distance / step));
+
+  // Where a place is along the trip, close to the distance `around`, or null if it is further along than
+  // anybody there cares about. The distance goes on from `around`, also past the end of the trip.
+  function locate(x, z, around) {
+    const first = Math.floor((around - BEHIND) / step);
+    const last = Math.ceil((around + AHEAD) / step);
+    let best = null;
+    let least = Infinity;
+    for (let index = first; index <= last; index++) {
+      const sample = getSample(index);
+      const gap = (sample.x - x) ** 2 + (sample.z - z) ** 2;
+      if (gap >= least) continue;
+      least = gap;
+      best = index;
+    }
+    if (best === first || best === last) return null;
+    const { x: sampleX, z: sampleZ, yaw } = getSample(best);
+    const [awayX, awayZ] = [x - sampleX, z - sampleZ];
+    const along = -Math.sin(yaw) * awayX - Math.cos(yaw) * awayZ;
+    return {
+      distance: best * step + clamp(along, -step, step),
+      offset: Math.cos(yaw) * awayX - Math.sin(yaw) * awayZ,
+      yaw
+    };
+  }
+
+  // The same distance, between 0 and the length of the trip.
+  const wrap = (distance) => ((distance % length) + length) % length;
+
+  return { isLoop: true, length, step, samples, at, read, locate, wrap };
+}

@@ -54,7 +54,7 @@ const TIGHT_LENGTH = 4.5;
 const TRUNK_SIDE_LENGTH = 1;
 const SIDE_ROOM = 0.15;
 // The least metres from the kerb of somebody between a trunk and the road.
-const KERB_ROOM = 0.08;
+const KERB_ROOM = 0.2;
 const YOUNG_LOOKS = PERSON_KINDS.flatMap(({ hasBackpack }, i) =>
   hasBackpack ? [i] : []
 );
@@ -66,8 +66,13 @@ const HIDDEN_REACH = 6;
 const LEAST_TURNING_SPEED = 0.15;
 
 // Leaves out the inside of sharp bends, where a footpath folds up and people would end up in each
-// other. Returns the parts that are left.
-function cutSharpBends({ path, kerbHalfWidth, halfWidth }, { side, from, to }) {
+// other, and corners where a rounded kerb takes it away under their feet. `isFootpath` says whether a
+// { x, z } is on one. Returns the parts that are left.
+function cutCorners({ path, kerbHalfWidth, halfWidth }, { side, from, to }, isFootpath) {
+  const isWhole = (along) =>
+    [kerbHalfWidth + EDGE_ROOM, halfWidth - EDGE_ROOM].every((offset) =>
+      isFootpath(path.at(along, side * offset))
+    );
   const isFolded = (along) =>
     [kerbHalfWidth, halfWidth].some((offset) => {
       const here = path.at(along, side * offset);
@@ -79,7 +84,7 @@ function cutSharpBends({ path, kerbHalfWidth, halfWidth }, { side, from, to }) {
   const parts = [];
   let start = from;
   for (let along = from; along + 1 < to; along++) {
-    if (!isFolded(along)) continue;
+    if (!isFolded(along) && isWhole(along) && isWhole(along + 1)) continue;
     parts.push({ side, from: start, to: along });
     start = along + 1;
   }
@@ -87,7 +92,7 @@ function cutSharpBends({ path, kerbHalfWidth, halfWidth }, { side, from, to }) {
 }
 
 // The parts of a route's footpaths where no other road or footpath crosses, as { side, from, to }.
-export function findFootpaths(route) {
+export function findFootpaths(route, isFootpath) {
   const { kerbs, walls } = route;
   return kerbs.flatMap((kerb) =>
     walls
@@ -97,7 +102,7 @@ export function findFootpaths(route) {
         from: Math.max(from, kerb.from),
         to: Math.min(to, kerb.to)
       }))
-      .flatMap((part) => cutSharpBends(route, part))
+      .flatMap((part) => cutCorners(route, part, isFootpath))
       .filter(({ from, to }) => to - from >= MIN_PATH_LENGTH)
   );
 }
@@ -423,7 +428,9 @@ function nudge(walker, rickshaw, { ahead, across }, dt) {
 // The people on the footpaths of `map.network`, who are this page's own like those of pedestrians.js.
 // Only the ones within reach of the viewer move. `onKnockdown` is called when the player on this page
 // knocks one of them over.
-export function createRouteWalkers({ network, layout }, { onKnockdown = () => {} } = {}) {
+export function createRouteWalkers(map, { onKnockdown = () => {} } = {}) {
+  const { network, layout } = map;
+  const isFootpath = ({ x, z }) => map.surfaceHeightAt(x, z) === STREET.footpathHeight;
   const random = createRandom(SEED);
   const things = [...layout.trees, ...layout.lamps];
   const footpaths = network.routes.flatMap((route) => {
@@ -431,7 +438,7 @@ export function createRouteWalkers({ network, layout }, { onKnockdown = () => {}
       [-1]: findTrunks(route, -1, layout.trees),
       1: findTrunks(route, 1, layout.trees)
     };
-    return findFootpaths(route)
+    return findFootpaths(route, isFootpath)
       .flatMap((part) => splitAtTrunks(part, trunks[part.side]))
       .map((part) => createFootpath(route, part, trunks[part.side], things, random));
   });

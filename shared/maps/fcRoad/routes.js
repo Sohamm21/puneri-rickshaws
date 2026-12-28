@@ -1,5 +1,5 @@
 import data from './routeData.json' with { type: 'json' };
-import { ROUTE_PLACES, ROUTE_THINGS } from './routePlaces.js';
+import { ROUTE_LANDMARKS, ROUTE_PLACES, ROUTE_THINGS } from './routePlaces.js';
 
 // The roads around FC Road that can be driven too, for tools/importRoutes.js and shared/street/routes.js.
 // `through` are places [x, z] in metres that each one goes through, in the metres of mapData.json. The
@@ -196,6 +196,7 @@ export const ROUTES = ROUTE_PLANS.map((plan) => ({
   ...plan,
   path: data.paths[plan.id],
   places: ROUTE_PLACES[plan.id],
-  things: ROUTE_THINGS[plan.id]
+  things: ROUTE_THINGS[plan.id],
+  landmarks: ROUTE_LANDMARKS[plan.id]
 }));
 export const ROUTE_BUILDINGS = data.buildings;

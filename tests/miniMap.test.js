@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createMapView, findNorth, stickToEdge } from '../client/ui/miniMapMath.js';
+import {
+  createMapView,
+  findNorth,
+  isOnMap,
+  stickToEdge
+} from '../client/ui/miniMapMath.js';
 
 const RADIUS = 85;
 
@@ -27,23 +32,23 @@ describe('mini map', () => {
 
   it('leaves near places alone and keeps far ones at the edge, in their direction', () => {
     const player = { x: 0, y: 30 };
-    expect(stickToEdge({ x: 20, y: -10 }, player, 76)).toEqual({
-      x: 20,
-      y: -10,
-      isFar: false
-    });
+    expect(stickToEdge({ x: 20, y: -10 }, player, 76)).toEqual({ x: 20, y: -10 });
     for (const far of [
       { x: 400, y: -900 },
       { x: -300, y: 30 },
       { x: 5, y: 700 }
     ]) {
-      const { x, y, isFar } = stickToEdge(far, player, 76);
-      expect(isFar).toBe(true);
+      const { x, y } = stickToEdge(far, player, 76);
       expect(Math.hypot(x, y)).toBeCloseTo(76);
       expect(Math.atan2(y - player.y, x)).toBeCloseTo(
         Math.atan2(far.y - player.y, far.x)
       );
     }
+  });
+
+  it('knows which places are on it', () => {
+    expect(isOnMap({ x: 40, y: -60 }, 76)).toBe(true);
+    expect(isOnMap({ x: 60, y: -60 }, 76)).toBe(false);
   });
 
   it('puts north on the right when driving west', () => {

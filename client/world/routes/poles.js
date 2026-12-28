@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
+import { isAtGate } from '../../../shared/street/routeLandmarks.js';
 import { createInstances, mergeColoured } from '../../geometry.js';
 import { pole } from '../street/pole.js';
 
@@ -33,7 +34,8 @@ function createPoleModel() {
 }
 
 // Places for poles along one side of a road, wherever it has a wall and nothing else stands there.
-function placePoles({ path, halfWidth, walls }, side, things) {
+function placePoles(route, side, things) {
+  const { path, halfWidth, walls } = route;
   const places = [];
   for (let along = SPACING / 2; along < path.length; along += SPACING) {
     const hasWall = walls.some(
@@ -44,7 +46,8 @@ function placePoles({ path, halfWidth, walls }, side, things) {
     );
     const { x, z, yaw } = path.at(along, side * (halfWidth - FROM_WALL));
     const isFree = things.every((thing) => Math.hypot(thing.x - x, thing.z - z) > ROOM);
-    if (hasWall && isFree) places.push({ x, y: STREET.footpathHeight, z, yaw });
+    if (hasWall && isFree && !isAtGate(route, side, along, ROOM))
+      places.push({ x, y: STREET.footpathHeight, z, yaw });
   }
   return places;
 }

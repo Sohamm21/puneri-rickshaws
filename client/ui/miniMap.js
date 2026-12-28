@@ -1,6 +1,6 @@
-import { STREET } from '../../shared/config.js';
+import { listRoads } from '../match/roadGraph.js';
 import { unpackMove } from '../../shared/moves.js';
-import { createMapView, findNorth, stickToEdge } from './miniMapMath.js';
+import { createMapView, findNorth, isOnMap, stickToEdge } from './miniMapMath.js';
 
 // Seconds between two pictures.
 const PAUSE = 0.05;
@@ -11,31 +11,43 @@ const NARROWEST = 5;
 // Pixels, for a map with a radius of FULL_RADIUS. Smaller maps get smaller signs, but not by as much.
 const FULL_RADIUS = 85;
 const SMALLEST_SIGNS = 0.8;
-const SIZES = { passenger: 7.5, farPassenger: 5, drop: 8, rival: 5, arrow: 11, north: 7 };
-// Room between the edge and what sticks to it. North has the rim for itself, so nothing covers it.
+const SIZES = { passenger: 7.5, drop: 8, rival: 5, arrow: 11, north: 7 };
+// The line to the drop-off, and the dark rim that sets it off from the roads.
+const WAY_WIDTH = 4.5;
+const WAY_RIM = 1.75;
+// Room between the edge and what sticks to it. North has the rim for itself.
 const EDGE_ROOM = 22;
 const NORTH_ROOM = 8;
 // One for each of the other players. They differ from the yellow and orange of the passengers.
 const RIVAL_COLOURS = ['#5cc8ff', '#7ee08f', '#e58cff', '#ffffff', '#ff8fb1'];
 
+// Carries a line on along a road, from one distance to another, which may be the smaller one.
+function followRoad(line, { path, from, to }) {
+  const count = Math.max(1, Math.ceil(Math.abs(to - from) / ROAD_STEP));
+  for (let i = 0; i <= count; i++) {
+    const { x, z } = path.at(from + (i / count) * (to - from));
+    line.lineTo(x, z);
+  }
+}
+
+// The line of a way of wayFinder.js, from the road that the player is on to the kerb where it ends.
+function drawWay({ legs, spot }) {
+  const line = new Path2D();
+  for (const leg of legs) followRoad(line, leg);
+  line.lineTo(spot.x, spot.z);
+  return line;
+}
+
 // All roads of a map as { width, line }, one line for each width, the narrow ones first.
-function drawRoads({ road, lanes, network }) {
+function drawRoads(map) {
   const lines = new Map();
-  const roads = [
-    { path: road, kerbHalfWidth: STREET.roadHalfWidth },
-    ...lanes,
-    ...network.routes
-  ];
-  for (const { path, kerbHalfWidth } of roads) {
+  for (const { path, kerbHalfWidth } of listRoads(map)) {
     const width = Math.max(NARROWEST, 2 * kerbHalfWidth);
     if (!lines.has(width)) lines.set(width, new Path2D());
     const line = lines.get(width);
-    const count = Math.ceil(path.length / ROAD_STEP);
-    for (let i = 0; i <= count; i++) {
-      const { x, z } = path.at((i / count) * path.length);
-      if (i === 0) line.moveTo(x, z);
-      else line.lineTo(x, z);
-    }
+    const { x, z } = path.at(0);
+    line.moveTo(x, z);
+    followRoad(line, { path, from: 0, to: path.length });
   }
   return [...lines]
     .map(([width, line]) => ({ width, line }))
@@ -53,10 +65,17 @@ function readColours() {
 
 // The round map in the corner, which turns with the player. It only shows, and reacts to nothing.
 export function createMiniMap() {
-  const canvas = document.getElementById('mini-map');
+  const box = document.getElementById('mini-map');
+  const canvas = document.getElementById('mini-map-picture');
+  const wayNote = document.getElementById('mini-map-way');
+  const wayPlace = document.getElementById('mini-map-place');
+  const wayDistance = document.getElementById('mini-map-distance');
   const context = canvas.getContext('2d');
   const colours = readColours();
   let roads = [];
+  // The way that is shown, and its line. There is a new one a few times a second.
+  let shownWay = null;
+  let wayLine = null;
   // The other players as { x, z, colour }, and the colour that each one keeps.
   let rivals = [];
   const rivalColours = new Map();
@@ -123,7 +142,38 @@ export function createMiniMap() {
     context.fill();
   }
 
-  function drawGround(matrix, radius) {
+  // The line lies on the roads, and is as wide in pixels on every screen.
+  function drawWayLine(pixel) {
+    const width = WAY_WIDTH * pixel;
+    context.lineWidth = width + 2 * WAY_RIM * pixel;
+    context.strokeStyle = colours.body;
+    context.stroke(wayLine);
+    context.lineWidth = width;
+    context.strokeStyle = colours.meter;
+    context.stroke(wayLine);
+  }
+
+  // Says beside the map where the way leads and how far that is.
+  function describeWay({ spot, isThere, kilometres }) {
+    wayPlace.textContent = isThere ? '' : `To ${spot.name ?? 'drop-off'}`;
+    wayDistance.textContent = isThere ? 'Stop here' : `${kilometres.toFixed(1)} km`;
+  }
+
+  // Takes a new way of wayFinder.js, or null.
+  function showWay(way) {
+    if (way === shownWay) return;
+    shownWay = way;
+    wayLine = way && drawWay(way);
+    wayNote.hidden = !way;
+    if (way) describeWay(way);
+  }
+
+  function drawPassenger(dot, radius) {
+    drawDot(dot, radius, colours.hood);
+    drawText('₹', dot, radius * 1.5, colours.body);
+  }
+
+  function drawGround(matrix, radius, signs) {
     context.clearRect(-radius, -radius, 2 * radius, 2 * radius);
     context.save();
     context.beginPath();
@@ -140,27 +190,29 @@ export function createMiniMap() {
       context.lineWidth = width;
       context.stroke(line);
     }
+    if (wayLine) drawWayLine(signs / Math.hypot(matrix[0], matrix[1]));
     context.restore();
   }
 
-  function draw(state, { passengers, drop }) {
+  function draw(state, { passengers, drop, way }) {
+    showWay(way);
     const radius = size / 2;
     const signs = Math.max(SMALLEST_SIGNS, radius / FULL_RADIUS);
     const reach = radius - EDGE_ROOM * signs;
     const { player, matrix, toMap } = createMapView(state, radius);
     const place = (thing) => stickToEdge(toMap(thing), player, reach);
     context.setTransform(ratio, 0, 0, ratio, radius * ratio, radius * ratio);
-    drawGround(matrix, radius);
+    drawGround(matrix, radius, signs);
+    // Only those whose sign fits on the map. Nothing points to the others.
+    const passengerSize = SIZES.passenger * signs;
+    for (const spot of passengers.map(toMap)) {
+      if (isOnMap(spot, radius - passengerSize)) drawPassenger(spot, passengerSize);
+    }
+    // After the passengers, so that none of them covers it.
     const north = findNorth(state, radius - NORTH_ROOM * signs);
     drawDot(north, SIZES.north * signs, colours.body);
     drawText('N', north, 1.7 * SIZES.north * signs, colours.chalk);
 
-    for (const spot of passengers) {
-      const dot = place(spot);
-      const dotRadius = (dot.isFar ? SIZES.farPassenger : SIZES.passenger) * signs;
-      drawDot(dot, dotRadius, colours.hood);
-      drawText('₹', dot, dotRadius * 1.5, colours.body);
-    }
     for (const rival of rivals) drawDot(place(rival), SIZES.rival * signs, rival.colour);
     if (drop) drawDrop(place(drop), SIZES.drop * signs);
     drawArrow(player, SIZES.arrow * signs);
@@ -189,10 +241,10 @@ export function createMiniMap() {
     },
     showRivals,
     setVisible(isVisible) {
-      canvas.hidden = !isVisible;
+      box.hidden = !isVisible;
     },
     // Call every frame with the driving state and the time in seconds. `getPlaces` returns the
-    // { passengers, drop } of matchControl.js, and is only asked when there is something to draw.
+    // { passengers, drop, way } of matchControl.js, and is only asked when there is something to draw.
     update(state, now, getPlaces) {
       if (size === 0 || now - drawnAt < PAUSE) return;
       drawnAt = now;

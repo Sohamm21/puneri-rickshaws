@@ -8,12 +8,43 @@
   position: fixed;
   bottom: max(1rem, env(safe-area-inset-bottom));
   left: var(--mini-map-left);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.mini-map-picture {
   box-sizing: border-box;
   width: var(--mini-map-size);
   height: var(--mini-map-size);
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--line);
-  pointer-events: none;
+}
+
+/* Where the line on the map leads, in the colour of the line. */
+.mini-map-way {
+  display: flex;
+  gap: 0.4rem;
+  box-sizing: border-box;
+  min-width: var(--mini-map-size);
+  max-width: 13rem;
+  justify-content: center;
+  margin: 0;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  background: rgb(22 20 15 / 75%);
+  color: var(--problem);
+  font: 600 0.875rem/1.4 var(--text-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A long name gives way to the distance. */
+.mini-map-place {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The keys stand beside it. */
@@ -27,6 +58,7 @@
     top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.5rem);
     bottom: auto;
     left: max(0.75rem, env(safe-area-inset-left));
+    flex-direction: column;
   }
 
   .keys {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { TRAFFIC } from '../../../shared/config.js';
+import { TRAFFIC, TRIPS } from '../../../shared/config.js';
+import { getSignal } from '../../../shared/traffic/givingWay.js';
 import { getCrossfall } from '../../../shared/street/roadSurface.js';
 import { clamp } from '../../../shared/math.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
@@ -126,12 +127,20 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
     return wheel.turned;
   }
 
-  function update(progress, frameTime) {
+  // Those further from `viewer` than anybody can see through the haze are left out.
+  function update(progress, frameTime, viewer = null) {
     const signalling = [];
     const driving = [];
     for (const { instances, members, wheels, indicators, lights, bounces } of fleets) {
       members.forEach(({ vehicle }, i) => {
         const placement = traffic.getPlacement(vehicle, progress);
+        const isFar =
+          viewer !== null &&
+          Math.hypot(placement.x - viewer.x, placement.z - viewer.z) > TRIPS.viewDistance;
+        if (vehicle.isAway || isFar) {
+          instances.moveCopy(i, { ...placement, y: 0, isHidden: true });
+          return;
+        }
         // A two-wheeler stands upright on a sloping road.
         const roll = TRAFFIC.kinds[vehicle.kind].isTwoWheeler
           ? getLean(placement)
@@ -143,10 +152,10 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
           pitch: bounce.pitch,
           roll: roll + bounce.roll
         };
-        const side = vehicle.horn?.signal ?? 0;
-        if (!vehicle.isAway) driving.push({ place, lights });
+        const side = getSignal(vehicle);
+        driving.push({ place, lights });
         // After an accident it has no side, and all of them blink.
-        if ((side !== 0 || vehicle.crash) && !vehicle.isAway) {
+        if (side !== 0 || vehicle.crash) {
           signalling.push({
             vehicle,
             place,
@@ -157,7 +166,7 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
         instances.moveCopy(i, {
           ...place,
           travelled: rollWheels(wheels[i], place.travelled, frameTime),
-          isHidden: vehicle.isAway
+          isHidden: false
         });
       });
     }

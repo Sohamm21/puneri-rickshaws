@@ -10,7 +10,7 @@ import { createTrafficFollower } from './trafficFollower.js';
 export function createTrafficSource(road, options, getNow = getClock) {
   const own = createTraffic(road, options);
   const { vehicles } = own;
-  const follower = createTrafficFollower(vehicles, road);
+  const follower = createTrafficFollower(vehicles);
   let isShared = false;
 
   // Changes between the traffic of the room and the page's own, which then starts afresh.
@@ -81,6 +81,7 @@ export function createTrafficSource(road, options, getNow = getClock) {
     bringBack,
     clearAccidents: own.clearAccidents,
     getPlacement: own.getPlacement,
+    getMainRoadTraffic: own.getMainRoadTraffic,
     getSignalColours
   };
 }

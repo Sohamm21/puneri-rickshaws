@@ -17,7 +17,7 @@ import { createTraffic } from '../shared/traffic/traffic.js';
 // Away from the usual port, so a running game does not get in the way.
 const PORT = 2599;
 const map = loadMap();
-const { road } = map;
+const { road, trips } = map;
 
 describe('match room', () => {
   const server = createGameServer({ gracefullyShutdown: false });
@@ -228,7 +228,8 @@ describe('match room', () => {
 
   it('sends everybody the same traffic, and tells them about a crash that can be true', async () => {
     const { host, friend } = await startDriving();
-    const count = createTraffic(road).vehicles.length;
+    const { vehicles } = createTraffic(road, { trips });
+    const count = vehicles.length;
     const latest = new Map();
     const crashes = [];
     for (const room of [host, friend]) {
@@ -242,14 +243,13 @@ describe('match room', () => {
       expect(latest.size).toBe(2);
       expect(latest.get(host)).toEqual(latest.get(friend));
     });
-    expect(readTraffic(latest.get(host), road, count).time).toBeGreaterThan(0);
+    expect(readTraffic(latest.get(host), vehicles).time).toBeGreaterThan(0);
 
     // Nothing starts near the players, so nobody can have hit anything yet.
     const impact = {
       hardness: 1,
       vehicle: { push: { x: 1, z: 0 }, velocity: { x: 0, z: -5 }, turn: 0 }
     };
-    const { vehicles } = readTraffic(latest.get(host), road, count);
     const start = getPlace(host, host);
     vehicles.forEach((_, i) => host.send('crash', packCrash(i, impact, start)));
     host.send('crash', { index: 'x' });

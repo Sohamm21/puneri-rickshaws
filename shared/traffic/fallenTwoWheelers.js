@@ -15,10 +15,13 @@ function getSlide(speed, braking) {
 export function createFallenTwoWheelers(traffic, road) {
   const fallen = new Map();
 
-  // A place { x, z } that is not behind the parked vehicles, which stop whatever slides.
+  // A place { x, z } that is not behind the parked vehicles of the main road, which stop whatever slides.
+  // On the roads around it nothing does.
   function keepOnRoad({ x, z }) {
     const { distance, offset } = road.nearest(x, z);
-    if (Math.abs(offset) <= STREET.drivingHalfWidth) return { x, z };
+    const outward = Math.abs(offset);
+    const isElsewhere = outward > STREET.boundaryOffset;
+    if (outward <= STREET.drivingHalfWidth || isElsewhere) return { x, z };
     return road.at(distance, Math.sign(offset) * STREET.drivingHalfWidth);
   }
 

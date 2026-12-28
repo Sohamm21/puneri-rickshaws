@@ -9,6 +9,7 @@ import { createRoadPath } from './roadPath.js';
 import { getTarHeight } from './roadSurface.js';
 import { createSpeedBreakers } from './speedBreakers.js';
 import { createStreetLayout } from './streetLayout.js';
+import { createTrips } from '../traffic/trips.js';
 
 // What a map has if it says nothing about it.
 const NO_PLACES = {
@@ -77,6 +78,7 @@ function isOffNetwork({ isNearRoute }, outline) {
 export function createMap(definition) {
   const { id, name, start, end, spawn, data } = definition;
   const { routes = [], routeBuildings = [], openEnds = {} } = definition;
+  const { trips = [], tripLanes = {} } = definition;
   const places = { ...NO_PLACES, ...definition.places };
   const path = createRoadPath(data.centreline);
   const road = {
@@ -152,6 +154,7 @@ export function createMap(definition) {
     layout,
     potholes,
     speedBreakers,
+    trips: createTrips(trips, { id, road, lanes, network, speedBreakers }, tripLanes),
     surfaceHeightAt
   };
 }

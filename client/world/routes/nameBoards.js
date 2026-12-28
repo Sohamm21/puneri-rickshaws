@@ -1,3 +1,5 @@
+import { isAtGate } from '../../../shared/street/routeLandmarks.js';
+
 // The green of the boards on the main road.
 export const BOARD_COLOUR = '#0b5a34';
 const BOARD = { y: 2.6, width: 2.6 };
@@ -69,14 +71,15 @@ export function placeNameBoards({ network, layout }) {
     const places = [...findCornerPlaces(route), ...findOppositePlaces(route)];
     for (const { side, along, inwards, yaw } of places) {
       const offset = side * (kerbHalfWidth + FROM_KERB);
-      const free = SHIFTS.map((shift) =>
-        path.at(along + (inwards * Math.abs(shift) || shift), offset)
-      ).find(
-        (place) =>
-          network.getRouteGround(place.x, place.z) === 'footpath' &&
-          isFree(things, place, ROOM.post) &&
-          isFree(boards, place, ROOM.board)
-      );
+      const free = SHIFTS.map((shift) => along + (inwards * Math.abs(shift) || shift))
+        .filter((spot) => !isAtGate(route, side, spot, ROOM.post))
+        .map((spot) => path.at(spot, offset))
+        .find(
+          (place) =>
+            network.getRouteGround(place.x, place.z) === 'footpath' &&
+            isFree(things, place, ROOM.post) &&
+            isFree(boards, place, ROOM.board)
+        );
       if (!free) continue;
       const { x, z } = free;
       boards.push({ name, marathi, colour: BOARD_COLOUR, x, z, yaw, ...BOARD });

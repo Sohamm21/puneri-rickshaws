@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { JOINTS } from '../world/street/bodyShape.js';
 import { mergePerson } from '../world/street/personMesh.js';
 import { createPersonParts } from '../world/street/personModel.js';
+import { HANGS_LOOSE } from '../world/street/walkCycle.js';
 import { getArmShares } from '../world/street/personPose.js';
 
 // A whole person as one skinned shape that can take any pose, for the rider on his way back to the
@@ -57,7 +58,7 @@ function getShares({ x, y }, limb, isCloth) {
       [`Foot${side}`]: foot
     };
   }
-  if (isCloth && y < JOINTS.hip.y + 0.06) {
+  if (isCloth && limb.z !== HANGS_LOOSE && y < JOINTS.hip.y + 0.06) {
     // The hem of a shirt goes along with the thighs under it, and a saree with the whole legs.
     const onLegs = 1 - smoothstep(y, 0.8, 0.98);
     const onShins = 1 - smoothstep(y, JOINTS.knee.y - 0.09, JOINTS.knee.y + 0.09);

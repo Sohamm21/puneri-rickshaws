@@ -12,6 +12,7 @@ import {
 import { addKurtiPanels } from './kurti.js';
 import { still } from './personMesh.js';
 import { sculpt } from './roundedShape.js';
+import { HANGS_LOOSE } from './walkCycle.js';
 
 const SIDES = [-1, 1];
 // Cloth needs enough sides to go round the legs without cutting through them.
@@ -167,6 +168,14 @@ function createDrapedStrip(path, folds) {
   });
 }
 
+// Adds rows between those of a skirt, so that it bends in a curve where somebody sits on it.
+function refineSkirt(rows) {
+  return rows.flatMap((row, i) => {
+    const next = rows[i + 1];
+    return next ? [row, row.map((value, j) => lerp(value, next[j], 0.5))] : [row];
+  });
+}
+
 // Saree with a blouse, and its loose end across the chest, over the left shoulder and down the
 // back.
 export function addSaree(shape, { colour, blouseColour, drape, hemDepth }) {
@@ -180,17 +189,21 @@ export function addSaree(shape, { colour, blouseColour, drape, hemDepth }) {
     [1.06, 0.147, 0.112]
   ];
   // Pleats in front, which open towards the hem.
-  const rows = createSkirtRows(skirt, sides).map((row, r) =>
+  const skirtRows = isDetailed ? refineSkirt(skirt) : skirt;
+  const rows = createSkirtRows(skirtRows, sides).map((row, r) =>
     row.map(([x, y, z], i) => {
       const isPleated = isDetailed && z < 0 && Math.abs(x) < 0.1;
-      return [x, y, isPleated && i % 2 ? z + 0.022 * (1 - r / skirt.length) : z];
+      return [x, y, isPleated && i % 2 ? z + 0.022 * (1 - r / skirtRows.length) : z];
     })
   );
   const swaying = drape(hemDepth);
   add(colour, sculpt(rows, { getTint: (x, y) => getTorsoTint(x, y) }), swaying);
   add(
     blouseColour,
-    sculpt(getTorsoRows(shape, sides, isDetailed, NECK_DIP), { getTint: getTorsoTint })
+    // Its lowest row would come out of the skirt of somebody who sits.
+    sculpt(getTorsoRows(shape, sides, isDetailed, NECK_DIP).slice(isDetailed ? 1 : 0), {
+      getTint: getTorsoTint
+    })
   );
   const front = [
     [0.085, 1.03, 0.07],
@@ -214,7 +227,12 @@ export function addSaree(shape, { colour, blouseColour, drape, hemDepth }) {
     [-0.075, HIP_Y, 0.152, 0.09, 1],
     [-0.075, 0.6, 0.185, 0.095, 1]
   ];
-  add(colour, createDrapedStrip(path, isDetailed ? 6 : 1), swaying);
+  // It hangs from the shoulder, also when the legs under it are bent.
+  const hanging = (x, y, z) => {
+    const { limb, push } = swaying(x, y, z);
+    return { limb: [limb[0], limb[1], HANGS_LOOSE, limb[3]], push };
+  };
+  add(colour, createDrapedStrip(path, isDetailed ? 6 : 1), hanging);
 }
 
 // Stole that lies round the front of the neck with both ends hanging down the back.

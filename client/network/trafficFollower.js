@@ -2,6 +2,7 @@ import { ACCIDENT, TRAFFIC_SHARING } from '../../shared/config.js';
 import { clamp, lerp, smoothingFactor } from '../../shared/math.js';
 import { skid } from '../../shared/traffic/crashedVehicle.js';
 import { readTraffic } from '../../shared/traffic/snapshot.js';
+import { getGround } from '../../shared/traffic/roadView.js';
 import { rememberPlace } from '../../shared/traffic/traffic.js';
 import { roll } from '../../shared/traffic/wayAround.js';
 import { createClockGuess } from './clockGuess.js';
@@ -35,7 +36,7 @@ function getProgress(step, missing, dt) {
 // Moves the `vehicles` of this page like those of the server, from the snapshots that it sends. They
 // are shown where they are on the server now and not when the snapshot left, because the player's
 // own rickshaw drives between them now. All times are in seconds.
-export function createTrafficFollower(vehicles, road) {
+export function createTrafficFollower(vehicles) {
   const clock = createClockGuess();
   // Vehicles that crashed on this page, until a snapshot can know about it.
   const holds = createHolds();
@@ -57,7 +58,7 @@ export function createTrafficFollower(vehicles, road) {
 
   // Takes a snapshot that arrived at `now` and was `delay` on its way.
   function receive(bytes, now, delay) {
-    const snapshot = readTraffic(bytes, road, vehicles.length);
+    const snapshot = readTraffic(bytes, vehicles);
     if (!snapshot) return;
     if (latest && snapshot.time - latest.time > FOLLOW.longSilence) clock.reset();
     clock.add(snapshot.time, now);
@@ -125,16 +126,24 @@ export function createTrafficFollower(vehicles, road) {
     if (snapshot.isAway) return;
     const { direction } = vehicle;
     const place = predict(snapshot, direction, age);
+    // On a round trip it may have started the next round.
+    const { isLoop, length } = vehicle.path;
+    if (isLoop) {
+      const along = vehicle.distance * direction;
+      place.along += length * Math.round((along - place.along) / length);
+    }
     const now = isLost ? { ...snapshot, rolling: 0, turnRate: 0 } : snapshot;
     const missing = Math.abs(place.along - vehicle.distance * direction);
     if (wasAway || missing > FOLLOW.jump) {
       placeAt(vehicle, place, now);
       rememberPlace(vehicle);
     } else driveTowards(vehicle, place, now, dt);
+    vehicle.place = getGround(vehicle);
     vehicle.speed = Math.max(0, vehicle.rolling);
     vehicle.velocity = vehicle.speed * direction;
     // An accident counts this speed, and not how fast a correction moves it.
     vehicle.impactSpeed = vehicle.speed;
+    vehicle.turnSignal = 0;
     vehicle.horn = snapshot.signal === 0 ? null : { signal: snapshot.signal };
     vehicle.crash = snapshot.isCrashed
       ? (vehicle.crash ?? { age: 0, jolt: NO_JOLT })

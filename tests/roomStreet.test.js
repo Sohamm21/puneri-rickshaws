@@ -14,10 +14,11 @@ import { findStartSlots } from '../shared/street/startSlots.js';
 import { packCrash, readCrash } from '../shared/traffic/crashMessage.js';
 import { canHaveCrashed, createAccidentLimit } from '../shared/traffic/crashRules.js';
 import { getTrafficBytes, packTraffic, readTraffic } from '../shared/traffic/snapshot.js';
+import { getSignal } from '../shared/traffic/givingWay.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
 
 const map = loadMap();
-const { road, speedBreakers } = map;
+const { road, speedBreakers, trips } = map;
 const startSlots = findStartSlots(map, ROOM.maxPlayers);
 const dt = PHYSICS.timestep;
 const IMPACT = {
@@ -27,14 +28,14 @@ const IMPACT = {
 
 describe('a snapshot of the traffic', () => {
   it('is small, and says where everybody is and what they do', () => {
-    const traffic = createTraffic(road, { speedBreakers });
+    const traffic = createTraffic(road, { speedBreakers, trips });
     for (let i = 0; i < 600; i++) traffic.update(dt);
     const crashed = traffic.vehicles.find((one) => one.kind === 'car' && !one.isAway);
     traffic.crash(crashed, IMPACT);
-    const bytes = packTraffic(traffic, road);
-    expect(bytes.length * STREET_SHARING.perSecond).toBeLessThan(4000);
+    const bytes = packTraffic(traffic);
+    expect(bytes.length * STREET_SHARING.perSecond).toBeLessThan(15_500);
 
-    const snapshot = readTraffic(bytes, road, traffic.vehicles.length);
+    const snapshot = readTraffic(bytes, traffic.vehicles);
     expect(snapshot.time).toBeCloseTo(10);
     snapshot.vehicles.forEach((read, i) => {
       const vehicle = traffic.vehicles[i];
@@ -42,9 +43,9 @@ describe('a snapshot of the traffic', () => {
       expect(read.offset).toBeCloseTo(vehicle.offset);
       expect(read.isAway).toBe(vehicle.isAway);
       expect(read.isCrashed).toBe(vehicle.crash !== null);
-      expect(read.signal).toBe(vehicle.horn?.signal ?? 0);
+      expect(read.signal).toBe(getSignal(vehicle));
     });
-    expect(readTraffic(bytes, road, 3)).toBeNull();
+    expect(readTraffic(bytes, traffic.vehicles.slice(0, 3))).toBeNull();
   });
 });
 
@@ -136,7 +137,7 @@ describe('a page that follows the traffic of a room', () => {
     const random = createRandom(seed);
     const room = createRoomStreet(map, { seed, startSlots });
     let now = 50;
-    const page = createTrafficSource(road, { speedBreakers }, () => now);
+    const page = createTrafficSource(road, { speedBreakers, trips }, () => now);
     const line = [];
     let steps = 0;
     let arrivesAt = 0;
@@ -181,9 +182,10 @@ describe('a page that follows the traffic of a room', () => {
         shown.vehicles.forEach((vehicle, i) => {
           const { isAway, distance, direction, previous } = vehicle;
           const metres = getApart(shown, room, i);
-          // Somebody has left at one end and come back at the other.
-          const hasMovedEnds = metres > road.end - road.start;
-          if (isAway || room.vehicles[i].isAway || hasMovedEnds) {
+          // Nobody sees those who are far away, and they take longer steps.
+          const place = shown.getPlacement(vehicle);
+          const isFar = Math.hypot(place.x - STANDING.x, place.z - STANDING.z) > 150;
+          if (isAway || room.vehicles[i].isAway || isFar) {
             speeds.delete(i);
             return;
           }
@@ -275,7 +277,7 @@ describe('a page that follows the traffic of a room', () => {
   it('goes back to its own traffic after the room', () => {
     const { page, run } = connect();
     const { vehicles } = page;
-    const alone = createTraffic(road, { speedBreakers });
+    const alone = createTraffic(road, { speedBreakers, trips });
     page.share(true);
     run(5);
     page.share(false);

@@ -56,8 +56,11 @@ export function getHornCost(vehicle, offset) {
   return HORN.cost * getShareInTheWay(vehicle, offset);
 }
 
-// The speed a driver would like to go. With a horn right behind them, they hurry.
+// The speed a driver would like to go. With a horn right behind them, they hurry. `pace`
+// and `speedLimit` depend on the road and its bends.
 export function getWantedSpeed(vehicle) {
   const isHurried = getHornCost(vehicle, vehicle.offset) > 0;
-  return vehicle.cruiseSpeed * (isHurried ? HORN.hurry : 1);
+  const wanted = vehicle.cruiseSpeed * (isHurried ? HORN.hurry : 1);
+  const { pace = 1, speedLimit = Infinity } = vehicle;
+  return Math.min(wanted * pace, speedLimit);
 }

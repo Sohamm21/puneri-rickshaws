@@ -22,8 +22,8 @@ function setText(id, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
-// What a driver sees of the match: the clock, the money, where to go, the passenger on board, who is
-// ahead and short messages.
+// What a driver sees of the match: the clock, the money, the passenger on board, who is ahead and
+// short messages. Where to go is on the mini map.
 export function createMatchHud() {
   const hud = find('hud');
   const message = find('hud-message');
@@ -57,18 +57,10 @@ export function createMatchHud() {
     find('hud-mood-bar').style.width = `${trip.mood}%`;
   }
 
-  // Shows the clock, and the way of wayFinder.js with what is there, or null.
-  function update(timeLeft, way, label) {
+  // Shows the clock.
+  function update(timeLeft) {
     setText('hud-clock', formatTime(timeLeft));
     hud.classList.toggle('is-rush', timeLeft <= MATCH.rushLength);
-    find('hud-way').hidden = !way;
-    if (!way) return;
-    find('hud-arrow').style.transform = `rotate(${way.turn}rad)`;
-    setText('hud-place', label);
-    setText(
-      'hud-distance',
-      way.isThere ? 'Stop here' : `${way.kilometres.toFixed(1)} km`
-    );
   }
 
   // Shows what has just happened for a few seconds.

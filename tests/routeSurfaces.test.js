@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { createEdgeLines, placeBeside } from '../client/world/routes/edgeLines.js';
 import { createRouteSurfaces } from '../client/world/routes/surfaces.js';
 import { findArms } from '../client/world/routes/markings.js';
 import { loadMap } from '../shared/maps/index.js';
 
 // Metres that something may reach over the edge of the tar, because it is made of straight pieces.
 const TOLERANCE = 0.6;
+// The most that a kerb may turn from one piece to the next, in radians.
+const MOST_TURN = 0.6;
 
 describe('the ground of the roads around FC Road', () => {
   const map = loadMap();
@@ -37,7 +40,7 @@ describe('the ground of the roads around FC Road', () => {
   const findTar = ({ x, z }) =>
     routes.flatMap(({ path, kerbHalfWidth }) => {
       const { distance, offset } = path.nearest(x, z);
-      const isBeside = distance > 0 && distance < path.length;
+      const isBeside = distance > TOLERANCE && distance < path.length - TOLERANCE;
       const isOnTar = isBeside && Math.abs(offset) < kerbHalfWidth - TOLERANCE;
       return isOnTar ? [path.at(distance).yaw] : [];
     });
@@ -54,6 +57,97 @@ describe('the ground of the roads around FC Road', () => {
     const lines = triangles.filter(({ height, isPaint }) => isPaint && height < 0.09);
     expect(lines.length).toBeGreaterThan(1000);
     expect(lines.filter(({ middle }) => isCrossing(findTar(middle)))).toEqual([]);
+  });
+
+  describe('the kerbs', () => {
+    const { runs, corners } = createEdgeLines(network);
+    // Every kerb with the footpath on its right, those of the strips in short pieces.
+    const strips = runs.map((run) => {
+      const { path, kerbHalfWidth } = routes[run.index];
+      const count = Math.ceil(run.to - run.from);
+      const line = Array.from({ length: count + 1 }, (_, i) => {
+        const along = run.from + ((run.to - run.from) * i) / count;
+        return placeBeside(path, along, run.side, kerbHalfWidth);
+      });
+      return run.side === 1 ? line : line.reverse();
+    });
+    const lines = [...strips, ...corners.map(({ kerb }) => kerb)];
+    const getTurn = ([a, b, c]) => {
+      const before = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const after = Math.atan2(c[1] - b[1], c[0] - b[0]);
+      return Math.abs(Math.atan2(Math.sin(after - before), Math.cos(after - before)));
+    };
+    const isNear = (place, [x, z], reach) =>
+      Math.hypot(place[0] - x, place[1] - z) < reach;
+    const isOnOthers = ([x, z]) =>
+      [0, 1, 2, 3].some((i) =>
+        network.isOnOthers(x + Math.cos(i * 1.57), z + Math.sin(i * 1.57), 'all')
+      );
+
+    it('go on without a loose end', () => {
+      const loose = lines.flatMap((line) => [
+        ...(lines.some((other) => isNear(other[0], line.at(-1), 0.6))
+          ? []
+          : [line.at(-1)]),
+        ...(lines.some((other) => isNear(other.at(-1), line[0], 0.6)) ? [] : [line[0]])
+      ]);
+      expect(corners.length).toBeGreaterThan(40);
+      expect(corners.filter(({ isOpen }) => isOpen)).toEqual([]);
+      // The rest meets the kerbs of the main road and its lanes.
+      expect(loose.filter((place) => !isOnOthers(place))).toEqual([]);
+    });
+
+    it('have no kink', () => {
+      const kinks = corners.flatMap(({ from, to, kerb }) => {
+        const before = strips[runs.indexOf(from)]?.at(-2);
+        const after = strips[runs.indexOf(to)]?.[1];
+        const whole = [before, ...kerb, after].filter(Boolean);
+        return whole.slice(2).flatMap((next, i) => {
+          const turn = getTurn([whole[i], whole[i + 1], next]);
+          return turn > MOST_TURN ? [{ place: whole[i + 1], turn }] : [];
+        });
+      });
+      expect(kinks).toEqual([]);
+    });
+
+    it('stand wherever a footpath meets the tar', () => {
+      const missing = [];
+      const step = 0.4;
+      const points = lines.flatMap((line) =>
+        line.slice(1).flatMap(([x, z], i) => {
+          const [fromX, fromZ] = line[i];
+          const count = Math.ceil(Math.hypot(x - fromX, z - fromZ) / step);
+          return Array.from({ length: count + 1 }, (_, j) => [
+            fromX + ((x - fromX) * j) / count,
+            fromZ + ((z - fromZ) * j) / count
+          ]);
+        })
+      );
+      for (const { path, junctions } of routes) {
+        for (const { from, to } of junctions) {
+          const middle = path.at((from + to) / 2);
+          const nearby = points.filter((place) =>
+            isNear(place, [middle.x, middle.z], 40)
+          );
+          for (let x = middle.x - 18; x < middle.x + 18; x += step) {
+            for (let z = middle.z - 18; z < middle.z + 18; z += step) {
+              if (network.getRouteGround(x, z) !== 'footpath') continue;
+              const isAtTar = [
+                [step, 0],
+                [-step, 0],
+                [0, step],
+                [0, -step]
+              ].some(([dx, dz]) => network.getRouteGround(x + dx, z + dz) === 'tar');
+              if (!isAtTar || isOnOthers([x, z])) continue;
+              if (!nearby.some((place) => isNear(place, [x, z], 2 * step))) {
+                missing.push([x, z]);
+              }
+            }
+          }
+        }
+      }
+      expect(missing).toEqual([]);
+    });
   });
 
   it('has all tar at one height', () => {

@@ -337,6 +337,10 @@ export function createWalkingShadowMaterial(legs) {
   return material;
 }
 
+// In place of the joint of cloth that hangs from the shoulders, and does not lie on the legs of
+// somebody who sits.
+export const HANGS_LOOSE = 1;
+
 // `getMovement(x, y, z)` returns { limb: [swing, from, joint, bend], push } for a vertex.
 export function setMovement(geometry, getMovement, surface) {
   const { position } = geometry.attributes;

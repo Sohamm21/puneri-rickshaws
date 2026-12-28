@@ -69,15 +69,22 @@ export function createTiledRoof(slopes) {
 }
 
 // A flat wall of any outline with words on it, as plain text and without any real logo. `outline`
-// holds [x, y] corners in metres, and each of `words` is { text, x, y, size, colour } on that wall.
-export function createSignFace({ outline, z, background, words }) {
+// holds [x, y] corners in metres, and each of `words` is { text, x, y, size, colour } on that wall. A
+// big sign that is only seen from far away needs fewer `pixelsPerMetre`.
+export function createSignFace({
+  outline,
+  z,
+  background,
+  words,
+  pixelsPerMetre = SIGN_PIXELS_PER_METRE
+}) {
   const across = outline.map(([x]) => x);
   const heights = outline.map(([, y]) => y);
   const left = Math.min(...across);
   const top = Math.max(...heights);
   const width = Math.max(...across) - left;
   const height = top - Math.min(...heights);
-  const scale = SIGN_PIXELS_PER_METRE;
+  const scale = pixelsPerMetre;
   const map = createCanvasTexture(width * scale, height * scale, (context) => {
     context.fillStyle = background;
     context.fillRect(0, 0, width * scale, height * scale);

@@ -28,15 +28,17 @@ These are optional. The player can drive on them, and they lead back to the main
 
 1. List them in `ROUTE_PLANS` in `shared/maps/<id>/routes.js`: an id, a kind (`highway`, `avenue`, `main`, `street` or `lane`, with their widths in `ROUTES` in `shared/config.js`), a name and the points they pass through.
 2. Run `npm run import-routes -- <id>`. It writes `routeData.json`. To import again, delete that file first.
-3. Say in `routePlaces.js` what stands along each of them: shops, homes, hotels or a college, and how many trees, parked vehicles and people.
+3. Say in `routePlaces.js` what stands along each of them: shops, homes, hotels or a college, and how many trees, parked vehicles and people. Famous places there go in `ROUTE_LANDMARKS`: a name on a building of the map, a gate, or a model of their own from `client/maps/<id>/`.
 4. Set `openEnds` in `index.js` if a route starts at an end of the main road, and add a lane that has to reach a route to `LANE_JOINS` in `places.js`.
 
 `tests/routes.test.js` checks that every route can be reached and that no wall has a gap.
 
-Traffic, signals, people who cross and passengers are only on the main road so far.
+The traffic drives round trips over these roads, listed in `trips.js`: the roads one after the other, with `+` along them and `-` against them, and how many vehicles of each kind go there. The last road has to lead back to the first. `TRIPS` in `shared/config.js` says where the lanes are on each kind of road. `tests/trips.test.js` checks that a car stays on the tar in every turn. A map without trips has traffic on its main road only.
+
+Signals, people who cross and passengers are only on the main road so far.
 
 ## Still the same for every map
 
 - One main road, one-way towards the end, with side lanes.
 - The widths in `STREET` in `shared/config.js`.
-- The amount of traffic in `TRAFFIC`, however long the road is.
+- The amount of traffic in `TRAFFIC` on a map without trips, however long the road is.

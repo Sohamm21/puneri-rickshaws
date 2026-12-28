@@ -22,17 +22,22 @@ export function createMapView({ x, z, yaw }, radius) {
   };
 }
 
+// Whether a place of the map is within `reach` pixels of its middle.
+export function isOnMap({ x, y }, reach) {
+  return Math.hypot(x, y) <= reach;
+}
+
 // Keeps a place of the map within `reach` pixels of its middle. What is further away moves to that
-// edge, in the direction in which the `player` sees it. `isFar` says whether it had to move.
+// edge, in the direction in which the `player` sees it.
 export function stickToEdge(place, player, reach) {
-  if (Math.hypot(place.x, place.y) <= reach) return { ...place, isFar: false };
+  if (isOnMap(place, reach)) return place;
   const [dx, dy] = [place.x - player.x, place.y - player.y];
   // Where the line from the player to the place crosses the circle.
   const squared = dx * dx + dy * dy;
   const half = player.x * dx + player.y * dy;
   const rest = player.x ** 2 + player.y ** 2 - reach ** 2;
   const share = (-half + Math.sqrt(half * half - squared * rest)) / squared;
-  return { x: player.x + dx * share, y: player.y + dy * share, isFar: true };
+  return { x: player.x + dx * share, y: player.y + dy * share };
 }
 
 // Where on the edge north is.

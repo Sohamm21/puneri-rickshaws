@@ -1,6 +1,7 @@
-import { TRAFFIC } from '../config.js';
+import { TRAFFIC, TRIPS } from '../config.js';
 import { clamp, lerp } from '../math.js';
 import { getHornCost } from './hornReaction.js';
+import { getRoom, keepInRoom } from './roomOnRoad.js';
 
 const PATHS_TO_TRY = 16;
 const SQUEEZING_ROOM = 0.12;
@@ -65,6 +66,29 @@ export function isMoveSafe(vehicle, others, offset) {
   });
 }
 
+// The sideways positions that a driver thinks about: the painted lanes, if there are any, and places all over
+// their part of the road.
+function listPaths(vehicle) {
+  const room = getRoom(vehicle);
+  const furthest = TRAFFIC.halfWidth - vehicle.halfWidth;
+  const [least, most] = room
+    ? [keepInRoom(-Infinity, vehicle), keepInRoom(Infinity, vehicle)]
+    : [-furthest, furthest];
+  const paths = Array.from({ length: PATHS_TO_TRY }, (_, i) =>
+    lerp(least, most, i / (PATHS_TO_TRY - 1))
+  );
+  const lanes = room?.lanes.map((lane) => keepInRoom(lane, vehicle)) ?? [];
+  return [...lanes, ...paths];
+}
+
+// Clear metres that driving at `offset` has to be worth because it is not in the middle of a lane.
+function getLaneCost(vehicle, offset) {
+  const room = getRoom(vehicle);
+  if (!room) return 0;
+  const beside = room.lanes.map((lane) => Math.abs(keepInRoom(lane, vehicle) - offset));
+  return Math.min(...beside) * TRIPS.laneCost[vehicle.size.habits ?? 'calm'];
+}
+
 // Sideways position on the road the driver should aim for. It may not be safe to move there yet.
 export function chooseOffset(vehicle, others) {
   // Riders going the wrong way hug the kerb and leave the dodging to everyone else, unless a
@@ -75,18 +99,18 @@ export function chooseOffset(vehicle, others) {
     const isHonkedAt = getHornCost(vehicle, vehicle.homeOffset) > 0;
     if (clear > ROOM_AT_KERB && !isHonkedAt) return vehicle.homeOffset;
   }
-  const furthest = TRAFFIC.halfWidth - vehicle.halfWidth;
   const { advantage, costOfMoving } = vehicle.habits;
   const score = (offset) =>
     getClearAhead(vehicle, others, offset) -
     Math.abs(offset - vehicle.offset) * costOfMoving -
-    getHornCost(vehicle, offset);
+    getHornCost(vehicle, offset) -
+    getLaneCost(vehicle, offset);
 
+  const offsets = listPaths(vehicle);
   // Comes back from the kerb after squeezing past somebody.
-  let best = clamp(vehicle.wantedOffset, -furthest, furthest);
+  let best = clamp(vehicle.wantedOffset, Math.min(...offsets), Math.max(...offsets));
   let bestScore = score(best) + advantage;
-  for (let i = 0; i < PATHS_TO_TRY; i++) {
-    const offset = lerp(-furthest, furthest, i / (PATHS_TO_TRY - 1));
+  for (const offset of offsets) {
     const candidate = score(offset);
     if (candidate <= bestScore || !isMoveSafe(vehicle, others, offset)) continue;
     best = offset;

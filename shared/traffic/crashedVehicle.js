@@ -1,6 +1,7 @@
-import { ACCIDENT, TRAFFIC } from '../config.js';
+import { ACCIDENT } from '../config.js';
 import { clamp, lerp, moveTowards } from '../math.js';
 import { getDirections } from './impact.js';
+import { getPassingRange } from './roomOnRoad.js';
 
 const { vehicle: CRASH } = ACCIDENT;
 
@@ -39,9 +40,11 @@ export function skid(vehicle, dt, { canMoveTo, isClearBehind }) {
   const { crash } = vehicle;
   const slowing = CRASH.skidFriction * dt;
   crash.age += dt;
-  const furthest = TRAFFIC.wayAround.halfWidth - vehicle.halfWidth;
+  const [least, most] = getPassingRange(vehicle);
   const offset = vehicle.offset + crash.across * dt;
-  const isOnRoad = Math.abs(offset) < Math.max(furthest, Math.abs(vehicle.offset));
+  const isOnRoad =
+    offset > Math.min(least, vehicle.offset) - 1e-6 &&
+    offset < Math.max(most, vehicle.offset) + 1e-6;
   if (isOnRoad && canMoveTo(offset)) vehicle.offset = offset;
   else crash.across = 0;
   if (crash.back > 0 && !isClearBehind()) crash.back = 0;

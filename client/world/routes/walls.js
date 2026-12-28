@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { createRandom } from '../../../shared/random.js';
+import { isInsideOutline } from '../../../shared/street/outlines.js';
+import { getGateRanges, traceGrounds } from '../../../shared/street/routeLandmarks.js';
 import { HEDGE_LENGTH, invertRanges } from '../../../shared/street/streetLayout.js';
 import { createInstances, groupByArea, mergeColoured } from '../../geometry.js';
 import { chooseScan } from '../scans.js';
@@ -143,12 +145,14 @@ export function createRouteWalls(map, buildings, shops) {
   buildings.forEach(index.add);
   const isRoadNear = createRoadCheck(map);
   // Hedges point along their road, so half their width is what has to be free.
+  const grounds = map.network.routes.flatMap(traceGrounds);
   const isFree = ({ x, z, yaw }, scale) => {
     const reach = (HEDGE_LENGTH / 2) * scale;
     return [-1, 0, 1].every((end) => {
       const endX = x + Math.sin(yaw) * reach * end;
       const endZ = z + Math.cos(yaw) * reach * end;
-      return !isRoadNear(endX, endZ, BUSH.room);
+      if (isRoadNear(endX, endZ, BUSH.room)) return false;
+      return !grounds.some((outline) => isInsideOutline(outline, endX, endZ));
     });
   };
 
@@ -165,7 +169,13 @@ export function createRouteWalls(map, buildings, shops) {
 
   for (const route of map.network.routes) {
     const { path, halfWidth, walls, caps } = route;
-    for (const wall of walls) {
+    const parts = walls.flatMap(({ side, from, to }) =>
+      invertRanges(getGateRanges(route, side), from, to).map((part) => ({
+        side,
+        ...part
+      }))
+    );
+    for (const wall of parts) {
       const { side } = wall;
       const { open, closed } = splitWall(route, wall, shops);
       for (const { from, to } of open) {

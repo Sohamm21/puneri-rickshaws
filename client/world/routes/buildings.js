@@ -3,6 +3,7 @@ import { createNearbyOnly } from '../street/nearbyOnly.js';
 import { createShops } from '../street/shops.js';
 import { createSigns } from '../street/signs.js';
 import { planRouteBuildings } from './plots.js';
+import { createRouteLandmarks } from './landmarks.js';
 import { createRoadCheck } from './roadCheck.js';
 import { placeRouteShops } from './shops.js';
 import { createRouteWalls } from './walls.js';
@@ -50,7 +51,10 @@ export function createRouteBuildings(map) {
     })
   };
   const group = hideFarDetails(createBuildings(plans, anyRoad, []));
-  group.add(createRouteWalls(map, [...plans, ...map.buildings], places));
+  group.add(
+    createRouteWalls(map, [...plans, ...map.buildings], places),
+    createRouteLandmarks(map, plans)
+  );
   if (places.length > 0) {
     const shops = createShops(places);
     group.add(hideFarFronts(shops.group), createSigns(shops.signs));

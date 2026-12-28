@@ -1,5 +1,6 @@
 import { lerp } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
+import { traceGrounds } from '../../../shared/street/routeLandmarks.js';
 import { planBuildings } from '../street/buildings.js';
 import { createInfillBuildings, findFrontage } from '../street/frontages.js';
 import { createLaneBuildings, overlaps } from '../street/laneScenery.js';
@@ -69,6 +70,18 @@ function createPlot({ path, halfWidth }, side, { from, to, setback, depth }) {
   });
 }
 
+// The buildings from the map that carry the name of a landmark, which have no shops.
+function findNamedBuildings(index, routes) {
+  return new Set(
+    routes.flatMap((route) =>
+      (route.landmarks ?? [])
+        .filter(({ signWidth }) => signWidth)
+        .map(({ side, along }) => findBehindWall(index, route, side, along, SEEN_DEPTH))
+        .map((frontage) => frontage?.building)
+    )
+  );
+}
+
 // Gives the buildings from the map that stand beside a route shops or homes, by its character.
 function markMappedBuildings(buildings, index, routes, random) {
   const characters = new Map();
@@ -81,8 +94,10 @@ function markMappedBuildings(buildings, index, routes, random) {
       }
     }
   }
+  const named = findNamedBuildings(index, routes);
   return buildings.map((building) => {
-    const hasShops = random() < (characters.get(building)?.shopShare ?? 0);
+    const isShopping = random() < (characters.get(building)?.shopShare ?? 0);
+    const hasShops = isShopping && !named.has(building);
     return { ...building, hasShops, isResidential: !hasShops };
   });
 }
@@ -157,6 +172,11 @@ function plan(map) {
   mapped.forEach(index.add);
   const { routes } = map.network;
   const buildings = markMappedBuildings(mapped, index, routes, random);
+
+  // Nothing else is built on the grounds of a landmark.
+  for (const route of routes) {
+    traceGrounds(route).forEach((outline) => index.add({ outline }));
+  }
 
   const tools = {
     index,

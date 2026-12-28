@@ -5,8 +5,9 @@ import { createQuotePanel } from '../ui/quotePanel.js';
 import { createLocalMatch } from './localMatch.js';
 import { createWayFinder } from './wayFinder.js';
 
-// Seconds between two changes of the clock and the distance on the screen.
+// Seconds between two changes of the clock, and between two looks for the way.
 const HUD_PAUSE = 0.1;
+const WAY_PAUSE = 0.25;
 const getNow = () => performance.now() / 1000;
 
 // Joins a match with what the player sees of it, whether the room server runs it or, for somebody
@@ -27,16 +28,25 @@ export function createMatchControl({ onView, onQuote, onAloneOver }) {
   let heardAt = 0;
   let myId = null;
   let hudAt = 0;
+  // The way to the drop-off, from wayFinder.js, or null while nobody is on board.
+  let way = null;
+  let wayAt = -Infinity;
 
   // Call once the street is built.
   function prepare(map) {
     spots = findKerbSpots(map);
-    wayFinder = createWayFinder(map.road, spots);
+    wayFinder = createWayFinder(map, spots);
   }
 
   // Takes what is new in the view of a match. In a room only a part of it may come.
   function receive(news) {
+    const lastDrop = view?.trip?.to;
     view = { ...view, ...news };
+    // The old way goes at once, and a new one does not have to wait.
+    if (view.trip?.to !== lastDrop) {
+      way = null;
+      wayAt = -Infinity;
+    }
     heardAt = getNow();
     // The first message after a reload could be one of the later ones.
     if (!view.players) return;
@@ -72,38 +82,33 @@ export function createMatchControl({ onView, onQuote, onAloneOver }) {
   function stop() {
     local = null;
     view = null;
+    way = null;
     quotePanel.show(null);
     onView(null);
   }
 
-  // Where to go now, and what is there.
-  function findWay(state) {
-    const { trip, offer, passengers } = view;
-    if (trip) {
-      const name = wayFinder.getName(trip.to);
-      return [wayFinder.findDrop(state, trip.to), name ? `To ${name}` : 'Drop-off'];
-    }
-    // The question about the fare says it all.
-    if (offer) return [null, ''];
-    return [wayFinder.findNearest(state, passengers), 'Passenger'];
-  }
-
-  // What the mini map shows of the match: the places { x, z } of everybody who waits, and where the
-  // passenger on board gets off, or null.
+  // What the mini map shows of the match: the places { x, z } of everybody who waits, where the
+  // passenger on board gets off, or null, and the way of wayFinder.js, or null.
   function getPlaces() {
     const passengers = view?.passengers ?? [];
     return {
       passengers: passengers.flatMap(({ spot }) => spots[spot] ?? []),
-      drop: spots[view?.trip?.to] ?? null
+      drop: spots[view?.trip?.to] ?? null,
+      way
     };
   }
 
   // Call every frame with the driving state and the time in seconds.
   function move(state, now) {
     local?.move(state, now);
-    if (!view?.players || !wayFinder || now - hudAt < HUD_PAUSE) return;
-    hudAt = now;
-    hud.update(view.timeLeft - (getNow() - heardAt), ...findWay(state));
+    if (!view?.players || !wayFinder) return;
+    if (now - hudAt >= HUD_PAUSE) {
+      hudAt = now;
+      hud.update(view.timeLeft - (getNow() - heardAt));
+    }
+    if (now - wayAt < WAY_PAUSE) return;
+    wayAt = now;
+    way = wayFinder.findWay(state, view.trip);
   }
 
   return {

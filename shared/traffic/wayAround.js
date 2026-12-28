@@ -1,6 +1,7 @@
 import { TRAFFIC } from '../config.js';
 import { areTouching } from '../street/footprint.js';
 import { lerp, moveTowards } from '../math.js';
+import { getPassingRange } from './roomOnRoad.js';
 import { steerTowards } from './steering.js';
 
 const { wayAround } = TRAFFIC;
@@ -72,9 +73,9 @@ function canPass(vehicle, blockers, offset, isSlow, margin) {
 
 // Sideways positions worth aiming for: the current plan, then the ones closest to it.
 function listOffsets(vehicle) {
-  const furthest = wayAround.halfWidth - vehicle.size.halfWidth;
+  const [least, most] = getPassingRange(vehicle);
   const offsets = Array.from({ length: PATHS_TO_TRY }, (_, i) =>
-    lerp(-furthest, furthest, i / (PATHS_TO_TRY - 1))
+    lerp(least, most, i / (PATHS_TO_TRY - 1))
   );
   const effort = (offset) => Math.abs(offset - vehicle.offset);
   return [vehicle.wantedOffset, ...offsets.sort((a, b) => effort(a) - effort(b))];

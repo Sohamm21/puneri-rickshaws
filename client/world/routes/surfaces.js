@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
-import { clamp } from '../../../shared/math.js';
+import { clamp, lerp } from '../../../shared/math.js';
 import { mergeParts } from '../../geometry.js';
 import { chooseScan } from '../scans.js';
 import { HEIGHTS } from '../street/heights.js';
+import { createEdgeLines, placeBeside } from './edgeLines.js';
 import { planMarkings } from './markings.js';
 import { createQuadSheet } from './quadSheet.js';
 import { wearTar } from './tarWear.js';
@@ -15,8 +16,13 @@ const PATH_HEIGHT = STREET.footpathHeight;
 // Kerb blocks are long and faded because sharp ones flicker at speed.
 const KERB = { top: PATH_HEIGHT + 0.06, width: 0.2, block: 2.4 };
 const KERB_COLOURS = { painted: [0x2f2e2c, 0x9d7c2b], plain: [0x716c62, 0x69645b] };
-// Close to its ends a footpath can meet the curve of a corner, so it is looked at more closely there.
-const CORNER = { reach: 9, row: 0.3, step: 0.1, probe: 0.05 };
+// Metres that the tar reaches under a kerb, and how far it sinks where a route carries on into the main road.
+const TAR_ROOM = 0.15;
+// Rows of tar lie closer together where the road turns by more than this between them, in radians.
+const BEND = { turn: 0.06, row: 1 };
+const LEAD_DROP = 0.012;
+// Lines stay this far from a kerb, unless they are meant to be closer.
+const PAINT_ROOM = 1;
 // Metres from a junction within which two roads can still share their tar, if they meet at a sharp angle.
 const OVERLAP_REACH = 25;
 // All tar has one height and one look, so it does not matter that roads overlap where they meet.
@@ -70,8 +76,18 @@ function createPieces(length) {
   };
 }
 
+// Places along a path where it bends, so that the edges of the tar follow its kerbs.
+function findBends(path) {
+  const bends = [];
+  for (let along = 0; along < path.length; along += BEND.row) {
+    const turn = path.at(along + BEND.row).yaw - path.at(along).yaw;
+    if (Math.abs(Math.sin(turn)) > BEND.turn * (BEND.row / TAR_ROW)) bends.push(along);
+  }
+  return bends;
+}
+
 // The tar from kerb to kerb, with dust along the kerbs that are closed.
-function addTar({ path, kerbs, kerbHalfWidth, kind }, pieces) {
+function addTar({ path, kerbs, kerbHalfWidth, kind, leads }, pieces) {
   const { dustWidth, dust, repairs } = WEAR[kind];
   const closedness = (side, along) =>
     Math.max(
@@ -83,6 +99,8 @@ function addTar({ path, kerbs, kerbHalfWidth, kind }, pieces) {
         )
     );
   const places = sortPlaces([
+    ...leads,
+    ...findBends(path),
     ...divide(0, path.length, TAR_ROW),
     ...pieces.ends,
     ...kerbs
@@ -98,8 +116,19 @@ function addTar({ path, kerbs, kerbHalfWidth, kind }, pieces) {
       along,
       wear: [left * dust, 0, 0, right * dust].map((amount) => [amount, patched]),
       points: offsets.map((offset) => {
+        const isEdge = Math.abs(offset) === kerbHalfWidth;
+        const isLead = along < 0 || along > path.length;
+        if (isEdge && !isLead) {
+          const [x, z] = placeBeside(
+            path,
+            along,
+            Math.sign(offset),
+            kerbHalfWidth + TAR_ROOM
+          );
+          return [x, TAR_HEIGHT, z];
+        }
         const { x, z } = path.at(along, offset);
-        return [x, TAR_HEIGHT, z];
+        return [x, isLead ? TAR_HEIGHT - LEAD_DROP : TAR_HEIGHT, z];
       })
     };
   });
@@ -117,104 +146,145 @@ function addTar({ path, kerbs, kerbHalfWidth, kind }, pieces) {
   });
 }
 
-// Where the footpath begins and ends on one side of a route, as its distances from the middle. Tar of any
-// road and the curves of the corners are left out. It is null if there is only tar.
-function findFootpath({ path, kerbHalfWidth, halfWidth }, side, along, isOnTar) {
-  const isTar = (outward) => {
-    const { x, z } = path.at(along, side * outward);
-    return isOnTar(x, z);
-  };
-  const whole = { inner: kerbHalfWidth, outer: halfWidth };
-  // Most of it is paved from kerb to wall, which three looks tell.
-  const looks = [
-    kerbHalfWidth + CORNER.probe,
-    (kerbHalfWidth + halfWidth) / 2,
-    halfWidth
-  ];
-  if (!looks.some(isTar)) return whole;
-  const count = Math.round((halfWidth - kerbHalfWidth) / CORNER.step);
-  const isPaved = Array.from(
-    { length: count },
-    (_, i) => !isTar(kerbHalfWidth + CORNER.probe + i * CORNER.step)
-  );
-  const first = isPaved.indexOf(true);
-  if (first < 0) return null;
-  const next = isPaved.indexOf(false, first);
-  return {
-    inner: kerbHalfWidth + first * CORNER.step,
-    outer: next < 0 ? halfWidth : kerbHalfWidth + next * CORNER.step
-  };
-}
-
-// The footpath and the kerb along one closed part of an edge, and the tar in front of a round corner.
-function addFootpath(route, index, { side, from, to }, network, pieces) {
-  const { path, kerbHalfWidth, halfWidth, kind } = route;
-  const isPainted = kind !== 'street' && kind !== 'lane';
-  const colours = KERB_COLOURS[isPainted ? 'painted' : 'plain'].map((colour) =>
+const getKerbColours = ({ kind }) =>
+  KERB_COLOURS[kind === 'street' || kind === 'lane' ? 'plain' : 'painted'].map((colour) =>
     new THREE.Color(colour).toArray()
   );
-  const isNearEnd = (along) => Math.min(along - from, to - along) < CORNER.reach;
-  const places = sortPlaces([
-    ...divide(from, to, KERB.block),
-    ...pieces.ends.filter((along) => along > from && along < to),
-    ...divide(from, Math.min(to, from + CORNER.reach), CORNER.row),
-    ...divide(Math.max(from, to - CORNER.reach), to, CORNER.row)
-  ]);
-  const isWhole = ({ ends }) => ends?.inner === kerbHalfWidth && ends.outer === halfWidth;
-  const needed = new Set([...divide(from, to, KERB.block), ...pieces.ends]);
-  // Close rows are only kept where the footpath is not a plain strip.
-  const rows = places
-    .map((along) => ({
-      along,
-      ends: isNearEnd(along)
-        ? findFootpath(route, side, along, network.isOnTar)
-        : { inner: kerbHalfWidth, outer: halfWidth }
-    }))
-    .filter(
-      (row, i, all) =>
-        needed.has(row.along) ||
-        all.slice(Math.max(0, i - 1), i + 2).some((near) => !isWhole(near))
-    );
-  const point = (along, outward, y) => {
-    const { x, z } = path.at(along, side * outward);
-    return [x, y, z];
-  };
 
+const countBlocks = (length) => Math.max(1, Math.round(length / KERB.block));
+
+// A kerb along a line of [outer, inner] pairs of places [x, z].
+function addKerb(paint, pairs, colour) {
+  const extra = [colour, colour, colour, colour];
+  const edges = pairs.map(([[x, z], [innerX, innerZ]]) => [
+    [x, 0, z],
+    [x, KERB.top, z],
+    [innerX, KERB.top, innerZ]
+  ]);
+  edges.slice(1).forEach((there, i) => {
+    paint.add(edges[i].slice(0, 2), there.slice(0, 2), extra);
+    paint.add(edges[i].slice(1), there.slice(1), extra);
+  });
+}
+
+// The footpath and the kerb along a part of a route where they are a plain strip.
+function addStrip(route, { side, from, to }, pieces) {
+  const { path, kerbHalfWidth, halfWidth } = route;
+  const colours = getKerbColours(route);
+  const count = countBlocks(to - from);
+  const rows = Array.from({ length: count + 1 }, (_, i) => {
+    const along = from + ((to - from) * i) / count;
+    return {
+      along,
+      places: [kerbHalfWidth, kerbHalfWidth + KERB.width, halfWidth].map((width) =>
+        placeBeside(path, along, side, width)
+      )
+    };
+  });
   rows.slice(1).forEach((next, i) => {
     const row = rows[i];
-    const middle = (row.along + next.along) / 2;
-    const { tar, footpath, paint } = pieces.getPiece(middle);
-    const both = [row, next];
-    if (both.some(({ ends }) => !ends || ends.inner > kerbHalfWidth)) {
-      const [here, there] = both.map(({ along }) =>
-        [kerbHalfWidth, halfWidth].map((outward) => point(along, outward, TAR_HEIGHT))
-      );
-      tar.add(here, there, [NO_WEAR, NO_WEAR, NO_WEAR, NO_WEAR]);
-    }
-    if (!row.ends || !next.ends) return;
+    const { footpath, paint } = pieces.getPiece((row.along + next.along) / 2);
+    const both = [row.places, next.places];
     footpath.add(
-      ...both.map(({ along, ends }) =>
-        [ends.inner, ends.outer].map((outward) => point(along, outward, PATH_HEIGHT))
-      )
+      ...both.map(([kerb, , wall]) => [kerb, wall].map(([x, z]) => [x, PATH_HEIGHT, z]))
     );
-    // The other road at a corner draws its own half of the curve.
-    const [x, , z] = point(middle, (row.ends.inner + next.ends.inner) / 2, 0);
-    if (isNearEnd(middle) && !network.isOwnKerb(index, x, z)) return;
-    const colour = colours[Math.floor(middle / KERB.block) % 2];
-    const [here, there] = both.map(({ along, ends: { inner } }) => [
-      point(along, inner, 0),
-      point(along, inner, KERB.top),
-      point(along, inner + KERB.width, KERB.top)
-    ]);
-    const extra = [colour, colour, colour, colour];
-    paint.add(here.slice(0, 2), there.slice(0, 2), extra);
-    paint.add(here.slice(1), there.slice(1), extra);
+    addKerb(
+      paint,
+      both.map(([kerb, inner]) => [kerb, inner]),
+      colours[i % 2]
+    );
   });
+}
+
+// Moves a line of [x, z] to its right, where the footpath is.
+function shiftRight(points, distance) {
+  const directions = points.slice(1).map(([x, z], i) => {
+    const [dx, dz] = [x - points[i][0], z - points[i][1]];
+    const length = Math.hypot(dx, dz) || 1;
+    return [dx / length, dz / length];
+  });
+  return points.map(([x, z], i) => {
+    const before = directions[Math.max(0, i - 1)];
+    const after = directions[Math.min(directions.length - 1, i)];
+    const [dx, dz] = [before[0] + after[0], before[1] + after[1]];
+    // Longer in a bend, so that the kerb keeps its width.
+    const size = Math.max(1, (dx * dx + dz * dz) / 2);
+    return [x - (dz / size) * distance, z + (dx / size) * distance];
+  });
+}
+
+// Cuts a line of pairs into `count` parts of the same length.
+function cutLine(pairs, count) {
+  const lengths = [0];
+  pairs.slice(1).forEach(([[x, z]], i) => {
+    const [fromX, fromZ] = pairs[i][0];
+    lengths.push(lengths[i] + Math.hypot(x - fromX, z - fromZ));
+  });
+  const total = lengths.at(-1);
+  const pairAt = (length) => {
+    const next = Math.max(
+      1,
+      lengths.findIndex((value) => value >= length - 1e-6)
+    );
+    const share = (length - lengths[next - 1]) / (lengths[next] - lengths[next - 1] || 1);
+    return pairs[next].map((place, i) =>
+      place.map((value, axis) => lerp(pairs[next - 1][i][axis], value, share))
+    );
+  };
+  return Array.from({ length: count }, (_, i) => {
+    const [from, to] = [(i * total) / count, ((i + 1) * total) / count];
+    const inside = pairs.filter(
+      (_pair, j) => lengths[j] > from + 0.05 && lengths[j] < to - 0.05
+    );
+    return [pairAt(from), ...inside, pairAt(to)];
+  });
+}
+
+// A corner of createEdgeLines: its footpath, its kerb, and the tar in front of it.
+function addCorner({ from, to, kerb, wall, tar }, routes, allPieces) {
+  const runs = [from, to].filter(Boolean);
+  const { index, from: start, to: end } = runs[0];
+  // The end of the first run that is at the corner.
+  const isAtEnd = (runs[0] === from) === (runs[0].side === 1);
+  const {
+    tar: tarSheet,
+    footpath,
+    paint
+  } = allPieces[index].getPiece(isAtEnd ? end : start);
+  footpath.addOutline([...kerb, ...[...wall].reverse()], PATH_HEIGHT);
+  if (tar.length > 0) {
+    tarSheet.addOutline([...kerb, ...[...tar].reverse()], TAR_HEIGHT, NO_WEAR);
+  }
+  // The bigger road says how the kerb is painted.
+  const [{ index: biggest }] = [...runs].sort(
+    (one, other) => routes[other.index].halfWidth - routes[one.index].halfWidth
+  );
+  const colours = getKerbColours(routes[biggest]);
+  const inner = shiftRight(kerb, KERB.width);
+  const length = kerb
+    .slice(1)
+    .reduce((sum, [x, z], i) => sum + Math.hypot(x - kerb[i][0], z - kerb[i][1]), 0);
+  // The colours go on from one strip and lead to the next. Strips begin with the first colour, seen in the
+  // direction of their road.
+  const getColourAt = (run, isStart) => {
+    if (!run) return 0;
+    return isStart === (run.side === 1) ? 0 : (countBlocks(run.to - run.from) - 1) % 2;
+  };
+  const first = 1 - getColourAt(from, false);
+  const last = 1 - getColourAt(to, true);
+  let count = countBlocks(length);
+  if (runs.length === 2 && (first + count - 1) % 2 !== last) {
+    count += length / count > KERB.block || count === 1 ? 1 : -1;
+  }
+  const pairs = kerb.map((place, i) => [place, inner[i]]);
+  cutLine(pairs, count).forEach((block, i) =>
+    addKerb(paint, block, colours[(first + i) % 2])
+  );
 }
 
 // The painted lines and crossings. Nothing is painted on the tar of another road.
 function addMarkings(route, index, kinds, network, pieces) {
-  const { path, junctions } = route;
+  const { path, junctions, kerbHalfWidth } = route;
   // Only here can there be other tar, which is slow to look for.
   const isNearJunction = (along) =>
     junctions.some(
@@ -237,7 +307,13 @@ function addMarkings(route, index, kinds, network, pieces) {
       [...here, ...there, centre].some(([x, , z]) =>
         network.isOnCrossingTar(index, x, z)
       );
-    if (isCrossed) continue;
+    // Where roads merge, the lines of one can end up on the kerb of the other.
+    const planned = kerbHalfWidth - Math.max(Math.abs(left), Math.abs(right));
+    const room = Math.min(PAINT_ROOM, planned - 0.1);
+    const isAtKerb =
+      (isNearJunction(from) || isNearJunction(to)) &&
+      [...here, ...there].some(([x, , z]) => network.getKerbGap(x, z) > -room);
+    if (isCrossed || isAtKerb) continue;
     const value = new THREE.Color(colour).multiplyScalar(shade).toArray();
     pieces.getPiece((from + to) / 2).paint.add(here, there, [value, value, value, value]);
   }
@@ -262,10 +338,14 @@ export function createRouteSurfaces({ network }) {
   };
   const kinds = Object.fromEntries(network.routes.map(({ id, kind }) => [id, kind]));
   const group = new THREE.Group();
-  network.routes.forEach((route, index) => {
-    const pieces = createPieces(route.path.length);
+  const { routes } = network;
+  const allPieces = routes.map(({ path }) => createPieces(path.length));
+  const { runs, corners } = createEdgeLines(network);
+  for (const run of runs) addStrip(routes[run.index], run, allPieces[run.index]);
+  for (const corner of corners) addCorner(corner, routes, allPieces);
+  routes.forEach((route, index) => {
+    const pieces = allPieces[index];
     addTar(route, pieces);
-    for (const kerb of route.kerbs) addFootpath(route, index, kerb, network, pieces);
     addMarkings(route, index, kinds, network, pieces);
     for (const piece of pieces.finish()) group.add(mergeParts(materials, [piece]));
   });

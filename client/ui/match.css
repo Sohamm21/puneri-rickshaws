@@ -48,21 +48,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.hud-arrow {
-  flex: none;
-  width: 1.25rem;
-  fill: var(--hood);
-}
-
-.hud-place {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hud-distance {
-  font-variant-numeric: tabular-nums;
-}
-
 .hud-mood {
   display: flex;
   align-items: center;

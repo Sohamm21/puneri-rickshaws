@@ -112,10 +112,11 @@ export function createFallenRiders(traffic, road, getGroundHeight) {
     }
   }
 
-  // Parked vehicles stop them sliding off the road.
+  // Parked vehicles stop them sliding off the main road. Elsewhere nothing does.
   function keepOnRoad(rider) {
     const { distance, offset } = road.nearest(rider.x, rider.z);
-    if (Math.abs(offset) <= STREET.drivingHalfWidth) return;
+    const outward = Math.abs(offset);
+    if (outward <= STREET.drivingHalfWidth || outward > STREET.boundaryOffset) return;
     const { x, z } = road.at(distance, Math.sign(offset) * STREET.drivingHalfWidth);
     rider.x = x;
     rider.z = z;
