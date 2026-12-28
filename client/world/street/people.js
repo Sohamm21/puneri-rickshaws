@@ -88,10 +88,12 @@ export function createCrowd(kind, members, { isDetailed, from, to }) {
   const clothes = createInstanceAttribute(members.length, 3);
   const looks = createInstanceAttribute(members.length, 2);
   const loose = createInstanceAttribute(members.length, 4);
+  const hands = createInstanceAttribute(members.length, 1);
   geometry.setAttribute('gait', gaits);
   geometry.setAttribute('look', looks);
   geometry.setAttribute('clothes', clothes);
   geometry.setAttribute('loose', loose);
+  geometry.setAttribute('hand', hands);
 
   const mesh = new THREE.InstancedMesh(geometry, material, members.length);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -128,6 +130,7 @@ export function createCrowd(kind, members, { isDetailed, from, to }) {
         member.isOnPhone && !fall ? 1 : 0,
         member.run
       );
+      hands.setX(count, member.hand ?? 0);
       looks.setXY(count, member.pattern, member.skinTone);
       const colour =
         member.shirt ??
@@ -141,6 +144,7 @@ export function createCrowd(kind, members, { isDetailed, from, to }) {
     clothes.needsUpdate = true;
     looks.needsUpdate = true;
     loose.needsUpdate = true;
+    hands.needsUpdate = true;
   }
 
   return { mesh, update };

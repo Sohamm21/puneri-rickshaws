@@ -9,6 +9,7 @@ import {
   takeSteps,
   turnTowards
 } from './bodyMotion.js';
+import { asVehicle, createHand, updateHand } from './crosserHand.js';
 import { getCrossingSpeed, getPlannedSpeed, PLANS, updatePlan } from './crosserPlan.js';
 import { getVisibility, isLying, startFall, updateFall } from './fallenPerson.js';
 import { createLook } from './personLook.js';
@@ -89,11 +90,13 @@ function placeJaywalkers(layout, random) {
 function createCrosser(home, isBold, random) {
   const side = random() < 0.5 ? -1 : 1;
   const isDistracted = random() < CROSSING.distractedShare;
+  const look = createLook(random);
+  // Staring at a phone is the usual reason.
+  const isOnPhone = isDistracted && random() < 0.7;
   return {
-    ...createLook(random),
+    ...look,
     isDistracted,
-    // Staring at a phone is the usual reason.
-    isOnPhone: isDistracted && random() < 0.7,
+    isOnPhone,
     home,
     isBold,
     distance: home,
@@ -109,6 +112,7 @@ function createCrosser(home, isBold, random) {
     speed: lerp(CROSSING.minSpeed, CROSSING.maxSpeed, random()),
     turn: (side * Math.PI) / 2,
     ...createStride(random() * 10),
+    ...createHand({ isOnPhone, pattern: look.pattern }),
     velocity: { across: 0, along: 0 },
     // What they decided to do about the rickshaw, and for how long they stick to it.
     plan: PLANS.go,
@@ -384,7 +388,10 @@ export function createRoadCrossers(road, layout, crossings, onKnockdown = () => 
   // `vehicles` are the moving ones from shared/traffic.
   function update(rickshawState, dt, vehicles = []) {
     const rickshaw = describeRickshaw(road, rickshawState);
+    const ownVehicle = asVehicle(road, rickshaw);
+    const oncoming = ownVehicle ? [...vehicles, ownVehicle] : vehicles;
     for (const crosser of crossers) {
+      updateHand(crosser, oncoming, crossers, dt);
       if (crosser.fall) {
         lieOnRoad(crosser, rickshaw, dt);
         continue;

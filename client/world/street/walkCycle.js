@@ -15,16 +15,26 @@ import { dressMaterial, SURFACES } from './clothShader.js';
 //              how much their limbs are thrown about, and how visible they are
 //   gait       where they are in their stride, how far their legs reach, 1 if on the phone, and
 //              how much they are running
+//   hand       how far an arm is stretched out to stop the traffic: up to 1 for the right arm,
+//              down to -1 for the left one
 // LEG_SWING and KNEE_BEND are how far this kind of person can move their legs.
 const MOVEMENT = /* glsl */ `
 // How much a foot tilts with its shin. The ankle takes up the rest.
 #define FOOT_FOLLOWS 0.4
 // How far the thighs of somebody on a seat are bent up.
 #define RIDER_HIP 1.25
+// A hand that stops traffic: how far the upper arm is lifted sideways, how far elbow and wrist
+// bend up from there, how far the arm points forward, and how far the head turns that way.
+#define SHOW_SHOULDER 1.2
+#define SHOW_ELBOW 0.3
+#define SHOW_WRIST 1.2
+#define SHOW_FORWARD 0.4
+#define SHOW_HEAD 0.7
 attribute vec4 limb;
 attribute vec2 surface;
 attribute vec4 gait;
 attribute vec4 loose;
+attribute float hand;
 varying float vVisibility;
 
 vec3 swingAround(vec3 point, float height, float angle) {
@@ -121,6 +131,12 @@ float getSoleHeight(float stride) {
   return 0.92 - 0.42 * cos(hip) - 0.41 * cos(shin) - 0.09 * cos(foot) + min(toes, heel);
 }
 
+// How far this arm is stretched out towards the traffic, from 0 to 1.
+float getShown() {
+  if (limb.w <= 0.0) return 0.0;
+  return smoothstep(0.0, 1.0, limb.x < 0.0 ? hand : -hand);
+}
+
 // Turns of the shoulder or hip, the elbow or knee, and the ankle.
 vec3 getJoints() {
   bool isArm = limb.w > 0.0;
@@ -135,6 +151,7 @@ vec3 getJoints() {
     joints.y = limb.w * mix(bend, 3.0 + 0.5 * sin(stride), gait.w);
     float isHoldingPhone = limb.x < 0.0 ? gait.z * (1.0 - gait.w) : 0.0;
     joints.xy = mix(joints.xy, vec2(0.35, 1.75), isHoldingPhone);
+    joints.xy *= 1.0 - getShown();
   } else {
     joints.x = getHip(stride) * abs(limb.x);
     joints.y = getKnee(stride) * limb.w;
@@ -151,6 +168,30 @@ float getShareBelow(float height) {
   return 1.0 - smoothstep(height - 0.05, height + 0.05, position.y);
 }
 
+// Stretches an arm out sideways with the palm towards the traffic, or turns the head that way.
+// isPlace is 1 for a point and 0 for a normal, which only turns.
+vec3 showHand(vec3 point, float isPlace) {
+  if (hand == 0.0) return point;
+  if (limb.w > 0.0) {
+    float shown = getShown();
+    float side = limb.x < 0.0 ? 1.0 : -1.0;
+    float isHand = 1.0 - smoothstep(0.8, 0.865, position.y);
+    vec2 shoulder = vec2(side * 0.17, limb.y - 0.01) * isPlace;
+    float turn = shown * side;
+    point.xy = turnFlat(point.xy, vec2(side * 0.22, 0.835) * isPlace,
+      SHOW_WRIST * turn * isHand);
+    point.xy = turnFlat(point.xy, vec2(side * 0.21, limb.z) * isPlace,
+      SHOW_ELBOW * turn * getShareBelow(limb.z));
+    point.xy = turnFlat(point.xy, shoulder, SHOW_SHOULDER * turn);
+    point.xz = turnFlat(point.xz, vec2(shoulder.x, 0.0), -SHOW_FORWARD * turn);
+  } else if (limb.x == 0.0) {
+    float turn = sign(hand) * smoothstep(0.0, 1.0, abs(hand));
+    float isHead = smoothstep(1.45, 1.54, position.y);
+    point.xz = turnFlat(point.xz, vec2(0.0, 0.01) * isPlace, SHOW_HEAD * turn * isHead);
+  }
+  return point;
+}
+
 vec3 walk(vec3 point) {
   vVisibility = loose.w;
   float isPhone = abs(surface.x - PHONE) < 0.5 ? 1.0 : 0.0;
@@ -162,6 +203,7 @@ vec3 walk(vec3 point) {
   if (!isArm) point = swingAround(point, 0.09, joints.z * (1.0 - step(0.13, position.y)));
   point = swingAround(point, limb.z, joints.y * getShareBelow(limb.z));
   point = swingAround(point, limb.y, joints.x);
+  point = showHand(point, 1.0);
 
   // The cloth reaches as far as the leg that is furthest forward, or furthest back.
   if (surface.y != 0.0) {
@@ -234,6 +276,7 @@ if (limb.w != 0.0 || limb.x != 0.0) {
   vec3 joints = getJoints();
   objectNormal = swingAround(objectNormal, 0.0, joints.x + joints.y * getShareBelow(limb.z));
 }
+objectNormal = showHand(objectNormal, 0.0);
 if (loose.x > 0.0 && (limb.w != 0.0 || limb.x != 0.0)) {
   vec2 sprawl = getSprawl();
   float isBelowJoint = getShareBelow(limb.z);

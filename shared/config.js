@@ -170,6 +170,19 @@ export const PEOPLE = {
       memory: 3,
       notice: 2.5,
       wait: 2.5
+    },
+    // Most people show vehicles a hand while crossing.
+    hand: {
+      // Share of those who are not on the phone, which makes it about 70% of everybody.
+      share: 0.93,
+      // Metres to a vehicle that is worth it, and the speed below which it counts as stopped.
+      reach: 28,
+      slowSpeed: 0.5,
+      // Seconds for which they stick to one arm, and in which it goes up.
+      keepTime: 1,
+      raiseTime: 0.45,
+      // Metres that a stretched arm needs beside somebody.
+      room: 1.2
     }
   },
 

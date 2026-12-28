@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
 import { STREET_NAMES } from '../../../shared/map/fcRoadPlaces.js';
 import { placeGarbage } from '../../../shared/map/garbage.js';
+import { placeLanePati } from '../../../shared/map/lanePati.js';
 import { createClearDistance } from '../../../shared/map/outlines.js';
 import { signedOffset } from '../../../shared/map/streetLayout.js';
 import { keepDark } from '../nightfall.js';
@@ -22,6 +23,7 @@ import { createGarbageHeaps } from './garbageHeaps.js';
 import { createGroundMix } from './groundMix.js';
 import { createHedges } from './hedges.js';
 import { createLaneBuildings, createLanePoles } from './laneScenery.js';
+import { createLanePati } from './lanePati.js';
 import { createLaneWalls } from './laneWalls.js';
 import { createLamps } from './lamps.js';
 import { createLandmarks } from './landmarks.js';
@@ -171,6 +173,7 @@ export function createStreet(map, { onKnockdown, scans = null } = {}) {
     litter.group,
     createLitterBins(garbage.bins, getHeight),
     weatherGroup(createPatiWall(garbage.wall), PATI_WEAR),
+    weatherGroup(createLanePati(placeLanePati(map)), PATI_WEAR),
     weatherGroup(createGarbageHeaps(garbage.heaps, getHeight), VEHICLE_WEAR),
     createSignPosts(streetSigns),
     createSigns([...shops.signs, ...createCampusSigns(road), ...streetSigns])

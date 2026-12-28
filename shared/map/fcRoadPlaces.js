@@ -109,6 +109,17 @@ export const LANE_JOINS = [
   { side: 'west', distance: 162.9, length: 15 }
 ];
 
+// The Puneri pati that asks drivers to slow down, at the lane on `side` that leaves the road at
+// `laneDistance`. It stands `along` metres into the lane, `behindWall` metres behind its wall, and
+// is turned to be read from `readFrom` metres before the lane.
+export const LANE_PATI = {
+  side: 'west',
+  laneDistance: 257,
+  along: 12,
+  behindWall: 0.4,
+  readFrom: 16
+};
+
 // Name boards at junctions, keyed by the street's name in OpenStreetMap.
 export const STREET_NAMES = {
   'Aravind Ranade Path': { name: 'Arvind Ranade Path', marathi: 'अरविंद रानडे पथ' },
