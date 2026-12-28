@@ -833,7 +833,7 @@ export const BIKE = {
   acceleration: 8,
   // Share of its acceleration that is left at top speed.
   topPull: 0.4,
-  braking: 12,
+  braking: 10,
   coasting: 2.5,
   pushSpeed: 2,
 
@@ -885,7 +885,9 @@ export const BIKE = {
     ...RICKSHAW.suspension,
     travel: 0.11,
     pitchRadius: 0.6,
-    diveHeight: 0.6,
+    // How far braking dips the nose. Braking times this has to stay well below gravity times half the
+    // wheelbase, or the rear wheel leaves the road and the bike goes over its front wheel.
+    diveHeight: 0.35,
     // It leans into a bend instead of rolling out of it.
     leanHeight: 0,
     edgeKick: 3.2,

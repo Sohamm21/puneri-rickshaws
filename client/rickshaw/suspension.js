@@ -253,12 +253,20 @@ export function createSuspension(
     velocity.roll -= (body.roll * stiffness + velocity.roll * damping) * dt;
   }
 
+  // Share of the braking that still tips a vehicle forward. The rider of a bike eases the front brake
+  // as the rear wheel gets light, so that it does not go over its front wheel.
+  function getDiveShare(speeding) {
+    if (!SPRINGS.balance || speeding >= 0) return 1;
+    return clamp(1 - getCorner(WHEELS.rear, body) / SPRINGS.droop, 0, 1);
+  }
+
   function moveBody(wheelSpeeds, { speeding, cornering }, dt) {
     for (const [name, wheel] of Object.entries(WHEELS)) {
       pushCorner(wheel, getSpringPush(name, wheelSpeeds[name]) * dt);
     }
     // Braking dips the nose, and in a bend the body leans outwards.
-    velocity.pitch += ((speeding * SPRINGS.diveHeight) / SPRINGS.pitchRadius ** 2) * dt;
+    const diving = speeding * getDiveShare(speeding) * SPRINGS.diveHeight;
+    velocity.pitch += (diving / SPRINGS.pitchRadius ** 2) * dt;
     velocity.roll -= ((cornering * SPRINGS.leanHeight) / SPRINGS.rollRadius ** 2) * dt;
     if (SPRINGS.balance) steady(dt);
     for (const axis of Object.keys(body)) body[axis] += velocity[axis] * dt;

@@ -43,8 +43,31 @@ describe('driving a bike', () => {
   it('brakes to a stop, softer with half the brake', () => {
     drive(4, { throttle: 1 });
     expect(drive(0.5, { brake: 0.5 }).at(-1).speed).toBeGreaterThan(12);
-    expect(drive(1.5, { brake: 1 }).at(-1).speed).toBeCloseTo(0, 2);
+    expect(drive(1.9, { brake: 1 }).at(-1).speed).toBeCloseTo(0, 2);
   });
+
+  // How many radians the nose may dip, and how far the tail may come up. The spring keeps the wheel down for `droop`, and
+  // a deep hole at top speed throws the tail up by 9 centimetres even without braking.
+  it.each([
+    ['on a level road', () => 0, 0.07, BIKE.suspension.droop],
+    ['through a pothole', (x, z) => (z < -45 && z > -45.6 ? 0.08 : 0), 0.14, 0.16]
+  ])(
+    'does not go up on its front wheel when it brakes hard %s',
+    (name, getHoleDepth, mostDip, mostUp) => {
+      drive(4, { throttle: 1 });
+      const start = bike.getState().z + 44;
+      const suspension = createSuspension(
+        { getHoleDepth: (x, z) => getHoleDepth(x, z - start) },
+        BIKE
+      );
+      for (const state of drive(2.5, { brake: 1 })) {
+        suspension.update(state, [], dt);
+        const { lift, pitch } = suspension.read(1);
+        expect(pitch).toBeGreaterThan(-mostDip);
+        expect(lift - (pitch * BIKE.wheelbase) / 2).toBeLessThan(mostUp);
+      }
+    }
+  );
 
   it('turns round in less room than the rickshaw at lane speed', () => {
     // How far it gets ahead before it has turned a quarter.
