@@ -1,19 +1,29 @@
-# Puts the room server on Google Cloud Run, only when somebody asks for it: on GitHub under Actions, "Deploy
-# server", "Run workflow", where the branch is chosen too. docs/DEPLOY.md explains the rest.
-name: Deploy server
-run-name: Deploy server from ${{ github.ref_name }}
+# Puts the game online, only when somebody asks for it: on GitHub under Actions, "Deploy", "Run workflow",
+# where the branch and the part are chosen too. docs/DEPLOY.md explains the rest.
+name: Deploy
+run-name: Deploy ${{ inputs.part }} from ${{ github.ref_name }}
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      part:
+        description: What to put online
+        type: choice
+        options:
+          - page
+          - server
+          - server and page
 
 # Never two at once, and the older one is finished first.
 concurrency:
-  group: deploy-server
+  group: deploy
 
 env:
   PROJECT: project-6316bbbc-2f2d-4ba6-af9
   REGION: asia-south1
   SERVICE: mh12-server
   IMAGE: asia-south1-docker.pkg.dev/project-6316bbbc-2f2d-4ba6-af9/mh12/server
+  PAGES_PROJECT: mh12
 
 jobs:
   check:
@@ -31,6 +41,7 @@ jobs:
           fetch-depth: 0
       # The number is the one in package.json. The same number never stands for two different servers.
       - id: version
+        if: inputs.part != 'page'
         run: |
           version=$(node -p "require('./package.json').version")
           known=$(git rev-list -n 1 "v$version" 2>/dev/null || true)
@@ -46,8 +57,9 @@ jobs:
       - run: npm ci
       - run: npm run check
 
-  deploy:
+  server:
     needs: check
+    if: inputs.part != 'page'
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.check.outputs.version }}
@@ -79,3 +91,41 @@ jobs:
         run: |
           gh release view "v$VERSION" ||
             gh release create "v$VERSION" --target "$GITHUB_SHA" --title "MH12 $VERSION" --generate-notes
+
+  page:
+    needs: [check, server]
+    # After the server, so a new page never meets an old server. It also runs when only the page is wanted.
+    if: >
+      !cancelled() && inputs.part != 'server' && needs.check.result == 'success' &&
+      (needs.server.result == 'success' || needs.server.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      WRANGLER: wrangler@4.177.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Without the address the page would look for a server that does not exist.
+      - env:
+          VITE_SERVER_URL: ${{ secrets.VITE_SERVER_URL }}
+        run: |
+          : "${VITE_SERVER_URL:?is missing in the secrets of the repository}"
+          npm run build
+      # Cloudflare calls "master" the real page, whatever branch was chosen here. Others would only be previews.
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?is missing in the secrets of the repository}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?is missing in the secrets of the repository}"
+          projects=$(npx --yes "$WRANGLER" pages project list)
+          if ! grep -qE "(^|[^[:alnum:]-])$PAGES_PROJECT([^[:alnum:].-]|$)" <<< "$projects"; then
+            npx --yes "$WRANGLER" pages project create "$PAGES_PROJECT" --production-branch master
+          fi
+          npx --yes "$WRANGLER" pages deploy dist --project-name "$PAGES_PROJECT" --branch master \
+            --commit-hash "$GITHUB_SHA"

@@ -15,16 +15,16 @@ gcloud config set project PROJECT_ID --configuration=mh12
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --configuration=mh12
 ```
 
-After that, `.github/workflows/deploy-server.yml` does it, and only when somebody asks for it:
+After that, `.github/workflows/deploy.yml` does it, and only when somebody asks for it:
 
-1. On GitHub, open Actions and choose "Deploy server".
-2. Click "Run workflow", choose the branch, and click the green button.
+1. On GitHub, open Actions and choose "Deploy".
+2. Click "Run workflow", choose the branch and what to put online (the page, the server, or both), and click the green button.
 
-It runs the full check first, and puts the server of that branch online if everything passes. There is only one server, so it takes the place of the one before, whatever branch that came from.
+It runs the full check first, and puts that branch online if everything passes. There is only one server, so it takes the place of the one before, whatever branch that came from.
 
 ### Versions
 
-The version is the number in `package.json`, such as 0.1.0. Raise it before deploying something new, then push:
+The version is the number in `package.json`, such as 0.1.0. Raise it before deploying a new server, then push. The page alone needs no new number.
 
 - `npm version patch --no-git-tag-version` for a repair: 0.1.0 becomes 0.1.1
 - `npm version minor --no-git-tag-version` for something new: 0.1.0 becomes 0.2.0
@@ -49,22 +49,23 @@ The address of the server is `https://mh12-server-....run.app`.
 
 ## 2. The page
 
-In Cloudflare: Workers & Pages, create a Pages project, and connect the GitHub repository.
+The same action builds the page and sends it to Cloudflare Pages, to the project `mh12`. The first time, it makes that project itself. A push alone changes nothing online.
 
-| Setting | Value |
+It needs three secrets, on GitHub under Settings, Secrets and variables, Actions:
+
+| Secret | Value |
 | --- | --- |
-| Build command | `npm run build` |
-| Output folder | `dist` |
-| Variable `NODE_VERSION` | `22` |
-| Variable `VITE_SERVER_URL` | the address of the server, without a slash at the end |
+| `VITE_SERVER_URL` | the address of the server, without a slash at the end |
+| `CLOUDFLARE_ACCOUNT_ID` | the ID of the Cloudflare account that manages bhatakgo.com |
+| `CLOUDFLARE_API_TOKEN` | a token with one permission: Account, Cloudflare Pages, Edit |
 
-Every push to `master` then updates the page. After changing a variable, start a new build.
+To go back, open the project in Cloudflare, choose an older entry under Deployments, and click "Rollback".
 
-After a change in `shared/`, deploy the server too, or the page and the server follow different rules.
+After a change in `shared/`, deploy "server and page", or the two follow different rules.
 
 ## 3. The domain
 
-In the Pages project, under Custom domains, add `mh12.bhatakgo.com`. Only after that, add a record where the DNS of bhatakgo.com is managed: type `CNAME`, name `mh12`, target the `....pages.dev` address. Leave all other records alone, because `www` belongs to another project.
+Once, after the first page is online: in the Pages project, under Custom domains, add `mh12.bhatakgo.com`. The DNS of bhatakgo.com is in the same Cloudflare account, so Cloudflare adds the record `mh12` itself. Leave all other records alone, because `www` belongs to another project.
 
 ## Good to know
 
