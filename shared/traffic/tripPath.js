@@ -108,8 +108,12 @@ export function createTripPath(points, { startsAgain = false } = {}) {
     };
   }
 
-  // The same distance, between 0 and the length of the trip.
-  const wrap = (distance) => ((distance % length) + length) % length;
+  // The same distance, between 0 and the length of the trip. One that already is comes back exactly as it
+  // was, so nobody seems to start another round because of a rounding error.
+  function wrap(distance) {
+    if (distance >= 0 && distance < length) return distance;
+    return ((distance % length) + length) % length;
+  }
 
   return { isLoop: true, startsAgain, length, step, samples, at, read, locate, wrap };
 }

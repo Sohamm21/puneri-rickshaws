@@ -23,7 +23,13 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.poster.is-ready {
+  opacity: 1;
 }
 
 .poster-street {
@@ -373,6 +379,8 @@
 .landing .choices {
   display: grid;
   gap: 0;
+  /* As high as the choices that the script puts in, so nothing below moves when they come. */
+  min-height: 2.4rem;
   overflow: hidden;
   border: 3px solid var(--ink);
   border-radius: 0.5rem;

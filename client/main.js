@@ -11,7 +11,6 @@ import { createRivalHorns } from './audio/rivalHorns.js';
 import { playSpitSound } from './audio/spitSound.js';
 import { createStartSound } from './audio/startSound.js';
 import { createVictimSound } from './audio/victimSound.js';
-import { createGame } from './game.js';
 import { createMatchControl } from './match/matchControl.js';
 import { getInvitedCode, showCodeInAddress } from './network/inviteLink.js';
 import { joinRoom, openRoom, returnToRoom } from './network/roomConnection.js';
@@ -315,48 +314,51 @@ function returnAfterReload() {
   });
 }
 
+// Loads and builds the street, which tells `listeners` what happens there. Its code comes separately, because
+// it is so big that the menu would have to wait for it.
+async function startStreet(listeners) {
+  const { createGame } = await import('./game.js');
+  return createGame(container, { timeOfDay }, listeners);
+}
+
 showNextTime();
 keepSeatOverReload(() => room?.getSeat() ?? null);
 returnAfterReload();
-createGame(
-  container,
-  { timeOfDay },
-  {
-    onHorn() {
-      hornSound.play(player.horn);
-      room?.honk();
-    },
-    onMove(state, now) {
-      room?.move(state, now);
-      match.move(state, now);
-      miniMap.update(state, now, match.getPlaces);
-    },
-    onRivalHorn: rivalHorns.play,
-    onSpit: playSpitSound,
-    onSpitHit: victimSound.play,
-    onScooterKnock: crashSound.play,
-    onAccident: accidentSound.play,
-    onSharedCrash: (numbers) => room?.crash(numbers),
-    onSharedKnockdown: (numbers) => room?.knockDown(numbers),
-    onOwnCrash: match.crash,
-    onOwnKnockdown: match.knockDown,
-    onFall: match.fall,
-    onPothole(index) {
-      if (!match.hitPothole(index)) room?.hitPothole(index);
-    },
-    onBump: potholeSound.play,
-    onCarAlarm: carAlarmSound.update,
-    onEngineStarted() {
-      ignitionNote.hidden = true;
-      // The recording is that of a rickshaw, which takes longer to start than a bike.
-      if (!room && player.vehicle === 'bike') startSound.stop();
-    },
-    onEngineTurn: engineSound.update,
-    onSkid: skidSound.update,
-    onMap: miniMap.toggleWhole,
-    onLoading: loading.showProgress
-  }
-)
+startStreet({
+  onHorn() {
+    hornSound.play(player.horn);
+    room?.honk();
+  },
+  onMove(state, now) {
+    room?.move(state, now);
+    match.move(state, now);
+    miniMap.update(state, now, match.getPlaces);
+  },
+  onRivalHorn: rivalHorns.play,
+  onSpit: playSpitSound,
+  onSpitHit: victimSound.play,
+  onScooterKnock: crashSound.play,
+  onAccident: accidentSound.play,
+  onSharedCrash: (numbers) => room?.crash(numbers),
+  onSharedKnockdown: (numbers) => room?.knockDown(numbers),
+  onOwnCrash: match.crash,
+  onOwnKnockdown: match.knockDown,
+  onFall: match.fall,
+  onPothole(index) {
+    if (!match.hitPothole(index)) room?.hitPothole(index);
+  },
+  onBump: potholeSound.play,
+  onCarAlarm: carAlarmSound.update,
+  onEngineStarted() {
+    ignitionNote.hidden = true;
+    // The recording is that of a rickshaw, which takes longer to start than a bike.
+    if (!room && player.vehicle === 'bike') startSound.stop();
+  },
+  onEngineTurn: engineSound.update,
+  onSkid: skidSound.update,
+  onMap: miniMap.toggleWhole,
+  onLoading: loading.showProgress
+})
   .then((created) => {
     game = created;
     match.prepare(game.map);

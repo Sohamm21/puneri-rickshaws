@@ -17,6 +17,14 @@ const find = (id) => document.getElementById(id);
 // Scrolls just far enough to show an element, because a small phone cannot show the whole page.
 const reveal = (element) => element.scrollIntoView({ block: 'nearest' });
 
+// Shows the drawing behind the menu once all of its pictures are there, instead of one after the other.
+async function showPoster(poster) {
+  const pictures = [...poster.querySelectorAll('img')];
+  // A picture that is missing must not hide the others.
+  await Promise.allSettled(pictures.map((picture) => picture.decode()));
+  poster.classList.add('is-ready');
+}
+
 // One of a `group` to choose from, as a radio button that looks like a push button.
 function createChoice(group, { id, name }, chosen) {
   const label = document.createElement('label');
@@ -59,6 +67,7 @@ export function createHomeScreen({
     (button) => button !== stopButton
   );
 
+  showPoster(screen.querySelector('.poster'));
   nameInput.value = player.name;
   nameInput.maxLength = ROOM.maxNameLength;
   codeInput.value = invitedTo ?? '';

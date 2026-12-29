@@ -736,8 +736,19 @@ export function createTraffic(
     return { rickshaws: seen.rickshaws.filter(Boolean), others };
   }
 
+  // The metres left to the end of a trip that does not go round, while a player is near it. They wait there,
+  // because they would disappear in front of the player.
+  function getGapToEnd({ path, distance, halfLength }, rickshaws) {
+    if (!path.startsAgain) return Infinity;
+    const { x, z } = path.samples.at(-1);
+    const isSeen = rickshaws.some(
+      (state) => Math.hypot(state.x - x, state.z - z) < TRIPS.startDistance
+    );
+    return isSeen ? path.length - path.step - distance - halfLength : Infinity;
+  }
+
   // Lets a driver on a trip know about the road: how fast they can go, and whether they have to give way.
-  function readRoad(vehicle, findNear, dt) {
+  function readRoad(vehicle, { findNear, rickshaws }, dt) {
     const { path, distance, offset, halfWidth } = vehicle;
     const { limit, room } = path.read(distance);
     const hasToMoveOver =
@@ -746,7 +757,10 @@ export function createTraffic(
     vehicle.isWrongWay = room.isWrongWay;
     vehicle.pace = room.pace;
     vehicle.speedLimit = hasToMoveOver ? Math.min(limit, MOVING_OVER_SPEED) : limit;
-    vehicle.turnGap = giveWay(vehicle, findNear(vehicle.place), dt);
+    vehicle.turnGap = Math.min(
+      giveWay(vehicle, findNear(vehicle.place), dt),
+      getGapToEnd(vehicle, rickshaws)
+    );
   }
 
   // After a step on a trip: starts the next round, and finds a way out of a jam.
@@ -785,7 +799,7 @@ export function createTraffic(
   function updateVehicle(vehicle, surroundings, dt) {
     // Those who are far away take longer steps.
     vehicle.stepTime = dt;
-    if (vehicle.path.isLoop) readRoad(vehicle, surroundings.findNear, dt);
+    if (vehicle.path.isLoop) readRoad(vehicle, surroundings, dt);
     const { others, rickshaws } = lookAround(vehicle, surroundings);
     updateHornReaction(vehicle, dt);
     if (vehicle.crash) driveCrashed(vehicle, others, rickshaws, dt);
