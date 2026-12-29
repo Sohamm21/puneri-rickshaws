@@ -12,11 +12,13 @@ const SMOKE_COLOUR = 0xa39f98;
 const VERTEX_SHADER = /* glsl */ `
 #include <fog_pars_vertex>
 attribute vec4 place;
-attribute vec2 look;
+attribute vec3 look;
 varying vec2 vUv;
 varying float vOpacity;
+varying float vShade;
 void main() {
   vUv = uv;
+  vShade = look.z;
   // Always faces the camera, turned by its own angle so no two puffs look alike.
   float c = cos(look.y);
   float s = sin(look.y);
@@ -36,9 +38,10 @@ uniform vec3 colour;
 uniform float nightfall;
 varying vec2 vUv;
 varying float vOpacity;
+varying float vShade;
 void main() {
   // Nothing lights the smoke here, so it has to get darker by itself.
-  gl_FragColor = vec4(colour * mix(1.0, 0.2, nightfall), texture2D(map, vUv).a * vOpacity);
+  gl_FragColor = vec4(colour * vShade * mix(1.0, 0.2, nightfall), texture2D(map, vUv).a * vOpacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -77,7 +80,7 @@ export function createSmokeView(puffs) {
       size
     ).setUsage(THREE.DynamicDrawUsage);
   const places = createAttribute(4);
-  const looks = createAttribute(2);
+  const looks = createAttribute(3);
   geometry.setAttribute('place', places);
   geometry.setAttribute('look', looks);
 
@@ -99,9 +102,9 @@ export function createSmokeView(puffs) {
   mesh.frustumCulled = false;
 
   function update() {
-    puffs.forEach(({ x, y, z, size, opacity, turn }, i) => {
+    puffs.forEach(({ x, y, z, size, opacity, turn, shade }, i) => {
       places.setXYZW(i, x, y, z, size);
-      looks.setXY(i, opacity, turn);
+      looks.setXYZ(i, opacity, turn, shade);
     });
     geometry.instanceCount = puffs.length;
     mesh.visible = puffs.length > 0;

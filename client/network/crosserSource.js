@@ -69,8 +69,8 @@ export function createCrosserSource(
   }
 
   // The server lets everybody hear the horn, and decides who reacts.
-  function honk(state) {
-    if (!isShared) own.honk(state);
+  function honk(state, options) {
+    if (!isShared) own.honk(state, options);
   }
 
   return {

@@ -391,8 +391,8 @@ export function createRoadCrossers(
   }
 
   // Lets everyone in front of a rickshaw, given as a driving state, hear its horn. The odd one
-  // carries on regardless.
-  function honk(rickshawState) {
+  // carries on regardless, but nobody does after a bang.
+  function honk(rickshawState, { isBang = false } = {}) {
     const rickshaw = describeRickshaw(road, rickshawState);
     const { reach, reachAcross, ignoredShare, memory, wait: holdBack } = CROSSING.horn;
     for (const crosser of crossers) {
@@ -400,7 +400,7 @@ export function createRoadCrossers(
       const place = road.at(crosser.distance, crosser.offset);
       const { ahead, across } = seenFrom(rickshaw, place);
       const isMeant = ahead > 0 && ahead < reach && Math.abs(across) < reachAcross;
-      if (!isMeant || crosser.random() < ignoredShare) continue;
+      if (!isMeant || (crosser.random() < ignoredShare && !isBang)) continue;
       crosser.hornLeft = memory;
       if (crosser.isWaiting) crosser.waitLeft = Math.max(crosser.waitLeft, holdBack);
     }

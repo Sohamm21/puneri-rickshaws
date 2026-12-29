@@ -1,5 +1,6 @@
 import {
   ACCIDENT,
+  BACKFIRE,
   BIKE,
   CAMERA,
   PASSENGERS,
@@ -66,6 +67,7 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // Builds the street and keeps it running. Until somebody drives, it is the moving picture behind
 // the menus. `onHorn` is called each time the driver presses the horn, `onSpit` when he spits,
 // `onSpitHit` with the person or vehicle that it lands on, as in spitTargets.js,
+// `onBackfire` with how hot the silencer of the bike is, from 0 to 1, when it bangs,
 // `onScooterKnock` with how hard a parked or fallen scooter is knocked, from 0 to 1,
 // `onAccident` with the { kind } of vehicle that the rickshaw crashed with and how hard, as
 // { hardness } from 0 to 1,
@@ -89,6 +91,7 @@ export async function createGame(
     onHorn,
     onSpit,
     onSpitHit,
+    onBackfire,
     onScooterKnock,
     onAccident,
     onSharedCrash,
@@ -170,7 +173,7 @@ export async function createGame(
   const spitView = createSpitView(gutka);
   const keyboard = createKeyboard({
     onHorn: honk,
-    onSpit: () => ride.canSpit && gutka.start(),
+    onTrick: doTrick,
     onView: changeView,
     onMap
   });
@@ -400,6 +403,24 @@ export async function createGame(
     ride.model.pressHorn();
     traffic.honk(currentState);
     street.honk(currentState);
+  }
+
+  // What the driver does to annoy everybody: an auto driver spits, and a biker lets the silencer bang.
+  function doTrick() {
+    if (ride.canSpit) gutka.start();
+    else if (!ride.ignition.isCranking() && !ride.fall.isDown() && ride.silencer.bang())
+      backfire();
+  }
+
+  // The bang itself, and what it does to everybody near.
+  function backfire() {
+    ride.model.bang();
+    onBackfire(ride.silencer.getHeat());
+    smoke.burst(currentState, ride.model.getPipeEnd());
+    ride.suspension.jolt({ along: BACKFIRE.jolt, across: 0 });
+    traffic.honk(currentState, { isBang: true });
+    street.hearBang(currentState);
+    parkedCars.scare(currentState);
   }
 
   // Whether the camera is in the driver's head. Nobody wants to look through the eyes of a rider who falls.

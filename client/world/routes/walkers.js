@@ -510,8 +510,9 @@ export function createRouteWalkers(map, { onKnockdown = () => {} } = {}) {
     }
   }
 
-  // Lets everybody whom a rickshaw comes straight at hear its horn. The odd one does not care.
-  function honk(state) {
+  // Lets everybody whom a rickshaw comes straight at hear its horn. The odd one does not care, unless
+  // it is a bang.
+  function honk(state, { isBang = false } = {}) {
     if (near.length === 0) return;
     const rickshaw = describeRickshaw(near[0].footpath.path, state);
     const { reach, ignoredShare } = CROSSING.horn;
@@ -520,7 +521,7 @@ export function createRouteWalkers(map, { onKnockdown = () => {} } = {}) {
       const { ahead, across } = seenFrom(rickshaw, walker.place);
       const isMeant =
         ahead > 0 && ahead < reach && Math.abs(across) < CROWDS.horn.reachAcross;
-      if (!isMeant || random() < ignoredShare) continue;
+      if (!isMeant || (random() < ignoredShare && !isBang)) continue;
       // Nobody changes their mind at once when the horn sounds again.
       if (walker.escape?.left > walker.escape?.keep) continue;
       walker.escape = planEscape(walker, rickshaw);

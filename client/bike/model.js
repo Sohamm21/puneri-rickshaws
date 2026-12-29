@@ -3,6 +3,7 @@ import { BIKE } from '../../shared/config.js';
 import { createHornPress } from '../rickshaw/hornPress.js';
 import { createContactShadow, drapeShadow } from '../world/contactShadow.js';
 import { createGrabRail, createSeatAndTail, createTank, TANK } from './bodywork.js';
+import { createBackfire } from './backfire.js';
 import { createDisplay } from './display.js';
 import { createCrashGuard, createEngine, createExhaust } from './engine.js';
 import { createFillerCap } from './fillerCap.js';
@@ -15,6 +16,7 @@ import { createRiderShift } from './lean.js';
 import {
   FRONT_AXLE,
   REAR_AXLE,
+  SILENCER_END,
   STEERING,
   SWINGARM_PIVOT,
   WHEEL_RADIUS,
@@ -79,6 +81,7 @@ export function createBikeModel({
   const shiftRider = createRiderShift(BIKE.lean);
   const headlamp = createHeadlamp(isClose);
   const tailGlow = createTailGlow([TAIL_LAMP]);
+  const backfire = createBackfire();
 
   const frontWheel = createRollingWheel(
     'frontWheel',
@@ -128,7 +131,8 @@ export function createBikeModel({
     steering.hinge,
     rider.root,
     passenger.root,
-    tailGlow.points
+    tailGlow.points,
+    backfire.group
   );
   chassis.name = 'chassis';
   const suspension = new THREE.Group().add(chassis);
@@ -143,8 +147,8 @@ export function createBikeModel({
 
   // `state` is { x, y, z, yaw, crossfall, speed, steer, lean }: `steer` from -1 to 1 turns left, `lean`
   // is in radians to the right, and `gear` and `fuel` are optional. `bump` is how far the bike and
-  // both wheels are lifted, in metres and radians.
-  function update(state, { bump = NO_BUMP } = {}, dt = 0) {
+  // both wheels are lifted, in metres and radians, and `heat` that of its silencer.
+  function update(state, { bump = NO_BUMP, heat = 0 } = {}, dt = 0) {
     const {
       x = 0,
       y = 0,
@@ -162,6 +166,7 @@ export function createBikeModel({
     suspension.rotation.set(bump.pitch, 0, bump.roll);
     chassis.rotation.z = -lean;
     tailGlow.update(speed, dt);
+    backfire.update(heat, dt);
     const angle = steer * STEERING.turn;
     steering.turning.rotation.y = angle;
     rider.setSteer(angle);
@@ -197,6 +202,12 @@ export function createBikeModel({
     return rider.eyes.getWorldPosition(eyesPlace);
   }
 
+  // Where smoke comes out of the silencer, in the world.
+  function getPipeEnd() {
+    const { x, y, z } = SILENCER_END;
+    return chassis.localToWorld(new THREE.Vector3(x, y, z));
+  }
+
   // Lights its lamps, from 0 by day to 1 at night.
   function setNightfall(amount) {
     headlamp.setNightfall(amount);
@@ -211,7 +222,10 @@ export function createBikeModel({
     passenger,
     update,
     getEyes,
+    getPipeEnd,
     pressHorn: hornPress.start,
+    // Lets the flame of a bang shoot out of the silencer.
+    bang: backfire.bang,
     showFromInside,
     viewPitch: RIDER_VIEW_PITCH,
     // Takes the passenger { kind, id } on board, or null for nobody.

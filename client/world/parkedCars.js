@@ -1,5 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { ACCIDENT, PARKED_CAR, BIKE, PHYSICS, STREET } from '../../shared/config.js';
+import {
+  ACCIDENT,
+  BACKFIRE,
+  PARKED_CAR,
+  BIKE,
+  PHYSICS,
+  STREET
+} from '../../shared/config.js';
 import { CAR_FOOTPRINT } from '../../shared/street/carParking.js';
 import { clamp } from '../../shared/math.js';
 import { getDirections, judgeImpact } from '../../shared/traffic/impact.js';
@@ -104,6 +111,20 @@ export function createParkedCars(
     car.obstacles = findObstacles(world, car.collider, car.place);
     car.body.setBodyType(KinematicPositionBased, true);
     shoved.add(car);
+  }
+
+  // Sets off the alarms of the cars nearest to a bang at { x, z }.
+  function scare({ x, z }) {
+    const { reach, most, push } = BACKFIRE.alarm;
+    const near = cars
+      .map((car) => ({ car, apart: Math.hypot(car.place.x - x, car.place.z - z) }))
+      .filter(({ apart }) => apart < reach)
+      .sort((one, other) => one.apart - other.apart);
+    for (const { car, apart } of near.slice(0, most)) {
+      const share = push / Math.max(apart, 1);
+      rock(car, { x: (car.place.x - x) * share, z: (car.place.z - z) * share });
+      car.alarmLeft = PARKED_CAR.alarm.time;
+    }
   }
 
   // Looks whether the rickshaw reaches a car within this step, and lets both feel it.
@@ -243,5 +264,5 @@ export function createParkedCars(
     shoved.clear();
   }
 
-  return { update, getMoved, getObstacles, getAlarmDistance, reset };
+  return { update, scare, getMoved, getObstacles, getAlarmDistance, reset };
 }

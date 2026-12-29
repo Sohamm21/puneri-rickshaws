@@ -1,6 +1,7 @@
 import { PHASES } from '../shared/room.js';
 import { setLoudness } from './audio/audioContext.js';
 import { createAccidentSound } from './audio/accidentSound.js';
+import { createBackfireSound } from './audio/backfireSound.js';
 import { createCarAlarmSound } from './audio/carAlarmSound.js';
 import { createCrashSound } from './audio/crashSound.js';
 import { createEngineSound } from './audio/engineSound.js';
@@ -43,6 +44,7 @@ const SCREENS = {
 const container = document.getElementById('app');
 const drivingBar = document.getElementById('driving-bar');
 const ignitionNote = document.getElementById('ignition');
+const trickNote = document.getElementById('trick');
 const reconnectingNote = document.getElementById('reconnecting');
 const hornSound = createHornSound();
 const rivalHorns = createRivalHorns();
@@ -55,6 +57,7 @@ const crashSound = createCrashSound();
 const accidentSound = createAccidentSound();
 const potholeSound = createPotholeSound();
 const carAlarmSound = createCarAlarmSound();
+const backfireSound = createBackfireSound();
 const sound = loadSound();
 let player = loadPlayer();
 let room = null;
@@ -165,6 +168,11 @@ function isWithOthers() {
   return room !== null || place !== null || ['lobby', 'loading'].includes(currentScreen);
 }
 
+// Whether the player rides a bike. In a room everybody drives a rickshaw.
+function isOnBike() {
+  return !isWithOthers() && player.vehicle === 'bike';
+}
+
 // Gets the street ready for the screen of now, and then tells it whether somebody is driving. It
 // may still be loading when they choose to, and the engine only starts once it is there.
 async function updateGame() {
@@ -173,9 +181,8 @@ async function updateGame() {
   if (!game) return;
   game.setCovered(currentScreen === 'home');
   const hasRivals = isWithOthers();
-  // In a room everybody drives a rickshaw.
   await game.prepare({
-    vehicle: hasRivals ? DEFAULT_VEHICLE : player.vehicle,
+    vehicle: isOnBike() ? 'bike' : DEFAULT_VEHICLE,
     hasRivals
   });
   if (turn !== preparations) return;
@@ -196,6 +203,8 @@ function tellReady() {
 function startGame() {
   const isDriving = currentScreen === 'driving';
   ignitionNote.hidden = !isDriving;
+  // What Q does depends on the vehicle.
+  trickNote.textContent = isOnBike() ? 'Bang!' : 'Spit';
   engineSound.stop();
   skidSound.stop();
   if (isDriving) {
@@ -207,6 +216,7 @@ function startGame() {
     accidentSound.prepare();
     potholeSound.prepare();
     carAlarmSound.prepare();
+    backfireSound.prepare();
   } else startSound.stop();
   game.shareStreet(isDriving && place !== null);
   game.setDriving(isDriving, place);
@@ -341,6 +351,7 @@ startStreet({
   onPassengerCall: passengerCallSound.play,
   onSpit: playSpitSound,
   onSpitHit: victimSound.play,
+  onBackfire: backfireSound.play,
   onScooterKnock: crashSound.play,
   onAccident: accidentSound.play,
   onSharedCrash: (numbers) => room?.crash(numbers),

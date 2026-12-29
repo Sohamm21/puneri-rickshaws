@@ -266,6 +266,7 @@ export async function createStreet(
     honk(rickshaw) {
       people.honk(rickshaw);
     },
+    hearBang: people.hearBang,
     lampHeads: lamps.heads,
     getPeopleNear: people.getPeopleNear,
     getPlacesNear: people.getPlacesNear,

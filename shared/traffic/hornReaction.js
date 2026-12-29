@@ -12,15 +12,22 @@ function getShareInTheWay({ horn, halfWidth }, offset) {
 
 // Tells a driver that `rickshaw` honked. It is something on the road, as in laneChoice.js, that
 // faces along the road in `direction`. Now and then a driver could not care less.
-export function hearHorn(vehicle, { distance, offset, halfWidth }, direction, random) {
+// After a bang everybody reacts, and at once.
+export function hearHorn(
+  vehicle,
+  { distance, offset, halfWidth },
+  direction,
+  random,
+  isBang = false
+) {
   const ahead = (vehicle.distance - distance) * direction;
   if (ahead < 0 || ahead - vehicle.halfLength > HORN.reach) return;
-  if (random() < HORN.ignoredShare) return;
+  if (!isBang && random() < HORN.ignoredShare) return;
   vehicle.horn = {
     offset,
     halfWidth,
     // Somebody already moving over does not start thinking again.
-    reactIn: vehicle.horn ? 0 : lerp(HORN.quickest, HORN.slowest, random()),
+    reactIn: vehicle.horn || isBang ? 0 : lerp(HORN.quickest, HORN.slowest, random()),
     left: HORN.memory,
     signal: vehicle.horn?.signal ?? 0
   };

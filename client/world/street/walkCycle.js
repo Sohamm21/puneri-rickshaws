@@ -22,7 +22,8 @@ export const HOLDS = { nothing: 0, phone: 1, chai: 2, goods: 3 };
 //              down to -1 for the left one. Then 1 for somebody without bag, stole or cap, and
 //              the number of the colour of their bag, where 0 leaves it as it is
 //   pose       for somebody who stays in one place: how many metres lower than standing they sit,
-//              how far the right and the left hand are lifted (1 to the belly, 2 to the face), and
+//              how far the right and the left hand are lifted (1 to the belly, 2 to the face, 3 over
+//              the ears), and
 //              how far the head is turned
 // LEG_SWING and KNEE_BEND are how far this kind of person can move their legs.
 const MOVEMENT = /* glsl */ `
@@ -192,6 +193,7 @@ vec3 getJoints() {
     joints.xy = mix(joints.xy, vec2(0.35, 1.75), isHoldingPhone);
     float lifted = limb.x < 0.0 ? pose.y : pose.z;
     vec2 held = mix(vec2(0.15, 1.35), vec2(0.8, 1.95), clamp(lifted - 1.0, 0.0, 1.0));
+    held = mix(held, vec2(1.35, 2.55), clamp(lifted - 2.0, 0.0, 1.0));
     joints.xy = mix(joints.xy, held, min(lifted, 1.0));
     joints.xy *= 1.0 - getShown();
   } else if (pose.x > 0.0) {
@@ -242,6 +244,8 @@ vec3 walk(vec3 point) {
   bool isArm = limb.w > 0.0;
   // Without a call to make, the phone is tucked away inside the body.
   if (isPhone * (1.0 - gait.z) > 0.5 || isLeftOut()) return vec3(0.0, 1.2, 0.0);
+  // Whatever somebody holds is gone while their hands are over their ears.
+  if (isPhone > 0.5 && pose.y > 2.0) return vec3(0.0, 1.2, 0.0);
   if (isPhone > 0.5) point = shapeHeldThing(point);
 
   vec3 joints = getJoints();
@@ -252,8 +256,12 @@ vec3 walk(vec3 point) {
   if (isArm) {
     // Hands that hold something come together in front of the body.
     float side = position.x < 0.0 ? -1.0 : 1.0;
-    float lifted = min(1.0, limb.x < 0.0 ? pose.y : pose.z);
+    float lift = limb.x < 0.0 ? pose.y : pose.z;
+    float onEars = clamp(lift - 2.0, 0.0, 1.0);
+    float lifted = min(1.0, lift) * (1.0 - onEars);
     point.xz = turnFlat(point.xz, vec2(side * 0.2, 0.0), -0.35 * side * lifted);
+    // Hands over the ears are close to the head.
+    point.xz += vec2(-0.08 * side, 0.11) * onEars * smoothstep(1.3, 1.5, point.y);
   } else if (limb.x == 0.0) {
     float isFace = smoothstep(1.45, 1.54, position.y);
     point.xz = turnFlat(point.xz, vec2(0.0, 0.01), pose.w * isFace);

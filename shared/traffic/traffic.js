@@ -867,14 +867,15 @@ export function createTraffic(
       Object.assign(vehicle, { crash: null, isDown: false });
   }
 
-  // Lets everyone in front of a rickshaw, given as a driving state, hear its horn.
-  function honk(rickshaw) {
+  // Lets everyone in front of a rickshaw, given as a driving state, hear its horn, or the
+  // bang of a silencer.
+  function honk(rickshaw, { isBang = false } = {}) {
     for (const vehicle of vehicles) {
       if (vehicle.isAway) continue;
       const source = seeObstacle(vehicle, rickshaw, getPlayerSize(rickshaw));
       if (!source) continue;
       const direction = Math.cos(source.footprint.yaw) < 0 ? -1 : 1;
-      hearHorn(vehicle, source, direction, random);
+      hearHorn(vehicle, source, direction, random, isBang);
     }
   }
 

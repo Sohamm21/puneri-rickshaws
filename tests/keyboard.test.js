@@ -14,7 +14,7 @@ describe('keyboard', () => {
     });
     send = (type, code, repeat = false) =>
       listeners[type]({ code, repeat, preventDefault() {} });
-    keyboard = createKeyboard({ onHorn() {}, onSpit() {}, onView });
+    keyboard = createKeyboard({ onHorn() {}, onTrick() {}, onView });
     keyboard.setEnabled(true);
   });
   afterEach(() => vi.unstubAllGlobals());

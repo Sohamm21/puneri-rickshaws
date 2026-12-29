@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box } from '../geometry.js';
+import { SILENCER_END } from './measures.js';
 import { createBlock, createDrum, createPipe, SIDES } from './shapes.js';
 
 // Leaning a little forward, like the cylinder it stands for.
@@ -105,10 +106,33 @@ export function createEngine() {
   ];
 }
 
+// Something round about the line of the silencer, from an `outline` of [radius, metres along].
+function turnOnPipe(outline, segments) {
+  return new THREE.LatheGeometry(
+    outline.map(([radius, along]) => new THREE.Vector2(radius, along)),
+    segments
+  )
+    .rotateX(Math.PI / 2 - SILENCER_END.rise)
+    .translate(0.17, 0.29, 0.4);
+}
+
+// The rear end of the silencer and a little more, for the glow of hot metal.
+export function createSilencerSleeve() {
+  return turnOnPipe(
+    [
+      [0.0485, 0.3],
+      [0.0485, 0.45],
+      [0.0445, 0.477],
+      [0.027, 0.482],
+      [0.0225, 0.45]
+    ],
+    16
+  );
+}
+
 // Pipe that bends down from the front of the cylinder and runs back under the engine to the
 // silencer on the right.
 export function createExhaust() {
-  const angle = 0.21;
   const silencer = [
     [0.016, 0],
     [0.034, 0.05],
@@ -120,13 +144,6 @@ export function createExhaust() {
     [0.024, 0.45],
     [0, 0.45]
   ];
-  const onPipe = (outline, segments) =>
-    new THREE.LatheGeometry(
-      outline.map(([radius, along]) => new THREE.Vector2(radius, along)),
-      segments
-    )
-      .rotateX(Math.PI / 2 - angle)
-      .translate(0.17, 0.29, 0.4);
   return {
     silencer: [
       createPipe(
@@ -143,11 +160,11 @@ export function createExhaust() {
         0.0175,
         { sides: 10, steps: 3 }
       ),
-      onPipe(silencer, 16)
+      turnOnPipe(silencer, 16)
     ],
     // Shield that keeps the leg of the passenger off the hot silencer.
     metalDark: [
-      onPipe(
+      turnOnPipe(
         [
           [0.0475, 0.12],
           [0.051, 0.125],

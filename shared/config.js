@@ -1504,6 +1504,33 @@ export const ACCIDENT = {
   goneDistance: 90
 };
 
+// The bang from the modified silencer of a bike, in seconds and metres.
+export const BACKFIRE = {
+  // After so many in a row it is too hot, and has to cool down from there within `coolingTime`.
+  bangs: 3,
+  coolingTime: 6,
+  pause: 0.28,
+  // Share of the heat from which the metal glows.
+  glowsFrom: 0.45,
+  // Black smoke, in puffs of EXHAUST with a `shade` from 0 for black to 1.
+  smoke: { puffs: 13, thickness: 1.35, shade: 0.12, blowSpeed: 3 },
+  // How far away people still jump. It takes them up to `slowest` to notice, and between `shortest` and
+  // `longest` until their hands are down again.
+  startle: {
+    reach: 16,
+    slowest: 0.22,
+    up: 0.14,
+    down: 0.45,
+    shortest: 1.3,
+    longest: 2.4,
+    mostTurn: 0.35
+  },
+  // Up to `most` parked cars this near start their alarm, and tremble as if pushed at `push` metres a second.
+  alarm: { reach: 7, most: 2, push: 0.35 },
+  // How much the bike itself jumps forward.
+  jolt: 0.5
+};
+
 // Smoke when a rickshaw accelerates. Sizes are in metres and speeds in metres a second.
 export const EXHAUST = {
   // End of the pipe, from the middle of the rickshaw on the ground.

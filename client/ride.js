@@ -7,6 +7,7 @@ import { getSteerAngle } from './rickshaw/driving.js';
 import { createEngine } from './rickshaw/engine.js';
 import { createHandlebarShake } from './rickshaw/handlebarShake.js';
 import { createIgnition } from './rickshaw/ignition.js';
+import { createSilencer } from './bike/silencer.js';
 import { createRickshawModel } from './rickshaw/model.js';
 import { createRideHeight } from './rickshaw/rideHeight.js';
 import { createSuspension } from './rickshaw/suspension.js';
@@ -35,6 +36,7 @@ function createAuto() {
     fall: NEVER_FALLS,
     thrown: NOBODY_THROWN,
     canSpit: true,
+    silencer: null,
     // Passengers call out to it.
     isCalled: true,
     // Its old engine smokes, and that of a bike does not.
@@ -50,6 +52,7 @@ function createAuto() {
 function createBike(surroundings) {
   const model = createBikeModel();
   const fall = createBikeFall();
+  const silencer = createSilencer();
   const { rider } = model;
   return {
     numbers: BIKE,
@@ -57,6 +60,7 @@ function createBike(surroundings) {
     fall,
     thrown: createThrownRiders({ ...surroundings, rider, seat: model.passenger }),
     canSpit: false,
+    silencer,
     isCalled: false,
     hasSmoke: false,
     chaseView: { ...CAMERA, ...BIKE.camera },
@@ -67,9 +71,10 @@ function createBike(surroundings) {
       const flopped = -pose.lie * BIKE.fall.barFlop;
       const steer = turned + flopped + bar.turn / STEERING.turn;
       rider.root.visible = !fall.isDown();
+      silencer.update(dt);
       model.update(
         { ...state, steer, lean: getDrawnLean(state.tilt, pose) },
-        { bump },
+        { bump, heat: silencer.getHeat() },
         dt
       );
     }
@@ -91,7 +96,7 @@ export function createRide(
 ) {
   const { create, ignition, engine } = KINDS[kind];
   const parts = create(surroundings);
-  const { numbers, model, fall, thrown } = parts;
+  const { numbers, model, fall, thrown, silencer } = parts;
   const suspension = createSuspension({ ...ground, onHit }, numbers);
   const handlebarShake = createHandlebarShake(numbers);
   enableShadows(model.root);
@@ -102,6 +107,7 @@ export function createRide(
     handlebarShake.reset();
     fall.reset();
     thrown.reset();
+    silencer?.reset();
   }
 
   return {

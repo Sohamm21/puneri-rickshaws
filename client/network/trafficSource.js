@@ -56,8 +56,8 @@ export function createTrafficSource(road, options, getNow = getClock) {
   }
 
   // The server lets the others hear the horn, and decides who reacts.
-  function honk(rickshaw) {
-    if (!isShared) own.honk(rickshaw);
+  function honk(rickshaw, options) {
+    if (!isShared) own.honk(rickshaw, options);
   }
 
   // Lets a vehicle have its accident at once, also before the server knows about it.

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PEOPLE } from '../../../shared/config.js';
+import { BACKFIRE, PEOPLE } from '../../../shared/config.js';
 import { getPotholeDepth } from '../../../shared/street/potholes.js';
 import { getBreakerHeight } from '../../../shared/street/speedBreakers.js';
 import {
@@ -19,6 +19,7 @@ import {
   PERSON_KINDS
 } from './personModel.js';
 import { spreadLooks } from './variedLooks.js';
+import { createStartle } from './startle.js';
 import { createVariants, pickVariant } from './variants.js';
 import { HOLDS } from './walkCycle.js';
 
@@ -103,8 +104,12 @@ export function createCrowd(kind, members, { isDetailed, ...range }) {
 }
 
 // The same with a finished model. With `isDistant` members can have
-// another second colour, their `distantSecond`.
-function createCrowdOf(model, members, { from, to, spare = 0, isDistant = false }) {
+// another second colour, their `distantSecond`. `startle` is one of startle.js.
+function createCrowdOf(
+  model,
+  members,
+  { from, to, spare = 0, isDistant = false, startle = null }
+) {
   const capacity = members.length + spare;
   const { geometry, material, shadowMaterial, secondColour } = model;
   const usualSecond = new THREE.Color(secondColour).getHex();
@@ -157,12 +162,15 @@ function createCrowdOf(model, members, { from, to, spare = 0, isDistant = false 
         fall ? HOLDS.nothing : (member.holds ?? (member.isOnPhone ? HOLDS.phone : 0)),
         member.run
       );
-      const { hand = 0, isBare = false, bag = 0 } = member;
+      const { isBare = false, bag = 0 } = member;
+      const usual = { hand: member.hand ?? 0, pose: member.pose ?? NO_POSE };
+      const { hand, pose } =
+        (!fall && startle?.getPose(member, usual.pose, usual.hand)) || usual;
       const own = isDistant ? distantSecond : null;
       const second = own ?? member.second ?? usualSecond;
       extras.setXYZ(count, hand, isBare ? 1 : 0, bag);
       looks.setXYZ(count, member.pattern, member.skinTone, second);
-      poses.set(member.pose ?? NO_POSE, count * 4);
+      poses.set(pose, count * 4);
       getClothesColour(member).toArray(clothes.array, count * 3);
       count++;
     }
@@ -247,6 +255,7 @@ export function createPeople(
     }
   }
 
+  const startle = createStartle();
   const everyone = [
     ...walkers.pedestrians.map((person) => ({
       person,
@@ -268,7 +277,7 @@ export function createPeople(
     members,
     ownCount: members.length,
     crowds: DETAIL_LEVELS.map((level) =>
-      createCrowd(kind, members, { ...level, spare: PEOPLE.routes.mostPerModel })
+      createCrowd(kind, members, { ...level, spare: PEOPLE.routes.mostPerModel, startle })
     )
   }));
   // From far away three simple models are enough for everybody.
@@ -277,7 +286,10 @@ export function createPeople(
       .filter((cast) => getDistantLook(cast.kind).number === number)
       .reduce((sum, { ownCount }) => sum + ownCount + PEOPLE.routes.mostPerModel, 0);
     const members = [];
-    return { members, crowd: createCrowdOf(model, members, { ...DISTANT, spare: most }) };
+    return {
+      members,
+      crowd: createCrowdOf(model, members, { ...DISTANT, spare: most, startle })
+    };
   });
   const crowds = [
     ...casts.flatMap((cast) => cast.crowds),
@@ -323,6 +335,7 @@ export function createPeople(
     showNearWalkers();
     roadCrossers.update([rickshaw], dt, vehicles);
     updateGround(dt);
+    startle.update(dt);
     viewer = rickshaw;
   }
 
@@ -356,6 +369,15 @@ export function createPeople(
     routeWalkers.honk(rickshaw);
   }
 
+  // Lets everyone near a bang behind `bike`, given as a driving state, jump, and those in front get out of the
+  // way.
+  function hearBang(bike) {
+    for (const { person, place } of getPlacesNear(bike, BACKFIRE.startle.reach))
+      if (!place.fall) startle.scare(person, place, bike);
+    roadCrossers.honk(bike, { isBang: true });
+    routeWalkers.honk(bike, { isBang: true });
+  }
+
   // Everyone lying where a wheel could go over them.
   function getPeopleOnRoad() {
     return [...roadCrossers.getPeopleOnRoad(), ...routeWalkers.getPeopleOnRoad()];
@@ -367,6 +389,7 @@ export function createPeople(
     scooters: standing.scooters,
     update,
     honk,
+    hearBang,
     getPlacesNear,
     getPeopleNear,
     getPeopleOnRoad,
