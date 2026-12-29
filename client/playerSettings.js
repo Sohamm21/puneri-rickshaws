@@ -1,7 +1,7 @@
+import { cleanHorn } from '../shared/horns.js';
 import { cleanPlate, makePlate } from '../shared/numberPlates.js';
 import { cleanName } from '../shared/room.js';
 import { cleanVehicle } from '../shared/vehicles.js';
-import { pickHorn } from './audio/availableHorns.js';
 
 const STORAGE_KEY = 'puneri-rickshaws-player';
 
@@ -16,7 +16,7 @@ export function loadPlayer() {
   return {
     name: cleanName(saved?.name),
     plate: cleanPlate(saved?.plate) || makePlate(),
-    horn: pickHorn(saved?.horn),
+    horn: cleanHorn(saved?.horn),
     vehicle: cleanVehicle(saved?.vehicle)
   };
 }

@@ -1,10 +1,10 @@
 import { ROOM } from '../../shared/config.js';
 import { cleanPlate, makePlate, PLATE_LENGTH } from '../../shared/numberPlates.js';
 import { cleanCode, cleanName } from '../../shared/room.js';
+import { HORNS } from '../../shared/horns.js';
 import { VEHICLES } from '../../shared/vehicles.js';
 import { RANDOM_TIME } from '../timeSettings.js';
 import { createChoice } from './choice.js';
-import { AVAILABLE_HORNS } from '../audio/availableHorns.js';
 import { addStepper } from './stepper.js';
 
 const TIME_CHOICES = [
@@ -71,9 +71,7 @@ export function createHomeScreen({
     roomError.textContent =
       'This invite link is not complete. Ask your friend for the room code.';
   }
-  find('horns').append(
-    ...AVAILABLE_HORNS.map((horn) => createChoice('horn', horn, player.horn))
-  );
+  find('horns').append(...HORNS.map((horn) => createChoice('horn', horn, player.horn)));
   find('times').append(
     ...TIME_CHOICES.map((time) => createChoice('time', time, timeChoice))
   );

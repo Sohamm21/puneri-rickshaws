@@ -1,12 +1,11 @@
-// Horns a driver can choose from. Their sounds are in client/audio. The private ones are clips of others,
-// so they are not in git and cannot be chosen online.
+// Horns a driver can choose from. Their sounds are in client/audio.
 export const HORNS = [
   { id: 'trumpet', name: 'Trumpet' },
   { id: 'truck', name: 'Truck' },
   { id: 'funny', name: 'Funny' },
   { id: 'meme', name: 'Meme' },
-  { id: 'hato', name: 'Hato!', isPrivate: true },
-  { id: 'chal', name: 'Chal na!', isPrivate: true }
+  { id: 'hato', name: 'Hato!' },
+  { id: 'chal', name: 'Chal na!' }
 ];
 
 export const DEFAULT_HORN = HORNS[0].id;
