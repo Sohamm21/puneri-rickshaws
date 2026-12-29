@@ -37,8 +37,10 @@
 }
 
 .loading-line {
-  margin: 0;
-  font-size: 1.1rem;
+  font-weight: 700;
+  font-size: 1.25rem;
+  white-space: pre-line;
+  text-wrap: balance;
 }
 
 /* One row for each team, the player's own in the colour of the hood. */
@@ -70,6 +72,7 @@
 
 /* Tar with a white line down the middle. */
 .loading-bar {
+  flex: none;
   width: min(34rem, 100%);
   height: 1.5rem;
   border: 0;
@@ -97,4 +100,15 @@
 
 .loading p {
   margin: 0;
+}
+
+/* A phone held sideways has little height, and the longest pati needs three lines. */
+@media (max-height: 30rem) {
+  .loading {
+    gap: 0.6rem;
+  }
+
+  .loading-sign {
+    padding-block: 0.8rem 0.9rem;
+  }
 }

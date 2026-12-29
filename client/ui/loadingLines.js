@@ -1,13 +1,10 @@
-// What the loading screen says while the player waits. A new one each time.
+// The patya on the loading screen, word for word as Soham chose them. A new one each time.
 const LINES = [
-  'The driver is finishing his chai. Do not rush him.',
-  'Filling potholes… no, sorry, making new ones.',
-  'Asking three people for directions. Getting four answers.',
-  'Between one and four, please wait quietly.',
-  'Meter is being repaired. Since 2009.',
-  'Convincing the rickshaw to go where you want.',
-  'Everybody is honking, so it will open soon.',
-  'We will leave when we leave.'
+  'उधारी बंद आहे\nग्राहक हा राजा असतो\nराजा कधीच भीक मागत नाही',
+  'जीवन खुप सुंदर आहे\nफक्त सासरा श्रीमंत पाहिजे\nआणि मुलगी एकुलती एक पाहिजे',
+  'ज्याची बायको मुकी\nतो सर्वात सुखी...',
+  'हमें तो लुटा OLA UBER ने RAPIDO में कहा दम था\nहमें जहाँ भेजा वहाँ का भाडा ही कम था.',
+  'आम्ही रस्त्यात मुक्काम करीत नाही.\nकृपया हॉर्न वाजवू नये.'
 ];
 
 // Picks a line. `random` returns a number from 0 to 1.
