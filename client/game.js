@@ -217,11 +217,9 @@ export async function createGame(
     onKnock: onScooterKnock,
     onAccident: (impact, away) => feelAccident('car', impact, away, PARKED_CAR.mass)
   });
-  const chaseCamera = createChaseCamera(
-    camera,
-    spawn.yaw,
-    isPhoneOrTablet() ? CAMERA.phoneFrame : CAMERA.usualFrame
-  );
+  const frame = isPhoneOrTablet() ? CAMERA.phoneFrame : CAMERA.usualFrame;
+  const chaseLens = { ...CAMERA, ...frame };
+  const chaseCamera = createChaseCamera(camera, spawn.yaw, frame);
   const driverCamera = createDriverCamera(camera);
   const menuCamera = createMenuCamera(camera);
   const passengers = createPassengerView(map);
@@ -461,7 +459,7 @@ export async function createGame(
   // Gives the camera the lens of the chosen view. The menus always look from outside.
   function prepareView() {
     const isInside = isLookingOut();
-    sky.setLens(isInside ? ride.driverView : CAMERA);
+    sky.setLens(isInside ? ride.driverView : chaseLens);
     ride.model.showFromInside(isInside);
     driverCamera.reset(ride.driverView);
     chaseCamera.setView(ride.chaseView);

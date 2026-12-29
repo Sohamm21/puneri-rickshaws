@@ -34,7 +34,9 @@ describe('chase camera', () => {
   it('stands closer on a phone, behind an auto and behind a bike', () => {
     const near = createChaseCamera(camera, 0, CAMERA.phoneFrame);
     near.update(PARKED, NO_INPUT, 1 / 60);
-    const flatShare = Math.cos(CAMERA.pitch) * CAMERA.phoneFrame.distanceShare;
+    const flatShare =
+      Math.cos(CAMERA.pitch * CAMERA.phoneFrame.pitchShare) *
+      CAMERA.phoneFrame.distanceShare;
     expect(camera.position.z).toBeCloseTo(CAMERA.distance * flatShare);
 
     const bikeView = { ...CAMERA, ...BIKE.camera };

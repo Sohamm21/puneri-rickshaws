@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="/client/ui/styles.css" />
     <link rel="stylesheet" href="/client/ui/menu.css" />
     <link rel="stylesheet" href="/client/ui/landing.css" />
+    <link rel="stylesheet" href="/client/ui/popup.css" />
     <link rel="stylesheet" href="/client/ui/consent.css" />
     <link rel="stylesheet" href="/client/ui/loading.css" />
     <link rel="stylesheet" href="/client/ui/volume.css" />
@@ -557,7 +558,7 @@
       </button>
     </div>
 
-    <dialog id="consent" class="consent" aria-labelledby="consent-title">
+    <dialog id="consent" class="popup" aria-labelledby="consent-title">
       <h2 id="consent-title" tabindex="-1" autofocus>Allow cookies?</h2>
       <p>
         Only to count visitors.
@@ -568,9 +569,23 @@
           >More</a
         >
       </p>
-      <div class="consent-answers">
-        <button id="consent-no" type="button">No thanks</button>
+      <div class="popup-answers">
+        <button id="consent-no" class="is-outline" type="button">No thanks</button>
         <button id="consent-yes" type="button">Allow</button>
+      </div>
+    </dialog>
+
+    <dialog id="full-screen-tip" class="popup" aria-labelledby="full-screen-tip-title">
+      <h2 id="full-screen-tip-title" tabindex="-1" autofocus>Play in full screen</h2>
+      <p>
+        Tap <strong>Share</strong>
+        <svg class="popup-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 15V3M8 7l4-4 4 4M8 10H5v11h14V10h-3" />
+        </svg>
+        in your browser, then <strong>Add to Home Screen</strong>.
+      </p>
+      <div class="popup-answers">
+        <button id="full-screen-tip-close" type="button">Got it</button>
       </div>
     </dialog>
 

@@ -81,7 +81,7 @@ export function createScene(container) {
 
   addGround(scene);
 
-  let lens = CAMERA;
+  let lens = { ...CAMERA, ...CAMERA.usualFrame };
 
   function fitToWindow() {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -92,7 +92,7 @@ export function createScene(container) {
   }
   fitToWindow();
 
-  // Changes how wide the camera looks: CAMERA or DRIVER_CAMERA of shared/config.js.
+  // Changes how wide the camera looks: DRIVER_CAMERA of shared/config.js, or CAMERA with one of its frames.
   function setLens(newLens) {
     lens = newLens;
     fitToWindow();

@@ -35,8 +35,6 @@ const EDGE_ROOM = 22;
 const NORTH_ROOM = 8;
 // Free pixels round the roads of the full map.
 const FULL_MAP_ROOM = 48;
-// One for each of the other players. They differ from the yellow and orange of the passengers.
-const RIVAL_COLOURS = ['#5cc8ff', '#7ee08f', '#e58cff', '#ffffff', '#ff8fb1'];
 
 // Carries a line on along a road, from one distance to another, which may be the smaller one.
 function followRoad(line, { path, from, to }) {
@@ -98,9 +96,8 @@ export function createMiniMap() {
   // The way that is shown, and its line. There is a new one a few times a second.
   let shownWay = null;
   let wayLine = null;
-  // The other players as { x, z, colour }, and the colour that each one keeps.
+  // The other players as { x, z, colour }.
   let rivals = [];
-  const rivalColours = new Map();
   let size = 0;
   let ratio = 1;
   let drawnAt = -Infinity;
@@ -275,19 +272,11 @@ export function createMiniMap() {
     drawArrow(player, SIZES.arrow * signs);
   }
 
-  // Takes the other players, as listed by roomConnection.js. Everybody keeps their colour while
-  // they are in the room, also when somebody else leaves.
+  // Takes the other players, as listed by roomConnection.js and with the colours of rivalColours.js.
   function showRivals(players) {
-    const ids = new Set(players.map(({ id }) => id));
-    for (const id of rivalColours.keys()) if (!ids.has(id)) rivalColours.delete(id);
-    rivals = players.map(({ id, move }) => {
-      if (!rivalColours.has(id)) {
-        const taken = new Set(rivalColours.values());
-        const free = RIVAL_COLOURS.find((colour) => !taken.has(colour));
-        rivalColours.set(id, free ?? RIVAL_COLOURS[0]);
-      }
+    rivals = players.map(({ move, colour }) => {
       const { x, z } = unpackMove(move);
-      return { x, z, colour: rivalColours.get(id) };
+      return { x, z, colour };
     });
   }
 

@@ -331,7 +331,8 @@ export const RIVALS = {
   viewDistance: 300,
   // Further away than this a bike is a simple one, as in the traffic.
   bikeDetail: 40,
-  name: { height: 22, fadeFrom: 55, fadeTo: 70 },
+  // Pixels on the screen, with the pointer, and metres.
+  name: { height: 31, fadeFrom: 80, fadeTo: 110 },
   horn: { halfVolumeDistance: 14, reach: 120 },
   bang: { halfVolumeDistance: 16, reach: 150 },
   // The clatter of a scooter that one of them has knocked over.
@@ -1712,17 +1713,21 @@ export const SPIT = {
 };
 
 export const CAMERA = {
-  // A wide view stretches the screen edges and causes motion sickness, so it is capped.
-  maxHorizontalFov: 72,
   verticalFov: 48,
   near: 0.3,
   distance: 9,
   minDistance: 5,
   maxDistance: 18,
-  // The share of these distances, and how many metres lower the camera looks so that the wheels stay in
-  // the picture: usually, and on phones and tablets, where everything looks small.
-  usualFrame: { distanceShare: 1, lookDown: 0 },
-  phoneFrame: { distanceShare: 0.79, lookDown: 1.15 },
+  // What is in the picture. A wide view stretches the screen edges and causes motion sickness, so it is
+  // capped. Phones and tablets are small, so there it is narrower, which makes the whole street bigger, and
+  // the camera stands closer and lower. It looks `lookDown` metres lower, or the wheels would be cut off.
+  usualFrame: { maxHorizontalFov: 72, distanceShare: 1, pitchShare: 1, lookDown: 0 },
+  phoneFrame: {
+    maxHorizontalFov: 61,
+    distanceShare: 0.88,
+    pitchShare: 0.78,
+    lookDown: 1.15
+  },
   pitch: 0.21,
   minPitch: 0.05,
   maxPitch: 1.4,

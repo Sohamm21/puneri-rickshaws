@@ -33,7 +33,9 @@ import { keepSeatOverReload, takeSavedSeat } from './network/savedSeat.js';
 import { loadPlayer, savePlayer } from './playerSettings.js';
 import { getLoudness, loadSound, saveSound } from './soundSettings.js';
 import { getNextTime, loadTimes, saveTimes } from './timeSettings.js';
+import { createRivalColours } from './rivalColours.js';
 import { createConsentPopup } from './ui/consentPopup.js';
+import { showFullScreenTip } from './ui/fullScreenTip.js';
 import { createHomeScreen } from './ui/homeScreen.js';
 import { createLoadingScreen } from './ui/loadingScreen.js';
 import { createLobbyScreen } from './ui/lobbyScreen.js';
@@ -140,6 +142,7 @@ const results = createResultScreen({
   onLeave: goHome
 });
 const miniMap = createMiniMap();
+const addRivalColours = createRivalColours();
 const soot = createSoot();
 const match = createMatchControl({
   onQuote: (option) => room?.quote(option),
@@ -310,8 +313,9 @@ function showNextTime() {
 
 // Shows the other players on the street and on the mini map.
 function showRivals(rivals) {
-  game?.showRivals(rivals);
-  miniMap.showRivals(rivals);
+  const coloured = addRivalColours(rivals);
+  game?.showRivals(coloured);
+  miniMap.showRivals(coloured);
 }
 
 function goHome() {
@@ -407,6 +411,8 @@ async function startStreet(listeners) {
 
 watchTouch();
 startCounting();
+// Somebody who was invited wants to join their friends, and the game on the home screen would not know the room.
+if (!getInvitedCode()) showFullScreenTip();
 showNextTime();
 keepSeatOverReload(() => room?.getSeat() ?? null);
 returnAfterReload();

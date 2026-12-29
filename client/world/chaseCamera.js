@@ -13,11 +13,11 @@ function getViewYaw({ yaw, speed, slip = 0, skid = 0 }) {
 // view they had, and the rickshaw stays where it was in the picture. `frame` is one
 // of the frames of CAMERA.
 export function createChaseCamera(camera, initialYaw = 0, frame = CAMERA.usualFrame) {
-  const { distanceShare, lookDown } = frame;
+  const { distanceShare, pitchShare, lookDown } = frame;
   let view = CAMERA;
   let followYaw = initialYaw;
   let orbitYaw = 0;
-  let pitch = CAMERA.pitch;
+  let pitch = CAMERA.pitch * pitchShare;
   let distance = CAMERA.distance * distanceShare;
   // How much closer than usual a building is forcing the camera.
   let wallPull = 0;
@@ -46,7 +46,7 @@ export function createChaseCamera(camera, initialYaw = 0, frame = CAMERA.usualFr
     if (!isDriving || timeSinceDrag < CAMERA.returnDelay) return;
     const amount = smoothingFactor(CAMERA.returnRate, dt);
     orbitYaw = lerp(orbitYaw, 0, amount);
-    pitch = lerp(pitch, view.pitch, amount);
+    pitch = lerp(pitch, view.pitch * pitchShare, amount);
   }
 
   function avoidBuildings(clearDistance, dt) {
@@ -121,7 +121,7 @@ export function createChaseCamera(camera, initialYaw = 0, frame = CAMERA.usualFr
     if (newView === view) return;
     view = newView;
     distance = view.distance * distanceShare;
-    pitch = view.pitch;
+    pitch = view.pitch * pitchShare;
   }
 
   return { update, reset, setView };

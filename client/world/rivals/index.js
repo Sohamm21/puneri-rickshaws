@@ -50,8 +50,8 @@ export function createRivals({
     return plates;
   }
 
-  function add(id, { name, plate, vehicle, horns, bangs, falls, smokes }) {
-    const label = createNameLabel(name, vehicle);
+  function add(id, { name, colour, plate, vehicle, horns, bangs, falls, smokes }) {
+    const label = createNameLabel({ name, colour, vehicle });
     group.add(label.sprite);
     rivals.set(id, {
       label,
@@ -97,7 +97,8 @@ export function createRivals({
     onBang({ state, pipeEnd: bike.getPipeEnd(), distance });
   }
 
-  // Takes the latest news about everybody else, as listed by roomConnection.js. Whoever is not in
+  // Takes the latest news about everybody else, as listed by roomConnection.js and with the
+  // colours of rivalColours.js. Whoever is not in
   // the list any more disappears. `now` is in seconds, and `viewer` is where the horns are heard.
   function receive(players, now, viewer) {
     const ids = new Set(players.map(({ id }) => id));
