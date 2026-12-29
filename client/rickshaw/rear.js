@@ -4,6 +4,12 @@ import { box, roundedEnd, tube } from '../geometry.js';
 // All sizes are in metres. x is right, y is up and -z is the front.
 const SIDES = [-1, 1];
 const LAMP = { x: 0.43, y: 0.685, width: 0.085, z: 1.3 };
+// The middle of the red part on both sides, for the glow in tailGlow.js.
+export const TAIL_LAMPS = SIDES.map((side) => ({
+  x: side * LAMP.x,
+  y: LAMP.y + 0.043,
+  z: LAMP.z + 0.03
+}));
 
 // One row of louvres in a dark opening, between two heights.
 function createLouvres(bottomY, topY, count) {

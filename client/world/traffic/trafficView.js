@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TRAFFIC, TRIPS } from '../../../shared/config.js';
+import { createBrakeLight } from '../../../shared/traffic/brakeLight.js';
 import { getSignal } from '../../../shared/traffic/givingWay.js';
 import { getCrossfall } from '../../../shared/street/roadSurface.js';
 import { clamp } from '../../../shared/math.js';
@@ -111,7 +112,8 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
       const wheels = places.map(({ travelled }) => ({ travelled, turned: 0 }));
       const { indicators, lights } = levels[0].model.userData;
       const bounces = members.map(() => createVehicleBounce(getHoleDepth));
-      return { instances, members, wheels, indicators, lights, bounces };
+      const brakeLights = members.map(createBrakeLight);
+      return { instances, members, wheels, indicators, lights, bounces, brakeLights };
     });
   });
   enableShadows(group);
@@ -131,13 +133,15 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
   function update(progress, frameTime, viewer = null) {
     const signalling = [];
     const driving = [];
-    for (const { instances, members, wheels, indicators, lights, bounces } of fleets) {
+    for (const fleet of fleets) {
+      const { instances, members, wheels, indicators, lights, bounces } = fleet;
       members.forEach(({ vehicle }, i) => {
         const placement = traffic.getPlacement(vehicle, progress);
-        const isFar =
-          viewer !== null &&
-          Math.hypot(placement.x - viewer.x, placement.z - viewer.z) > TRIPS.viewDistance;
-        if (vehicle.isAway || isFar) {
+        const distance =
+          viewer === null
+            ? 0
+            : Math.hypot(placement.x - viewer.x, placement.z - viewer.z);
+        if (vehicle.isAway || distance > TRIPS.viewDistance) {
           instances.moveCopy(i, { ...placement, y: 0, isHidden: true });
           return;
         }
@@ -153,7 +157,13 @@ export function createTrafficView(traffic, surfaceHeightAt, getHoleDepth = () =>
           roll: roll + bounce.roll
         };
         const side = getSignal(vehicle);
-        driving.push({ place, lights });
+        driving.push({
+          place,
+          lights,
+          look: vehicle.look,
+          isBraking: fleet.brakeLights[i](vehicle.speed, frameTime),
+          distance
+        });
         // After an accident it has no side, and all of them blink.
         if (side !== 0 || vehicle.crash) {
           signalling.push({

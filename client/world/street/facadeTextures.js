@@ -1,60 +1,35 @@
 import * as THREE from 'three';
 import { createCanvasTexture } from '../../canvasTexture.js';
-import { lightWindows } from './litWindows.js';
+import { chooseWindows } from './litWindows.js';
 import { addSpeckles } from '../groundTextures.js';
 import { chooseScan } from '../scans.js';
 import { showPaintedRooms } from './roomShader.js';
 import { wearWalls } from './wallWear.js';
+import {
+  drawWindows,
+  WINDOW_KINDS,
+  WINDOW_PICTURE,
+  WINDOW_SHAPES
+} from './windowPictures.js';
 
-export const UPPER_BAYS = 3;
-export const UPPER_FLOORS = 2;
+export const UPPER_BAYS = WINDOW_KINDS;
+export const UPPER_FLOORS = WINDOW_SHAPES;
 export const GROUND_BAYS = 4;
 
 const BAY = 256;
-const FLOOR = 220;
 const GROUND = 256;
 
 // Textures are near white so each building's own colour shows through. The dirt is in wallWear.js,
 // because here it would repeat with the windows.
-function drawPlaster(context, width, height, seed) {
+function drawPlaster(context, width, height, seed, speckles = 5000) {
   context.fillStyle = '#f0ede6';
   context.fillRect(0, 0, width, height);
-  addSpeckles(context, width, height, 5000, seed, 0.07);
-}
-
-function drawPane(context, x, y, width, height, curtain) {
-  const glass = context.createLinearGradient(x, y, x + width, y + height);
-  glass.addColorStop(0, '#7f98a6');
-  glass.addColorStop(0.45, '#465863');
-  glass.addColorStop(1, '#2c3a43');
-  context.fillStyle = glass;
-  context.fillRect(x, y, width, height);
-  if (!curtain) return;
-  context.fillStyle = curtain;
-  context.fillRect(x, y, width, height * 0.55);
-}
-
-function drawWindow(context, x, y, curtain) {
-  context.fillStyle = 'rgba(50,42,34,0.35)';
-  context.fillRect(x + 56, y + 48, 146, 124);
-  context.fillStyle = '#a59c8c';
-  context.fillRect(x + 58, y + 48, 140, 118);
-  drawPane(context, x + 66, y + 56, 58, 102, curtain);
-  drawPane(context, x + 132, y + 56, 58, 102, null);
-  context.fillStyle = 'rgba(40,40,40,0.55)';
-  for (let bar = 1; bar < 5; bar++) context.fillRect(x + 66, y + 56 + bar * 20, 124, 2);
-  context.fillStyle = '#c4bbab';
-  context.fillRect(x + 50, y + 166, 156, 9);
+  addSpeckles(context, width, height, speckles, seed, 0.07);
 }
 
 function drawUpperFloors(context) {
-  drawPlaster(context, BAY * UPPER_BAYS, FLOOR * UPPER_FLOORS, 31);
-  const curtains = [null, '#b7a58a', null, '#8d9aa0', null, '#a88474'];
-  for (let floor = 0; floor < UPPER_FLOORS; floor++) {
-    for (let bay = 0; bay < UPPER_BAYS; bay++) {
-      drawWindow(context, bay * BAY, floor * FLOOR, curtains[floor * UPPER_BAYS + bay]);
-    }
-  }
+  drawPlaster(context, WINDOW_PICTURE.width, WINDOW_PICTURE.height, 31, 12000);
+  drawWindows(context, 'colour');
 }
 
 function drawShutter(context, x, bottom) {
@@ -84,30 +59,17 @@ function drawGroundFloor(context) {
   drawOpenShop(context, BAY * 3);
 }
 
-// Red is height, for bumps. Green is roughness, so only the glass reflects the sky.
+// Red is height, for bumps. Green is roughness.
 const RELIEF = {
   wall: 'rgb(200,235,0)',
-  frame: 'rgb(225,170,0)',
-  glass: 'rgb(90,28,0)',
   shutter: 'rgb(150,130,0)',
   groove: 'rgb(120,150,0)'
 };
 
 function drawUpperRelief(context) {
   context.fillStyle = RELIEF.wall;
-  context.fillRect(0, 0, BAY * UPPER_BAYS, FLOOR * UPPER_FLOORS);
-  for (let floor = 0; floor < UPPER_FLOORS; floor++) {
-    for (let bay = 0; bay < UPPER_BAYS; bay++) {
-      const x = bay * BAY;
-      const y = floor * FLOOR;
-      context.fillStyle = RELIEF.frame;
-      context.fillRect(x + 58, y + 48, 140, 118);
-      context.fillRect(x + 50, y + 166, 156, 9);
-      context.fillStyle = RELIEF.glass;
-      context.fillRect(x + 66, y + 56, 58, 102);
-      context.fillRect(x + 132, y + 56, 58, 102);
-    }
-  }
+  context.fillRect(0, 0, WINDOW_PICTURE.width, WINDOW_PICTURE.height);
+  drawWindows(context, 'relief');
 }
 
 function drawGroundRelief(context) {
@@ -129,11 +91,10 @@ function createWallTexture(width, height, draw) {
   return texture;
 }
 
-// `grid` is what the picture shows, as in wallWear.js.
-function createWallMaterial(width, height, draw, drawRelief, grid) {
+function createWallMaterial(width, height, draw, drawRelief) {
   const relief = createWallTexture(width, height, drawRelief);
   relief.colorSpace = THREE.NoColorSpace;
-  const material = new THREE.MeshStandardMaterial({
+  return new THREE.MeshStandardMaterial({
     map: createWallTexture(width, height, draw),
     bumpMap: relief,
     bumpScale: 3,
@@ -141,25 +102,36 @@ function createWallMaterial(width, height, draw, drawRelief, grid) {
     roughness: 1,
     vertexColors: true
   });
-  return wearWalls(chooseScan(material, 'plaster'), grid);
+}
+
+// The upper floors, where every bay has a window of its own.
+function createUpperMaterial() {
+  const { width, height } = WINDOW_PICTURE;
+  const material = createWallMaterial(width, height, drawUpperFloors, drawUpperRelief);
+  chooseWindows(material, { kinds: WINDOW_KINDS, shapes: WINDOW_SHAPES });
+  return wearWalls(chooseScan(material, 'plaster'), {
+    bays: WINDOW_KINDS,
+    floors: WINDOW_SHAPES
+  });
 }
 
 export function createFacadeMaterials() {
   return {
     ground: showPaintedRooms(
-      createWallMaterial(BAY * GROUND_BAYS, GROUND, drawGroundFloor, drawGroundRelief),
+      wearWalls(
+        chooseScan(
+          createWallMaterial(
+            BAY * GROUND_BAYS,
+            GROUND,
+            drawGroundFloor,
+            drawGroundRelief
+          ),
+          'plaster'
+        )
+      ),
       GROUND_BAYS
     ),
-    upper: lightWindows(
-      createWallMaterial(
-        BAY * UPPER_BAYS,
-        FLOOR * UPPER_FLOORS,
-        drawUpperFloors,
-        drawUpperRelief,
-        { bays: UPPER_BAYS, floors: UPPER_FLOORS }
-      ),
-      { bays: UPPER_BAYS, floors: UPPER_FLOORS }
-    ),
+    upper: createUpperMaterial(),
     roof: chooseScan(
       new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
       'plaster'

@@ -3,23 +3,26 @@
 // both, one after the other, is one where they turn round at its end. The lane that carries on as a route
 // has a name of its own. FC Road is one-way, so a '-' there is somebody who goes the wrong way. With
 // `isThrough` they come in at the far end of the first road and leave at that of the last one. `fleet` is how many of
-// each kind drive there.
+// each kind drive there, and `eveningFleet` how many more in the evening.
 export const TRIPS = [
   {
     roads: ['limayeLane-', 'fcRoad+', 'shiroleLane+'],
     isThrough: true,
-    fleet: { car: 4, tempo: 1, scooter: 4, delivery: 1 }
+    fleet: { car: 4, tempo: 1, scooter: 4, delivery: 1 },
+    eveningFleet: { car: 2 }
   },
   {
     // Out past Vaishali.
     roads: ['bhandarkarLane-', 'fcRoad+', 'paranjapeLane+'],
     isThrough: true,
-    fleet: { car: 3, tempo: 1, scooter: 4, delivery: 1, bikeTaxi: 1 }
+    fleet: { car: 3, tempo: 1, scooter: 4, delivery: 1, bikeTaxi: 1 },
+    eveningFleet: { car: 2, scooter: 1 }
   },
   {
     roads: ['kelkarLane-', 'fcRoad+', 'shiroleLane+'],
     isThrough: true,
-    fleet: { car: 3, tempo: 1, scooter: 3, delivery: 1, bikeTaxi: 1 }
+    fleet: { car: 3, tempo: 1, scooter: 3, delivery: 1, bikeTaxi: 1 },
+    eveningFleet: { car: 2, scooter: 1 }
   },
   {
     // Past the Ranade Institute.
@@ -31,7 +34,8 @@ export const TRIPS = [
       'westsideLane-',
       'westsideEntry-'
     ],
-    fleet: { car: 4, tempo: 1, scooter: 7, delivery: 2, bikeTaxi: 1 }
+    fleet: { car: 4, tempo: 1, scooter: 7, delivery: 2, bikeTaxi: 1 },
+    eveningFleet: { car: 2, scooter: 1 }
   }
 ];
 

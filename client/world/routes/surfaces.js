@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STREET } from '../../../shared/config.js';
+import { STREET, TRIPS } from '../../../shared/config.js';
 import { clamp, lerp } from '../../../shared/math.js';
 import { mergeParts } from '../../geometry.js';
 import { chooseScan } from '../scans.js';
@@ -7,7 +7,7 @@ import { HEIGHTS } from '../street/heights.js';
 import { createEdgeLines, placeBeside } from './edgeLines.js';
 import { planMarkings } from './markings.js';
 import { createQuadSheet } from './quadSheet.js';
-import { wearTar } from './tarWear.js';
+import { TRACK_LANE, wearTar } from './tarWear.js';
 
 // A piece is drawn on its own, so that what is out of sight costs nothing.
 const PIECE_LENGTH = 100;
@@ -36,7 +36,7 @@ const WEAR = {
   street: { dustWidth: 1.4, dust: 0.75, repairs: 0.45 },
   lane: { dustWidth: 1.7, dust: 0.95, repairs: 1 }
 };
-const NO_WEAR = [0, 0];
+const NO_WEAR = [0, 0, 0, 0];
 // Metres from an opening in the kerb over which the wear of a road fades out, so that two roads agree
 // about the tar they share. Up to WEAR_ROOM from it there is none, as their tar can overlap beside a corner.
 const WEAR_FADE = 4;
@@ -60,7 +60,7 @@ function divide(from, to, spacing) {
 function createPieces(length) {
   const count = Math.ceil(length / PIECE_LENGTH);
   const pieces = Array.from({ length: count }, () => ({
-    tar: createQuadSheet('tarWear', 2),
+    tar: createQuadSheet('tarWear', 4),
     footpath: createQuadSheet(),
     paint: createQuadSheet('color', 3)
   }));
@@ -111,13 +111,20 @@ function addTar({ path, kerbs, kerbHalfWidth, kind, leads }, pieces) {
       .filter((along) => along > 0 && along < path.length)
   ]);
   const inner = kerbHalfWidth - dustWidth;
+  // Wheel tracks are drawn for lanes at one distance from the middle, so other roads are squeezed to it.
+  const squeeze = TRACK_LANE / Math.min(...TRIPS.kinds[kind].lanes.map(Math.abs));
   const offsets = [-kerbHalfWidth, -inner, inner, kerbHalfWidth];
   const rows = places.map((along) => {
     const [left, right] = [closedness(-1, along), closedness(1, along)];
     const patched = Math.min(left, right) * repairs;
     return {
       along,
-      wear: [left * dust, 0, 0, right * dust].map((amount) => [amount, patched]),
+      wear: [left * dust, 0, 0, right * dust].map((amount, i) => [
+        amount,
+        patched,
+        Math.min(left, right),
+        offsets[i] * squeeze
+      ]),
       points: offsets.map((offset) => {
         const isEdge = Math.abs(offset) === kerbHalfWidth;
         const isLead = along < 0 || along > path.length;

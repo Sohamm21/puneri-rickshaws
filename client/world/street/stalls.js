@@ -4,7 +4,7 @@ import { STREET } from '../../../shared/config.js';
 import { lerp } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
-import { lightFromDoor } from '../nightfall.js';
+import { createBulb, createBulbGlows, lightFromBulb } from './stallBulb.js';
 import { createCrate, createRod, createSheet, paint } from './stallParts.js';
 import { createStallTexture } from './stallPictures.js';
 import { RAIL, STOCK, TABLE } from './stallStock.js';
@@ -29,9 +29,6 @@ const DETAIL = {
   far: { cloth: 1, clothEnd: 1, roof: [2, 2], flap: 1, garment: [1, 1], isNear: false }
 };
 const DETAIL_DISTANCE = 30;
-// How strongly the bulb lights the goods in the evening. It is no real lamp.
-const BULB_LIGHT = 0.55;
-const BULB_TINT = [2.6, 2.3, 1.6];
 const BAMBOO = 0xe0b87c;
 const ROPE = 0xcab893;
 const DARK_METAL = 0x4a4d50;
@@ -255,7 +252,7 @@ function createUmbrella({ isNear }) {
   return [createRod([-0.05, 0, 0], [0, top, 0], 0.024, DARK_METAL), ...panels.flat()];
 }
 
-// The price on a piece of a box, and the bulb on a wire under the roof.
+// The price on a piece of a box, and the bulb under the roof.
 function createSmallThings({ price }, { isNear }) {
   const tag = createSheet(
     (across, up) => [
@@ -268,14 +265,7 @@ function createSmallThings({ price }, { isNear }) {
     price
   );
   if (!isNear) return [tag];
-  const bulb = paint(new THREE.SphereGeometry(0.04, 6, 5), 'white');
-  const { color } = bulb.attributes;
-  for (let i = 0; i < color.count; i++) color.setXYZ(i, ...BULB_TINT);
-  return [
-    tag,
-    createRod([0.3, 2.25, 0.1], [0.3, 1.86, 0.1], 0.005, 0x1d1d1f),
-    bulb.translate(0.3, 1.83, 0.1)
-  ];
+  return [tag, ...createBulb()];
 }
 
 // One stall in one mesh.
@@ -307,7 +297,7 @@ function createMaterial() {
     side: THREE.DoubleSide,
     roughness: 0.92
   });
-  return lightFromDoor(material, BULB_LIGHT);
+  return lightFromBulb(material);
 }
 
 // Stalls along the footpath, all facing the road. Each sells something else than the next one.
@@ -328,6 +318,7 @@ export function createStalls(stalls) {
         ],
         sameKind
       )
-    )
+    ),
+    createBulbGlows(placements)
   );
 }

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { SHOP_LIGHT } from '../../shared/config.js';
 import { drawLampMap, LAMP_MAP, LAMP_REACH } from './lampMap.js';
+import { drawShopLightMap } from './shopLightMap.js';
 
 // Metres above the road.
 export const LAMP_HEIGHT = 6.9;
@@ -9,11 +11,22 @@ const STRENGTH = 3.8;
 // They are switched on when it is darker than this, and not while the sun still shines.
 const ON_FROM = 0.5;
 const SHADE_PIXELS = 768;
+// Shops have warm bulbs or white tubes, as in roomShader.js. Out here both are warmer than there, on
+// purpose: the white one would look grey on the footpath, and the evening should feel warm.
+const BULB = [1, 0.6, 0.27];
+const TUBE = [1, 0.86, 0.68];
+const toVec3 = (colour) => `vec3(${colour.map((value) => value.toFixed(3)).join(', ')})`;
+const LAMP_PIXELS = LAMP_MAP.width * LAMP_MAP.depth * 4;
+// Keeps half a pixel away from the other half of the texture.
+const HALF_EDGE = (0.5 / (LAMP_MAP.depth * 2)).toFixed(7);
+
+// The lamplight is in the first half, and the light from shops in the second one. They share a
+// texture, because phones allow only 16 of them in a material.
 
 const texture = new THREE.DataTexture(
-  new Uint8Array(LAMP_MAP.width * LAMP_MAP.depth * 4),
+  new Uint8Array(LAMP_PIXELS * 2),
   LAMP_MAP.width,
-  LAMP_MAP.depth
+  LAMP_MAP.depth * 2
 );
 texture.magFilter = THREE.LinearFilter;
 texture.minFilter = THREE.LinearFilter;
@@ -31,7 +44,7 @@ export const lampShade = new THREE.WebGLRenderTarget(SHADE_PIXELS, SHADE_PIXELS,
 const lampMaps = [texture, lampShade.texture];
 // The corner of the map in the world, and 1 divided by its size.
 const lampArea = new Float32Array([0, 0, 1, 1]);
-// How bright the lamps are. Only the first number is used.
+// How bright the street lamps are, and the light from the shops.
 const lampLevel = new Float32Array(2);
 // The corner of the picture of the shadows in the world, and 1 divided by its size.
 const lampShadeArea = new Float32Array(3);
@@ -45,14 +58,15 @@ uniform vec2 lampLevel;
 
 const FRAGMENT = /* glsl */ `
 #ifdef USE_FOG
-if (lampLevel.x > 0.0) {
+if (max(lampLevel.x, lampLevel.y) > 0.0) {
   // Multiplied from the left, the matrix turns the view back into directions of the world.
   vec3 lampSpot = (vec4(vHazeView, 0.0) * viewMatrix).xyz + cameraPosition;
-  vec4 lampFound = texture2D(lampMaps[0], (lampSpot.xz - lampArea.xy) * lampArea.zw);
+  vec3 lampNormal = (vec4(normal, 0.0) * viewMatrix).xyz;
+  vec2 lampPlace = clamp((lampSpot.xz - lampArea.xy) * lampArea.zw, 0.0, 1.0) * vec2(1.0, 0.5);
+  vec4 lampFound = texture2D(lampMaps[0], vec2(lampPlace.x, min(lampPlace.y, 0.5 - ${HALF_EDGE})));
   vec2 lampAway = (lampFound.xy * 2.0 - 1.0) * ${LAMP_REACH.toFixed(1)};
   vec3 lampRay = normalize(
     vec3(lampAway.x, ${LAMP_HEIGHT.toFixed(1)} - lampSpot.y, lampAway.y) + 0.001);
-  vec3 lampNormal = (vec4(normal, 0.0) * viewMatrix).xyz;
   vec2 lampShadeSpot = (lampSpot.xz - lampShadeArea.xy) * lampShadeArea.z;
   vec2 lampShadeEdge = min(lampShadeSpot, 1.0 - lampShadeSpot);
   // The shadows lie on the road, the kerbs and the footpath, and end where their picture does.
@@ -65,8 +79,21 @@ if (lampLevel.x > 0.0) {
   // The heads shine downwards. Only the leaves around them catch some light too.
   float lampBelow = 1.0 - smoothstep(-0.5, 2.2, lampSpot.y - ${LAMP_HEIGHT.toFixed(1)});
   reflectedLight.directDiffuse += material.diffuseColor
-    * vec3(${COLOUR.map((value) => value.toFixed(3)).join(', ')})
+    * ${toVec3(COLOUR)}
     * (lampLevel.x * lampFound.z * lampFound.z * lampFacing * lampBelow);
+
+  // Its height counts for the direction only: the map knows how bright it is at the ground.
+  vec4 shopFound = texture2D(
+    lampMaps[0], vec2(lampPlace.x, max(lampPlace.y + 0.5, 0.5 + ${HALF_EDGE})));
+  vec2 shopAway = (shopFound.xy * 2.0 - 1.0) * ${SHOP_LIGHT.reach.toFixed(1)};
+  vec3 shopRay = normalize(
+    vec3(shopAway.x, ${SHOP_LIGHT.height.toFixed(1)} - lampSpot.y, shopAway.y) + 0.001);
+  float shopFacing = 0.12 + 0.88 * max(0.0, dot(lampNormal, shopRay));
+  float shopBelow = 1.0 - smoothstep(
+    ${SHOP_LIGHT.top.map((value) => value.toFixed(1)).join(', ')}, lampSpot.y);
+  reflectedLight.directDiffuse += material.diffuseColor
+    * mix(${toVec3(BULB)}, ${toVec3(TUBE)}, shopFound.a)
+    * (lampLevel.y * shopFound.z * shopFound.z * shopFacing * shopBelow);
 }
 #endif
 `;
@@ -90,8 +117,18 @@ export function enableLampLight() {
 
 // Puts lamps at these places, given as { x, z } of their heads.
 export function placeLampLight(heads) {
-  const { x, z, width, depth } = drawLampMap(texture.image.data, heads, LAMP_HEIGHT);
+  const pixels = texture.image.data.subarray(0, LAMP_PIXELS);
+  const { x, z, width, depth } = drawLampMap(pixels, heads, LAMP_HEIGHT);
   lampArea.set([x, z, 1 / width, 1 / depth]);
+  texture.needsUpdate = true;
+}
+
+// Puts the light from open shops and stalls on the ground in front of them, as described in
+// shopLightMap.js. Call it after placeLampLight, whose part of the world it shares.
+export function placeShopLight(lights) {
+  const [x, z, perWidth, perDepth] = lampArea;
+  const area = { x, z, width: 1 / perWidth, depth: 1 / perDepth };
+  drawShopLightMap(texture.image.data.subarray(LAMP_PIXELS), lights, area, LAMP_MAP);
   texture.needsUpdate = true;
 }
 
@@ -104,9 +141,11 @@ export function isLampLightOn() {
   return lampLevel[0] > 0;
 }
 
-// Switches the lamps on when it gets dark. Returns how bright they are, from 0 to 1.
+// Switches the lamps on when it gets dark, and the light from shops with them, which already shows a
+// little at golden hour. Returns how bright the lamps are, from 0 to 1.
 export function setLampLight(nightfall) {
   const level = nightfall > ON_FROM ? nightfall : 0;
   lampLevel[0] = level * STRENGTH;
+  lampLevel[1] = nightfall * SHOP_LIGHT.strength;
   return level;
 }

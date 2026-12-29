@@ -205,10 +205,10 @@ function isAlone(vehicle, others, room) {
 
 // The vehicles that drive the `trips` of trips.js, spread out along them. Nobody starts close to `clear`,
 // places { x, z } on the map. The list is in the order of the fleets whatever the random numbers are, because
-// the server and the pages have to mean the same vehicle by the same number.
-function createTripVehicles(trips, random, clear) {
+// the server and the pages have to mean the same vehicle by the same number. Those in `there` have their places.
+function createTripVehicles(trips, random, clear, there = []) {
   const vehicles = [];
-  const others = [];
+  const others = [...there];
   for (const { path, fleet } of trips) {
     const members = Object.entries(fleet).flatMap(([kind, count]) =>
       Array.from({ length: count }, () => createVehicle(kind, false, random, path))
@@ -225,6 +225,21 @@ function createTripVehicles(trips, random, clear) {
       placed.push(vehicle);
     });
     others.push(...placed);
+  }
+  return vehicles;
+}
+
+// Those who only drive in the evening. They have random numbers of their own, so that everybody else does the
+// same with and without them, and they are always in the list, so that it is as long at any time of day.
+function createEveningVehicles(trips, seed, clear, { there, isEvening }) {
+  const evening = trips.map(({ path, eveningFleet = {} }) => ({
+    path,
+    fleet: eveningFleet
+  }));
+  const vehicles = createTripVehicles(evening, createRandom(seed + 1), clear, there);
+  for (const vehicle of vehicles) {
+    vehicle.isEveningOnly = true;
+    vehicle.isAway ||= !isEvening;
   }
   return vehicles;
 }
@@ -256,22 +271,27 @@ function findTouched(vehicle, others) {
 // All the moving traffic of a map. It has no graphics or physics in it, so a server can run it. It drives
 // the `trips` of trips.js, or up and down the main road of a map that has none.
 // Drivers slow down for the `speedBreakers` of the map. `keepClear` says where players start, as
-// distances along the road.
+// distances along the road. More of them drive if `isEvening`.
 export function createTraffic(
   road,
-  { seed = SEED, speedBreakers = [], keepClear = [road.spawn], trips = [] } = {}
+  {
+    seed = SEED,
+    speedBreakers = [],
+    keepClear = [road.spawn],
+    trips = [],
+    isEvening = false
+  } = {}
 ) {
   const random = createRandom(seed);
   const breakers = speedBreakers.filter(({ lane }) => lane === null);
   const { southEnd, northEnd } = getEnds(road);
+  const clear = keepClear.map((distance) => road.at(distance));
   const vehicles =
     trips.length > 0
-      ? createTripVehicles(
-          trips,
-          random,
-          keepClear.map((distance) => road.at(distance))
-        )
+      ? createTripVehicles(trips, random, clear)
       : createVehicles(road, random, keepClear);
+  const there = [...vehicles];
+  vehicles.push(...createEveningVehicles(trips, seed, clear, { there, isEvening }));
   const bounds = getBounds(road);
   let time = 0;
   let steps = 0;
@@ -582,6 +602,7 @@ export function createTraffic(
     const slowest = Math.min(...hit.map(({ velocity }) => velocity * vehicle.direction));
     vehicle.distance = distance;
     vehicle.speed = clamp(slowest, 0, vehicle.speed);
+    vehicle.heldUpBy = hit[0].source ?? hit[0];
     if (findHit().length > 0) vehicle.heading = heading;
   }
 
@@ -749,6 +770,17 @@ export function createTraffic(
     );
   }
 
+  // Whether a vehicle has no business on the road at this time of day. It leaves when nobody sees it.
+  function isOffDuty({ isEveningOnly, isAway, place }, rickshaws) {
+    if (!isEveningOnly || isEvening) return false;
+    return (
+      isAway ||
+      rickshaws.every(
+        ({ x, z }) => Math.hypot(x - place.x, z - place.z) > TRIPS.returnDistance
+      )
+    );
+  }
+
   // Moves one vehicle on.
   function updateVehicle(vehicle, surroundings, dt) {
     // Those who are far away take longer steps.
@@ -788,6 +820,10 @@ export function createTraffic(
     vehicles.forEach((vehicle, i) => {
       rememberPlace(vehicle);
       vehicle.impactSpeed = null;
+      if (isOffDuty(vehicle, rickshaws)) {
+        vehicle.isAway = true;
+        return;
+      }
       if (vehicle.isAway) {
         if (vehicle.isDown) return;
         if (vehicle.path.isLoop) returnToTrip(vehicle, rickshaws);
@@ -863,6 +899,11 @@ export function createTraffic(
     });
   }
 
+  // Lets the vehicles of the evening join the others, or go home. They come and go out of sight.
+  function setEvening(isOn) {
+    isEvening = isOn;
+  }
+
   const getSignalColours = () => road.signals.map((_, i) => getSignalColour(time, i));
 
   return {
@@ -875,6 +916,7 @@ export function createTraffic(
     getPlacement,
     getMainRoadTraffic,
     getSignalColours,
+    setEvening,
     // Seconds since it started.
     getTime: () => time
   };

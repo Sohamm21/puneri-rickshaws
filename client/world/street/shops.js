@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { SHOP_LIGHT } from '../../../shared/config.js';
 import { createRandom } from '../../../shared/random.js';
 import { box, groupByArea, mergeColoured } from '../../geometry.js';
 import { lightFromDoor } from '../nightfall.js';
+import { createBoardHalos } from './boardHalos.js';
 import { createAwningArms, createAwningSheet } from './awnings.js';
 import { hangGarments, mergeCloth, mergeGarments, stackGarments } from './garments.js';
 import { createRoomMaterial } from './roomShader.js';
@@ -19,6 +21,7 @@ import {
   createShopInside,
   FRONT_DEPTH,
   getFasciaColour,
+  PILLAR,
   SHOP_COLOURS,
   STEP_HEIGHT
 } from './shopfronts.js';
@@ -88,6 +91,20 @@ function createBoard(shop) {
 }
 
 const isTrading = ({ isBoard, front }) => !isBoard && front !== 'closed';
+
+// The light that falls out of an open shop, for shopLightMap.js.
+function getGroundLight({ x, z, yaw, width, luck }) {
+  const opening = width - PILLAR.width * 2;
+  return {
+    x,
+    z,
+    yaw,
+    width: opening,
+    power: opening * SHOP_LIGHT.shopPower,
+    // The same bulbs and tubes as in roomShader.js.
+    warmth: 1 - THREE.MathUtils.smoothstep(luck, 0.35, 0.75)
+  };
+}
 
 function createGoods(shops) {
   const group = new THREE.Group();
@@ -169,6 +186,8 @@ export function createShops(places) {
   group.add(...groupByArea(shops, GOODS_AREA).map(createNearbyGoods));
 
   const boards = [...shops.map(placeShopSign), ...upstairs.map(placeUpstairsSign)];
+  group.add(createBoardHalos(boards));
+  group.userData.groundLights = shops.filter(isTrading).map(getGroundLight);
   const ordinary = boards.filter(({ design }) => design);
   if (ordinary.length > 0) group.add(createShopSigns(ordinary));
   const signs = [

@@ -11,6 +11,7 @@ export const STEERING = { y: 0.985, z: -0.405, rake: 0.42, turn: 0.42 };
 // Middle of the right grip, and how far its outer end is turned back, in radians.
 export const GRIP = { x: 0.3, y: 1.045, z: -0.345, sweep: 0.22 };
 export const HEADLAMP = { y: 0.9, z: -0.665 };
+export const TAIL_LAMP = { x: 0, y: 0.85, z: 0.985 };
 // Tops of the pegs under the shoes, and how far out the middle of a shoe is.
 export const RIDER_PEG = { x: 0.18, top: 0.315, z: 0.0 };
 export const PASSENGER_PEG = { x: 0.225, top: 0.4, z: 0.33 };

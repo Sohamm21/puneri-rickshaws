@@ -2,7 +2,7 @@ import { UPSTAIRS_BOARDS } from '../../../shared/street/ordinaryShops.js';
 import { createRandom } from '../../../shared/random.js';
 import { box } from '../../geometry.js';
 import { chooseBoardDesign } from './boardDesigns.js';
-import { getBoardPlace } from './shopfronts.js';
+import { getBoardPlace, getSpotOffset } from './shopfronts.js';
 import { SIGN_ASPECT } from './signs.js';
 import { wallBox } from './wallBox.js';
 
@@ -26,7 +26,8 @@ function placeSign(shop, sign, { width, y, forward }) {
 // The words over a shop's door.
 export function placeShopSign(shop) {
   const { signWidth, y, thickness } = getBoardPlace(shop);
-  return placeSign(shop, shop, { width: signWidth, y, forward: thickness + 0.012 });
+  const sign = { ...shop, spotOffset: getSpotOffset(shop) };
+  return placeSign(shop, sign, { width: signWidth, y, forward: thickness + 0.012 });
 }
 
 // Boards sticking out from the wall, so drivers can read the famous names from down the road.

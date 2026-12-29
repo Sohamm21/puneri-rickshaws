@@ -476,7 +476,8 @@ export const SPEED_BREAKERS = {
 
 // Metres and seconds. The walking lanes lie behind the bollards, out of a rickshaw's reach.
 export const PEOPLE = {
-  spacing: 7,
+  spacing: 10.5,
+  // Of those on the smaller roads. On the main road they stand in groups.
   standingShare: 0.3,
   phoneShare: 0.25,
   minWalkSpeed: 0.9,
@@ -490,8 +491,9 @@ export const PEOPLE = {
   turnRoom: { behind: 2.6, ahead: 1.1 },
   northLane: 9.5,
   southLane: 10.3,
-  standingLane: 11.05,
-  detailDistance: 24,
+  // Up to where faces and folds are drawn, and up to where people have their own clothes and bags.
+  detailDistance: 10,
+  simpleDistance: 24,
   viewDistance: 90,
   // Metres per second squared for someone strolling along the footpath.
   acceleration: 2,
@@ -575,6 +577,40 @@ export const PEOPLE = {
     returnDelay: 20
   },
 
+  // Sellers and customers at the stalls, whose middle is `offset` metres from that of the road. Places
+  // are metres `along` the road and `out` towards it from there.
+  stalls: {
+    offset: 8.35,
+    // As in stalls.js: how many kinds there are, their order, and the ones with goods on a rail.
+    kinds: 7,
+    kindStep: 3,
+    railKinds: [0, 4, 5],
+    stool: { along: 0.64, out: -0.62 },
+    behind: { along: 0.35, out: -0.68 },
+    beside: { along: 1.42, out: 0.05 },
+    customer: { out: 0.82, apart: 0.75 },
+    sittingShare: 0.55,
+    // How much lower than standing somebody on the stool is.
+    stoolDrop: 0.4,
+    customerEvery: 4,
+    pairShare: 0.35,
+    // The least metres between two of them, and to the middle of the next stall.
+    spacing: 0.6,
+    otherStallRoom: 1.3,
+    size: { halfWidth: 0.2, halfLength: 0.2, height: 1.6 }
+  },
+
+  // Those who stand together behind the walkers on the main road.
+  groups: {
+    spacing: 20,
+    offset: 11.1,
+    // To the wall of a building, which can have a step in front.
+    wallRoom: 0.7,
+    perchDrop: 0.06,
+    // Their hands and heads only move this near.
+    movingReach: 45
+  },
+
   // The people on the footpaths of ROUTES.
   routes: {
     // Metres of footpath for each of them.
@@ -594,6 +630,40 @@ export const PEOPLE = {
     horn: { reachAcross: 2, room: 0.15 },
     // The most of them that are drawn at the same time with one model.
     mostPerModel: 48
+  }
+};
+
+// Animals that never move from their place. Metres, with `offset` from the middle of the road, and `room`
+// to the middle of other things. `size` is what a rickshaw can run into.
+export const ANIMALS = {
+  viewDistance: 70,
+  dog: {
+    count: 6,
+    offset: 8.6,
+    search: 80,
+    room: {
+      end: 8,
+      opening: 2,
+      crossing: 4,
+      spot: 2.2,
+      person: 1.6,
+      thing: 1.6,
+      stall: 2.4
+    },
+    size: { halfWidth: 0.28, halfLength: 0.38, height: 0.8 },
+    // Seconds for which a horn within `hornReach` metres keeps a head up, and how fast it goes up.
+    alertTime: 4,
+    hornReach: 18,
+    headRate: 1.6
+  },
+  cow: {
+    offset: 5.45,
+    fromSpawn: 30,
+    leastLane: 30,
+    fromEnd: 2.4,
+    fromWall: 1.5,
+    room: { opening: 3, crossing: 9, spot: 4.5, parked: 2.6 },
+    size: { halfWidth: 0.36, halfLength: 1.15, height: 1.4 }
   }
 };
 
@@ -903,6 +973,44 @@ export const TRIPS = {
   // Where they start a trip again that does not go round, nobody may be closer than this.
   startDistance: 70,
   viewDistance: 330
+};
+
+// The lamps of vehicles in the evening. Metres and seconds. `fade` is between which distances from the player
+// something disappears, and strengths go up to 1.
+export const VEHICLE_LIGHTS = {
+  // The light is on while the speed falls faster than `on`, in metres per second squared, until it falls slower
+  // than `off`, and below the speed `standing`. `memory` evens out small changes.
+  brake: { on: 0.9, off: 0.3, standing: 0.3, memory: 0.25, shortest: 0.35 },
+  // Most have warm bulbs, and a share of them white lamps.
+  front: { bulb: 0xffd596, led: 0xf0f3ff, ledShare: 0.35, size: 3.2 },
+  tail: {
+    colour: 0xff1c10,
+    brakeColour: 0xff2e1c,
+    driving: { size: 1.1, strength: 0.8 },
+    braking: { size: 2.3, strength: 1 }
+  },
+  // However far away, a lamp stays a few pixels wide. `nearer` keeps the bodywork from cutting it.
+  points: { leastPixels: 5, nearer: 0.15, fade: [230, 320] },
+  // The light on the road in front of a vehicle.
+  pool: {
+    reach: 14,
+    halfWidth: 4.2,
+    // Above the wheels, because the tar of the main road is higher than that of a side lane.
+    height: 0.12,
+    nearerShare: 0.06,
+    strength: 1,
+    fade: [90, 150]
+  },
+  // The light in dusty air, from the lamp to where it ends.
+  beam: {
+    reach: 6,
+    halfWidths: [0.07, 0.75],
+    drop: 0.06,
+    strength: 0.16,
+    fade: [30, 60]
+  },
+  // The glow of the player's own tail lamps, which are always close to the camera.
+  own: { size: 0.6, driving: 0.3, braking: 0.95 }
 };
 
 // Units: metres, seconds, radians.
@@ -1664,4 +1772,21 @@ export const SKID_MARKS = {
   bikeTyre: { width: 0.17, length: 0.26 },
   // How much of the road the hardest slide covers, from 0 to 1.
   darkness: 1
+};
+
+// The light that open shops and the bulbs of stalls throw on the ground in the evening. Metres from
+// them to where it ends, and how high it comes from on average. `strength` is how bright it is beside
+// the street lamps, and `shopPower` how much of it a metre of shopfront gives.
+export const SHOP_LIGHT = {
+  reach: 9,
+  height: 1.4,
+  strength: 5,
+  // Between these heights it ends, because the board and the awning are in the way.
+  top: [1.9, 3.3],
+  // Metres between the spots of light that a shopfront is made of.
+  sampleSpacing: 0.8,
+  shopPower: 0.8,
+  // A famous place with its own building has more wall and less opening.
+  famousPower: 0.45,
+  bulbPower: 0.7
 };

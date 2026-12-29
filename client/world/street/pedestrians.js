@@ -13,7 +13,7 @@ const BODY_ROOM = 0.6;
 const BILLBOARD_ROOM = 1.5;
 
 // How far out from the road it is clear, up to the first building.
-function getClearOffset({ road, layout, places }, buildings, side, distance) {
+export function getClearOffset({ road, layout, places }, buildings, side, distance) {
   const isCampus = places.campuses.some(
     (campus) => campus.side === side && distance >= campus.from && distance <= campus.to
   );
@@ -51,14 +51,12 @@ export function findWalkingPaths(map, buildings) {
 }
 
 // `turn` is 0 when heading north and PI when heading south.
-function createPedestrian(path, distance, canStand, random) {
-  const isStanding = canStand && random() < PEOPLE.standingShare;
+function createPedestrian(path, distance, random) {
   return {
     path,
     distance,
-    isStanding,
     speed: lerp(PEOPLE.minWalkSpeed, PEOPLE.maxWalkSpeed, random()),
-    turn: isStanding ? random() * Math.PI * 2 : random() < 0.5 ? 0 : Math.PI,
+    turn: random() < 0.5 ? 0 : Math.PI,
     isHeadingNorth: true,
     ...createStride(random() * 10),
     currentSpeed: 0,
@@ -67,22 +65,24 @@ function createPedestrian(path, distance, canStand, random) {
 }
 
 // How far from the middle of the road somebody is. They change lanes while they turn round.
-function getLane({ isStanding, turn }) {
-  if (isStanding) return PEOPLE.standingLane;
+function getLane({ turn }) {
   const southward = (1 - Math.cos(turn)) / 2;
   return lerp(PEOPLE.northLane, PEOPLE.southLane, southward);
 }
 
-export function createPedestrians(map, buildings) {
+// Everybody who walks along the footpaths of the main road.
+export function createPedestrians(
+  map,
+  buildings,
+  paths = findWalkingPaths(map, buildings)
+) {
   const { road } = map;
   const random = createRandom(SEED);
-  const pedestrians = findWalkingPaths(map, buildings).flatMap((path) => {
+  const pedestrians = paths.flatMap((path) => {
     const group = [];
     let distance = path.from + random() * PEOPLE.spacing;
     while (distance < path.to) {
-      const clearOffset = getClearOffset(map, buildings, path.side, distance);
-      const canStand = clearOffset > PEOPLE.standingLane + BODY_ROOM;
-      const pedestrian = createPedestrian(path, distance, canStand, random);
+      const pedestrian = createPedestrian(path, distance, random);
       pedestrian.isHeadingNorth = pedestrian.turn === 0;
       group.push(pedestrian);
       distance += PEOPLE.spacing * (0.3 + random() * 1.4);
@@ -113,8 +113,7 @@ export function createPedestrians(map, buildings) {
     const newDirection = pedestrian.isHeadingNorth ? -1 : 1;
     return groups.get(pedestrian.path).every((other) => {
       if (other === pedestrian) return true;
-      if (other.isStanding || other.isHeadingNorth === pedestrian.isHeadingNorth)
-        return true;
+      if (other.isHeadingNorth === pedestrian.isHeadingNorth) return true;
       const gap = (other.distance - pedestrian.distance) * newDirection;
       return gap < -behind || gap > ahead;
     });
@@ -141,9 +140,7 @@ export function createPedestrians(map, buildings) {
   }
 
   function update(dt) {
-    for (const pedestrian of pedestrians) {
-      if (!pedestrian.isStanding) walk(pedestrian, dt);
-    }
+    for (const pedestrian of pedestrians) walk(pedestrian, dt);
   }
 
   function getPlacement(pedestrian) {

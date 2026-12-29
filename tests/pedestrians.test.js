@@ -45,14 +45,13 @@ describe('pedestrians', () => {
   it('keep moving instead of all waiting for each other', () => {
     const { pedestrians, update } = createPedestrians(map, buildings);
     for (let time = 0; time < 120; time += FRAME) update(FRAME);
-    const walkers = pedestrians.filter(({ isStanding }) => !isStanding);
-    const moving = walkers.filter(({ currentSpeed }) => currentSpeed > 0.3);
-    expect(moving.length / walkers.length).toBeGreaterThan(0.85);
+    const moving = pedestrians.filter(({ currentSpeed }) => currentSpeed > 0.3);
+    expect(moving.length / pedestrians.length).toBeGreaterThan(0.85);
   });
 
   it('turn round at the end of their path', () => {
     const { pedestrians, update } = createPedestrians(map, buildings);
-    const walker = pedestrians.find(({ isStanding }) => !isStanding);
+    const walker = pedestrians[0];
     Object.assign(walker, {
       distance: walker.path.to - 1,
       isHeadingNorth: true,

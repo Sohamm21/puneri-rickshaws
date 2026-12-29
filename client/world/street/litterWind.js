@@ -5,6 +5,8 @@ import { fadeBy } from '../../pixelFade.js';
 import { changeShader } from '../../shaderChanges.js';
 
 const { reach, push, lift, fullSpeed, mostVehicles } = LITTER.gust;
+// How far the breeze moves the lightest pieces to and fro, in metres.
+const DRIFT = 0.1;
 // Only these are big enough to stir up what lies in the gutter.
 const BIG_KINDS = ['bus', 'tempo'];
 
@@ -21,6 +23,9 @@ const VERTEX_MOVE = /* glsl */ `
 #include <begin_vertex>
 vLitterGap = distance(cameraPosition.xz, piece.xy);
 if (piece.z > 0.0) {
+  // Leaves and paper creep along the kerb even when nobody passes.
+  float drift = litterTime * 0.4 + piece.w * 47.0;
+  transformed.xz += vec2(sin(drift), cos(drift * 1.5)) * (piece.z * piece.z * ${DRIFT.toFixed(2)});
   vec2 drag = vec2(0.0);
   for (int i = 0; i < ${mostVehicles}; i++) {
     float gap = distance(piece.xy, litterGusts[i].xy);

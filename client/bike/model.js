@@ -9,6 +9,7 @@ import { createFillerCap } from './fillerCap.js';
 import { createFrame, createRearEnd, createShocks } from './frame.js';
 import { createCloseHandlebar, createHornButton } from './handlebar.js';
 import { createHeadlamp } from './headlamp.js';
+import { createTailGlow } from '../world/tailGlow.js';
 import { createLabels } from './labels.js';
 import { createRiderShift } from './lean.js';
 import {
@@ -16,7 +17,8 @@ import {
   REAR_AXLE,
   STEERING,
   SWINGARM_PIVOT,
-  WHEEL_RADIUS
+  WHEEL_RADIUS,
+  TAIL_LAMP
 } from './measures.js';
 import { createPainter } from './paint.js';
 import { createPassengerSeat } from './passenger.js';
@@ -76,6 +78,7 @@ export function createBikeModel({
   const hornPress = createHornPress();
   const shiftRider = createRiderShift(BIKE.lean);
   const headlamp = createHeadlamp(isClose);
+  const tailGlow = createTailGlow([TAIL_LAMP]);
 
   const frontWheel = createRollingWheel(
     'frontWheel',
@@ -124,7 +127,8 @@ export function createBikeModel({
     swingarm.hinge,
     steering.hinge,
     rider.root,
-    passenger.root
+    passenger.root,
+    tailGlow.points
   );
   chassis.name = 'chassis';
   const suspension = new THREE.Group().add(chassis);
@@ -157,6 +161,7 @@ export function createBikeModel({
     suspension.position.y = bump.lift;
     suspension.rotation.set(bump.pitch, 0, bump.roll);
     chassis.rotation.z = -lean;
+    tailGlow.update(speed, dt);
     const angle = steer * STEERING.turn;
     steering.turning.rotation.y = angle;
     rider.setSteer(angle);
@@ -192,6 +197,12 @@ export function createBikeModel({
     return rider.eyes.getWorldPosition(eyesPlace);
   }
 
+  // Lights its lamps, from 0 by day to 1 at night.
+  function setNightfall(amount) {
+    headlamp.setNightfall(amount);
+    tailGlow.setNightfall(amount);
+  }
+
   return {
     root,
     chassis,
@@ -205,7 +216,7 @@ export function createBikeModel({
     viewPitch: RIDER_VIEW_PITCH,
     // Takes the passenger { kind, id } on board, or null for nobody.
     setPassenger: passenger.show,
-    setNightfall: headlamp.setNightfall
+    setNightfall
   };
 }
 

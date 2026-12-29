@@ -158,8 +158,9 @@ describe('traffic on trips', () => {
 
   it('never stands still for ever', () => {
     expect(seen.stuck).toBeLessThan(26);
-    const moving = traffic.vehicles.filter(({ isAway, speed }) => !isAway && speed > 1);
-    expect(moving.length).toBeGreaterThan(traffic.vehicles.length * 0.6);
+    const onDuty = traffic.vehicles.filter(({ isEveningOnly }) => !isEveningOnly);
+    const moving = onDuty.filter(({ isAway, speed }) => !isAway && speed > 1);
+    expect(moving.length).toBeGreaterThan(onDuty.length * 0.6);
   });
 
   it('has the same vehicles in the same order for every seed', () => {

@@ -1,21 +1,25 @@
 import * as THREE from 'three';
 import { createRoadCrossers } from '../../../shared/people/roadCrossers.js';
-import { STREET } from '../../../shared/config.js';
+import { SHOP_LIGHT, STREET } from '../../../shared/config.js';
+import { placeAnimals } from '../../../shared/street/animals.js';
 import { placeGarbage } from '../../../shared/street/garbage.js';
 import { createClearDistance, getSquare } from '../../../shared/street/outlines.js';
 import { signedOffset, TREE_TRUNK_RADIUS } from '../../../shared/street/streetLayout.js';
 import { getMapModels } from '../../maps/index.js';
 import { pause } from '../../pause.js';
+import { placeShopLight } from '../lampLight.js';
 import { keepDark } from '../nightfall.js';
 import { createRoutesView } from '../routes/index.js';
 import { applyScans } from '../scans.js';
 import { applySplats } from '../splatting.js';
 import { enableShadows } from '../sun.js';
 import { weatherGroup } from '../weathering.js';
+import { createAnimals } from './animals.js';
 import { createBillboards } from './billboards.js';
 import { prepareBoardPictures } from './boardPictures.js';
 import { createBuildings, findOpenFronts, planBuildings } from './buildings.js';
 import { createArchGates, createCampuses, createCampusSigns } from './campuses.js';
+import { updateBreeze } from './foliage.js';
 import {
   createInfillBuildings,
   placeFamousShops,
@@ -111,6 +115,18 @@ function createEndSigns(road) {
   );
 }
 
+// The light that falls out of a famous place with its own building.
+function getFamousLight({ x, z, yaw, width }) {
+  return { x, z, yaw, width, power: width * SHOP_LIGHT.famousPower, warmth: 1 };
+}
+
+// The light of all open shops and stalls in a group, which they keep in their `userData`.
+function findGroundLights(group) {
+  const lights = [];
+  group.traverse(({ userData }) => lights.push(...(userData.groundLights ?? [])));
+  return lights;
+}
+
 // Buildings that do not face the main road are homes.
 function markHomes(buildings, road) {
   return buildings.map((building) => {
@@ -168,7 +184,8 @@ export async function createStreet(
     { onWalkerKnockdown }
   );
   const signals = createSignals(layout.signals);
-  const scooters = createScooterView(layout.parkedScooters);
+  const scooters = createScooterView([...layout.parkedScooters, ...people.scooters]);
+  const animals = createAnimals(placeAnimals(map));
   const cars = createCarView(layout.parkedCars);
   const parked = keepDark(new THREE.Group().add(scooters.group, cars.group));
   const lamps = createLamps(layout.lamps);
@@ -209,6 +226,7 @@ export async function createStreet(
     signals.group,
     weatherGroup(parked, VEHICLE_WEAR),
     people.group,
+    animals.group,
     createWires(road),
     litter.group,
     createGutkaStains(map, plans, [...ordinaryShops, ...findOpenFronts(plans)]),
@@ -228,6 +246,10 @@ export async function createStreet(
   street.add(surfaces, roadWear);
   await pause();
   if (network.routes.length > 0) street.add(createRoutesView(map));
+  placeShopLight([
+    ...findGroundLights(street),
+    ...famousShops.filter(({ hasOwnBuilding }) => hasOwnBuilding).map(getFamousLight)
+  ]);
   await pause();
   if (scans) {
     applyScans(street, scans);
@@ -237,9 +259,14 @@ export async function createStreet(
     group: street,
     update(viewer, dt, vehicles = []) {
       people.update(viewer, dt, vehicles);
+      animals.update(viewer, dt);
       litter.update(viewer, dt, vehicles);
+      updateBreeze(dt);
     },
-    honk: people.honk,
+    honk(rickshaw) {
+      people.honk(rickshaw);
+      animals.honk(rickshaw);
+    },
     lampHeads: lamps.heads,
     getPeopleNear: people.getPeopleNear,
     getPlacesNear: people.getPlacesNear,

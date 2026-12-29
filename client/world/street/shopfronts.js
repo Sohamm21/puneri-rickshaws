@@ -1,4 +1,5 @@
-import { Color } from 'three';
+import * as THREE from 'three';
+import { pole } from './pole.js';
 import { SIGN_ASPECT } from './signs.js';
 import { createRoomFront } from './roomShader.js';
 import { wallBox } from './wallBox.js';
@@ -15,7 +16,16 @@ const TRANSOM_Y = 2.12;
 const DOOR_WIDTH = 0.95;
 const FASCIA_SHADE = 0.45;
 // Lamps on top of the boards that do not shine by themselves.
-const SPOT = { boards: ['banner', 'fascia'], width: 0.13, height: 0.09, reach: 0.34 };
+const SPOT = {
+  boards: ['banner', 'fascia'],
+  // How far to both sides of the middle they are, as a share of the shop's width.
+  place: 0.25,
+  // The arm leans this far out over the board and up from its edge.
+  reach: 0.4,
+  rise: 0.2,
+  head: [0.24, 0.07, 0.15],
+  tilt: 0.6
+};
 
 // How each kind of board is built: how much of the shop's width its picture takes, how thick it
 // is, and how far the panel around the picture reaches.
@@ -53,7 +63,7 @@ export function getBoardPlace({ board, width }) {
 
 // The panel around the words of a fascia is a darker shade of them, as a colour for mergeColoured.
 export function getFasciaColour(colour) {
-  return `#${new Color(colour).multiplyScalar(FASCIA_SHADE).getHexString()}`;
+  return `#${new THREE.Color(colour).multiplyScalar(FASCIA_SHADE).getHexString()}`;
 }
 
 // The board itself without its picture.
@@ -78,21 +88,38 @@ function createBoardPanel(shop) {
   return panel('frame', thickness, width + 0.12);
 }
 
-// Two lamps that lean out over the board and shine down on it, if it is of that kind.
+// How far from the middle of its board the lamps above it are, or 0 if it has none.
+export function getSpotOffset({ board, width }) {
+  return SPOT.boards.includes(board) ? width * SPOT.place : 0;
+}
+
+// Two lamps on arms that lean out over the board and shine down on it, if it is of that kind.
 function createSpotLamps(shop) {
-  if (!SPOT.boards.includes(shop.board)) return [];
+  const offset = getSpotOffset(shop);
+  if (!offset) return {};
   const { height, thickness, border, y } = getBoardPlace(shop);
-  const top = y + height / 2 + border + SPOT.height;
-  return [-1, 1].map((side) =>
-    wallBox(
-      SPOT.width,
-      SPOT.height,
-      SPOT.reach,
-      side * shop.width * 0.25,
-      top,
-      thickness + SPOT.reach / 2 - 0.08
+  const { reach, rise, head, tilt } = SPOT;
+  const [width, tall, depth] = head;
+  const top = y + height / 2 + border;
+  const end = [top + rise, thickness + reach];
+  // Leans the lamp towards the board, and puts it at the end of its arm.
+  const hang = (geometry, x) => geometry.rotateX(tilt).translate(x, ...end);
+  const sides = [-offset, offset];
+  return {
+    frame: sides.flatMap((x) => [
+      pole([x, top - 0.02, thickness - 0.06], [x, ...end], 0.02),
+      hang(new THREE.BoxGeometry(width, tall, depth), x)
+    ]),
+    // The glass that the light comes out of.
+    lamp: sides.map((x) =>
+      hang(
+        new THREE.PlaneGeometry(width * 0.86, depth * 0.8)
+          .rotateX(Math.PI / 2)
+          .translate(0, -tall / 2 - 0.004, 0),
+        x
+      )
     )
-  );
+  };
 }
 
 // Aluminium bars around the panes of a glass front, with a door on one side.
@@ -115,7 +142,7 @@ export function createShopfront(shop) {
   const { width, front, pillars, step, awning } = shop;
   const parts = createBoardPanel(shop);
   const add = (name, ...geometries) => (parts[name] ??= []).push(...geometries);
-  add('frame', ...createSpotLamps(shop));
+  for (const [name, lamps] of Object.entries(createSpotLamps(shop))) add(name, ...lamps);
   const edge = width / 2 - PILLAR.width / 2;
   for (const side of [-1, 1]) {
     add(

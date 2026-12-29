@@ -58,11 +58,11 @@ export function createLaneMix({ road, lanes, kerbs }, index, getPatchiness) {
         along > from && along < from + length && offset > left && offset < left + width
     );
     const edge = getKerbDust(getKerbGap(kerbs, sides, place, along, offset), patchiness);
-    const middle = 0.6 * easeBetween(0.6, 0.9, patchiness);
+    const middle = 0.3 * easeBetween(0.6, 0.9, patchiness);
     return {
       dust: Math.max(edge, middle) * (1 - 0.6 * worn),
       freshTar: isRepair ? 1 : 0,
-      wear: isRepair ? 0.2 : worn * lerp(0.35, 1, getPatchiness(place.z, place.x)),
+      wear: isRepair ? 0.2 : worn * lerp(0.4, 0.8, getPatchiness(place.z, place.x)),
       concrete: 0
     };
   };

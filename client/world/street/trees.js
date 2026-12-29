@@ -118,7 +118,7 @@ export function createTrees(map, leafTexture) {
   const group = new THREE.Group();
   TREE_KINDS.forEach((kind, i) => {
     const { picture, tint } = kind.leaves;
-    const leafMaterial = createLeafMaterial(pictures[picture], tint);
+    const leafMaterial = createLeafMaterial(pictures[picture], tint, 1);
     const levels = [
       { model: createTreeModel(kind, leafMaterial, true), upTo: FAR_AWAY },
       { model: createTreeModel(kind, leafMaterial, false) }

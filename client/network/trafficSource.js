@@ -6,12 +6,14 @@ import { createTrafficFollower } from './trafficFollower.js';
 
 // The traffic that the page shows, to be used like the one of shared/traffic/traffic.js. It is this
 // page's own while somebody drives alone, and that of the room server while `share` is on. The
-// vehicles are the same objects all the time, so nobody else has to know which one it is.
+// vehicles are the same objects all the time, so nobody else has to know which one it is. `options` are those
+// of createTraffic.
 export function createTrafficSource(road, options, getNow = getClock) {
   const own = createTraffic(road, options);
   const { vehicles } = own;
   const follower = createTrafficFollower(vehicles);
   let isShared = false;
+  let { isEvening = false } = options;
 
   // Changes between the traffic of the room and the page's own, which then starts afresh.
   function share(isOn) {
@@ -21,8 +23,14 @@ export function createTrafficSource(road, options, getNow = getClock) {
       follower.reset();
       return;
     }
-    const fresh = createTraffic(road, options).vehicles;
+    const fresh = createTraffic(road, { ...options, isEvening }).vehicles;
     vehicles.forEach((vehicle, i) => Object.assign(vehicle, fresh[i]));
+  }
+
+  // Lets the page's own traffic have more vehicles in the evening. The server does that for a room.
+  function setEvening(isOn) {
+    isEvening = isOn;
+    own.setEvening(isOn);
   }
 
   // Takes the bytes of snapshot.js from the server, which were `delay` seconds on their way.
@@ -71,6 +79,7 @@ export function createTrafficSource(road, options, getNow = getClock) {
   return {
     vehicles,
     share,
+    setEvening,
     isShared: () => isShared,
     getTiming: follower.getTiming,
     receive,

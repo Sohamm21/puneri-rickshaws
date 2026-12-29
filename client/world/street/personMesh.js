@@ -28,13 +28,16 @@ export const PERSON_COLOURS = {
   helmetFlash: 0x9a9c9c,
   visor: 0x4a5257,
   // Replaced by each person's own colour.
-  dyed: 0xffffff
+  dyed: 0xffffff,
+  second: 0xffffff
 };
 
 const SURFACE_BY_COLOUR = {
   dyed: SURFACES.clothes,
   skin: SURFACES.skin,
   phone: SURFACES.phone,
+  bag: SURFACES.bag,
+  second: SURFACES.second,
   hair: SURFACES.hair,
   white: SURFACES.cloth,
   denim: SURFACES.cloth,

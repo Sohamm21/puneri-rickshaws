@@ -254,7 +254,8 @@ function describeTrip(path, { mainRoad, breakers }) {
   return path;
 }
 
-// Works out the trips of a map from its list of { roads, isThrough, fleet }, as { path, fleet }. `names` are
+// Works out the trips of a map from its list of { roads, isThrough, fleet, eveningFleet }, as
+// { path, fleet, eveningFleet }. `names` are
 // the lanes of the main road that a trip can use, as { side, distance } by their name.
 export function createTrips(
   definitions,
@@ -284,12 +285,14 @@ export function createTrips(
     return found;
   };
   const breakers = speedBreakers.filter(({ lane }) => lane === null);
-  return definitions.map(({ roads: list, isThrough = false, fleet }) => {
-    const legs = list.map((entry) => ({
-      road: findRoad(entry.slice(0, -1)),
-      direction: entry.endsWith('-') ? -1 : 1
-    }));
-    const surroundings = { mainRoad: road, breakers };
-    return { path: createTrip(legs, isThrough, surroundings), fleet };
-  });
+  return definitions.map(
+    ({ roads: list, isThrough = false, fleet, eveningFleet = {} }) => {
+      const legs = list.map((entry) => ({
+        road: findRoad(entry.slice(0, -1)),
+        direction: entry.endsWith('-') ? -1 : 1
+      }));
+      const surroundings = { mainRoad: road, breakers };
+      return { path: createTrip(legs, isThrough, surroundings), fleet, eveningFleet };
+    }
+  );
 }

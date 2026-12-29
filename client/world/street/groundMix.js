@@ -18,10 +18,19 @@ const LANE_HEIGHT = Math.round(LANE_SPOT.length / LANE_PIXEL);
 const WIDTH = ROAD_WIDTH + LANE_SPOT.columns * LANE_WIDTH;
 // Where wheels roll, in metres from the middle, and half the width of a track.
 const WHEEL_TRACKS = [-2.85, -1.35, 1.35, 2.85];
-const TRACK_WIDTH = 0.38;
+const TRACK_WIDTH = 0.42;
+// Oil drips from engines between the wheels, most of all where vehicles wait at a crossing.
+const OIL = {
+  middles: [-2.1, 2.1],
+  width: 0.26,
+  usual: 0.5,
+  waiting: 0.75,
+  queue: [2, 15]
+};
 const NOISE_SIZES = [43, 17];
 const CROSSING_ROOM = 5;
 const BREAKER_ROOM = 1.5;
+// Concrete is only beside the road, so on the road its channel says how much oil there is.
 const CHANNELS = ['dust', 'freshTar', 'wear', 'concrete'];
 
 // Uneven patches, a few metres wide, from 0 to 1.
@@ -91,6 +100,19 @@ function getOpenShare({ kerbs }, distance, offset) {
   return kerbs.getMouthShare(offset, distance) * easeBetween(2.4, 4.2, Math.abs(offset));
 }
 
+// How much oil has dripped on a place, from 0 to 1.
+function getOil({ crossings, getPatchiness }, distance, offset) {
+  const [near, far] = OIL.queue;
+  const isWaiting = crossings.some(
+    (crossing) => crossing - distance > near && crossing - distance < far
+  );
+  const strip = Math.max(
+    ...OIL.middles.map((middle) => Math.exp(-(((offset - middle) / OIL.width) ** 2)))
+  );
+  const share = lerp(0.6, 1.1, getPatchiness(distance * 3, offset));
+  return strip * share * (isWaiting ? OIL.waiting : OIL.usual);
+}
+
 // How much of each layer lies at a place, before repairs and potholes.
 function getBaseMix(plan, distance, offset) {
   const { road, kerbs, concrete, getPatchiness } = plan;
@@ -102,13 +124,17 @@ function getBaseMix(plan, distance, offset) {
   const patchiness = place
     ? lerp(ownPatchiness, getPatchiness(place.x, place.z), open)
     : ownPatchiness;
+  // The fourth power makes them evenly dark, with soft edges.
   const track = Math.max(
-    ...WHEEL_TRACKS.map((middle) => Math.exp(-(((offset - middle) / TRACK_WIDTH) ** 2)))
+    ...WHEEL_TRACKS.map((middle) => Math.exp(-(((offset - middle) / TRACK_WIDTH) ** 4)))
   );
   const isConcrete =
-    outward > STREET.drivingHalfWidth && isWithin(concrete[side], distance);
+    outward > STREET.drivingHalfWidth &&
+    // Tar covers the mouths of the lanes.
+    open === 0 &&
+    isWithin(concrete[side], distance);
   // Wheels sweep dust off their tracks, and it gathers along the edge.
-  const closedEdge = easeBetween(3.1, 4.9, outward) * lerp(0.35, 1, patchiness);
+  const closedEdge = easeBetween(3.2, 4.6, outward) * lerp(0.5, 1, patchiness);
   // Vehicles turning into a lane keep its mouth clean, and leave the dust in the corners.
   const edge = place
     ? lerp(
@@ -117,13 +143,13 @@ function getBaseMix(plan, distance, offset) {
         open
       )
     : closedEdge;
-  const middle = 0.75 * easeBetween(0.55, 0.85, patchiness);
+  const middle = 0.25 * easeBetween(0.6, 0.9, patchiness);
   const loose = Math.max(edge * (isConcrete ? 0.65 : 1), middle);
   return {
-    dust: loose * (1 - 0.6 * track),
+    dust: loose * (1 - 0.7 * track),
     freshTar: 0,
-    wear: track * lerp(0.35, 1, getPatchiness(distance + 9, offset)),
-    concrete: isConcrete ? 1 : 0
+    wear: track * lerp(0.7, 1, getPatchiness(distance + 9, offset)),
+    concrete: isConcrete ? 1 : getOil(plan, distance, offset)
   };
 }
 
@@ -139,13 +165,14 @@ function getLaneCorner(index) {
 // numbers from 0 to 255 per pixel: dust, fresh tar, wear and concrete. Rows go along the road and
 // columns across it, from west to east. The lanes have columns of their own, see LANE_SPOT.
 export function paintGroundMix(map) {
-  const { road, lanes, kerbs, potholes } = map;
+  const { road, lanes, kerbs, potholes, crossings } = map;
   const random = createRandom(SEED);
   const length = road.length + 2 * STREET.overrun;
   const height = Math.round(length / PIXEL.along);
   const plan = {
     road,
     kerbs,
+    crossings,
     getPatchiness: createPatchiness(random),
     concrete: {
       west: createStretches(road.end, [14, 42], [25, 80], random),

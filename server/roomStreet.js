@@ -3,6 +3,7 @@ import { packCrossers } from '../shared/people/crosserSnapshot.js';
 import { canHaveKnockedDown } from '../shared/people/knockdownRules.js';
 import { createRoadCrossers } from '../shared/people/roadCrossers.js';
 import { createRandom } from '../shared/random.js';
+import { isEvening } from '../shared/timeOfDay.js';
 import { canHaveCrashed } from '../shared/traffic/crashRules.js';
 import { createFallenTwoWheelers } from '../shared/traffic/fallenTwoWheelers.js';
 import { packTraffic } from '../shared/traffic/snapshot.js';
@@ -10,11 +11,17 @@ import { createTraffic } from '../shared/traffic/traffic.js';
 
 // The traffic of one room and the people who cross the road, the same for everybody in it. The
 // traffic starts clear of the places in `startSlots`, and a different `seed` lets everybody do
-// something else.
-export function createRoomStreet(map, { seed, startSlots }) {
+// something else. In the evening there are more vehicles.
+export function createRoomStreet(map, { seed, startSlots, timeOfDay }) {
   const { road, layout, crossings, speedBreakers, trips } = map;
   const keepClear = startSlots.map(({ x, z }) => road.nearest(x, z).distance);
-  const traffic = createTraffic(road, { seed, speedBreakers, keepClear, trips });
+  const traffic = createTraffic(road, {
+    seed,
+    speedBreakers,
+    keepClear,
+    trips,
+    isEvening: isEvening(timeOfDay)
+  });
   const fallen = createFallenTwoWheelers(traffic, road);
   // The same people as on every page, so their seed stays the usual one.
   const people = createRoadCrossers(road, layout, crossings, { canKnockDown: false });

@@ -10,15 +10,24 @@ import {
 } from '../../../shared/people/fallenPerson.js';
 import { createRouteWalkers } from '../routes/walkers.js';
 import { findGround, followGround } from './groundContact.js';
-import { createPedestrians } from './pedestrians.js';
-import { createPersonModel, PERSON_KINDS } from './personModel.js';
+import { createBystanders } from './bystanders.js';
+import { createPedestrians, findWalkingPaths, getClearOffset } from './pedestrians.js';
+import {
+  createDistantModels,
+  createPersonModel,
+  getDistantLook,
+  PERSON_KINDS
+} from './personModel.js';
+import { spreadLooks } from './variedLooks.js';
 import { createVariants, pickVariant } from './variants.js';
+import { HOLDS } from './walkCycle.js';
 
 // Cotton that has been washed and sunned many times.
 const CLOTHES_COLOURS = [
   0xc6c0b2, 0x7c8d9c, 0x2f3b4c, 0x6b3a37, 0x65664a, 0x85837c, 0x9c7f4e, 0xa07c76,
   0x41594d, 0x5a4456, 0x3a3b3e, 0xa9b0ad
 ].map((value) => new THREE.Color(value));
+const NO_POSE = [0, 0, 0, 0];
 const UP = new THREE.Vector3(0, 1, 0);
 // Metres, for someone whose `height` is 1.
 const MODEL_HEIGHT = 1.7;
@@ -26,8 +35,9 @@ const MODEL_HEIGHT = 1.7;
 const PERSON_REACH = 6;
 const DETAIL_LEVELS = [
   { isDetailed: true, from: 0, to: PEOPLE.detailDistance },
-  { isDetailed: false, from: PEOPLE.detailDistance, to: PEOPLE.viewDistance }
+  { isDetailed: false, from: PEOPLE.detailDistance, to: PEOPLE.simpleDistance }
 ];
+const DISTANT = { isDistant: true, from: PEOPLE.simpleDistance, to: PEOPLE.viewDistance };
 
 function createInstanceAttribute(count, size) {
   const attribute = new THREE.InstancedBufferAttribute(
@@ -88,19 +98,28 @@ export function applyFall(fall, member, slope, position, rotation) {
 // One mesh for everybody who shares a model. Each frame it holds only the people whose distance
 // from the viewer is between `from` and `to`, and who are in the view `seen` if that is given.
 // There is room for `spare` people who are added to `members` later.
-export function createCrowd(kind, members, { isDetailed, from, to, spare = 0 }) {
+export function createCrowd(kind, members, { isDetailed, ...range }) {
+  return createCrowdOf(createPersonModel(kind, { isDetailed }), members, range);
+}
+
+// The same with a finished model. With `isDistant` members can have
+// another second colour, their `distantSecond`.
+function createCrowdOf(model, members, { from, to, spare = 0, isDistant = false }) {
   const capacity = members.length + spare;
-  const { geometry, material, shadowMaterial } = createPersonModel(kind, { isDetailed });
+  const { geometry, material, shadowMaterial, secondColour } = model;
+  const usualSecond = new THREE.Color(secondColour).getHex();
   const gaits = createInstanceAttribute(capacity, 4);
   const clothes = createInstanceAttribute(capacity, 3);
-  const looks = createInstanceAttribute(capacity, 2);
+  const looks = createInstanceAttribute(capacity, 3);
   const loose = createInstanceAttribute(capacity, 4);
-  const hands = createInstanceAttribute(capacity, 1);
+  const extras = createInstanceAttribute(capacity, 3);
+  const poses = createInstanceAttribute(capacity, 4);
   geometry.setAttribute('gait', gaits);
   geometry.setAttribute('look', looks);
   geometry.setAttribute('clothes', clothes);
   geometry.setAttribute('loose', loose);
-  geometry.setAttribute('hand', hands);
+  geometry.setAttribute('extras', extras);
+  geometry.setAttribute('pose', poses);
 
   const mesh = new THREE.InstancedMesh(geometry, material, capacity);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -116,7 +135,7 @@ export function createCrowd(kind, members, { isDetailed, from, to, spare = 0 }) 
 
   function update({ x: viewerX, z: viewerZ }, seen = null) {
     let count = 0;
-    for (const { person: member, getPlacement } of members) {
+    for (const { person: member, getPlacement, distantSecond } of members) {
       if (count === capacity) break;
       const { x, y = 0, z, yaw, slope = 0, fall, visibility = 1 } = getPlacement(member);
       if (visibility === 0) continue;
@@ -135,11 +154,15 @@ export function createCrowd(kind, members, { isDetailed, from, to, spare = 0 }) 
         // Large numbers lose too much precision on the graphics card.
         member.stride % (Math.PI * 2),
         member.pace,
-        member.isOnPhone && !fall ? 1 : 0,
+        fall ? HOLDS.nothing : (member.holds ?? (member.isOnPhone ? HOLDS.phone : 0)),
         member.run
       );
-      hands.setX(count, member.hand ?? 0);
-      looks.setXY(count, member.pattern, member.skinTone);
+      const { hand = 0, isBare = false, bag = 0 } = member;
+      const own = isDistant ? distantSecond : null;
+      const second = own ?? member.second ?? usualSecond;
+      extras.setXYZ(count, hand, isBare ? 1 : 0, bag);
+      looks.setXYZ(count, member.pattern, member.skinTone, second);
+      poses.set(member.pose ?? NO_POSE, count * 4);
       getClothesColour(member).toArray(clothes.array, count * 3);
       count++;
     }
@@ -149,10 +172,18 @@ export function createCrowd(kind, members, { isDetailed, from, to, spare = 0 }) 
     clothes.needsUpdate = true;
     looks.needsUpdate = true;
     loose.needsUpdate = true;
-    hands.needsUpdate = true;
+    extras.needsUpdate = true;
+    poses.needsUpdate = true;
   }
 
   return { mesh, update };
+}
+
+// Adds to a { person, getPlacement } which model they have, and their second colour from far away.
+function describeMember(member) {
+  const variant = member.person.look;
+  const { second } = getDistantLook(pickVariant(PERSON_KINDS, variant));
+  return { ...member, variant, distantSecond: second };
 }
 
 // Everybody on foot. `roadCrossers` are those who cross the road, from shared/people/roadCrossers.js
@@ -165,8 +196,21 @@ export function createPeople(
   { onWalkerKnockdown = () => {} } = {}
 ) {
   const { potholes, speedBreakers, surfaceHeightAt } = map;
-  const walkers = createPedestrians(map, buildings);
+  const paths = findWalkingPaths(map, buildings);
+  const walkers = createPedestrians(map, buildings, paths);
+  const standing = createBystanders(map, paths, (side, distance) =>
+    getClearOffset(map, buildings, side, distance)
+  );
   const routeWalkers = createRouteWalkers(map, { onKnockdown: onWalkerKnockdown });
+  const getStretch = ({ side, path }) => ((side ?? path.side) === 'west' ? 0 : 1e5);
+  spreadLooks(
+    [...walkers.pedestrians, ...standing.bystanders].sort(
+      (one, other) => getStretch(one) + one.distance - getStretch(other) - other.distance
+    ),
+    { mayChangeKind: true }
+  );
+  spreadLooks(roadCrossers.crossers);
+  spreadLooks(routeWalkers.walkers);
 
   // Crossers step up onto the footpath. Everyone else stays on level ground.
   function getCrosserPlacement(crosser) {
@@ -208,25 +252,41 @@ export function createPeople(
       person,
       getPlacement: walkers.getPlacement
     })),
+    ...standing.bystanders.map((person) => ({
+      person,
+      getPlacement: standing.getPlacement
+    })),
     ...roadCrossers.crossers.map((person) => ({
       person,
       getPlacement: getCrosserPlacement
     }))
-  ].map((member) => ({ ...member, variant: member.person.look }));
+  ].map(describeMember);
   // Everybody who shares a model. Those of the routes join their list only while they are near, so
   // that the rest of the network costs nothing.
   const casts = createVariants(PERSON_KINDS, everyone, (kind, members) => ({
+    kind,
     members,
     ownCount: members.length,
     crowds: DETAIL_LEVELS.map((level) =>
       createCrowd(kind, members, { ...level, spare: PEOPLE.routes.mostPerModel })
     )
   }));
-  const crowds = casts.flatMap((cast) => cast.crowds);
+  // From far away three simple models are enough for everybody.
+  const distantCasts = createDistantModels().map((model, number) => {
+    const most = casts
+      .filter((cast) => getDistantLook(cast.kind).number === number)
+      .reduce((sum, { ownCount }) => sum + ownCount + PEOPLE.routes.mostPerModel, 0);
+    const members = [];
+    return { members, crowd: createCrowdOf(model, members, { ...DISTANT, spare: most }) };
+  });
+  const crowds = [
+    ...casts.flatMap((cast) => cast.crowds),
+    ...distantCasts.map(({ crowd }) => crowd)
+  ];
   const routeMembers = new Map(
     routeWalkers.walkers.map((person) => [
       person,
-      { person, getPlacement: getRouteWalkerPlacement, variant: person.look }
+      describeMember({ person, getPlacement: getRouteWalkerPlacement })
     ])
   );
   let viewer = { x: 0, z: 0 };
@@ -244,6 +304,10 @@ export function createPeople(
     for (const walker of routeWalkers.near) {
       pickVariant(casts, walker.look).members.push(routeMembers.get(walker));
     }
+    for (const { members } of distantCasts) members.length = 0;
+    for (const { kind, members } of casts) {
+      distantCasts[getDistantLook(kind).number].members.push(...members);
+    }
   }
 
   // Everybody who can be near the player.
@@ -254,6 +318,7 @@ export function createPeople(
   // Moves everyone on by one frame. `rickshaw` is the driving state of the player on this screen.
   function update(rickshaw, dt, vehicles) {
     walkers.update(dt);
+    standing.update(rickshaw, dt);
     routeWalkers.update(rickshaw, dt);
     showNearWalkers();
     roadCrossers.update([rickshaw], dt, vehicles);
@@ -298,6 +363,8 @@ export function createPeople(
 
   return {
     group,
+    // The scooters that somebody sits on.
+    scooters: standing.scooters,
     update,
     honk,
     getPlacesNear,

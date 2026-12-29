@@ -15,7 +15,8 @@ const HEAD_REACH = 2.1;
 const HEAD_Y = LAMP_HEIGHT - STREET.footpathHeight;
 const GLOWS = [
   { colour: 0xffc070, size: 1.3, opacity: 1 },
-  { colour: 0xff9a3c, size: 9, opacity: 0.9, isHalo: true }
+  { colour: 0xff9a3c, size: 6, opacity: 0.8, isHalo: true, isAdded: true },
+  { colour: 0xff9a3c, size: 16, opacity: 0.4, isHalo: true, isAdded: true }
 ];
 const BANNER = { width: 0.8, height: 2.1, y: 4.5 };
 

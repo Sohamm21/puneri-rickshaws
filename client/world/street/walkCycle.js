@@ -3,6 +3,9 @@ import { fadeBy } from '../../pixelFade.js';
 import { changeShader } from '../../shaderChanges.js';
 import { dressMaterial, SURFACES } from './clothShader.js';
 
+// What somebody can have in their hands.
+export const HOLDS = { nothing: 0, phone: 1, chai: 2, goods: 3 };
+
 // Walking happens in the vertex shader, so a crowd costs the processor almost nothing.
 //
 // Each vertex has:
@@ -10,13 +13,17 @@ import { dressMaterial, SURFACES } from './clothShader.js';
 //              from, the height it bends at, and how far (negative bends back, like a knee)
 //   surface.x  one of SURFACES of clothShader.js
 //   surface.y  how far the legs push loose cloth out: negative in front, positive behind
-// Each person has:
+// Each person has (the third number of `gait` is one of HOLDS):
 //   loose      after an accident: how limp they are, their final pose (below 0.5 is on the back),
 //              how much their limbs are thrown about, and how visible they are
 //   gait       where they are in their stride, how far their legs reach, 1 if on the phone, and
 //              how much they are running
-//   hand       how far an arm is stretched out to stop the traffic: up to 1 for the right arm,
-//              down to -1 for the left one
+//   extras     how far an arm is stretched out to stop the traffic: up to 1 for the right arm,
+//              down to -1 for the left one. Then 1 for somebody without bag, stole or cap, and
+//              the number of the colour of their bag, where 0 leaves it as it is
+//   pose       for somebody who stays in one place: how many metres lower than standing they sit,
+//              how far the right and the left hand are lifted (1 to the belly, 2 to the face), and
+//              how far the head is turned
 // LEG_SWING and KNEE_BEND are how far this kind of person can move their legs.
 const MOVEMENT = /* glsl */ `
 // How much a foot tilts with its shin. The ankle takes up the rest.
@@ -34,7 +41,11 @@ attribute vec4 limb;
 attribute vec2 surface;
 attribute vec4 gait;
 attribute vec4 loose;
-attribute float hand;
+attribute vec3 extras;
+attribute vec4 pose;
+#define hand extras.x
+// Metres from the hip to the knee.
+#define THIGH 0.42
 varying float vVisibility;
 
 vec3 swingAround(vec3 point, float height, float angle) {
@@ -49,6 +60,34 @@ vec2 turnFlat(vec2 point, vec2 pivot, float angle) {
   float c = cos(angle);
   point -= pivot;
   return pivot + vec2(point.x * c - point.y * s, point.x * s + point.y * c);
+}
+
+// 1 for somebody on the phone, and 0 for whoever holds something else.
+float isCalling() {
+  return 1.0 - step(0.5, abs(gait.z - 1.0));
+}
+
+// How far the thighs of somebody who sits are bent up, so that both feet are flat on the ground.
+float getSitting() {
+  return acos(clamp(1.0 - pose.x / THIGH, 0.0, 1.0));
+}
+
+// Whether this is part of a bag, stole or cap that this person goes without.
+bool isLeftOut() {
+  if (extras.y < 0.5) return false;
+  if (abs(surface.x - BAG) < 0.5) return true;
+  bool isStill = limb.x == 0.0 && limb.w == 0.0;
+  bool isSecond = abs(surface.x - SECOND) < 0.5;
+  bool isCap = abs(surface.x - CLOTH_PART) < 0.5 && position.y > 1.6;
+  return isStill && (isSecond || isCap);
+}
+
+// Makes a glass of chai or a folded piece of cloth out of the phone.
+vec3 shapeHeldThing(vec3 point) {
+  vec3 middle = vec3(0.21, 0.76, -0.07);
+  if (gait.z > 2.5) return middle + vec3(-0.17, -0.06, 0.0) + (point - middle) * vec3(5.0, 2.6, 1.4);
+  if (gait.z > 1.5) return middle + (point - middle) * vec3(0.9, 0.55, 7.0);
+  return point;
 }
 
 float pick(float number) {
@@ -149,9 +188,14 @@ vec3 getJoints() {
     joints.x = abs(limb.x) * mix(walking, 1.3 * sin(stride) - 0.35, gait.w);
     float bend = (0.6 + 0.4 * sin(stride)) * gait.y + 0.25 * (1.0 - gait.y);
     joints.y = limb.w * mix(bend, 3.0 + 0.5 * sin(stride), gait.w);
-    float isHoldingPhone = limb.x < 0.0 ? gait.z * (1.0 - gait.w) : 0.0;
+    float isHoldingPhone = limb.x < 0.0 ? isCalling() * (1.0 - gait.w) : 0.0;
     joints.xy = mix(joints.xy, vec2(0.35, 1.75), isHoldingPhone);
+    float lifted = limb.x < 0.0 ? pose.y : pose.z;
+    vec2 held = mix(vec2(0.15, 1.35), vec2(0.8, 1.95), clamp(lifted - 1.0, 0.0, 1.0));
+    joints.xy = mix(joints.xy, held, min(lifted, 1.0));
     joints.xy *= 1.0 - getShown();
+  } else if (pose.x > 0.0) {
+    joints = vec3(getSitting(), -getSitting(), 0.0);
   } else {
     joints.x = getHip(stride) * abs(limb.x);
     joints.y = getKnee(stride) * limb.w;
@@ -197,13 +241,23 @@ vec3 walk(vec3 point) {
   float isPhone = abs(surface.x - PHONE) < 0.5 ? 1.0 : 0.0;
   bool isArm = limb.w > 0.0;
   // Without a call to make, the phone is tucked away inside the body.
-  if (isPhone * (1.0 - gait.z) > 0.5) return vec3(0.0, 1.2, 0.0);
+  if (isPhone * (1.0 - gait.z) > 0.5 || isLeftOut()) return vec3(0.0, 1.2, 0.0);
+  if (isPhone > 0.5) point = shapeHeldThing(point);
 
   vec3 joints = getJoints();
   if (!isArm) point = swingAround(point, 0.09, joints.z * (1.0 - step(0.13, position.y)));
   point = swingAround(point, limb.z, joints.y * getShareBelow(limb.z));
   point = swingAround(point, limb.y, joints.x);
   point = showHand(point, 1.0);
+  if (isArm) {
+    // Hands that hold something come together in front of the body.
+    float side = position.x < 0.0 ? -1.0 : 1.0;
+    float lifted = min(1.0, limb.x < 0.0 ? pose.y : pose.z);
+    point.xz = turnFlat(point.xz, vec2(side * 0.2, 0.0), -0.35 * side * lifted);
+  } else if (limb.x == 0.0) {
+    float isFace = smoothstep(1.45, 1.54, position.y);
+    point.xz = turnFlat(point.xz, vec2(0.0, 0.01), pose.w * isFace);
+  }
 
   // The cloth reaches as far as the leg that is furthest forward, or furthest back.
   if (surface.y != 0.0) {
@@ -212,6 +266,13 @@ vec3 walk(vec3 point) {
     float furthest = surface.y < 0.0 ? max(hip, otherHip) : -min(hip, otherHip);
     float reach = tan(max(0.0, furthest) * abs(surface.y));
     point.z += sign(surface.y) * max(0.0, limb.y - point.y) * reach;
+    if (pose.x > 0.0) {
+      // In front it lies on the thighs, and behind it bunches up on the seat.
+      float isFront = smoothstep(0.0, 0.2, -surface.y) * (1.0 - smoothstep(0.9, 0.98, position.y));
+      float seated = getSitting() / 1.57;
+      point.y += max(0.0, limb.y - point.y) * 0.75 * seated * (1.0 - isFront);
+      point = swingAround(point, limb.y, getSitting() * isFront);
+    }
     #ifdef IS_RIDER
     // Cloth over the lap comes along with the bent thighs.
     float onLap = smoothstep(0.0, 0.2, -surface.y) * (1.0 - smoothstep(0.9, 0.98, position.y));
@@ -225,7 +286,7 @@ vec3 walk(vec3 point) {
   twist *= 1.0 - smoothstep(1.45, 1.55, position.y) * (isArm ? 0.0 : 1.0);
   point.xz += vec2(-point.z, point.x) * twist;
   float isHead = isArm ? 0.0 : smoothstep(1.46, 1.54, position.y);
-  point = swingAround(point, 1.48, (0.1 * gait.w - 0.4 * gait.z * (1.0 - gait.w)) * isHead);
+  point = swingAround(point, 1.48, (0.1 * gait.w - 0.4 * isCalling() * (1.0 - gait.w)) * isHead);
 
   // Runners lean forward from the hips.
   float isUpperBody = isArm ? 1.0 : smoothstep(0.85, 1.1, position.y);
@@ -236,6 +297,7 @@ vec3 walk(vec3 point) {
   point.x -= cos(gait.x) * 0.018 * gait.y * (1.0 - gait.w) * clamp(point.y, 0.0, 1.0);
   point.y -= min(getSoleHeight(gait.x), getSoleHeight(gait.x + 3.14159265));
   point.y += 0.05 * gait.w * sin(gait.x) * sin(gait.x);
+  point.y -= pose.x;
   if (loose.x > 0.0) point = goLimp(point);
   return point;
 }
@@ -244,7 +306,7 @@ vec3 walk(vec3 point) {
 // Everybody is built a little differently: some have a belly, and some a wider face.
 const LOOK_VERTEX = /* glsl */ `
 attribute vec3 clothes;
-attribute vec2 look;
+attribute vec3 look;
 
 vec3 addBuild(vec3 point) {
   if (limb.w > 0.0) return point;
@@ -259,6 +321,18 @@ vec3 addBuild(vec3 point) {
 
 const COLOUR_VERTEX = /* glsl */ `
 #include <color_vertex>
+// The second colour comes as one number, like 0xrrggbb.
+if (abs(surface.x - SECOND) < 0.5) {
+  vec3 second = mod(floor(look.z / vec3(65536.0, 256.0, 1.0)), 256.0) / 255.0;
+  vColor.rgb *= pow(second, vec3(2.2));
+}
+if (abs(surface.x - BAG) < 0.5 && extras.z > 0.5) {
+  vColor.rgb *= 1.0 + vec3(3.5, 1.3, 1.0) * fract(extras.z * vec3(0.37, 0.61, 0.83));
+}
+if (abs(surface.x - PHONE) < 0.5 && gait.z > 1.5) {
+  vec3 cloth = 0.12 + 0.5 * fract(look.x * vec3(17.0, 29.0, 41.0));
+  vColor.rgb = gait.z > 2.5 ? cloth : vec3(0.42, 0.2, 0.08);
+}
 // The baked colour of dyed cloth is only its shading.
 if (surface.x > 0.5 && surface.x < 1.5) vColor.rgb *= clothes;
 if (surface.x > 1.5 && surface.x < 2.5) vColor.rgb *= mix(vec3(0.62, 0.6, 0.58), vec3(1.5), look.y);
@@ -292,7 +366,10 @@ function describeLegs({ swing, bend, isRider = false }) {
   const legs = {
     LEG_SWING: swing.toFixed(3),
     KNEE_BEND: bend.toFixed(3),
-    PHONE: SURFACES.phone.toFixed(1)
+    PHONE: SURFACES.phone.toFixed(1),
+    SECOND: SURFACES.second.toFixed(1),
+    BAG: SURFACES.bag.toFixed(1),
+    CLOTH_PART: SURFACES.cloth.toFixed(1)
   };
   return isRider ? { ...legs, IS_RIDER: '' } : legs;
 }

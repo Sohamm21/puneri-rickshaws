@@ -148,18 +148,19 @@ export function createSurfaces(map) {
       scan
     );
   const materials = {
-    carriageway: chooseSplat(surface(0x4a4a4a, 'asphalt'), {
-      wear: 0.55,
+    carriageway: chooseSplat(surface(0x565450, 'asphalt'), {
+      wear: 0.95,
+      oil: 0.6,
       freshTar: 0.9,
-      dust: 0.8
+      dust: 0.85
     }),
     parking: chooseSplat(surface(0x504c46, 'asphalt'), { concrete: 1, dust: 0.95 }),
     footpath: surface(0x7b7164, 'paving'),
     kerbDark: surface(0x2f2e2c, 'plaster'),
     kerbYellow: surface(0x9d7c2b, 'plaster'),
-    // Repairs cover the paint and dust dulls it.
+    // Repairs cover the paint, dust dulls it and wheels rub it off.
     marking: chooseSplat(surface(0x9c998f, 'asphalt'), {
-      wear: 0.3,
+      wear: 0.75,
       freshTar: 0.95,
       dust: 0.45
     })

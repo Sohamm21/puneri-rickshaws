@@ -8,6 +8,7 @@ import {
   TRAFFIC
 } from '../shared/config.js';
 import { getHitChange } from '../shared/bikeFall.js';
+import { isEvening } from '../shared/timeOfDay.js';
 import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
 import { loadMap } from '../shared/maps/index.js';
 import { findPothole } from '../shared/match/potholeHits.js';
@@ -35,6 +36,7 @@ import { isInTraffic } from './world/roomForCar.js';
 import { createChaseCamera } from './world/chaseCamera.js';
 import { DAYLIGHT } from './world/daylight.js';
 import { createDriverCamera } from './world/driverCamera.js';
+import { addBystanderColliders } from './world/bystanderColliders.js';
 import { addGarbageColliders } from './world/garbageColliders.js';
 import { createLampCasters } from './world/lampCasters.js';
 import { createLampShadows } from './world/lampShadows.js';
@@ -122,6 +124,7 @@ export async function createGame(
   await pause();
   const streetColliders = addStreetColliders(world, map);
   addGarbageColliders(world, placeGarbage(map));
+  addBystanderColliders(world, map);
   const parkedScooters = createParkedScooters(
     world,
     map.road,
@@ -131,7 +134,8 @@ export async function createGame(
   );
   const traffic = createTrafficSource(map.road, {
     speedBreakers: map.speedBreakers,
-    trips: map.trips
+    trips: map.trips,
+    isEvening: isEvening(timeOfDay)
   });
   const crossers = createCrosserSource(map, {
     onKnockdown(numbers) {
@@ -240,6 +244,7 @@ export async function createGame(
   function showTimeOfDay(name, background) {
     shownTime = name;
     sky.setTimeOfDay(name, background);
+    traffic.setEvening(isEvening(name));
     const { nightfall } = DAYLIGHT[name];
     for (const lit of [street, trafficView, ...getModels()]) lit.setNightfall(nightfall);
     rivals?.setNightfall(nightfall);

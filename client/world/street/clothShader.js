@@ -14,7 +14,10 @@ export const SURFACES = {
   flowerScarf: 7,
   dottedScarf: 8,
   stripedScarf: 9,
-  glossy: 10
+  glossy: 10,
+  // Cloth in the second colour of each person, and a bag.
+  second: 11,
+  bag: 12
 };
 
 // Each vertex needs `limb` and `surface` as in walkCycle.js. `REST` is where it is on somebody who
@@ -92,7 +95,7 @@ float getFolds() {
 
 const DRESS_COLOUR = /* glsl */ `
 #include <color_fragment>
-bool isCloth = isMadeOf(CLOTHES) || isMadeOf(CLOTH) || isScarf();
+bool isCloth = isMadeOf(CLOTHES) || isMadeOf(CLOTH) || isMadeOf(SECOND_CLOTH) || isScarf();
 if (isScarf()) diffuseColor.rgb = printScarf(diffuseColor.rgb);
 #ifdef HAS_FOLDS
 float folds = isCloth ? getFolds() : 0.0;
@@ -118,6 +121,19 @@ if (isCloth) {
     vec2 lines = smoothstep(0.62, 0.95, sin(weave)) * (1.0 - smoothstep(0.6, 2.2, fwidth(weave)));
     float pattern = max(lines.x, lines.y * step(0.78, vPattern));
     diffuseColor.rgb *= 1.0 - 0.17 * pattern;
+  }
+  // Small printed flowers on others, which fade out in the same way.
+  if (isMadeOf(CLOTHES) && vPattern < 0.3) {
+    vec2 print = vec2(atan(vRest.z, vRest.x) * 14.0, vRest.y * 85.0);
+    float isSharp = 1.0 - smoothstep(0.5, 1.8, max(fwidth(print.x), fwidth(print.y)));
+    float flower = smoothstep(0.55, 0.8, sin(print.x) * sin(print.y));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.42, 0.28), 0.5 * flower * isSharp);
+  }
+  // Only a saree reaches this low. It has a woven border, in gold or dark.
+  if (isMadeOf(CLOTHES) && vDress.y < 0.5) {
+    vec3 border = fract(vPattern * 9.0) < 0.6 ? vec3(0.4, 0.25, 0.06) : diffuseColor.rgb * 0.3;
+    float width = 0.09 + 0.08 * fract(vPattern * 23.0);
+    diffuseColor.rgb = mix(border, diffuseColor.rgb, smoothstep(width, width + 0.01, vRest.y));
   }
   #endif
 }
@@ -181,6 +197,7 @@ export function dressMaterial(
     ...material.defines,
     CLOTHES: SURFACES.clothes.toFixed(1),
     CLOTH: SURFACES.cloth.toFixed(1),
+    SECOND_CLOTH: SURFACES.second.toFixed(1),
     SKIN: SURFACES.skin.toFixed(1),
     HAIR: SURFACES.hair.toFixed(1),
     PLAIN_SCARF: SURFACES.plainScarf.toFixed(1),

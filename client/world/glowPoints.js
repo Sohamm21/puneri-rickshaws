@@ -44,8 +44,15 @@ function getGlowTexture(core) {
 }
 
 // The glow around up to `count` lamps of one colour, in one draw call. `size` is in metres. With
-// `isHalo` it is only the soft shine in the air, without a bright middle.
-export function createGlowPoints({ count, colour, size, isHalo = false }) {
+// `isHalo` it is only the soft shine in the air, without a bright middle. With `isAdded` it brightens what
+// is behind it instead of covering it.
+export function createGlowPoints({
+  count,
+  colour,
+  size,
+  isHalo = false,
+  isAdded = false
+}) {
   const places = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
   places.setUsage(THREE.DynamicDrawUsage);
   const geometry = new THREE.BufferGeometry().setAttribute('position', places);
@@ -55,6 +62,9 @@ export function createGlowPoints({ count, colour, size, isHalo = false }) {
     map: getGlowTexture(isHalo ? 0 : CORE),
     transparent: true,
     depthWrite: false,
+    blending: isAdded ? THREE.AdditiveBlending : THREE.NormalBlending,
+    // Haze would add its own colour, in the whole square of the picture.
+    fog: !isAdded,
     toneMapped: false
   });
   material.onBeforeCompile = drawNearer;

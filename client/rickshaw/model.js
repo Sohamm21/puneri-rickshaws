@@ -9,6 +9,8 @@ import { createDriver } from './driver.js';
 import { HANDLEBAR } from './handlebar.js';
 import { createHornPress } from './hornPress.js';
 import { createHeadlight } from './headlight.js';
+import { createTailGlow } from '../world/tailGlow.js';
+import { TAIL_LAMPS } from './rear.js';
 import { createRickshawMaterials } from './materials.js';
 import { AUTO_SEAT } from './passengerPoses.js';
 import { createFrontFork, createWheel } from './wheels.js';
@@ -39,6 +41,7 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
 
   const driver = createDriver(driverDetail);
   const headlight = createHeadlight();
+  const tailGlow = createTailGlow(TAIL_LAMPS);
   const cockpit = driverDetail === 'close' ? createCockpit(materials) : null;
   const passenger =
     driverDetail === 'close' ? createPassengerSeat('near', AUTO_SEAT) : null;
@@ -49,6 +52,7 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
     createBody(materials),
     driver.root,
     headlight.group,
+    tailGlow.points,
     createDecals(['MH 12', 'PR 0000']),
     ...wheels.map(({ mount }) => mount)
   );
@@ -98,6 +102,7 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
     rearLeft.mount.position.y = RICKSHAW.wheelRadius + bump.wheels.rearLeft;
     rearRight.mount.position.y = RICKSHAW.wheelRadius + bump.wheels.rearRight;
     applyTilt(state.tilt);
+    tailGlow.update(state.speed, dt);
     front.mount.rotation.y = state.steer * FRONT_WHEEL_TURN;
     for (const { wheel } of wheels) {
       wheel.rotation.x -= (state.speed / RICKSHAW.wheelRadius) * dt;
@@ -123,6 +128,12 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
     return driver.eyes.getWorldPosition(eyesPlace);
   }
 
+  // Lights its lamps, from 0 by day to 1 at night.
+  function setNightfall(amount) {
+    headlight.setNightfall(amount);
+    tailGlow.setNightfall(amount);
+  }
+
   return {
     root,
     chassis,
@@ -135,6 +146,6 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
     getEyes,
     pressHorn: hornPress.start,
     showFromInside,
-    setNightfall: headlight.setNightfall
+    setNightfall
   };
 }

@@ -7,6 +7,8 @@ import { pole } from './pole.js';
 import { SIGN_ASPECT } from './signs.js';
 import { createStalls } from './stalls.js';
 
+// Metres that the posts of a street sign reach above its middle.
+const POST_ABOVE_SIGN = 0.25;
 const BOLLARD_SPACING = 4;
 const BARRICADE_SPACING = 2.2;
 const CORNER_POST = { height: 1.25, radius: 0.09, bands: 5 };
@@ -111,19 +113,35 @@ export function createFurniture(map) {
   return group;
 }
 
-// The two posts and the metal sheet that hold up a street sign. signs.js only draws the front, so
-// without the sheet the board could not be seen from behind. All the signs are the same size.
-export function createSignPosts(signs) {
-  const [{ y, width }] = signs;
-  const height = width / SIGN_ASPECT;
+// The two posts and the metal sheet that hold up street signs at a height of `y`. signs.js only draws
+// the front, so without the sheet the board could not be seen from behind.
+function createPostsAt(y, signs) {
+  const [{ width }] = signs;
   const posts = mergeColoured({ metal: 0x6d7276, sheet: 0x8b9094 }, [
     {
-      metal: [-1, 1].map((side) => pole([side, 0, -0.06], [side, 2.85, -0.06], 0.04)),
-      sheet: [box(width, height, 0.02, 0, y, -0.03)]
+      metal: [-1, 1].map((side) =>
+        pole([side, 0, -0.06], [side, y + POST_ABOVE_SIGN, -0.06], 0.04)
+      ),
+      sheet: [box(width, width / SIGN_ASPECT, 0.02, 0, y, -0.03)]
     }
   ]);
   return createInstances(
     posts,
     signs.map(({ x, z, yaw }) => ({ x, z, yaw }))
   );
+}
+
+// The posts and backs of street signs, which are all as wide but hang at different heights.
+export function createSignPosts(signs) {
+  const heights = [...new Set(signs.map(({ y }) => y))];
+  const group = new THREE.Group();
+  for (const y of heights) {
+    group.add(
+      createPostsAt(
+        y,
+        signs.filter((sign) => sign.y === y)
+      )
+    );
+  }
+  return group;
 }

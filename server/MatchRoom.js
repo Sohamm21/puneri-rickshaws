@@ -210,7 +210,11 @@ export class MatchRoom extends Room {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const { players } = this.state;
     const names = [...players].map(([id, { name }]) => ({ id, name }));
-    this.street = createRoomStreet(map, { seed, startSlots });
+    this.street = createRoomStreet(map, {
+      seed,
+      startSlots,
+      timeOfDay: this.state.timeOfDay
+    });
     this.match = createRoomMatch(map, { seed, players: names });
     let lastTime = getNow();
     this.setTimestep(() => {
