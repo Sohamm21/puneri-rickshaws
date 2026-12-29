@@ -697,6 +697,7 @@ export async function createGame(
       lampCasters.getMovingNear(place, reach, visibleState, progress)
     );
     renderer.render(scene, camera);
+    if (isDriving) sky.watchSpeed(frameTime);
   });
 
   // Lets whoever builds the game look at things from close by. Not in the published page.

@@ -9,7 +9,7 @@ const ROW_HEIGHT = 256;
 const ROW_MARGIN = 6;
 const PIXELS_PER_METRE = WIDTH / (2 * SPEED_BREAKERS.halfWidth);
 const TAR = '#41403e';
-const COLOURS = { yellow: '#b8902c', white: '#aeaba0', band: '#aeaba0' };
+const COLOURS = { yellow: '#dba91f', white: '#d0ccbf', band: '#d0ccbf' };
 const STRIPE = 0.5 * PIXELS_PER_METRE;
 const CHIPPED_SPOTS = 2600;
 const FLAKES_PER_SPOT = 16;
@@ -44,7 +44,7 @@ function getWear(x) {
   const track = Math.max(
     ...WHEEL_TRACKS.map((middle) => Math.exp(-(((offset - middle) / TRACK_WIDTH) ** 2)))
   );
-  return 0.3 + 0.7 * track;
+  return 0.2 + 0.65 * track;
 }
 
 // Bare tar where the paint has come off, in ragged groups of small flakes.

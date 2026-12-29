@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { CAMERA, WORLD } from '../../shared/config.js';
+import { CAMERA, SHARPNESS, WORLD } from '../../shared/config.js';
+import { isPhoneOrTablet } from '../input/touchScreen.js';
 import { enableAerialPerspective, setHaze } from './aerialPerspective.js';
 import { DAYLIGHT } from './daylight.js';
 import { applyGroundUvs, createDirtTexture } from './groundTextures.js';
 import { enableLampLight } from './lampLight.js';
 import { setNightfall } from './nightfall.js';
+import { createSharpness } from './sharpness.js';
 import { enableSmoothShadows } from './smoothShadows.js';
 import { createScatteredSky } from './sky.js';
 import { createSun } from './sun.js';
@@ -14,16 +16,15 @@ import { createBreaks } from '../steps.js';
 import { balanceLight, createPlainPicture, getTurn } from './surroundingsPicture.js';
 import { weatherMaterial } from './weathering.js';
 
-const MAX_PIXEL_RATIO = 2;
-const EXPOSURE = 1.12;
+// Phones are often used in bright light, where dark tar and shade are hard to see.
+const EXPOSURE = { usual: 1.12, phone: 1.34 };
 // Haze hides the street before it is cut off, which keeps phones from drawing all of it.
 const VIEW_DISTANCE = 320;
 
 function createRenderer(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = EXPOSURE;
+  renderer.toneMappingExposure = isPhoneOrTablet() ? EXPOSURE.phone : EXPOSURE.usual;
   enableSmoothShadows();
   enableAerialPerspective();
   enableLampLight();
@@ -77,6 +78,12 @@ export function createScene(container) {
     VIEW_DISTANCE
   );
   const renderer = createRenderer(container);
+  const sharpness = createSharpness({
+    screen: window.devicePixelRatio,
+    most: isPhoneOrTablet() ? SHARPNESS.mostOnPhone : SHARPNESS.most,
+    onChange: (ratio) => renderer.setPixelRatio(ratio)
+  });
+  renderer.setPixelRatio(sharpness.getRatio());
   const sun = createSun(scene);
 
   addGround(scene);
@@ -149,6 +156,7 @@ export function createScene(container) {
     renderer,
     sun,
     setLens,
+    watchSpeed: sharpness.watch,
     setTimeOfDay,
     prepareTimeOfDay,
     holdSurroundings: surroundings.setHeld

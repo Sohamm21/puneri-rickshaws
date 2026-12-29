@@ -21,6 +21,7 @@ const COLOURS = Object.entries({
   CRACK: 0x1b1917,
   CRUSHED_STONE: 0x5f594f,
   DUST: 0x8b7f6d,
+  PALE_DUST: 0xa99a80,
   DARK_STONE: 0x3b3936,
   PALE_STONE: 0x918a7e
 })
@@ -98,7 +99,7 @@ float holePixel = max(1e-4, min(length(holeStepX), length(holeStepY)));
 float holeBlur = clamp(log2(holePixel * ${toFloat(TILE.pixels / TILE.metres)}), 0.0, 3.0);
 // Single stones only flicker when a pixel is as long as they are. From there on the hole has to
 // stand out by its dark sides instead.
-float holeFar = smoothstep(0.012, 0.06, max(length(holeStepX), length(holeStepY)));
+float holeFar = smoothstep(0.01, 0.04, max(length(holeStepX), length(holeStepY)));
 vec4 hole = readHole(holeSpot, holeBlur);
 float holeEdge = getHoleEdge(hole, holeSpot);
 bool isInHole = holeEdge > 0.0;
@@ -155,7 +156,7 @@ if (isInHole) {
   diffuseColor.rgb = mix(ground, broken, isWall);
   // Less of the sky reaches the foot of the sides.
   diffuseColor.rgb *= 1.0 - 0.55 * clamp(holeDrop / (max(holeEdge, 0.0) + 0.05) * 0.6, 0.0, 1.0);
-  diffuseColor.rgb *= 1.0 - 0.45 * holeFar * smoothstep(0.0, 0.05, holeDrop);
+  diffuseColor.rgb *= 1.0 - 0.7 * holeFar * smoothstep(0.0, 0.05, holeDrop);
   #if NUM_DIR_LIGHTS > 0
     vec3 sun = (vec4(directionalLights[0].direction, 0.0) * viewMatrix).xyz;
     vec2 towardsSun = vec2(
@@ -177,11 +178,13 @@ if (isInHole) {
   float width = mix(0.02, 0.17, cracks) * (0.4 + 1.2 * fine.a);
   float crack = (1.0 - smoothstep(width * 0.3, width, gap))
     * smoothstep(0.25, 0.6, cracks * 0.75 + (grit.a - 0.5) * 0.9 + 0.1);
-  float dust = (0.5 - 0.15 * holeFar) * smoothstep(0.12, 0.7, hole.a + (grit.a - 0.5) * 0.5);
+  // From far away a pale ring of gravel sets the hole off from the tar, also in the shade.
+  float dust = mix(0.5 * smoothstep(0.12, 0.7, hole.a + (grit.a - 0.5) * 0.5),
+    0.72 * smoothstep(0.1, 0.65, hole.a + (grit.a - 0.5) * 0.7), holeFar);
   float stones = stoneShare * smoothstep(0.02, 0.08, hole.a);
   // The last bit of tar at the edge is dark, where pieces broke off lately.
   float rim = smoothstep(-0.035 - holePixel - 0.05 * holeFar, 0.0, holeEdge);
-  diffuseColor.rgb = mix(DUST * speckle, CRACK, max(crack, rim * 0.8));
+  diffuseColor.rgb = mix(mix(DUST, PALE_DUST, holeFar) * speckle, CRACK, max(crack, rim * 0.8));
   float gravel = fineShare * smoothstep(0.1, 0.5, hole.a);
   diffuseColor.rgb = mix(diffuseColor.rgb, fineColour, gravel * 0.8);
   diffuseColor.rgb = mix(diffuseColor.rgb, stoneColour, stones);

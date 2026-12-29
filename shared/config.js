@@ -1712,6 +1712,19 @@ export const SPIT = {
   maxStains: 600
 };
 
+// Pixels for each point of the screen. Phones have small, sharp screens, and may use `mostOnPhone` of them. When the
+// usual frame takes longer than `slowFrame` seconds, twice in a row for so many `frames`, there are `step` fewer,
+// down to `least`. The first `settling` frames do not count, because the start always stutters.
+export const SHARPNESS = {
+  most: 2,
+  mostOnPhone: 3,
+  least: 2,
+  step: 0.5,
+  settling: 240,
+  frames: 60,
+  slowFrame: 0.024
+};
+
 export const CAMERA = {
   verticalFov: 48,
   near: 0.3,
@@ -1723,10 +1736,10 @@ export const CAMERA = {
   // the camera stands closer and lower. It looks `lookDown` metres lower, or the wheels would be cut off.
   usualFrame: { maxHorizontalFov: 72, distanceShare: 1, pitchShare: 1, lookDown: 0 },
   phoneFrame: {
-    maxHorizontalFov: 61,
-    distanceShare: 0.88,
-    pitchShare: 0.78,
-    lookDown: 1.15
+    maxHorizontalFov: 53,
+    distanceShare: 0.97,
+    pitchShare: 0.74,
+    lookDown: 1.45
   },
   pitch: 0.21,
   minPitch: 0.05,
