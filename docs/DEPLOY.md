@@ -33,7 +33,7 @@ The action refuses a number that already stands for other code. Once the server 
 
 To go back, run the workflow again and choose the tag of an old version, such as `v0.1.0`, instead of a branch.
 
-GitHub signs in at Google as `github-deployer`, without a stored key. Google only accepts this repository, and only a workflow that was started by hand. The account can do no more than store a new version and start it. The server itself runs as `mh12-server`, which has no rights at all.
+GitHub signs in at Google as `github-deployer`, without a stored key. Google only accepts this repository, and only a workflow that Soham started by hand. A rule on GitHub lets only the owner change `master`. The account can do no more than store a new version and start it. The server itself runs as `mh12-server`, which has no rights at all.
 
 To deploy from this computer instead:
 

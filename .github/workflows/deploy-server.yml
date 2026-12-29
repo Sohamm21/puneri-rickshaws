@@ -17,6 +17,8 @@ env:
 
 jobs:
   check:
+    # Google checks this too, and would not let anybody else in.
+    if: github.actor == 'Sohamm21' && github.triggering_actor == 'Sohamm21'
     runs-on: ubuntu-latest
     permissions:
       contents: read
