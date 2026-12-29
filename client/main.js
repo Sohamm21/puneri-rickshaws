@@ -8,6 +8,7 @@ import { createCarAlarmSound } from './audio/carAlarmSound.js';
 import { createCrashSound } from './audio/crashSound.js';
 import { createEngineSound } from './audio/engineSound.js';
 import { createSkidSound } from './audio/skidSound.js';
+import { createHomeMusic } from './audio/homeMusic.js';
 import { createHornSound } from './audio/hornSound.js';
 import { createPotholeSound } from './audio/potholeSound.js';
 import { createRivalHorns } from './audio/rivalHorns.js';
@@ -52,6 +53,7 @@ const ignitionNote = document.getElementById('ignition');
 const trickNote = document.getElementById('trick');
 const touchTrick = document.getElementById('touch-trick');
 const reconnectingNote = document.getElementById('reconnecting');
+const homeMusic = createHomeMusic();
 const hornSound = createHornSound();
 const rivalHorns = createRivalHorns();
 const startSound = createStartSound();
@@ -141,6 +143,8 @@ const match = createMatchControl({
 });
 document.getElementById('leave-street').addEventListener('click', goHome);
 setLoudness(getLoudness(sound));
+// The page opens on the home screen without showScreen.
+homeMusic.setPlaying(true);
 createVolumeControl({
   sound,
   onChange(changed) {
@@ -153,6 +157,7 @@ createVolumeControl({
 function showScreen(name) {
   currentScreen = name;
   home.setVisible(name === 'home');
+  homeMusic.setPlaying(name === 'home');
   lobby.setVisible(name === 'lobby');
   results.setVisible(name === 'results');
   if (name === 'lobby') match.stop();

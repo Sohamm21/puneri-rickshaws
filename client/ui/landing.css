@@ -1,10 +1,20 @@
 /* The landing page: a painted poster of a Pune street, with the menu as part of it. */
+
+/* Khand by Indian Type Foundry, only its Marathi letters. Its licence lies beside it. */
+@font-face {
+  font-family: 'Khand';
+  font-weight: 700;
+  src: url('./fonts/khand-bold.woff2') format('woff2');
+  unicode-range: U+0900-097F, U+200C-200D, U+20B9;
+}
+
 .landing {
   --ink: #1a0b16;
   --plum: #38122f;
   --cream: #ffefcb;
   --red: #d8323c;
   --edge: clamp(1rem, 3.5vw, 4rem);
+  --marathi-font: 'Khand', var(--text-font);
 
   position: fixed;
   inset: 0;
@@ -155,9 +165,7 @@
   background: var(--cream);
   box-shadow: 0.4rem 0.5rem 0 4px rgb(26 11 22 / 55%);
   color: var(--ink);
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.25;
+  font: 700 1.15rem/1.25 var(--marathi-font);
   text-align: center;
 }
 
@@ -165,23 +173,23 @@
   display: block;
   color: #b3202c;
   font-size: 1.35em;
-  font-weight: 800;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .pati.is-love {
   top: 3vh;
   left: 42vw;
-  width: 11.5rem;
+  width: 12.6rem;
   padding: 0.7rem 0.5rem;
-  font-size: min(1.45rem, 3vh);
-  line-height: 1.45;
+  font-size: min(1.85rem, 3.6vh);
+  line-height: 1.3;
   transform: rotate(-3deg);
 }
 
-/* A faded heart behind the word, as if painted on first. */
+/* A faded heart behind the words, as if painted on first. */
 .pati-heart {
   position: relative;
-  z-index: 0;
 }
 
 .pati-heart::before {
@@ -254,7 +262,7 @@
   padding: 0.22em 0 0.16em;
   background: var(--ink);
   color: #ffc52e;
-  font: 800 0.31em/1.25 var(--text-font);
+  font: 700 0.4em/1.1 var(--marathi-font);
   text-align: center;
   word-spacing: 0.15em;
 }
@@ -572,12 +580,16 @@
   }
 }
 
-/* Upright: the name on top, the rickshaw in the middle, and the board below it. */
+/* Upright: the name on top, and the board standing on the road, which goes on behind it. Everything fits
+   without scrolling, so the board is low and the rickshaw takes what is left. */
 @media (orientation: portrait) {
   .landing {
     --edge: max(0.8rem, env(safe-area-inset-left));
+    --bottom: calc(0.9rem + env(safe-area-inset-bottom));
+    /* The board with the room below it. */
+    --menu: calc(22rem + var(--bottom));
 
-    grid-template: auto minmax(15rem, 1fr) auto / 1fr;
+    grid-template: auto 1fr auto / 1fr;
     row-gap: 0;
   }
 
@@ -585,25 +597,61 @@
     grid-area: 3 / 1;
     justify-self: center;
     box-sizing: border-box;
-    gap: 0.7rem;
+    gap: 0.55rem;
     width: min(28rem, 100% - 2 * var(--edge));
-    margin: 0 0 1.6rem;
-    padding: 1.4rem 1rem 0.9rem;
+    margin: 0 0 var(--bottom);
+    padding: 1.2rem 0.9rem 0.75rem;
   }
 
-  .poster {
+  .panel .field-label {
+    margin-bottom: 0.1rem;
+  }
+
+  /* The label sits beside its field, to save a line. */
+  .driver-name {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.7rem;
+    align-items: center;
+  }
+
+  .driver-name .problem {
+    grid-column: 1 / 3;
+  }
+
+  .landing .driver,
+  .landing .rooms {
+    gap: 0.5rem 0.6rem;
+  }
+
+  .landing .join {
+    margin: 0;
+  }
+
+  .landing .button.is-main {
+    min-height: 3.1rem;
+    margin-bottom: 0.3rem;
+    font-size: 1.7rem;
+  }
+
+  .landing .practice {
+    padding-top: 0.45rem;
+  }
+
+  /* Messages that say nothing yet take no room, but screen readers still know them. */
+  .panel :is(.problem, .wait):empty {
     position: absolute;
-    inset: 0;
   }
 
+  /* The picture ends behind the board, where nobody sees its edge. */
   .poster-street {
-    height: calc(100% - 23rem);
+    height: calc(100% - var(--menu) + 1.5rem);
   }
 
   .poster-rickshaw {
     right: 1%;
-    bottom: 25.5rem;
-    width: min(92%, 40vh);
+    bottom: calc(var(--menu) - 0.2rem);
+    width: min(96%, max(11rem, (100dvh - var(--menu) - 6.5rem) * 1.35));
   }
 
   .lockup {
@@ -613,7 +661,7 @@
 
   .plate {
     /* Clear of the volume beside it. */
-    font-size: min(14vw, 11vh);
+    font-size: min(14vw, (100vw - 12.7rem) / 3.35, 9.5vh);
   }
 
   .pati {
