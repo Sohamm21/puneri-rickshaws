@@ -5,12 +5,14 @@ import {
   CAMERA,
   PASSENGERS,
   PHYSICS,
+  LYING_BIKE,
   PARKED_CAR,
   TRAFFIC
 } from '../shared/config.js';
+import { getLyingFootprint, isFlat } from '../shared/lyingBike.js';
 import { getHitChange } from '../shared/bikeFall.js';
 import { isEvening } from '../shared/timeOfDay.js';
-import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
+import { DEFAULT_VEHICLE, getVehicleNumbers } from '../shared/vehicles.js';
 import { loadMap } from '../shared/maps/index.js';
 import { findPothole } from '../shared/match/potholeHits.js';
 import { placeGarbage } from '../shared/street/garbage.js';
@@ -53,6 +55,8 @@ import { createTransfer } from './world/passengers/transfer.js';
 import { createPhysicsWorld } from './world/physics.js';
 import { loadScans } from './world/scans.js';
 import { createScene } from './world/scene.js';
+import { createLyingBikes } from './world/rivals/lyingBikes.js';
+import { createRivalContact } from './world/rivals/rivalContact.js';
 import { createRivalStage } from './world/rivals/rivalStage.js';
 import { createSpitTargets } from './world/spitTargets.js';
 import { createSkidMarks, getSkidWheels } from './world/skidMarks.js';
@@ -83,7 +87,9 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // seconds every frame while somebody drives, and `onRivalHorn` the { id, horn, distance } of another
 // player's horn. `onPassengerCall` gets whoever calls out to the driver, as in passengers/calls.js.
 // `onSharedCrash` gets the numbers of crashMessage.js for each accident with the
-// traffic of a room, and `onSharedKnockdown` those of knockdownMessage.js. For the match of somebody
+// traffic of a room, `onPlayerCrash` the id of another player whom the player crashed with and the numbers of
+// shared/playerCrash.js, `onShoveBike` the same for somebody whose lying bike they drove into, with those of
+// shared/lyingBike.js, and `onSharedKnockdown` those of knockdownMessage.js. For the match of somebody
 // who drives alone, `onOwnCrash` gets how hard each of these accidents was, and `onOwnKnockdown` is
 // called for each person. `onFall` gets the side that the player's bike goes over to, 1 for right and -1 for
 // left, and `onRivalBang` how many metres away the silencer of another one bangs.
@@ -101,6 +107,8 @@ export async function createGame(
     onScooterKnock,
     onAccident,
     onSharedCrash,
+    onPlayerCrash,
+    onShoveBike,
     onSharedKnockdown,
     onOwnCrash,
     onOwnKnockdown,
@@ -266,6 +274,29 @@ export async function createGame(
     onSmoking: smoke.addWisps
   });
 
+  // What the player drives, as in shared/vehicles.js.
+  const getVehicle = () => (ride === rides.bike ? 'bike' : 'auto');
+  const rivalContact = createRivalContact({
+    driving,
+    getBodies: rivals.getBodies,
+    knock: rivals.knock,
+    getVehicle,
+    isSolid: () => isDriving && !ride.fall.isProtected(),
+    onCrash: onPlayerCrash,
+    onFeel: feelRival
+  });
+  const lyingBikes = createLyingBikes({
+    driving,
+    getBodies: rivals.getBodies,
+    knock: rivals.knock,
+    getVehicle,
+    getFall: () => ({
+      isDown: ride.fall.isDown(),
+      timeLeft: ride.fall.isDown() ? BIKE.fall.downTime - ride.fall.read(1).sinceFall : 0
+    }),
+    onShove: onShoveBike
+  });
+
   // When each kind of vehicle can be shown, and which ones have been drawn before.
   const vehiclesReady = { [DEFAULT_VEHICLE]: Promise.resolve() };
   const seenVehicles = new Set([DEFAULT_VEHICLE]);
@@ -309,18 +340,25 @@ export async function createGame(
         driving.hitBump(hit);
         ride.handlebarShake.hit(hit);
         onBump(hit.hardness);
+        if (hit.isBike) climbBike(hit.hardness);
         reportPothole(hit);
       },
       onEngineStarted,
       getGroundHeight,
       getFreeWay,
-      onPassengerUp: passengers.walkAway
+      onPassengerUp: letPassengerGo
     });
     const { model, thrown } = rides[kind];
     model.setPlate(plate);
     scene.add(model.root);
     if (thrown.group) scene.add(thrown.group);
     return rides[kind];
+  }
+
+  // Somebody who fell off the bike is on their feet again. They wait for it if the trip goes on, or walk away.
+  function letPassengerGo(person, bike) {
+    if (!transfer.getBackOn(ride.model, person, ride.fall.isDown))
+      passengers.walkAway(person, bike);
   }
 
   // How many of `reach` metres somebody who is thrown can go, before a wall or a vehicle.
@@ -482,6 +520,57 @@ export async function createGame(
     if (index !== null) onPothole(index);
   }
 
+  // Every bike and scooter that the player is driving over, for suspension.js.
+  const getClimbed = () => [
+    ...lyingBikes.getClimbed(),
+    ...accidents.scooters.getClimbed()
+  ];
+
+  // Everything on the road that the wheels can climb. A bike on its side has none on the ground.
+  function getLyingOnRoad() {
+    if (ride.fall.isDown()) return [];
+    return [
+      ...street.getPeopleOnRoad(),
+      ...accidents.getPeopleOnRoad(),
+      ...rivals.getPeopleOnRoad(),
+      ...getClimbed()
+    ];
+  }
+
+  // What lies on the road for the wheels of the others, apart from their own bikes and riders.
+  function getLyingForRivals() {
+    const scooters = accidents.scooters.getFootprints();
+    const own = isFlat(ride.fall.read(1)?.sinceFall ?? Infinity)
+      ? [
+          {
+            ...getLyingFootprint(currentState, ride.fall.getSide()),
+            velocity: driving.getVelocity()
+          }
+        ]
+      : [];
+    return [
+      ...street.getPeopleOnRoad(),
+      ...accidents.getPeopleOnRoad(),
+      ...ride.thrown.getPeopleOnRoad(),
+      ...[...scooters, ...own].map((footprint) => ({ ...footprint, isBike: true }))
+    ];
+  }
+
+  // A wheel gets onto a lying bike, `hardness` from 0 to 1. At speed that throws the bike of the player over.
+  function climbBike(hardness) {
+    // A scooter of the traffic is heard by itself, because the physics engine shoves it.
+    if (lyingBikes.getClimbed().length > 0) onScooterKnock(hardness);
+    const isThrown = getClimbed().some(({ isThrowing }) => isThrowing);
+    if (!isDriving || !isThrown || ride.fall.isProtected()) return;
+    ride.fall.goOver(Math.sign(currentState.tilt) || -1);
+    fallOver({ x: 0, z: 0 });
+  }
+
+  // Somebody drove into the player's own bike while it lies on the road.
+  function showShove(shove) {
+    if (lyingBikes.receive(shove)) onScooterKnock(LYING_BIKE.shoveLoudness);
+  }
+
   // Something changed the velocity of the player's vehicle by `change` { x, z }. A bike can go over.
   function feelHit(change) {
     if (isDriving && ride.fall.hit(change, driving.getState()) === 'fall')
@@ -501,7 +590,8 @@ export async function createGame(
         x: velocityBefore.x * speedShare + change.x * hitShare,
         z: velocityBefore.z * speedShare + change.z * hitShare
       },
-      side
+      side,
+      { x: velocityBefore.x + change.x, z: velocityBefore.z + change.z }
     );
     driving.spinOut(side);
     onScooterKnock(1);
@@ -513,6 +603,19 @@ export async function createGame(
   // weighs `mass`. `away` { x, z } leads out of it.
   function feelAccident(kind, { hardness, closing, rickshaw: { push } }, away, mass) {
     feelHit(getHitChange({ closing, away, otherMass: mass }));
+    feelBang(kind, hardness, push);
+  }
+
+  // The same for a crash with another player, as from rivalContact.js. Returns whether the player's bike went over.
+  function feelRival({ closing, away, hardness, push }, { vehicle }, canFall) {
+    const { mass } = getVehicleNumbers(vehicle);
+    if (canFall) feelHit(getHitChange({ closing, away, otherMass: mass }));
+    feelBang(vehicle === 'bike' ? 'bikeTaxi' : 'car', hardness, push);
+    return ride.fall.isDown();
+  }
+
+  // Rocks the player's vehicle, which some `kind` of vehicle has given this `push` { x, z }, and lets it be heard.
+  function feelBang(kind, hardness, push) {
     const { forward, right } = getDirections(driving.getState().yaw);
     ride.suspension.jolt({
       along: push.x * forward.x + push.z * forward.z,
@@ -596,20 +699,18 @@ export async function createGame(
       world.step();
       feelHit(driving.getStruck());
       keepOutOfTraffic(dt);
+      rivalContact.update(dt);
+      if (isDriving) lyingBikes.update(dt);
       previousState = currentState;
       currentState = driving.getState();
       const wasDown = ride.fall.isDown();
       ride.fall.update(currentState.speed, dt);
       // From outside, the camera swings round to where the bike faces now by itself.
       if (isInCabin && wasDown && !ride.fall.isDown()) prepareView();
-      ride.suspension.update(
-        currentState,
-        [...street.getPeopleOnRoad(), ...accidents.getPeopleOnRoad()],
-        dt
-      );
+      ride.suspension.update(currentState, getLyingOnRoad(), dt);
       ride.handlebarShake.update(ride.suspension.getFrontWheelHeight(), dt);
       parkedScooters.update(currentState, dt);
-      accidents.update(currentState, dt);
+      accidents.update({ ...currentState, vehicle: getVehicle() }, dt);
     }
   });
 
@@ -624,7 +725,7 @@ export async function createGame(
     lastTime = now;
 
     ride.ignition.update(frameTime);
-    rivals.update(now / 1000, frameTime);
+    rivals.update(now / 1000, frameTime, currentState, getLyingForRivals());
     const progress = advancePhysics(frameTime);
     const visibleState = interpolateState(previousState, currentState, progress);
     if (isDriving) onMove(visibleState, now / 1000);
@@ -636,7 +737,7 @@ export async function createGame(
     const bar = ride.handlebarShake.read(progress);
     const pose = ride.fall.read(progress);
     ride.draw(drawnState, { bump, bar, pose, spitLean: gutka.getLean() }, frameTime);
-    ride.thrown.update(drawnState, pose, frameTime);
+    ride.thrown.update(drawnState, pose, frameTime, rivals.getStates());
     transfer.update(drawnState, frameTime);
     // Nobody spits from a bike, but the last drops may still be flying.
     const mouth = ride.canSpit ? ride.model.getMouth() : ride.model.getEyes();
@@ -769,6 +870,9 @@ export async function createGame(
     shareStreet,
     showStreet,
     showCrash,
+    // Takes a crash with another player from the server, as { from, numbers }.
+    showPlayerCrash: rivalContact.receive,
+    showShove,
     showKnockdown: crossers.receiveKnockdown
   };
 }

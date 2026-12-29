@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createSuspension } from '../client/rickshaw/suspension.js';
-import { PHYSICS, RICKSHAW } from '../shared/config.js';
+import { BIKE, LYING_BIKE, PHYSICS, RICKSHAW } from '../shared/config.js';
 
 const lyingAt = (x, z) => ({ x, z, direction: { x: 1, z: 0 } });
 // A hole around z = 0 with sloping ends.
@@ -11,15 +11,30 @@ const holeAt =
       ? depth * Math.min(1, Math.max(0, (0.6 - Math.abs(z)) / 0.2))
       : 0;
 
-// Drives north from z = 5 and records how the rickshaw moves.
-function driveOver({ people = [], getHoleDepth, speed = 8, seconds = 6 }) {
+// Drives north from z = 5 and records how the rickshaw moves. `slows` lets every hit take its share of the speed.
+function driveOver({
+  people = [],
+  getHoleDepth,
+  speed = 8,
+  seconds = 6,
+  vehicle = RICKSHAW,
+  slows = false
+}) {
+  const start = speed;
   const hits = [];
-  const suspension = createSuspension({ getHoleDepth, onHit: (hit) => hits.push(hit) });
+  const suspension = createSuspension(
+    { getHoleDepth, onHit: (hit) => hits.push(hit) },
+    vehicle
+  );
   const poses = [];
+  let z = 5;
   for (let time = 0; time < seconds; time += PHYSICS.timestep) {
-    const state = { x: 0, y: 0, z: 5 - speed * time, yaw: 0, speed, steer: 0, tilt: 0 };
+    const state = { x: 0, y: 0, z, yaw: 0, speed, steer: 0, tilt: 0 };
     suspension.update(state, people, PHYSICS.timestep);
     poses.push(suspension.read(1));
+    // Each hit costs speed, so the rear wheels arrive slower than the front one.
+    z -= speed * PHYSICS.timestep;
+    if (slows) speed = hits.reduce((left, hit) => left * (1 - hit.speedLost), start);
   }
   const all = (key) => poses.map((pose) => pose[key]);
   return {
@@ -138,5 +153,68 @@ describe('driving over someone lying on the road', () => {
 
   it('does nothing when passing beside them', () => {
     expect(driveOver({ people: [lyingAt(3, 0)] }).hits).toHaveLength(0);
+  });
+});
+
+describe('driving over a bike lying on the road', () => {
+  const bikeAt = (x, yaw = Math.PI / 2) => ({
+    x,
+    z: 0,
+    yaw,
+    halfWidth: LYING_BIKE.halfWidth,
+    halfLength: BIKE.halfLength,
+    isBike: true
+  });
+  const getSpeedLeft = (hits) =>
+    hits.reduce((left, { speedLost }) => left * (1 - speedLost), 1);
+
+  it.each([
+    ['auto', RICKSHAW, 3],
+    ['bike', BIKE, 2]
+  ])('lifts each wheel of an %s once and costs clear speed', (name, vehicle, wheels) => {
+    for (const speed of [LYING_BIKE.leastClosing, 8, vehicle.maxSpeed]) {
+      const { hits, highest, last } = driveOver({ people: [bikeAt(0)], speed, vehicle });
+      expect(new Set(hits.map(({ wheel }) => wheel)).size).toBe(wheels);
+      expect(hits).toHaveLength(wheels);
+      expect(hits.every(({ isBike, isPothole }) => isBike && !isPothole)).toBe(true);
+      expect(getSpeedLeft(hits)).toBeGreaterThan(0.6);
+      expect(getSpeedLeft(hits)).toBeLessThan(0.75);
+      expect(highest).toBeGreaterThan(0.08);
+      expectAtRest(last);
+    }
+  });
+
+  it('is rougher than somebody lying there', () => {
+    const [bike, person] = [bikeAt(0), lyingAt(0, 0)].map((lying) =>
+      driveOver({ people: [lying] })
+    );
+    expect(bike.highest).toBeGreaterThan(person.highest * 1.3);
+    expect(bike.noseUp).toBeGreaterThan(person.noseUp * 1.3);
+    expect(getSpeedLeft(bike.hits)).toBeLessThan(getSpeedLeft(person.hits));
+    expect(person.hits.some(({ isBike }) => isBike)).toBe(false);
+  });
+
+  it('rocks an auto that only has one side on it', () => {
+    const { hits, furthestRoll } = driveOver({ people: [bikeAt(0.9, 0)] });
+    expect(hits.map(({ wheel }) => wheel)).toEqual(['rearRight']);
+    expect(furthestRoll).toBeGreaterThan(0.1);
+  });
+
+  it('never throws anybody over or high into the air', () => {
+    for (const vehicle of [RICKSHAW, BIKE])
+      for (const speed of [4, 6, 8, 11, vehicle.maxSpeed])
+        for (const x of [0, 0.3, 0.6, 0.9, 1.2])
+          for (const yaw of [0, 0.4, 0.8, 1.2, Math.PI / 2]) {
+            const result = driveOver({
+              people: [bikeAt(x, yaw)],
+              speed,
+              vehicle,
+              slows: true
+            });
+            expect(result.highest).toBeLessThan(0.4);
+            expect(result.furthestRoll).toBeLessThan(0.4);
+            expect(result.noseUp).toBeLessThan(0.35);
+            expect(result.noseDown).toBeGreaterThan(-0.4);
+          }
   });
 });

@@ -14,9 +14,9 @@ function listenForPress(button, onPress) {
   });
 }
 
-// The chat button while driving, also C, and its menu of sounds. `onChoose` gets the id of a sound. After one the
-// player has to wait a little, as the server wants it too.
-export function createChatMenu({ onChoose }) {
+// The chat button while driving, also C, and its menu of sounds. `onChoose` gets the id of a sound, and
+// `onOpen` is called when the menu opens. After a sound the player has to wait a little, as the server wants it too.
+export function createChatMenu({ onChoose, onOpen }) {
   const box = document.getElementById('chat');
   const button = document.getElementById('chat-button');
   const menu = document.getElementById('chat-menu');
@@ -25,6 +25,7 @@ export function createChatMenu({ onChoose }) {
   function setOpen(isOpen) {
     menu.hidden = !isOpen;
     button.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) onOpen();
   }
 
   const toggle = () => setOpen(menu.hidden && !waiting);
@@ -59,7 +60,10 @@ export function createChatMenu({ onChoose }) {
     const isShortcut = event.ctrlKey || event.metaKey || event.altKey;
     if (box.hidden || event.repeat || isShortcut) return;
     if (event.code === 'KeyC') toggle();
-    if (event.code === 'Escape') setOpen(false);
+    if (event.code !== 'Escape' || menu.hidden) return;
+    setOpen(false);
+    // Tells the settings that this press is used up.
+    event.preventDefault();
   });
   // Listens before the buttons for driving do, and they still work.
   window.addEventListener(

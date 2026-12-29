@@ -42,7 +42,8 @@ function fallDown({ side, speed, yaw = 0.7 }, look) {
   const change = { x: right.x * side * 6, z: right.z * side * 6 };
   expect(ride.fall.hit(change, state)).toBe('fall');
   const velocity = { x: -Math.sin(yaw) * speed * 0.7, z: -Math.cos(yaw) * speed * 0.7 };
-  ride.thrown.throwOff(state, velocity, side);
+  const onward = { x: -Math.sin(yaw) * speed, z: -Math.cos(yaw) * speed };
+  ride.thrown.throwOff(state, velocity, side, onward);
   for (let i = 0; ride.fall.isDown(); i++) {
     state.speed = Math.max(0, state.speed - BIKE.fall.sliding.slowing * dt);
     state.x -= Math.sin(yaw) * state.speed * dt;

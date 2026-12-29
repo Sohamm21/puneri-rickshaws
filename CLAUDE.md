@@ -22,8 +22,12 @@ Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to th
 - **Done, number plates:** everybody chooses the second line of their plate beside their name (MH 12 stays). It is on the front and back of their auto or bike, and the others see it.
 - **Done, full screen:** on Android the bars of the browser go away when a player creates, joins or drives. An iPhone only allows it for a game on its home screen (Share, Add to Home Screen), and a popup says so once. Not yet tried on real phones.
 - **Done, sounds for the room:** a chat button while driving (C on a computer) opens a menu of ten short sounds. Everybody in the room hears the chosen one and sees who played it. A player can play one every 5 seconds, and a new one cuts off the one before. They are clips that Soham chose on 29 December 2026 as free to use, an exception to the rule about original voice lines.
+- **Done, players collide:** autos and bikes hold, push and knock down each other in rooms, and whoever drives over a fallen bike climbs over it. The thrown rider and passenger get up and jog back at a natural pace.
+- **Done, speed that builds up:** the auto is quickly at 50 km/h and the bike at 63, and a long clean run takes them slowly on to 60 and 72. Potholes, braking and hard turns cost that extra speed for about 10 seconds; a gentle bend costs nothing.
+- **Done, settings on a computer:** a gear button, or Esc, opens sound, the keyboard controls and Leave match. The match goes on behind it. Touch screens keep their own buttons.
+- **Done, leaving:** the others read "X left the match". Nobody new can join a match that has begun; whoever lost the connection can come back to their own place.
 - **In progress:** the match itself. Clock, passengers, fares, money and result work in rooms, tried with several pages on one computer; no full match with real people yet.
-- **Not built:** players bumping into each other (they pass through), gutka on a visor, stealing, cops. Never tried on real phones or mobile data. People on the footpath and knocked-over parked vehicles differ per page.
+- **Not built:** gutka on a visor, stealing, cops. Never tried on real phones or mobile data. People on the footpath and knocked-over parked vehicles differ per page.
 
 ## Stack
 - JavaScript only. No TypeScript, no React.
@@ -41,25 +45,28 @@ Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to th
 ## Rules
 - Fare = (base + km * rate) * demand. Starting values: base 30, rate 20 per km.
 - No tips: a passenger pays the agreed fare and nothing more (Soham's decision, 29 December 2026).
+- Two players in the mode for money (Soham's decision, 30 December 2026): one passenger waits at a time, about equally far from both, and trips are 130-260 m instead of 250-420 m. Whoever has lost that passenger gets another one.
 - Player has 5 seconds to quote. Too slow means that passenger is lost to them for good (Soham's decision, 29 December 2026). A passenger can reject a high fare; one lower counter-offer, then they leave.
 - Chance of accepting at 1x / 1.25x / 1.5x / 2x: kaku 95/40/10/0, late IT employee 95/90/75/45, tourist 95/90/85/65.
+- Open bargaining, only in the mode for money (Soham's decision, 30 December 2026): when two or more drivers stand beside one passenger, everybody sees the lowest price, and they take turns of 3 seconds to go 15% or 30% lower or give up, down to 0.6x of the fair fare. Whoever gives up or says nothing loses that passenger for good. The passenger still decides on the last price. In Bike vs Auto Mafia quotes stay secret.
 - Final minute is rush hour: fares 1.5x, cops leave for chai.
 - Crashing: a hard side hit can flip a rickshaw (3 seconds lost, passenger mood drops). Brief protection after a flip.
 - Stealing: drive alongside for 2 seconds and quote lower. The rival has 2 seconds to match. If not matched, the passenger decides on saving and mood.
 - Each driver is paid their own fare for the share of the trip they drove. No stealing in the last 20% of a trip, a 10-second cooldown on a stolen passenger, and one attempt per rival per passenger.
 - Cops: 2 warnings = 10 seconds pulled over, then reset. A warning fades after 60 clean seconds. Offences count only inside a cop's visible zone. In a crash only the attacker is warned.
 - A passenger still on board when time ends pays nothing.
-- A passenger cancels the trip after several potholes, or at once if their driver runs somebody over.
+- A passenger has a mood from 100 to 0, and gets off without paying at 0 (Soham's decision, 30 December 2026). Everything adds up: potholes by their depth (12-30), crashes by how hard they are (12-35), smoke (30) and every second too late (1.5). After 4 seconds without trouble it rises by 1.5 a second while the vehicle moves and is not late. No count of potholes or clouds. Running somebody over still ends the trip at once.
 
 ### Bike vs Auto Mafia
 Details and what was not chosen: docs/CONTEXT.md, section 13.
 - Two random, equal teams: autos and bike taxis. With 3 or 5 players the bikes get the extra one.
-- Autos need an amount of fares, bikes a number of trips. First to the target wins; otherwise the closest one, in percent, after 5 minutes. Starting values: 500 rupees for each auto and 4 trips for each bike in the team.
+- Autos need an amount of fares, bikes a number of trips. First to the target wins; otherwise the closest one, in percent, after 5 minutes. Starting values: 500 rupees for each auto and 5 trips for each bike in the team (5 instead of 4 is Soham's decision, 30 December 2026).
 - Bikes are faster. An auto that hits one hard knocks it down: the trip is lost, it comes back after 3 seconds and cannot be hit for another 3. A light touch only makes it wobble.
 - Gutka stains a biker's view, and tapping a key wipes the visor. An auto has 3 spits and refills them at a paan stall.
 - Two autos side by side can close the road.
-- The bang of a bike (Q) leaves a cloud of black smoke behind it. An auto that drives into it gets a black windscreen and loses a third of its speed for 3 seconds, and its passenger gets annoyed and leaves at the 3rd cloud of a trip. Then the same auto is safe for 8 seconds.
+- The bang of a bike (Q) leaves a cloud of black smoke behind it. An auto that drives into it gets a black windscreen and loses a third of its speed for 3 seconds, and its passenger loses 30 of 100 mood. Then the same auto is safe for 8 seconds.
 - Passengers get on and off a bike about twice as fast.
+- Bikes can knock down each other too, also in their own team (Soham's decision, 30 December 2026): from behind at about 47 km/h more, an auto at 35.
 - Limits on ramming: only a hard hit from the side or behind counts, the auto loses most of its speed too, and it cannot knock down the same bike again for 20 seconds. In the last 20% of a trip a fallen bike keeps its passenger.
 
 ## Running
@@ -86,21 +93,22 @@ Production-grade, maintainable and easy to understand.
 - `npm run check` (lint, formatting, tests, build) must pass before every commit.
 
 ## Agents
-Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehicles`, `roads`, `physics`, `people`, `lighting` (sun, sky, lamps, shadows, reflections and mood), `multiplayer` (menus, on-screen buttons, rooms and the server), `ideas` (suggests what is next) and `judge` (scores the running game on looks, movement, physics and its numbers). Sounds belong to the main session.
+Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehicles`, `roads`, `physics`, `people`, `lighting` (sun, sky, lamps, shadows, reflections and mood), `multiplayer` (menus, on-screen buttons, rooms and the server), `mobile` (everything on phones and tablets, iOS and Android), `ideas` (suggests what is next) and `judge` (scores the running game on looks, movement, physics and its numbers, and whether a match is a fair and exciting contest). Sounds belong to the main session.
 - Give a task to the agent whose part it is. Small changes can be done directly.
-- Agents that change files stay within their own. If something else has to change, they say so in their report. Two agents never work on the same file at once.
+- Agents that change files stay within their own. If something else has to change, they hand that part to the agent it belongs to, with a short brief: what is needed, why, and in which files (Soham's decision, 30 December 2026). An agent that cannot reach another one puts the brief in its report, and the main session passes it on. Nobody hands a part back and forth, and two agents never work on the same file at once.
 - `ideas` and `judge` change nothing. After a change that can be seen or felt, `judge` checks it. The main session passes its feedback to the agents it names, and they fix what must be fixed, once. `judge` looks again only at those fixes, and only if they were big. Then stop, whatever the scores are, and tell Soham what is still open. More rounds only if Soham asks.
 - Save tokens: no agent for small changes, one check for several finished parts together, and never the same check twice. An agent that fails twice at the same thing stops and reports it.
 - Quality first: Soham was not happy with what agents handed over (29 December 2026). Whatever can be seen follows [docs/QUALITY.md](docs/QUALITY.md): a checklist from the photos, a close look in the real street, and up to three rounds of fixing by the agent itself. The main session looks at it from close by too, before Soham hears that it is done.
 - Be fast with everything else: the main session does anything that needs only a few files itself, and gives an agent one clear job with a short brief: the main thing first, extras only if Soham asks. An agent measures only what the task is about and runs only the tests of the files it changed. The main session does the full check, so agents do not repeat it.
 - Agents never commit, push, download anything, or start or stop the dev server. The main session runs `npm run check` on the combined result.
+- Soham wants to know what an agent is doing (30 December 2026): it sends the main session one plain line at each new step, when it finds something wrong and when it hands a part over, and the main session passes that on. The brief of every agent says so.
 - Reports are short: what changed, what was tested, and what is still wrong.
 
 ## Build order
 1. Driving test: FC Road-style stretch, one rickshaw, two-wheel tilt, traffic, potholes, horn, keyboard and touch
 2. Trips, fares, clock and result (in progress)
 3. Online rooms (done, not yet tried on phones)
-4. Players bumping into each other, then Bike vs Auto Mafia, stealing, cops
+4. Players bumping into each other (done), then Bike vs Auto Mafia, stealing, cops
 5. Voices, sounds, result card, phone performance
 6. Launch
 

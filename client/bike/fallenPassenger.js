@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BIKE } from '../../shared/config.js';
 import { clamp, easeBetween } from '../../shared/math.js';
+import { isSliding, stopSliding } from '../../shared/people/fallenPerson.js';
 import { fromPlace } from './remount.js';
 import {
   blendPoses,
@@ -42,16 +43,18 @@ export function createFallenPassenger({ group, getGroundHeight, onUp }) {
     body = null;
   }
 
-  // Call once per frame. `person` is one of thrownRiders.js. Returns whether they are still there.
+  // Call once per frame. `person` is one of thrownRiders.js, who is told how far they have `risen`. Returns whether they
+  // are still there.
   function update(person, dt) {
     if (!isThere()) return false;
     time += dt;
     const { fall, x, z, ground } = person;
     const { size, isSaree } = body;
-    const isRested = fall.speed === 0 && fall.stillFor > 0 && time >= TIMES.lie.least;
+    const isRested = !isSliding(fall) && fall.stillFor > 0 && time >= TIMES.lie.least;
     if (riseAt === null && (isRested || time >= TIMES.lie.most)) riseAt = time;
     const risen = riseAt === null ? 0 : clamp((time - riseAt) / TIMES.riseTime, 0, 1);
-    if (risen > 0) fall.speed = 0;
+    person.risen = risen;
+    if (risen > 0) stopSliding(fall);
     const limp = isSaree ? LIMP_IN_SAREE : LIMP;
     let pose = getTumblingPose(person, { sitting, limp, size });
     if (risen > 0) {

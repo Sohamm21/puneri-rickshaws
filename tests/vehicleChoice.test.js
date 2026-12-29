@@ -9,7 +9,7 @@ beforeAll(() => RAPIER.init());
 
 // Drives flat out for some seconds and returns the speed.
 function driveFlatOut(world, driving) {
-  for (let i = 0; i < 6 / PHYSICS.timestep; i++) {
+  for (let i = 0; i < 20 / PHYSICS.timestep; i++) {
     driving.update({ throttle: 1, brake: 0, steer: 0 }, PHYSICS.timestep);
     world.step();
   }

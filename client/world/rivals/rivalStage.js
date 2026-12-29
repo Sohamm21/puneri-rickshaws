@@ -48,8 +48,11 @@ export function createRivalStage({ renderer, scene, camera, getNightfall, ...opt
   return {
     prepare,
     receive,
-    update: (now, dt) => rivals?.update(now, dt),
+    update: (...news) => rivals?.update(...news),
     getStates: () => rivals?.getStates() ?? [],
+    getBodies: () => rivals?.getBodies() ?? [],
+    getPeopleOnRoad: () => rivals?.getPeopleOnRoad() ?? [],
+    knock: (id, velocity) => rivals?.knock(id, velocity),
     draw: (...view) => rivals?.draw(...view),
     setNightfall: (amount) => rivals?.setNightfall(amount)
   };

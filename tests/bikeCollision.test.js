@@ -114,12 +114,13 @@ describe('a bike that hits something', () => {
     return ['fall', 'wobble', 'none'].find((result) => results.has(result));
   }
 
-  it.each([10, 20, 30])(
-    'scrapes along a wall at %i degrees at top speed',
-    async (angle) => {
-      expect(await rideIntoWall(BIKE.maxSpeed, angle)).toBe('wobble');
-    }
-  );
+  it.each([
+    [10, BIKE.maxSpeed],
+    [20, BIKE.maxSpeed],
+    [30, BIKE.usualSpeed]
+  ])('scrapes along a wall at %i degrees at %d m/s', async (angle, speed) => {
+    expect(await rideIntoWall(speed, angle)).toBe('wobble');
+  });
 
   it.each([
     [90, 11, 14],

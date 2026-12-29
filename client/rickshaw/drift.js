@@ -47,7 +47,7 @@ function limitForce({ along, across }, mostForce) {
 // forwards and to its right, and radians a second to the left. `vehicle` is RICKSHAW or BIKE.
 export function createDrift(vehicle) {
   const numbers = vehicle.drift;
-  const { mass, wheelbase, maxSpeed } = vehicle;
+  const { mass, wheelbase, usualSpeed } = vehicle;
   const toFront = wheelbase * (1 - numbers.frontWeight);
   const toRear = wheelbase - toFront;
   const inertia = mass * numbers.turningRadius ** 2;
@@ -162,13 +162,13 @@ export function createDrift(vehicle) {
   }
 
   // How much faster the engine spins the rear wheels than they roll, in metres a second. It gives less
-  // towards top speed, so that a slide never gets faster than that.
+  // towards the usual speed, so that a slide never gets faster than that.
   function getWheelSpin({ speed, slip }, rearSlip, { throttle, steer }) {
     const ground = Math.hypot(speed, slip);
     const usual = lerp(numbers.spin.idle, numbers.spin.throttle, Math.max(0, throttle));
     // The engine pulls it out of a handbrake turn.
     const share = lerp(usual, numbers.deep.spin, depth);
-    const left = clamp((maxSpeed - ground) / numbers.spin.fade, 0, 1);
+    const left = clamp((usualSpeed - ground) / numbers.spin.fade, 0, 1);
     const spinning = (1 - lock) * (1 - getScrub(speed, slip));
     // With the throttle it never comes to a stop in there.
     const { most, from, to } = numbers.deep.pull;
@@ -250,9 +250,9 @@ export function createDrift(vehicle) {
     const slip = motion.slip * (1 - smoothingFactor(numbers.catchRate, dt));
     const ground = Math.hypot(motion.speed, motion.slip);
     const kept = Math.sqrt(ground ** 2 - slip ** 2);
-    // Never past top speed, but a vehicle that already goes faster is not held back here.
+    // Never past its usual speed, but a vehicle that already goes faster is not held back here.
     const speed = Math.max(
-      Math.min(kept + normal.speed - motion.speed, maxSpeed),
+      Math.min(kept + normal.speed - motion.speed, usualSpeed),
       normal.speed
     );
     return { ...normal, speed, slip };

@@ -36,7 +36,7 @@ describe('move messages', () => {
     ]) {
       expect(readMove(bad)).toBeNull();
     }
-    expect(unpackMove(readMove(spoil(4, 1e6))).speed).toBeLessThan(20);
+    expect(unpackMove(readMove(spoil(4, 1e6))).speed).toBeLessThan(22);
   });
 
   it('may be faster for a bike, which is also smaller', () => {

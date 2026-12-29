@@ -27,6 +27,8 @@ import { packCrash, readCrash } from '../shared/traffic/crashMessage.js';
 import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
 import { letBang, letFall, letSmokeIn } from './bikeEvents.js';
 import { createDriver } from './driver.js';
+import { letPlayersCrash } from './playerCrashes.js';
+import { letShove } from './lyingBikes.js';
 import { createRoomMatch } from './roomMatch.js';
 import { releaseCode, reserveCode } from './roomCodes.js';
 import { PlayerState, RoomState } from './roomState.js';
@@ -85,6 +87,10 @@ export class MatchRoom extends Room {
       letFall(this.getParts(client), side, getNow())
     );
     this.onMessage('crash', (client, message) => this.crashInto(client, message));
+    this.onMessage('playerCrash', (client, message) =>
+      this.crashWithPlayer(client, message)
+    );
+    this.onMessage('shove', (client, message) => this.shoveBike(client, message));
     this.onMessage('knockdown', (client, message) => this.knockDown(client, message));
     this.onMessage('quote', (client, option) =>
       this.match?.quote(client.sessionId, option)
@@ -325,6 +331,26 @@ export class MatchRoom extends Room {
     if (!this.street.crash(crash, player)) return;
     this.match.crash(client.sessionId, crash.impact.hardness);
     this.broadcast('crash', packCrash(crash.index, crash.impact, crash.rickshaw));
+  }
+
+  // Passes on what the page of one player says that they did to the one in `message.with`. `judge` checks it, as
+  // letPlayersCrash and letShove do, and returns the numbers for the other one or null.
+  tellOther(client, message, type, judge) {
+    const other = this.clients.find(({ sessionId }) => sessionId === message?.with);
+    if (!other || other === client) return;
+    const pair = [client, other].map((one) => this.getParts(one));
+    const numbers = judge(...pair, message.numbers, getNow());
+    if (numbers) other.send(type, { from: client.sessionId, numbers });
+  }
+
+  // Tells a player that somebody else has crashed with them.
+  crashWithPlayer(client, message) {
+    this.tellOther(client, message, 'playerCrash', letPlayersCrash);
+  }
+
+  // Tells a player whose bike lies on the road that somebody drove into it.
+  shoveBike(client, message) {
+    this.tellOther(client, message, 'shove', letShove);
   }
 
   // The same for somebody on foot who was knocked over.

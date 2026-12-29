@@ -1,0 +1,190 @@
+/* The settings while driving on a computer: a button in the top right corner and its panel. On a touch screen the
+   buttons to leave and to mute stand there instead. */
+.has-touch .settings,
+html:not(.has-touch) :is(#leave-street, body:has(.settings:not([hidden])) .volume) {
+  display: none;
+}
+
+.settings-button {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 2px solid var(--chalk);
+  border-radius: 0.4rem;
+  background: rgb(22 20 15 / 75%);
+  color: var(--chalk);
+  cursor: pointer;
+}
+
+.settings-button:hover {
+  color: var(--hood);
+}
+
+.settings-button[aria-expanded='true'] {
+  border-color: var(--hood);
+  background: var(--hood);
+  color: var(--body);
+}
+
+.settings-button svg {
+  width: 1.7rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+/* Beside the road, which goes on behind it. */
+.settings-panel {
+  position: fixed;
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.5rem);
+  right: max(0.75rem, env(safe-area-inset-right));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(23rem, 100vw - 1.5rem);
+  max-height: calc(100dvh - 5.25rem);
+  overflow: hidden;
+  border-radius: 0.9rem 0.9rem 0.4rem 0.4rem;
+  background: rgb(22 20 15 / 94%);
+  box-shadow: 0 0.8rem 2rem rgb(0 0 0 / 40%);
+  color: var(--chalk);
+  color-scheme: dark;
+  font: 0.9375rem/1.3 var(--text-font);
+}
+
+.settings-top {
+  display: flex;
+  flex: none;
+  padding: 0.4rem 1rem 0.3rem;
+  border-bottom: 0.25rem solid var(--hood-dark);
+  background: var(--hood);
+  color: var(--body);
+}
+
+.settings-top h2 {
+  margin: 0;
+  font: 400 1.9rem/1 var(--sign-font);
+}
+
+.settings-body {
+  display: grid;
+  gap: 0.6rem;
+  overflow-y: auto;
+  padding: 0.6rem 1rem 1rem;
+}
+
+.settings-body h3 {
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+}
+
+.settings-sound {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-sound .volume-slider {
+  width: 100%;
+  margin: 0;
+}
+
+/* Down the left column first, then the right one. */
+.settings-keys {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+
+.settings-keys div {
+  display: grid;
+  grid-template-columns: 3.9rem 1fr;
+  gap: 0.6rem;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* The right column has only single keys. */
+.settings-keys div:nth-child(n + 8) {
+  grid-template-columns: 2.3rem 1fr;
+}
+
+.settings-keys dt {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.settings-keys dd {
+  margin: 0;
+}
+
+.settings-keys kbd {
+  display: grid;
+  flex: 0 1 auto;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.35rem;
+  border: 1.5px solid var(--chalk-dim);
+  border-bottom-width: 3px;
+  border-radius: 0.35rem;
+  background: var(--body-raised);
+  font: 700 0.8125rem/1 var(--text-font);
+  white-space: nowrap;
+}
+
+/* The question takes the place of the button, so a double click does not answer it. */
+.settings-ask {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.settings-ask p {
+  grid-column: 1 / -1;
+  min-height: 3rem;
+  margin: 0;
+  align-content: center;
+  font-weight: 700;
+}
+
+.settings-ask .is-leaving {
+  border-color: var(--problem);
+  background: var(--problem);
+  color: var(--body);
+}
+
+.settings-ask .is-leaving:hover {
+  border-color: var(--chalk);
+  background: var(--chalk);
+}
+
+.settings :focus-visible {
+  outline: 2px solid var(--hood);
+  outline-offset: 2px;
+}
+
+/* The panel lists the same keys. */
+body:has(.settings-panel:not([hidden])) .keys {
+  visibility: hidden;
+}
+
+/* The fares have only seconds, so nothing covers them in a narrow window. */
+html:not(.has-touch) .quote {
+  z-index: 3;
+}

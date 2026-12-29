@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { RICKSHAW } from '../../shared/config.js';
 import { clamp, lerp, moveTowards, smoothingFactor } from '../../shared/math.js';
+import { PLAYER_GROUPS } from '../world/scooterBody.js';
 import { createLean } from '../bike/lean.js';
 import { createDrift } from './drift.js';
 import { createTilt, getSidewaysAcceleration } from './tilt.js';
@@ -58,6 +59,8 @@ function createBody(world, spawn, vehicle) {
   const [bodywork] = [createBodyShape(vehicle), createSkidShape(vehicle)].map((shape) => {
     // Zero friction because grip is simulated below, not by the box dragging on the road.
     shape.setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
+    // Lets a fallen scooter tell it from the road.
+    shape.setCollisionGroups(PLAYER_GROUPS);
     return world.createCollider(shape, body);
   });
   return { body, bodywork };
@@ -74,18 +77,42 @@ function createBalance(vehicle) {
   };
 }
 
-// Speed after one step. The handbrake, from 0 to 1, wins over the throttle and never reverses.
-function nextSpeed(speed, { throttle, brake = 0 }, vehicle, dt) {
+// How far it has changed into top gear at this speed, from 0 to 1.
+function getTopGearShare(speed, { topGear: { from, to } }) {
+  return clamp((speed - from) / (to - from), 0, 1);
+}
+
+// How quickly the engine speeds it up at this speed, in metres per second squared. In top gear only what
+// the air leaves over counts, so the last bit of speed takes a long time.
+function getPull(speed, vehicle) {
+  const { acceleration, topPull = 1, usualSpeed, maxSpeed, topGear } = vehicle;
+  const geared = acceleration * lerp(1, topPull, clamp(speed / usualSpeed, 0, 1));
+  const spare = topGear.drag * Math.max(0, maxSpeed ** 2 - speed ** 2);
+  return lerp(geared, spare, getTopGearShare(speed, vehicle));
+}
+
+// How quickly the tyres scrub off speed in a bend, in metres per second squared. They slip more the
+// harder it turns, and a gentle bend costs nothing. In the lower gears the engine makes up for it.
+function getCornerDrag(speed, turn, vehicle) {
+  const { from, full, most } = vehicle.cornering;
+  const share = clamp((Math.abs(speed * turn) - from) / (full - from), 0, 1);
+  return most * share ** 2 * getTopGearShare(speed, vehicle);
+}
+
+// Speed after one step, up to `fastest` forwards. The handbrake, from 0 to 1, wins over the throttle and
+// never reverses.
+function nextSpeed(speed, { throttle, brake = 0 }, vehicle, fastest, dt) {
   if (brake) return moveTowards(speed, 0, brake * vehicle.drift.handbraking * dt);
   if (throttle === 0) return moveTowards(speed, 0, vehicle.coasting * dt);
 
   const isBraking = speed * throttle < 0;
   if (isBraking) return moveTowards(speed, 0, vehicle.braking * dt);
 
-  const topSpeed = throttle > 0 ? vehicle.maxSpeed : -vehicle.maxReverseSpeed;
-  const { acceleration, topPull = 1 } = vehicle;
-  const pull = lerp(1, topPull, clamp(speed / vehicle.maxSpeed, 0, 1));
-  return moveTowards(speed, topSpeed, acceleration * pull * dt);
+  if (throttle < 0)
+    return moveTowards(speed, -vehicle.maxReverseSpeed, vehicle.acceleration * dt);
+  // Something like smoke in the engine takes speed away as quickly as it would build up.
+  const rate = speed > fastest ? vehicle.acceleration : getPull(speed, vehicle);
+  return moveTowards(speed, fastest, rate * dt);
 }
 
 // Speed the engine keeps pushing with while something holds the rickshaw back. Without it, the
@@ -107,8 +134,11 @@ export function getSteerAngle(speed, vehicle) {
     );
     return Math.min(vehicle.steerAngleSlow, angle);
   }
-  const speedRatio = clamp(Math.abs(speed) / vehicle.maxSpeed, 0, 1);
-  return lerp(vehicle.steerAngleSlow, vehicle.steerAngleFast, speedRatio);
+  const { steerAngleSlow, steerAngleFast, usualSpeed } = vehicle;
+  const speedRatio = Math.abs(speed) / usualSpeed;
+  if (speedRatio <= 1) return lerp(steerAngleSlow, steerAngleFast, speedRatio);
+  // Beyond its usual speed a turn gets wider instead of harder, or it would tip over.
+  return Math.atan(Math.tan(steerAngleFast) / speedRatio ** 2);
 }
 
 // How fast the handlebar turns it at this speed, in radians a second.
@@ -225,15 +255,16 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
       return;
     }
     const { forward, right, vertical, ...motion } = getMotion();
-    const engine =
-      topSpeed < vehicle.maxSpeed ? { ...vehicle, maxSpeed: topSpeed } : vehicle;
+    const fastest = Math.min(topSpeed, vehicle.maxSpeed);
     // With the steering turned, the handbrake is for a drift and does not stop it.
     const driftShare = drift.getDriftShare(motion.speed, steer);
     let speed = lerp(
-      nextSpeed(motion.speed, input, engine, dt),
-      nextSpeed(motion.speed, { throttle: input.throttle }, engine, dt),
+      nextSpeed(motion.speed, input, vehicle, fastest, dt),
+      nextSpeed(motion.speed, { throttle: input.throttle }, vehicle, fastest, dt),
       driftShare
     );
+    const cornerDrag = getCornerDrag(speed, turnRate(speed, steer, vehicle), vehicle);
+    speed = moveTowards(speed, 0, cornerDrag * dt);
     push = nextPush(push, input, vehicle, dt);
     // Still rolling the other way means braking, which the push must not cut short.
     const isHeldBack = speed * push >= 0 && Math.abs(speed) < Math.abs(push);
@@ -274,21 +305,23 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
 
   // Touching a vehicle: slides out of it, stops driving into it, and gets no more than a small
   // knock from it. `away` is { x, z, depth } from getPushOut, and `vehicleSpeed` is how fast the
-  // vehicle comes in that direction, or below 0 to let the rickshaw keep up with one driving off.
-  function leanAway(away, vehicleSpeed, dt) {
+  // vehicle comes in that direction, or below 0 to let the rickshaw keep up with one driving off. `maxKnock` is the
+  // most that it gives way to that, and `slideOutSpeed` how fast it slides. Returns by how much its speed changed.
+  function leanAway(away, vehicleSpeed, dt, { maxKnock, slideOutSpeed } = vehicle) {
     const { x, y, z } = body.translation();
-    const slide = Math.min(away.depth, vehicle.slideOutSpeed * dt);
+    const slide = Math.min(away.depth, slideOutSpeed * dt);
     body.setTranslation({ x: x + away.x * slide, y, z: z + away.z * slide }, true);
 
     const velocity = body.linvel();
     const speedAway = velocity.x * away.x + velocity.z * away.z;
-    const missing = Math.min(vehicleSpeed, vehicle.maxKnock) - speedAway;
-    if (missing <= 0) return;
+    const missing = Math.min(vehicleSpeed, maxKnock) - speedAway;
+    if (missing <= 0) return 0;
     setVelocity({
       x: velocity.x + away.x * missing,
       y: velocity.y,
       z: velocity.z + away.z * missing
     });
+    return missing;
   }
 
   // An accident changes its velocity by `push` ({ x, z }) and turns it, as judged by impact.js.

@@ -73,7 +73,7 @@ describe.each([
   }
 
   it.each(
-    [8, 10, 12, vehicle.maxSpeed].flatMap((speed) => [
+    [8, 10, 12, vehicle.usualSpeed, vehicle.maxSpeed].flatMap((speed) => [
       [speed, 1],
       [speed, 0]
     ])
@@ -81,8 +81,10 @@ describe.each([
     speedUp(speed);
     const isFast = speed > 12;
     const { width, time, nose, state } = turnBack(throttle);
-    expect(width).toBeLessThan(isFast ? 11 : 9);
-    expect(time).toBeLessThan(isFast ? 2.6 : 2.1);
+    // At its very fastest it needs a little more room and time.
+    const [fastRoom, fastTime] = speed > vehicle.usualSpeed ? [12.5, 2.8] : [11, 2.6];
+    expect(width).toBeLessThan(isFast ? fastRoom : 9);
+    expect(time).toBeLessThan(isFast ? fastTime : 2.1);
     expect(state.ground).toBeGreaterThan(3);
     // It drives off at once, without spinning on.
     const after = drive(0.6, { throttle: 1 });

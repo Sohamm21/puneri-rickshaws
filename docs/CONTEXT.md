@@ -137,7 +137,7 @@ Two teams, autos and bike taxis, compete on the same street. The first mode, whe
 Decided on 29 December 2026, because the bikes were too weak:
 - [Soham] Bikes need something that slows an auto down. It is the black smoke of the फटाका silencer: see CLAUDE.md for the numbers, which are [Suggested].
 - [Suggested] Quick pickups for bikes, limits on ramming, and a safe passenger near the end of a trip.
-- [Suggested] Targets grow with the team: 500 rupees for each auto and 4 trips for each bike.
+- [Suggested] Targets grow with the team: 500 rupees for each auto and 4 trips for each bike. [Soham, 30 December 2026] 5 trips for each bike.
 - Not chosen: kicking mirrors, turning off the key of an auto, and dropping barricades, which nobody can carry on a bike.
 
 Build order for it: clock, passengers and trips; players bumping into each other; a bike to drive; teams, spit on the visor and choosing the mode in the lobby.

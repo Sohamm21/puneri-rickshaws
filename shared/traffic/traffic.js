@@ -49,6 +49,8 @@ const STRAIGHTENING = 0.5;
 // Metres around a driver on a trip in which anything matters, and how far behind them.
 const SIGHT = TRAFFIC.lookAhead + 14;
 const SIGHT_BEHIND = 18;
+// Players come up from behind much faster than the traffic, so they are seen from further away.
+const PLAYER_SIGHT_BEHIND = 28;
 // The longest vehicle still counts when only its end is in sight.
 const AREA_SIZE = SIGHT + TRAFFIC.kinds.bus.halfLength;
 // Metres between two vehicles on trips that start or come back.
@@ -690,12 +692,12 @@ export function createTraffic(
   function describeWay(vehicle, { rickshaws, obstacles, people, findNear }) {
     const { place } = vehicle;
     const forward = { x: -Math.sin(place.yaw), z: -Math.cos(place.yaw) };
-    const isInSight = ({ x, z }, reach = 0) => {
+    const isInSight = ({ x, z }, reach = 0, behind = SIGHT_BEHIND) => {
       const [awayX, awayZ] = [x - place.x, z - place.z];
       const furthest = SIGHT + reach;
       // Most are nowhere near.
       if (Math.abs(awayX) > furthest || Math.abs(awayZ) > furthest) return false;
-      return awayX * forward.x + awayZ * forward.z > -SIGHT_BEHIND - reach;
+      return awayX * forward.x + awayZ * forward.z > -behind - reach;
     };
     const see = (things, look) => things.filter((thing) => isInSight(thing)).map(look);
     return {
@@ -709,9 +711,9 @@ export function createTraffic(
             !vehicle.barging?.includes(other)
         )
         .map((other) => seeVehicle(vehicle, other)),
-      rickshaws: see(rickshaws, (state) =>
-        seeObstacle(vehicle, state, getPlayerSize(state))
-      ),
+      rickshaws: rickshaws
+        .filter((state) => isInSight(state, 0, PLAYER_SIGHT_BEHIND))
+        .map((state) => seeObstacle(vehicle, state, getPlayerSize(state))),
       obstacles: see(obstacles, (obstacle) => seeObstacle(vehicle, obstacle, obstacle)),
       people: see(people, (person) => seePerson(vehicle, person))
     };

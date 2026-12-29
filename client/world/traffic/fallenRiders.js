@@ -1,12 +1,13 @@
 import { ACCIDENT, STREET } from '../../../shared/config.js';
-import { getPushOut } from '../../../shared/street/footprint.js';
 import { clamp, lerp } from '../../../shared/math.js';
 import {
   getVisibility,
   isLying,
+  isSliding,
   startFall,
   updateFall
 } from '../../../shared/people/fallenPerson.js';
+import { knockOut, slideOut } from '../../../shared/people/shoveOut.js';
 import { findGround, followGround } from '../street/groundContact.js';
 import { getTwoWheelerLook } from './twoWheelerLooks.js';
 
@@ -15,8 +16,6 @@ const { rider: RIDER } = ACCIDENT;
 const SEATED_DROP = 0.07;
 // Metres from the middle of the scooter back to the driver and to whoever sits behind.
 const SEATS = [0.27, 0.62];
-// How fast riders are shoved out of a scooter or a vehicle, in metres a second.
-const PART_SPEED = 2.5;
 // Somebody who is still upright covers only this much ground.
 const UPRIGHT_HALF_LENGTH = 0.3;
 
@@ -100,16 +99,12 @@ export function createFallenRiders(traffic, road, getGroundHeight) {
     }
   }
 
-  // Shoves somebody who is still sliding out of the things in `boxes`, which they cannot pass.
-  function keepOutOf(boxes, rider, dt) {
-    if (rider.fall.speed === 0) return;
-    for (const box of boxes) {
-      const away = getPushOut(getFootprint(rider), box);
-      if (!away) continue;
-      const shove = Math.min(away.depth, PART_SPEED * dt);
-      rider.x += away.x * shove;
-      rider.z += away.z * shove;
-    }
+  // Shoves somebody who does not lie still out of the things in `boxes`, and out of the way of the rickshaw as long as
+  // they are upright.
+  function keepOutOf(boxes, rickshaw, rider, dt) {
+    const isUpright = !isLying(rider.fall);
+    if (isUpright || isSliding(rider.fall)) slideOut(rider, boxes, { getFootprint }, dt);
+    if (isUpright) knockOut(rider, [rickshaw], { getFootprint }, dt);
   }
 
   // Parked vehicles stop them sliding off the main road. Elsewhere nothing does.
@@ -130,7 +125,7 @@ export function createFallenRiders(traffic, road, getGroundHeight) {
       const { x, z } = updateFall(rider.fall, dt);
       rider.x += x;
       rider.z += z;
-      keepOutOf(isLying(rider.fall) ? boxes : [...boxes, rickshaw], rider, dt);
+      keepOutOf(boxes, rickshaw, rider, dt);
       keepOnRoad(rider);
       rider.ground = followGround(rider.ground, findGround(getGroundHeight, rider), dt);
     }

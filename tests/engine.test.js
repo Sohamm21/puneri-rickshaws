@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEngine } from '../client/rickshaw/engine.js';
-import { ENGINE, RICKSHAW } from '../shared/config.js';
+import { BIKE, ENGINE, RICKSHAW } from '../shared/config.js';
 
 const FRAME = 1 / 60;
 const PULL = { throttle: 1, brake: 0 };
@@ -40,6 +40,27 @@ describe('engine', () => {
       ENGINE.topRevs * 0.75
     );
     for (const { revs } of run) expect(revs).toBeLessThanOrEqual(ENGINE.topRevs);
+  });
+
+  it.each([
+    ['auto', RICKSHAW, ENGINE],
+    ['bike', BIKE, BIKE.engine]
+  ])('eases off on the slow climb to the top speed of the %s', (_, vehicle, numbers) => {
+    const engine = createEngine(vehicle, numbers);
+    const { usualSpeed, maxSpeed } = vehicle;
+    const hold = (speed) =>
+      drive(engine, { from: speed, to: speed, seconds: 2, controls: PULL }).at(-1);
+    const [usual, halfway, fastest] = [
+      usualSpeed,
+      (usualSpeed + maxSpeed) / 2,
+      maxSpeed
+    ].map(hold);
+    expect(usual.load).toBeCloseTo(1);
+    expect(halfway.load).toBeLessThan(0.85);
+    expect(fastest.load).toBeCloseTo(numbers.cruiseLoad);
+    expect(halfway.revs).toBeGreaterThan(usual.revs);
+    expect(fastest.revs).toBeGreaterThan(halfway.revs);
+    expect(fastest.revs).toBeLessThan(numbers.topRevs * 0.97);
   });
 
   it('settles back to idle after letting go and slowing down', () => {

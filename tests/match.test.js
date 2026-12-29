@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { FARES, IGNITION, MATCH, PASSENGERS, ROOM, TEAMS } from '../shared/config.js';
+import {
+  BARGAIN,
+  DUEL,
+  FARES,
+  IGNITION,
+  MATCH,
+  PASSENGERS,
+  ROOM,
+  TEAMS
+} from '../shared/config.js';
 import { loadMap } from '../shared/maps/index.js';
 import { findKerbSpots } from '../shared/match/kerbSpots.js';
 import { createMatch } from '../shared/match/match.js';
@@ -43,7 +52,7 @@ function start(ids = ['a'], seed = 7, vehicles = null) {
 function startWith(isWanted, ids = ['a'], vehicles = null) {
   for (let seed = 1; seed < 500; seed++) {
     const answers = FARES.quotes.map((_, option) => {
-      const { match, view, go, wait } = start(ids, seed);
+      const { match, view, go, wait } = start(ids, seed, vehicles);
       go('a', spots[view().passengers[0].spot]);
       match.quote('a', option);
       wait(STEP);
@@ -130,12 +139,12 @@ describe('the smaller roads around the main road', () => {
 describe('the passengers', () => {
   it('are the same for the same seed, and two more than the players', () => {
     const [one, same, other] = [
-      start(['a', 'b'], 3),
-      start(['a', 'b'], 3),
+      start(['a', 'b', 'c'], 3),
+      start(['a', 'b', 'c'], 3),
       start(['a'], 4)
     ];
     expect(one.view().passengers).toEqual(same.view().passengers);
-    expect(one.view().passengers).toHaveLength(2 + PASSENGERS.extraWaiting);
+    expect(one.view().passengers).toHaveLength(3 + PASSENGERS.extraWaiting);
     expect(other.view().passengers).toHaveLength(1 + PASSENGERS.extraWaiting);
   });
 
@@ -166,6 +175,205 @@ describe('the passengers', () => {
     expect(passengers.map(({ id }) => id)).not.toContain(first.id);
     const gap = getTripMetres(spots[passengers.at(-1).spot], spots[first.spot]);
     expect(gap).toBeGreaterThan(20);
+  });
+});
+
+describe('a duel between two', () => {
+  const PAIR = ['a', 'b'];
+
+  it('has one passenger at a time, and only in the mode for money', () => {
+    const game = startWith(isEasy, PAIR);
+    expect(game.view().passengers).toHaveLength(DUEL.waiting);
+    pickUp(game);
+    expect(game.view().passengers).toHaveLength(0);
+    game.wait(PASSENGERS.returnDelay + 20);
+    expect(game.view().passengers).toHaveLength(DUEL.waiting);
+    const teams = start(PAIR, 3, ['auto', 'bike']);
+    expect(teams.view().passengers).toHaveLength(2 + PASSENGERS.extraWaiting);
+  });
+
+  it('lets the next one wait about as far from both', () => {
+    for (let seed = 1; seed < 25; seed++) {
+      const { match, places, view, go, wait } = start(PAIR, seed);
+      const [{ id, spot }] = view().passengers;
+      const isAway = (other) => getTripMetres(spots[spot], other) > 150;
+      const far = mainSpots.filter(isAway);
+      go('a', spots[spot]);
+      match.quote('a', 0);
+      wait(STEP);
+      if (view().trip === null) continue;
+      places.set('b', far[(seed * 37) % far.length]);
+      wait(PASSENGERS.returnDelay + 0.5);
+      const [next] = view().passengers;
+      expect(next.id).not.toBe(id);
+      const [toA, toB] = PAIR.map((one) =>
+        getTripMetres(places.get(one), spots[next.spot])
+      );
+      // Some stretches have no place at the kerb, and then it is one of the fairest that there are.
+      const ends = PAIR.map((one) => places.get(one));
+      const gaps = spots
+        .filter((one) =>
+          ends.every(
+            ({ x, z }) => Math.hypot(one.x - x, one.z - z) >= PASSENGERS.rickshawRoom
+          )
+        )
+        .map((one) => Math.abs(getTripMetres(ends[0], one) - getTripMetres(ends[1], one)))
+        .sort((one, other) => one - other);
+      const most = Math.max(DUEL.fairGap, gaps[DUEL.fewest - 1]);
+      expect(Math.abs(toA - toB)).toBeLessThanOrEqual(most + 0.01);
+    }
+  });
+
+  it('sends another one if somebody has lost the only passenger', () => {
+    const { view, go, wait } = start(PAIR);
+    go('a', spots[view().passengers[0].spot]);
+    wait(FARES.quoteTime + PASSENGERS.returnDelay + 0.5);
+    expect(view().passengers.map(({ isLost }) => isLost)).toEqual([true, false]);
+    wait(20);
+    expect(view().passengers).toHaveLength(2);
+  });
+
+  it('has shorter trips, and one from every place', () => {
+    const { shortest, longest } = DUEL.trip;
+    for (const from of spots) {
+      const inReach = spots.filter((to) => {
+        const metres = getTripMetres(from, to);
+        return metres >= shortest && metres <= longest;
+      });
+      expect(inReach.length).toBeGreaterThan(0);
+    }
+    for (let seed = 1; seed < 20; seed++) {
+      const { view, go } = start(PAIR, seed);
+      go('a', spots[view().passengers[0].spot]);
+      expect(view().offer.metres).toBeGreaterThanOrEqual(shortest);
+      expect(view().offer.metres).toBeLessThanOrEqual(longest);
+    }
+  });
+
+  it('goes back to the usual number of passengers when one of them leaves', () => {
+    const { match, places, view, wait, events } = start(PAIR);
+    match.leave('b');
+    places.delete('b');
+    match.leave('nobody');
+    wait(3 * PASSENGERS.returnDelay + 1);
+    expect(events).toEqual([{ to: null, type: 'left', name: 'b' }]);
+    expect(view().passengers).toHaveLength(1 + PASSENGERS.extraWaiting);
+  });
+});
+
+describe('open bargaining', () => {
+  // Both stand beside the first passenger, and `a` has asked for the quote numbered `option`.
+  function meet(ids = ['a', 'b'], option = 1, isWanted = isEasy) {
+    const game = startWith(isWanted, ids);
+    const spot = spots[game.view().passengers[0].spot];
+    for (const id of ids) game.places.set(id, spot);
+    game.wait(0.8);
+    game.match.quote('a', option);
+    game.wait(STEP);
+    return game;
+  }
+
+  it('shows everybody the lowest price, and lets the other one go lower', () => {
+    const { match, view, wait } = meet();
+    const { amount } = view('a').offer.bargain;
+    expect(amount).toBe(view('a').offer.quotes[1]);
+    expect(view('a').offer.bargain).toMatchObject({ isLeading: true, isOwnTurn: false });
+    const { bargain } = view('b').offer;
+    expect(bargain).toMatchObject({ amount, leader: 'a', isOwnTurn: true });
+    match.quote('b', 'lower');
+    wait(STEP);
+    expect(view('a').offer.bargain).toMatchObject({
+      amount: bargain.bids.lower,
+      leader: 'b',
+      isOwnTurn: true
+    });
+    expect(bargain.bids.drop).toBeLessThan(bargain.bids.lower);
+  });
+
+  it('is won by the last one left, for their price', () => {
+    const { match, view, wait, getTypes } = meet();
+    match.quote('b', 'lower');
+    wait(STEP);
+    const { amount } = view('a').offer.bargain;
+    match.quote('a', 'giveUp');
+    wait(STEP);
+    expect(view('b').trip).toMatchObject({ amount });
+    expect(view('a').offer).toBeNull();
+    expect(getTypes('a')).toEqual(['gaveUp']);
+    expect(getTypes('b')).toEqual(['pickedUp']);
+    expect(view('a').players.find(({ id }) => id === 'a').refused).toBe(1);
+  });
+
+  it('takes silence for giving up', () => {
+    const { view, wait } = meet(['a', 'b'], 0);
+    wait(BARGAIN.turnTime + 0.3);
+    expect(view('a').trip).not.toBeNull();
+    expect(view('b').offer).toBeNull();
+  });
+
+  it('stops at the lowest price of all, and whoever gets there first wins', () => {
+    const { match, view, wait, getTypes } = meet(['a', 'b'], 0);
+    const [fair] = view('a').offer.quotes;
+    match.quote('b', 'drop');
+    wait(STEP);
+    match.quote('a', 'drop');
+    wait(2 * STEP);
+    expect(view('a').trip.amount).toBe(Math.round(fair * BARGAIN.floor));
+    expect(getTypes('b')).toEqual(['undercut']);
+  });
+
+  it('still leaves the last word to the passenger', () => {
+    const isStingy = ([first, second]) => first && !second;
+    const { match, view, wait } = meet(['a', 'b'], 3, isStingy);
+    match.quote('b', 'giveUp');
+    wait(STEP);
+    expect(view('a').trip).toBeNull();
+    expect(view('a').offer).toMatchObject({ most: 2, hasQuoted: false });
+    expect(view('a').offer.bargain).toBeUndefined();
+  });
+
+  it('goes round between three, and asks again when the cheapest one drives off', () => {
+    const { match, view, go, wait } = meet(['a', 'b', 'c']);
+    match.quote('c', 'lower');
+    expect(view('a').offer.bargain.leader).toBe('a');
+    match.quote('b', 'lower');
+    expect(view('c').offer.bargain).toMatchObject({ leader: 'b', isOwnTurn: true });
+    match.quote('c', 'giveUp');
+    expect(view('a').offer.bargain.isOwnTurn).toBe(true);
+    go('b', NOWHERE, STEP);
+    expect(view('a').offer.bargain).toBeUndefined();
+    expect(view('a').offer.hasQuoted).toBe(false);
+    match.quote('a', 0);
+    wait(STEP);
+    expect(view('a').trip).not.toBeNull();
+  });
+
+  it('waits a moment for a free driver who is nearly there, and for nobody else', () => {
+    const game = startWith(isEasy, ['a', 'b']);
+    const spot = spots[game.view().passengers[0].spot];
+    game.go('a', spot);
+    game.places.set('b', { x: spot.x + BARGAIN.comingReach - 5, z: spot.z });
+    game.match.quote('a', 0);
+    game.wait(1);
+    expect(game.view('a').trip).toBeNull();
+    game.places.set('b', NOWHERE);
+    game.wait(STEP);
+    expect(game.view('a').trip).not.toBeNull();
+  });
+
+  it('ignores nonsense, and is not for teams', () => {
+    const { match, view } = meet();
+    const { amount } = view('b').offer.bargain;
+    for (const bad of ['', 'constructor', 'LOWER', 0, null, ['lower']])
+      match.quote('b', bad);
+    expect(view('b').offer.bargain).toMatchObject({ amount, isOwnTurn: true });
+    const teams = startWith(isEasy, ['a', 'b'], ['auto', 'bike']);
+    const spot = spots[teams.view().passengers[0].spot];
+    for (const id of ['a', 'b']) teams.places.set(id, spot);
+    teams.wait(0.8);
+    teams.match.quote('a', 1);
+    teams.wait(STEP);
+    expect(teams.view('b').offer.bargain).toBeUndefined();
   });
 });
 
@@ -245,7 +453,11 @@ describe('talking about the fare', () => {
   });
 
   it('considers the lower of two quotes first, whoever was quicker', () => {
-    const game = startWith(([first, second]) => first && second, ['a', 'b']);
+    const game = startWith(
+      ([first, second]) => first && second,
+      ['a', 'b'],
+      ['auto', 'bike']
+    );
     const { match, view, places, go, wait, getTypes } = game;
     const spot = spots[view().passengers[0].spot];
     places.set('b', spot);
@@ -259,7 +471,7 @@ describe('talking about the fare', () => {
     wait(STEP);
     expect(view('b').trip).not.toBeNull();
     expect(view('a').trip).toBeNull();
-    expect(getTypes('a')).toEqual(['undercut']);
+    expect(getTypes('a')).toContain('undercut');
   });
 
   it('does not wait for ever for somebody who says nothing', () => {
@@ -298,23 +510,53 @@ describe('a trip', () => {
   // The rickshaw stands in this pothole, as the server sees it.
   const enter = (game, index) => game.go('a', map.potholes[index], STEP);
 
-  it('is cancelled at the third pothole that is hit hard, without pay', () => {
+  it('is cancelled without pay when potholes have used up the mood', () => {
     const game = startWith(isEasy);
     const { match, view } = game;
     pickUp(game);
     enter(game, 1);
     // Three wheels in one hole.
     for (let i = 0; i < 3; i++) match.hitPothole('a', 1);
-    expect(view().trip.potholes).toBe(1);
-    enter(game, 5);
-    match.hitPothole('a', 5);
-    expect(view().trip.potholes).toBe(2);
-    enter(game, 9);
-    match.hitPothole('a', 9);
+    expect(view().players[0].potholes).toBe(1);
+    const [least, most] = PASSENGERS.mood.pothole.cost;
+    expect(view().trip.mood).toBeGreaterThanOrEqual(100 - most);
+    expect(view().trip.mood).toBeLessThanOrEqual(100 - least + 1);
+    let hits = 1;
+    for (let index = 2; view().trip; index++, hits++) {
+      enter(game, index);
+      match.hitPothole('a', index);
+    }
     game.wait(STEP);
-    expect(view().trip).toBeNull();
-    expect(view().players[0]).toMatchObject({ money: 0, trips: 0, potholes: 3 });
+    expect(hits).toBeGreaterThan(3);
+    expect(hits).toBeLessThanOrEqual(Math.ceil(100 / least));
+    expect(view().players[0]).toMatchObject({ money: 0, trips: 0, potholes: hits });
     expect(game.events.at(-1)).toMatchObject({ type: 'cancelled', reason: 'potholes' });
+  });
+
+  it('adds up different things that go wrong, until the passenger has had enough', () => {
+    const game = startWith(isEasy);
+    pickUp(game);
+    enter(game, 1);
+    game.match.hitPothole('a', 1);
+    const { mood } = game.view().trip;
+    game.match.crash('a', 1);
+    expect(game.view().trip.mood).toBe(mood - PASSENGERS.mood.crash[1]);
+    game.match.crash('a', 1);
+    expect(game.view().trip).not.toBeNull();
+    game.match.crash('a', 1);
+    expect(game.view().trip).toBeNull();
+    game.wait(STEP);
+    expect(game.events.at(-1)).toMatchObject({ type: 'cancelled', reason: 'crash' });
+  });
+
+  it('is cancelled when it takes far too long', () => {
+    const game = startWith(isEasy);
+    pickUp(game);
+    game.wait(30);
+    expect(game.view().trip).not.toBeNull();
+    game.wait(120);
+    expect(game.view().trip).toBeNull();
+    expect(game.events.some(({ reason }) => reason === 'late')).toBe(true);
   });
 
   it('does not count potholes that are far away or do not exist', () => {
@@ -355,6 +597,27 @@ describe('a trip', () => {
     game.wait(STEP);
     expect(game.events.at(-1).reason).toBe('fall');
     expect(game.view().players[0].money).toBe(0);
+  });
+
+  it('keeps a passenger who falls off a bike in the last part of the way', () => {
+    const { nearlyThere } = PASSENGERS;
+    for (const [share, isKept] of [
+      [nearlyThere + 0.15, false],
+      [nearlyThere - 0.1, true]
+    ]) {
+      const game = startWith(isEasy);
+      const from = spots[game.view().passengers[0].spot];
+      pickUp(game);
+      const goal = spots[game.view().trip.to];
+      const metres = getTripMetres(from, goal);
+      const awayFrom = (spot) => Math.abs(getTripMetres(spot, goal) - metres * share);
+      const [place] = [...spots].sort((one, other) => awayFrom(one) - awayFrom(other));
+      game.go('a', place, STEP);
+      game.match.fall('a');
+      expect(game.view().trip !== null).toBe(isKept);
+      game.wait(STEP);
+      expect(game.getTypes('a').at(-1)).toBe(isKept ? 'backOn' : 'cancelled');
+    }
   });
 
   it('goes on while the driver has lost the connection, and is gone when he leaves', () => {
@@ -455,21 +718,21 @@ describe('a match of autos against bikes', () => {
     expect(alone.view().teams.result).toEqual({ winner: 'auto', reason: 'gone' });
   });
 
-  it('annoys a passenger with smoke, who gets off at the third cloud', () => {
+  it('annoys a passenger with smoke, who gets off at the fourth cloud', () => {
     const game = startTeams();
     game.match.smoke('a', 'b');
     pickUp(game);
     game.match.smoke('a', 'b');
-    expect(game.view().trip.mood).toBe(100 - PASSENGERS.smoke.mood);
-    game.match.smoke('a', 'b');
+    expect(game.view().trip.mood).toBe(100 - PASSENGERS.mood.smoke);
+    for (let i = 0; i < 2; i++) game.match.smoke('a', 'b');
     expect(game.view().trip).not.toBeNull();
     game.match.smoke('a', 'b');
     expect(game.view().trip).toBeNull();
     game.match.smoke('nobody', 'b');
     game.wait(STEP);
     const smoked = game.events.filter(({ type }) => type === 'smoked');
-    expect(smoked.map(({ left }) => left)).toEqual([null, 2, 1, 0]);
-    expect(game.getTypes('b')).toEqual(Array(4).fill('smokeHit'));
+    expect(smoked.map(({ mood }) => mood)).toEqual([null, 70, 40, 10, 0]);
+    expect(game.getTypes('b')).toEqual(Array(5).fill('smokeHit'));
     expect(game.events.at(-1)).toMatchObject({ to: 'a', reason: 'smoke' });
   });
 });

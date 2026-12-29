@@ -97,9 +97,25 @@
   transform: rotate(45deg);
 }
 
+/* The lowest price while drivers bargain, in green for whoever asks for it. */
+.quote .quote-price {
+  margin-bottom: 0.6rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 0.4rem;
+  background: var(--red);
+  color: #fff;
+  font: 400 1.5rem/1.2 var(--sign-font);
+  text-align: center;
+}
+
+.quote .quote-price.is-own {
+  background: #1f7a3d;
+}
+
 .quote-buttons {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   gap: 0.5rem;
 }
 
@@ -121,6 +137,10 @@
   cursor: pointer;
   font: 600 0.8125rem/1.2 var(--text-font);
   touch-action: manipulation;
+}
+
+.quote-button[hidden] {
+  display: none;
 }
 
 .quote-button:nth-child(2) {
@@ -197,6 +217,11 @@ body:has(.quote:not([hidden])) .keys {
 
   .quote-passenger {
     margin-bottom: 0.4rem;
+  }
+
+  .quote .quote-price {
+    margin-bottom: 0.4rem;
+    font-size: 1.2rem;
   }
 
   .quote-button {

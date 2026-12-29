@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { PHYSICS, TRAFFIC } from '../shared/config.js';
+import { BIKE, PHYSICS, TRAFFIC, TRIPS } from '../shared/config.js';
 import { loadMap } from '../shared/maps/index.js';
 import { getPushOut } from '../shared/street/footprint.js';
+import { giveWay } from '../shared/traffic/givingWay.js';
 import { getGround } from '../shared/traffic/roadView.js';
 import { packTraffic, readTraffic } from '../shared/traffic/snapshot.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
@@ -91,6 +92,27 @@ describe('a trip that only goes through', () => {
       expect(Math.min(...away)).toBeLessThan(6);
       expect(Math.abs(place.bend)).toBeLessThan(0.02);
     }
+  });
+});
+
+describe('giving way at a turn', () => {
+  it('starts early enough for the fastest bike', () => {
+    const { watch, conflict, leastTime } = TRIPS.givingWay;
+    const turn = { x: 0, z: 0, from: 20, to: 30, side: 1 };
+    const car = {
+      path: { turns: [turn], length: 1000 },
+      place: { x: 0, z: 5, yaw: 0 },
+      size: TRAFFIC.kinds.car,
+      halfLength: TRAFFIC.kinds.car.halfLength,
+      distance: 15,
+      speed: 2,
+      waited: 0
+    };
+    const speed = BIKE.maxSpeed;
+    const isWaitingFor = (away) =>
+      giveWay(car, [{ place: { x: 0, z: -away, yaw: Math.PI }, speed }], 0.1) < Infinity;
+    expect(isWaitingFor(conflict + speed * (leastTime - 0.1))).toBe(true);
+    expect(isWaitingFor(watch + 1)).toBe(false);
   });
 });
 

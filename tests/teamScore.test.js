@@ -32,7 +32,7 @@ describe('the targets of the teams', () => {
   it('grow with their members', () => {
     const { view } = start(2, 3);
     expect(view().auto).toMatchObject({ done: 0, target: 1000 });
-    expect(view().bike).toMatchObject({ done: 0, target: 12 });
+    expect(view().bike).toMatchObject({ done: 0, target: 15 });
   });
 
   it('count the money of autos and the trips of bikes', () => {
@@ -64,12 +64,12 @@ describe('the targets of the teams', () => {
   it('let the higher share win if both get there together, and then nobody', () => {
     const higher = start(1, 1);
     higher.give('auto0', 510, 5);
-    higher.give('bike0', 0, 5);
+    higher.give('bike0', 0, 6);
     higher.update();
     expect(higher.view().result).toEqual({ winner: 'bike', reason: 'target' });
     const equal = start(1, 1);
     equal.give('auto0', 500, 5);
-    equal.give('bike0', 0, 4);
+    equal.give('bike0', 0, 5);
     equal.update();
     expect(equal.view().result).toEqual({ winner: null, reason: 'target' });
   });
@@ -80,9 +80,9 @@ describe('the targets of the teams', () => {
     give('bike0', 0, 4);
     expect(update(true)).toEqual([]);
     expect(view().result).toEqual({ winner: 'auto', reason: 'time' });
-    const equal = start(1, 1);
+    const equal = start(1, 2);
     equal.give('auto0', 250, 2);
-    equal.give('bike0', 90, 2);
+    equal.give('bike0', 90, 5);
     equal.update(true);
     expect(equal.view().result).toEqual({ winner: null, reason: 'time' });
   });
@@ -91,7 +91,7 @@ describe('the targets of the teams', () => {
     const { give, update } = start(1, 1);
     expect(update()).toEqual([]);
     give('auto0', 420, 4);
-    give('bike0', 0, 3);
+    give('bike0', 0, 4);
     expect(update()).toEqual(['auto', 'bike']);
     expect(update()).toEqual([]);
   });

@@ -4,7 +4,15 @@ import { matchMaker } from '@colyseus/core';
 import { joinRoom, openRoom, returnToRoom } from '../client/network/roomConnection.js';
 import { describeError, describeReturnError } from '../client/network/roomErrors.js';
 import { createGameServer } from '../server/createGameServer.js';
-import { BACKFIRE, MATCH, MOVES, ROOM } from '../shared/config.js';
+import {
+  BACKFIRE,
+  DUEL,
+  MATCH,
+  MOVES,
+  PLAYER_CRASH,
+  ROOM,
+  TEAMS
+} from '../shared/config.js';
 import { findKerbSpots } from '../shared/match/kerbSpots.js';
 import { lerp } from '../shared/math.js';
 import { packMove, unpackMove } from '../shared/moves.js';
@@ -12,6 +20,8 @@ import { countConnected, PHASES } from '../shared/room.js';
 import { getCloudPlace } from '../shared/smokeClouds.js';
 import { DEFAULT_HORN } from '../shared/horns.js';
 import { loadMap } from '../shared/maps/index.js';
+import { packShove } from '../shared/lyingBike.js';
+import { packPlayerCrash } from '../shared/playerCrash.js';
 import { packCrash } from '../shared/traffic/crashMessage.js';
 import { getTrafficBytes, readTraffic } from '../shared/traffic/snapshot.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
@@ -361,7 +371,7 @@ describe('match room', () => {
     try {
       const { host, friend } = await startDriving();
       const [own, other] = [follow(host), follow(friend)];
-      await vi.waitFor(() => expect(own.view.passengers).toHaveLength(4));
+      await vi.waitFor(() => expect(own.view.passengers).toHaveLength(DUEL.waiting));
       expect(other.view.passengers).toEqual(own.view.passengers);
 
       // Far enough from the start that getting there takes a few seconds.
@@ -475,6 +485,23 @@ describe('match room', () => {
       await Promise.all([host.leave(), friend.leave()]);
     });
 
+    it('tells the player of a lying bike that somebody drove into it', async () => {
+      const [bike, auto] = await startTeams();
+      const heard = [];
+      bike.onMessage('shove', (shove) => heard.push(shove));
+      const numbers = packShove({ push: { x: 0, z: -2 }, turn: 0 });
+      // It still stands.
+      auto.send('shove', { with: bike.sessionId, numbers });
+      await pause(100);
+      expect(heard).toEqual([]);
+      bike.send('fall', 1);
+      await pause(100);
+      auto.send('shove', { with: bike.sessionId, numbers });
+      await vi.waitFor(() => expect(heard).toHaveLength(1));
+      expect(heard[0]).toEqual({ from: auto.sessionId, numbers });
+      await Promise.all([bike.leave(), auto.leave()]);
+    });
+
     it('keeps the vehicle over a reload, and hands the choice to the next host', async () => {
       const [bike, auto] = await startTeams();
       const { reconnectionToken } = bike;
@@ -513,7 +540,7 @@ describe('match room', () => {
         await pause(100);
       }
       await vi.waitFor(() =>
-        expect(driver.events).toContainEqual({ type: 'smoked', left: null })
+        expect(driver.events).toContainEqual({ type: 'smoked', mood: null })
       );
       await vi.waitFor(() =>
         expect(rider.events.map(({ type }) => type)).toEqual(['smokeHit'])
@@ -531,7 +558,9 @@ describe('match room', () => {
       expect(auto.state.phase).toBe(PHASES.driving);
       const back = getReady(await client.reconnect(reconnectionToken));
       const again = follow(back);
-      await vi.waitFor(() => expect(again.view.teams.bike.target).toBe(4));
+      await vi.waitFor(() =>
+        expect(again.view.teams.bike.target).toBe(TEAMS.perMember.bike)
+      );
       await back.leave();
       await vi.waitFor(() => expect(auto.state.phase).toBe(PHASES.results));
       const late = follow(auto);
@@ -568,6 +597,33 @@ describe('match room', () => {
       expect([other.falls, other.bangs]).toEqual([0, 0]);
       await Promise.all([bike.leave(), auto.leave()]);
     });
+  });
+
+  it('tells a player that somebody crashed into them, if that can be true', async () => {
+    const host = await open();
+    const friend = await join(host);
+    const heard = [];
+    friend.onMessage('playerCrash', (crash) => heard.push(crash));
+    host.send('start');
+    await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
+    const claim = (closing) => ({
+      with: friend.sessionId,
+      numbers: packPlayerCrash({ closing, away: { x: 1, z: 0 }, turn: 0 })
+    });
+    // Too slow to be a crash, nobody, oneself and nonsense.
+    host.send('playerCrash', claim(1));
+    host.send('playerCrash', { ...claim(9), with: 'nobody' });
+    host.send('playerCrash', { ...claim(9), with: host.sessionId });
+    host.send('playerCrash', null);
+
+    // Both stand side by side at the start, so it is cut down to what the server allows for the line.
+    host.send('playerCrash', claim(9));
+    host.send('playerCrash', claim(9));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(heard).toHaveLength(1);
+    expect(heard[0].from).toBe(host.sessionId);
+    expect(heard[0].numbers[0]).toBe(PLAYER_CRASH.speedSlack * 1000);
+    await Promise.all([host.leave(), friend.leave()]);
   });
 
   it('plays a sound of the chat menu for the others, and says who it is from', async () => {

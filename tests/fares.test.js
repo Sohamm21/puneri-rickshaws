@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { FARES, MATCH, PASSENGER_KINDS, PASSENGERS } from '../shared/config.js';
-import { acceptsQuote, getDemand, getFare, getQuotes } from '../shared/match/fares.js';
+import { BARGAIN, FARES, MATCH, PASSENGER_KINDS, PASSENGERS } from '../shared/config.js';
+import {
+  acceptsQuote,
+  acceptsShare,
+  getDemand,
+  getFare,
+  getQuotes
+} from '../shared/match/fares.js';
 import { rankPlayers } from '../shared/match/ranking.js';
 import {
   createTrip,
@@ -52,6 +58,23 @@ describe('the chance that a quote is accepted', () => {
   });
 });
 
+describe('a price between two quotes', () => {
+  it('is accepted as often as the quotes beside it, and by everybody at the lowest', () => {
+    for (const kind of Object.keys(PASSENGER_KINDS)) {
+      expect(acceptsShare(kind, 0.999, BARGAIN.floor)).toBe(true);
+      for (let stinginess = 0; stinginess < 1; stinginess += 0.07) {
+        FARES.quotes.forEach((share, option) => {
+          const accepts = acceptsQuote(kind, stinginess, option);
+          expect(acceptsShare(kind, stinginess, share)).toBe(accepts);
+        });
+      }
+    }
+    // Halfway between 95 and 40 in a hundred.
+    expect(acceptsShare('kaku', 0.66, 1.125)).toBe(true);
+    expect(acceptsShare('kaku', 0.69, 1.125)).toBe(false);
+  });
+});
+
 describe('a trip', () => {
   const create = () =>
     createTrip({ id: 1, kind: 'kaku', to: 3 }, { amount: 100, metres: 300 });
@@ -64,6 +87,34 @@ describe('a trip', () => {
     expect(trip.mood).toBeLessThan(100);
   });
 
+  it('lets the mood recover slowly when nothing goes wrong, but only on the move', () => {
+    const { calm } = PASSENGERS.mood;
+    const trip = create();
+    scarePassenger(trip, 0);
+    const { mood } = trip;
+    const drive = (seconds, isMoving) => {
+      for (let time = 0; time < seconds - 0.05; time += 0.1)
+        updateTrip(trip, 0.1, isMoving);
+    };
+    drive(calm.after);
+    expect(trip.mood).toBeCloseTo(mood, 0);
+    drive(3, false);
+    expect(trip.mood).toBeCloseTo(mood, 0);
+    drive(4);
+    expect(trip.mood).toBeCloseTo(mood + 4 * calm.rate, 0);
+    // The next trouble stops it again.
+    scarePassenger(trip, 0);
+    const after = trip.mood;
+    drive(calm.after - 0.5);
+    expect(trip.mood).toBeCloseTo(after, 0);
+  });
+
+  it('never makes anybody happier than happy', () => {
+    const trip = create();
+    updateTrip(trip, 10);
+    expect(trip.mood).toBe(100);
+  });
+
   it('is worse after a hard crash than after a light one, and never below nothing', () => {
     const [light, hard] = [create(), create()];
     scarePassenger(light, 0);
@@ -73,9 +124,17 @@ describe('a trip', () => {
     expect(hard.mood).toBe(0);
   });
 
-  it('is over at the third pothole', () => {
-    const trip = create();
-    expect([1, 2, 3].map(() => shakePassenger(trip))).toEqual([false, false, true]);
+  it('is over once deep potholes have used up the mood, and later with shallow ones', () => {
+    const [shallow, deep] = PASSENGERS.mood.pothole.depth;
+    const countHits = (depth) => {
+      const trip = create();
+      let hits = 1;
+      while (!shakePassenger(trip, depth)) hits++;
+      return hits;
+    };
+    expect(countHits(deep)).toBe(4);
+    expect(countHits(shallow)).toBe(9);
+    expect(countHits(1)).toBe(countHits(deep));
   });
 });
 

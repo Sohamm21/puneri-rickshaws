@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createCanvasTexture } from '../canvasTexture.js';
+import { BIKE } from '../../shared/config.js';
 import { clamp } from '../../shared/math.js';
 
 // Digital display in the cowl, `tilt` radians turned up to the eyes of the rider.
@@ -11,8 +12,10 @@ export const DISPLAY = {
 };
 const [WIDTH, HEIGHT] = [320, 200];
 const FUEL_BARS = 8;
-// Up to these speeds, in metres per second, for each gear.
-const GEAR_SPEEDS = [3.5, 7, 11, 15];
+// Up to these speeds, in metres per second, for each gear but the last: where the engine changes up.
+const GEAR_SPEEDS = BIKE.engine.gearTopSpeeds
+  .slice(0, -1)
+  .map((most) => most * BIKE.engine.changeUpAt);
 
 // The gear for a speed, or 'N' for a bike that stands.
 export function getGear(speed) {

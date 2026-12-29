@@ -28,6 +28,7 @@ export function letSmokeIn({ smoke, players, match }, now) {
 // passenger is lost, and the others see it fall. Saying so without a fall only harms whoever does it.
 export function letFall({ id, driver, player, match }, side, now) {
   if ((side !== 1 && side !== -1) || !driver?.canFall(now)) return;
+  driver.fellAt = now;
   player.fallSide = side;
   player.falls = (player.falls + 1) % 256;
   match.fall(id);

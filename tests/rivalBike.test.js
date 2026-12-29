@@ -41,7 +41,7 @@ function run(seconds, news = {}, x = 0) {
     const player = { id: 'a', vehicle: 'bike', ...NEWS, ...news };
     Object.assign(move, { speed: 0, steer: 0, tilt: 0 });
     rivals.receive([{ ...player, move }], now, { x: 3, z: 0 });
-    rivals.update(now, STEP);
+    rivals.update(now, STEP, { x: 3, z: 0, yaw: 0, halfWidth: 0.6, halfLength: 1.3 });
     rivals.draw(camera, 800, STEP);
   }
 }

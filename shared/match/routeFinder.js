@@ -108,5 +108,5 @@ export function createRouteFinder(map) {
     return { metres, legs: listLegs(place, node, guide) };
   }
 
-  return { createGuide, getMetres, findRoute };
+  return { createGuide, getMetres, findRoute, locate };
 }

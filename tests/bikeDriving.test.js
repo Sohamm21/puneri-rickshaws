@@ -31,12 +31,14 @@ describe('driving a bike', () => {
     return states;
   }
 
-  it('is about a quarter faster than the rickshaw, and gets there sooner', () => {
+  it('is about a fifth faster than the rickshaw, and gets there sooner', () => {
     const rickshaw = createDriving(world, { x: 20, z: 0, yaw: 0 });
     const early = drive(1, { throttle: 1 }).at(-1).speed;
     expect(early).toBeGreaterThan(drive(1, { throttle: 1 }, rickshaw).at(-1).speed);
-    const last = drive(4, { throttle: 1 }).at(-1);
-    expect(last.speed / RICKSHAW.maxSpeed).toBeCloseTo(1.25, 2);
+    const last = drive(14, { throttle: 1 }).at(-1);
+    const slower = drive(15, { throttle: 1 }, rickshaw).at(-1);
+    expect(last.speed / slower.speed).toBeGreaterThan(1.18);
+    expect(last.speed / slower.speed).toBeLessThan(1.27);
     expect(last.x).toBeCloseTo(0, 2);
   });
 

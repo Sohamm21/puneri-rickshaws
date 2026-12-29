@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createDriving } from '../client/rickshaw/driving.js';
+import { createDriving, getSteerAngle } from '../client/rickshaw/driving.js';
 import { createPhysicsWorld } from '../client/world/physics.js';
-import { PHYSICS, RICKSHAW } from '../shared/config.js';
+import { BIKE, PHYSICS, RICKSHAW } from '../shared/config.js';
+import { getBelievedSpeed } from '../shared/vehicles.js';
 
 describe('driving', () => {
   let world;
@@ -20,9 +21,9 @@ describe('driving', () => {
     return driving.getState();
   }
 
-  it('drives straight ahead up to top speed', () => {
-    const state = drive(4, 1, 0);
-    expect(state.speed).toBeCloseTo(RICKSHAW.maxSpeed, 1);
+  it('drives straight ahead, quickly up to its usual speed', () => {
+    const state = drive(2.6, 1, 0);
+    expect(state.speed).toBeGreaterThan(RICKSHAW.usualSpeed);
     expect(state.z).toBeLessThan(-20);
     expect(state.x).toBeCloseTo(0, 2);
     expect(state.y).toBeCloseTo(0, 1);
@@ -111,5 +112,77 @@ describe('driving', () => {
     drive(3, 1, 0);
     drive(1, 1, -1);
     expect(drive(1, 1, 0).tilt).toBe(0);
+  });
+});
+
+describe.each([
+  ['auto', RICKSHAW],
+  ['bike', BIKE]
+])('a clean run on an %s', (id, vehicle) => {
+  let world;
+  let driving;
+
+  beforeEach(async () => {
+    world = await createPhysicsWorld();
+    driving = createDriving(world, undefined, vehicle);
+  });
+
+  // The speed after driving flat out for some seconds.
+  function drive(seconds, steer = 0) {
+    for (let i = 0; i < Math.round(seconds / PHYSICS.timestep); i++) {
+      driving.update({ throttle: 1, steer }, PHYSICS.timestep);
+      world.step();
+    }
+    return driving.getState().speed;
+  }
+
+  // Seconds until it is that fast again.
+  function winBack(speed) {
+    let time = 0;
+    while (driving.getState().speed < speed && time < 60) {
+      drive(PHYSICS.timestep);
+      time += PHYSICS.timestep;
+    }
+    return time;
+  }
+
+  it('keeps building speed, slower and slower, up to what the server believes', () => {
+    const [early, later, late] = [4, 6, 10].map((seconds) => drive(seconds));
+    expect(early).toBeGreaterThan(vehicle.usualSpeed);
+    expect(later - early).toBeGreaterThan(0.4);
+    expect(late).toBeGreaterThan(later);
+    const last = drive(60);
+    expect(last).toBeGreaterThan(vehicle.maxSpeed - 0.1);
+    expect(last).toBeLessThanOrEqual(vehicle.maxSpeed + 0.001);
+    expect(last).toBeLessThan(getBelievedSpeed(id));
+  });
+
+  it('is spoiled for seconds by a pothole', () => {
+    const before = drive(15);
+    driving.hitBump({ speedLost: 0.1, turn: 0 });
+    expect(winBack(before - 0.1)).toBeGreaterThan(5);
+  });
+
+  it('survives a gentle bend, but not a hard turn', () => {
+    const before = drive(15);
+    expect(drive(2, 0.25)).toBeGreaterThan(before - 0.1);
+    const after = drive(2, 1);
+    expect(after).toBeLessThan(vehicle.usualSpeed + 0.5);
+    expect(after).toBeGreaterThan(vehicle.usualSpeed - 0.5);
+  });
+
+  it('is cut short by smoke, and goes on after it', () => {
+    drive(15);
+    driving.limitSpeed(10);
+    expect(drive(2)).toBeCloseTo(10, 1);
+    driving.limitSpeed(Infinity);
+    expect(drive(3)).toBeGreaterThan(vehicle.usualSpeed);
+  });
+
+  it('turns no harder at top speed than at its usual speed', () => {
+    const getSidewards = (speed) =>
+      (speed ** 2 / vehicle.wheelbase) * Math.tan(getSteerAngle(speed, vehicle));
+    const usual = getSidewards(vehicle.usualSpeed);
+    expect(getSidewards(vehicle.maxSpeed)).toBeCloseTo(usual, 3);
   });
 });

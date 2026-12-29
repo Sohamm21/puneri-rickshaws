@@ -1,5 +1,6 @@
 import { BIKE } from '../../shared/config.js';
 import { easeBetween, smoothingFactor } from '../../shared/math.js';
+import { isSliding, stopSliding } from '../../shared/people/fallenPerson.js';
 import { createRemount, createSteps, fromPlace } from './remount.js';
 import { createRiderBody, SIDES } from './riderBody.js';
 import {
@@ -16,11 +17,14 @@ import {
   RISEN_FEET
 } from './riderPoses.js';
 import { getTumblingPose } from './tumblingPose.js';
+import { createWalkRound } from './walkRound.js';
 
-const { downTime, upTime, upBefore, remount: REMOUNT } = BIKE.fall;
+const { downTime, upTime, upBefore, remount: REMOUNT, thrown: THROWN } = BIKE.fall;
 const AVERAGE = { height: 1, build: 1 };
 // How quickly his feet follow a step in the road.
 const GROUND_SPEED = 14;
+// He reaches for the bike from this close to where he should stand, and not at all from the second distance on.
+const REACH = { near: 0.3, far: 0.8 };
 
 // The player's own rider from when he is thrown off until he sits on the bike again. `rider` is the one
 // of rider.js, who takes over from him in the same pose, and `material` his own.
@@ -33,6 +37,7 @@ export function createReturningRider({
 }) {
   const body = createRiderBody(look, material);
   const remount = createRemount({ getFreeWay });
+  const walkRound = createWalkRound({ getFreeWay, room: THROWN.room });
   const steps = createSteps();
   let isWalking = false;
   let height = 0;
@@ -42,6 +47,7 @@ export function createReturningRider({
   // Starts at the seat, which is `seatBack` metres behind the middle of the bike.
   function start(seatBack) {
     remount.reset();
+    walkRound.reset();
     isWalking = false;
     back = seatBack;
     sitting = createSeatPose(rider.getHolds(), -back);
@@ -50,7 +56,7 @@ export function createReturningRider({
   }
 
   // On his feet, first on the way and then bending down to the bike.
-  function getStandingPose({ place, speed, gone }, time, bike, holds, dt) {
+  function getStandingPose({ place, speed, gone, off }, time, bike, holds, dt) {
     if (!isWalking) {
       isWalking = true;
       height = getGroundHeight(place.x, place.z);
@@ -66,11 +72,12 @@ export function createReturningRider({
     const feet = steps.update(place, dt);
     const walking = getWalkingPose({ ...place, y: height }, speed, feet, getGroundHeight);
     const liftFrom = downTime - upBefore - upTime;
-    const reaching = easeBetween(
+    const isTime = easeBetween(
       liftFrom - REMOUNT.reachTime,
       liftFrom + REMOUNT.reachTime,
       time
     );
+    const reaching = isTime * (1 - easeBetween(REACH.near, REACH.far, off));
     if (gone === 0 || reaching === 0) return walking;
     return blendPoses(
       walking,
@@ -87,12 +94,19 @@ export function createReturningRider({
     return placePose(getMountingPose(seen, seat, side, mounted), matrix);
   }
 
-  // Call once per frame with the seconds since the fall. `bike` is { x, y, z, yaw, lie } as it is drawn.
-  function update(time, person, bike, dt) {
+  // Call once per frame with the seconds since the fall. `bike` is { x, y, z, yaw, lie } as it is drawn, and
+  // `boxes` are the vehicles that he has to walk round. `person` is told how far he has `risen`.
+  function update(time, person, bike, dt, boxes) {
     const { fall, x, z, ground } = person;
-    const isStill = fall.speed === 0 && fall.stillFor > 0;
+    const isStill = !isSliding(fall) && fall.stillFor > 0;
     const done = remount.update(time, { x, z, yaw: fall.yaw, isStill }, bike, dt);
-    if (done.risen > 0) fall.speed = 0;
+    person.risen = done.risen;
+    if (done.risen > 0) stopSliding(fall);
+    if (done.place) {
+      const height = ground.height + REMOUNT.roomHeight;
+      const timeLeft = downTime - REMOUNT.mountTime - time;
+      Object.assign(done, walkRound.update(done, { height, timeLeft, boxes }, dt));
+    }
     let pose =
       done.risen < 1
         ? getTumblingPose(person, { sitting, limp: LIMP, size: AVERAGE })

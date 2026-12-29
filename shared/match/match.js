@@ -1,21 +1,26 @@
-import { FARES, IGNITION, MATCH, PASSENGERS } from '../config.js';
+import { BARGAIN, FARES, IGNITION, MATCH, PASSENGERS } from '../config.js';
 import { createRandom } from '../random.js';
+import { getBids, makeMove, updateBargain } from './bargain.js';
+import { createFairSpots } from './fairSpots.js';
 import { getDemand, getQuotes } from './fares.js';
 import { findKerbSpots } from './kerbSpots.js';
 import { createPotholeCheck } from './potholeHits.js';
 import { rankPlayers } from './ranking.js';
+import { createRoadMetres } from './roadMetres.js';
 import { createStopWatch } from './stopWatch.js';
 import {
   countDown,
   endTalk,
   forgetTalk,
   isDoneWith,
+  listOpen,
   makeQuote,
   settleTalks,
   startTalk
 } from './talks.js';
 import {
   createTrip,
+  isNearlyThere,
   scarePassenger,
   shakePassenger,
   smokePassenger,
@@ -35,8 +40,15 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
   const spots = findKerbSpots(map);
   const random = createRandom(seed);
   const getTripMetres = createTripMetres(map);
+  const measureFrom = createRoadMetres(map);
   const startDistance = map.road.spawn;
-  const waiting = createWaiting(spots, { random, getTripMetres, startDistance });
+  const isDuel = players.length === 2 && !hasTeams;
+  const waiting = createWaiting(spots, {
+    random,
+    getTripMetres,
+    startDistance,
+    findFairest: isDuel ? createFairSpots(map, spots) : null
+  });
   const drivers = new Map(
     players.map(({ id, name, vehicle }) => [
       id,
@@ -90,6 +102,37 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     driver.trip = createTrip(passenger, { amount, metres });
     waiting.remove(passenger);
     tell(driver.id, 'pickedUp', { kind: passenger.kind });
+  }
+
+  // Whether a passenger who has heard a price still waits, because another free driver is on the way.
+  function waitsForRival(passenger, dt) {
+    const open = listOpen(passenger);
+    if (hasTeams || open.length !== 1 || open[0][1].quote === null || open[0][1].bid) {
+      passenger.waited = 0;
+      return false;
+    }
+    const isComing = ({ id, trip, place }) =>
+      id !== open[0][0] &&
+      !trip &&
+      place !== null &&
+      !isDoneWith(passenger, id) &&
+      getApart(place, spots[passenger.spot]) <= BARGAIN.comingReach;
+    passenger.waited = (passenger.waited ?? 0) + dt;
+    return passenger.waited <= BARGAIN.waitTime && [...drivers.values()].some(isComing);
+  }
+
+  // Lets the drivers beside a passenger go lower in turns. Returns whether that is still going on.
+  function bargain(passenger, dt) {
+    if (hasTeams) return false;
+    const { gaveUp, undercut } = updateBargain(passenger, dt);
+    for (const id of gaveUp) giveUp(drivers.get(id));
+    for (const id of undercut) tell(id, 'undercut');
+    return passenger.bargain !== null;
+  }
+
+  function giveUp(driver) {
+    driver.refused++;
+    tell(driver.id, 'gaveUp');
   }
 
   // Lets a passenger answer the drivers beside them.
@@ -165,26 +208,35 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
       driver.place = places.get(driver.id) ?? null;
       const isStopped = driver.hasStopped(dt, driver.place);
       if (driver.trip) {
-        updateTrip(driver.trip, dt);
+        const hasEnough = updateTrip(driver.trip, dt, !isStopped);
         const isThere =
           isStopped &&
           getApart(driver.place, spots[driver.trip.to]) <= PASSENGERS.dropReach;
         if (isThere) dropOff(driver);
+        else if (hasEnough) cancel(driver, 'late');
       }
       for (const passenger of waiting.passengers) meet(driver, passenger, isStopped);
     }
     for (const passenger of [...waiting.passengers]) {
-      if (endSilence(passenger, dt)) answer(passenger);
+      if (bargain(passenger, dt)) continue;
+      if (!endSilence(passenger, dt) || waitsForRival(passenger, dt)) continue;
+      answer(passenger);
     }
-    waiting.update(dt, [...places.values()], drivers.size);
+    waiting.update(dt, [...places.values()], [...drivers.keys()]);
     countTeams();
   }
 
-  // A driver asks for the quote numbered `option` of FARES.quotes. Anything may come in here.
-  function quote(id, option) {
-    if (isOver() || !Object.hasOwn(FARES.quotes, option) || !Number.isInteger(option))
+  // A driver asks for the quote numbered `answer` of FARES.quotes, or makes a move of bargain.js. Anything may come in
+  // here.
+  function quote(id, answer) {
+    if (isOver()) return;
+    const isMove = typeof answer === 'string';
+    if (!isMove && !(Number.isInteger(answer) && Object.hasOwn(FARES.quotes, answer)))
       return;
-    for (const passenger of waiting.passengers) makeQuote(passenger, id, option);
+    for (const passenger of waiting.passengers) {
+      if (isMove && makeMove(passenger, id, answer)) giveUp(drivers.get(id));
+      if (!isMove && !passenger.bargain) makeQuote(passenger, id, answer);
+    }
   }
 
   // The page of a driver says that a wheel hit the pothole numbered `index` hard.
@@ -193,9 +245,10 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     if (!driver || isOver()) return;
     if (!driver.isNewPothole(index, driver.place, MATCH.length - timeLeft)) return;
     driver.potholes++;
-    if (!driver.trip) return;
-    if (shakePassenger(driver.trip)) cancel(driver, 'potholes');
-    else tell(id, 'pothole', { left: PASSENGERS.potholes.most - driver.trip.potholes });
+    const { trip } = driver;
+    if (!trip) return;
+    if (shakePassenger(trip, map.potholes[index].depth)) cancel(driver, 'potholes');
+    else tell(id, 'pothole', { mood: trip.mood });
   }
 
   // A driver's auto drove into the smoke of the bike of the driver `by`, as already judged by somebody else.
@@ -204,17 +257,18 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     if (!driver || isOver()) return;
     const { trip } = driver;
     const hasEnough = trip !== null && smokePassenger(trip);
-    tell(id, 'smoked', { left: trip && PASSENGERS.smoke.most - trip.clouds });
+    tell(id, 'smoked', { mood: trip && trip.mood });
     tell(by, 'smokeHit', { name: driver.name });
     if (hasEnough) cancel(driver, 'smoke');
   }
 
   // A driver crashed with a vehicle, as already judged by somebody else.
   function crash(id, hardness) {
-    const trip = drivers.get(id)?.trip;
-    if (!trip || isOver()) return;
-    scarePassenger(trip, hardness);
-    tell(id, 'crashed');
+    const driver = drivers.get(id);
+    if (!driver?.trip || isOver()) return;
+    const { trip } = driver;
+    if (scarePassenger(trip, hardness)) cancel(driver, 'crash');
+    else tell(id, 'crashed', { mood: trip.mood });
   }
 
   // A driver ran somebody over, also judged already.
@@ -223,15 +277,24 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     if (driver?.trip && !isOver()) cancel(driver, 'knockdown');
   }
 
-  // The bike of a driver went over, and nobody gets back on after that.
+  // The bike of a driver went over. Nobody gets back on after that, unless they are nearly there.
   function fall(id) {
     const driver = drivers.get(id);
-    if (driver?.trip && !isOver()) cancel(driver, 'fall');
+    if (!driver?.trip || isOver()) return;
+    const { trip, place } = driver;
+    const staysOn =
+      place !== null && isNearlyThere(trip, measureFrom(place)(spots[trip.to]));
+    if (staysOn) tell(id, 'backOn');
+    else cancel(driver, 'fall');
   }
 
   // Somebody left for good, and whoever sat on their back seat is gone too.
   function leave(id) {
-    if (drivers.has(id)) teams?.leave(drivers.get(id));
+    const driver = drivers.get(id);
+    if (driver) {
+      teams?.leave(driver);
+      tell(null, 'left', { name: driver.name });
+    }
     drivers.delete(id);
     for (const { talks } of waiting.passengers) talks.delete(id);
   }
@@ -243,15 +306,29 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     return taken;
   }
 
+  // Open bargaining as a driver may see it: the lowest price and whose it is, and what they can ask for themselves.
+  function describeBargain(bargain, id) {
+    const { amount, leader, turn } = bargain;
+    return {
+      amount,
+      leader: drivers.get(leader)?.name ?? '',
+      isLeading: leader === id,
+      isOwnTurn: turn === id,
+      bids: getBids(bargain)
+    };
+  }
+
   // The talk of a driver as he may see it: the quotes in rupees and the highest that is left.
   function describeOffer(id) {
-    for (const { id: passenger, kind, to, spot, talks } of waiting.passengers) {
+    for (const waitingOne of waiting.passengers) {
+      const { id: passenger, kind, to, spot, talks, bargain } = waitingOne;
       const talk = talks.get(id);
       if (!talk || talk.timeLeft === null) continue;
       const { quotes, most, round } = talk;
       const metres = Math.round(getTripMetres(spots[spot], spots[to]));
       const hasQuoted = talk.quote !== null;
-      return { passenger, kind, to, metres, quotes, most, round, hasQuoted };
+      const offer = { passenger, kind, to, metres, quotes, most, round, hasQuoted };
+      return bargain ? { ...offer, bargain: describeBargain(bargain, id) } : offer;
     }
     return null;
   }
@@ -287,8 +364,8 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
         to: trip.to,
         kind: trip.kind,
         amount: trip.amount,
-        mood: Math.round(trip.mood),
-        potholes: trip.potholes
+        // Never 0 for somebody who is still on board.
+        mood: Math.ceil(trip.mood)
       },
       ...(teams && { teams: teams.getView() })
     };

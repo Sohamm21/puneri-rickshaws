@@ -26,7 +26,7 @@ function getClosestPoint({ x, z, yaw, halfWidth, halfLength }, point) {
 }
 
 // Roughly where two boxes touch.
-function getTouchPoint(first, second) {
+export function getTouchPoint(first, second) {
   const onFirst = getClosestPoint(first, second);
   const onSecond = getClosestPoint(second, first);
   return { x: (onFirst.x + onSecond.x) / 2, z: (onFirst.z + onSecond.z) / 2 };
@@ -34,7 +34,7 @@ function getTouchPoint(first, second) {
 
 // How fast a box starts turning to the left, in radians a second, when its speed is changed by
 // `push` at `point`. A hit beside its middle turns it, and one through the middle does not.
-function getTurn(box, push, point, { turnShare, hardestTurn }) {
+export function getTurn(box, push, point, { turnShare, hardestTurn }) {
   const arm = { x: point.x - box.x, z: point.z - box.z };
   const inertia = (box.halfWidth ** 2 + box.halfLength ** 2) / 3;
   const turn = ((arm.z * push.x - arm.x * push.z) / inertia) * turnShare;

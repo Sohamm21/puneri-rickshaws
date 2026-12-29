@@ -58,8 +58,9 @@ export function createTransfer({ getGroundHeight, onOff }) {
     body.setPose(pose);
   }
 
-  // Lets the passenger { kind, id } get on a vehicle of `model`, from where they stood at the kerb.
-  function getOn(model, passenger, from) {
+  // Lets the passenger { kind, id } get on a vehicle of `model`, from where they stood at the kerb. They stay there for
+  // as long as `hasToWait` says so. `walk` is how fast they go, instead of the usual way for that vehicle.
+  function getOn(model, passenger, from, { hasToWait = () => false, walk } = {}) {
     // Their body may still belong to the last one of the same kind.
     if (alighting?.body.kind === passenger.kind) finishAlighting();
     const seat = model.passenger;
@@ -77,7 +78,13 @@ export function createTransfer({ getGroundHeight, onOff }) {
       seat,
       body,
       steps,
-      motion: createBoarding(from, place.door, place.getFacing(look), place.pace),
+      hasToWait,
+      motion: createBoarding(
+        from,
+        place.door,
+        place.getFacing(look),
+        walk ? { ...(place.pace ?? BOARDING), walk } : place.pace
+      ),
       waving: createWavingPose(from.hand, size.height),
       time: 0,
       place: from,
@@ -108,6 +115,11 @@ export function createTransfer({ getGroundHeight, onOff }) {
     // They were thrown off, or everything was put back.
     if (seat.getSitting() !== body) {
       boarding = null;
+      return;
+    }
+    if (boarding.hasToWait()) {
+      drawWalk(boarding, { place: boarding.place, speed: 0, hurry: 0 }, dt);
+      body.mesh.visible = true;
       return;
     }
     boarding.time += dt;
@@ -235,6 +247,18 @@ export function createTransfer({ getGroundHeight, onOff }) {
     else model.setPassenger(passenger);
   }
 
+  // Lets somebody who fell off, and stands on the road again as `person` { kind, id, x, z, yaw }, get back on once
+  // `hasToWait` is over. Returns false if they are not on this trip any more.
+  function getBackOn(model, person, hasToWait) {
+    if (wanted?.id !== person.id || wanted.kind !== person.kind) return false;
+    const { x, z, yaw } = person;
+    // The seat still counts them as its own.
+    model.passenger.show(null);
+    const from = { x, y: getGroundHeight(x, z), z, yaw, hand: 0 };
+    getOn(model, wanted, from, { hasToWait, walk: BOARDING.walkAfterFall });
+    return true;
+  }
+
   // Call when the vehicle goes over, before its people are thrown off. Whoever is not on it stays there.
   function fallOver() {
     if (boarding && boarding.climbed === 0) stepBack();
@@ -264,5 +288,5 @@ export function createTransfer({ getGroundHeight, onOff }) {
     }
   }
 
-  return { group, show, fallOver, reset, update };
+  return { group, show, getBackOn, fallOver, reset, update };
 }

@@ -5,19 +5,23 @@ function isTyping({ target }) {
   return target instanceof HTMLInputElement && target.type !== 'range';
 }
 
-// The speaker button and its slider, on every screen. M does the same as the button. `onChange`
+// The speaker buttons and their sliders: one in the corner of the screen and one in the settings, which always
+// show the same. N does the same as the button. `onChange`
 // gets { level, isMuted } after every change.
 export function createVolumeControl({ sound, onChange }) {
-  const button = document.getElementById('mute');
-  const slider = document.getElementById('volume');
+  const buttons = [...document.querySelectorAll('.mute')];
+  const sliders = [...document.querySelectorAll('.volume-slider')];
   let current = sound;
 
   // Shows the current volume. A muted slider stands at zero.
   function show() {
     const silent = isSilent(current);
-    button.setAttribute('aria-pressed', String(silent));
-    slider.value = String(silent ? 0 : Math.round(current.level * 100));
-    slider.style.setProperty('--filled', `${slider.value}%`);
+    const percent = silent ? 0 : Math.round(current.level * 100);
+    for (const button of buttons) button.setAttribute('aria-pressed', String(silent));
+    for (const slider of sliders) {
+      slider.value = String(percent);
+      slider.style.setProperty('--filled', `${percent}%`);
+    }
   }
 
   function change(next) {
@@ -26,12 +30,16 @@ export function createVolumeControl({ sound, onChange }) {
     onChange(current);
   }
 
-  button.addEventListener('click', () => change(toggleMute(current)));
-  slider.addEventListener('input', () =>
-    change({ level: Number(slider.value) / 100, isMuted: false })
-  );
+  for (const button of buttons) {
+    button.addEventListener('click', () => change(toggleMute(current)));
+  }
+  for (const slider of sliders) {
+    slider.addEventListener('input', () =>
+      change({ level: Number(slider.value) / 100, isMuted: false })
+    );
+  }
   // After a click or a drag, the arrow keys and the space bar have to drive again.
-  for (const control of [button, slider]) {
+  for (const control of [...buttons, ...sliders]) {
     control.addEventListener('pointerup', () => setTimeout(() => control.blur()));
   }
   window.addEventListener('keydown', (event) => {

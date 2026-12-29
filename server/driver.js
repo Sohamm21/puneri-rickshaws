@@ -3,7 +3,9 @@ import {
   BIKE,
   CHAT,
   CROSSER_SHARING,
+  LYING_BIKE,
   MOVES,
+  PLAYER_CRASH,
   TRAFFIC_SHARING
 } from '../shared/config.js';
 import { createTravelCheck } from '../shared/moveRules.js';
@@ -28,6 +30,14 @@ export function createDriver(map, vehicle, now) {
       limitTime: MOVES.putBackPause
     }),
     canCrash: createAccidentLimit(TRAFFIC_SHARING.crash),
+    canCrashWithPlayer: createAccidentLimit(PLAYER_CRASH.claims),
+    // When this driver last crashed with each of the others, by their id.
+    playerCrashes: new Map(),
+    // The same for those that a passenger minded.
+    mindedCrashes: new Map(),
+    canShove: createAccidentLimit(LYING_BIKE.claims),
+    // When the bike of this driver last went over.
+    fellAt: -Infinity,
     canKnockDown: createAccidentLimit(CROSSER_SHARING.knockdown),
     canBang: isBike ? createAccidentLimit(BANGS) : never,
     canFall: isBike ? createAccidentLimit(FALLS) : never

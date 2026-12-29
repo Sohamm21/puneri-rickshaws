@@ -1,6 +1,9 @@
 import { ENGINE, RICKSHAW } from '../../shared/config.js';
 import { clamp, lerp, smoothingFactor } from '../../shared/math.js';
 
+// From this share of its top speed it only holds that speed.
+const AT_TOP = 0.97;
+
 // The engine behind the sound: how fast it turns and how hard it pulls. It only listens to the
 // driving and never changes it. `vehicle` and `engine` are the numbers of what is driven.
 export function createEngine(vehicle = RICKSHAW, engine = ENGINE) {
@@ -34,6 +37,15 @@ export function createEngine(vehicle = RICKSHAW, engine = ENGINE) {
     return clamp(fromWheels, least, engine.topRevs);
   }
 
+  // How hard it pulls with the throttle open, from 1 down to `cruiseLoad`. Holding top speed takes less
+  // than getting there, and forwards the last bit of speed comes slowly, so it eases off on the way.
+  function getPull(speed, isReversing) {
+    const { usualSpeed, maxSpeed, maxReverseSpeed } = vehicle;
+    if (isReversing) return speed > maxReverseSpeed * AT_TOP ? engine.cruiseLoad : 1;
+    const share = clamp((speed - usualSpeed) / (maxSpeed * AT_TOP - usualSpeed), 0, 1);
+    return lerp(1, engine.cruiseLoad, share);
+  }
+
   // `speed` is metres a second and `controls` what the driver presses. Returns { revs, load }.
   function update(speed, { throttle, brake }, dt) {
     const isPulling = !brake && throttle !== 0 && speed * throttle >= 0;
@@ -42,9 +54,7 @@ export function createEngine(vehicle = RICKSHAW, engine = ENGINE) {
     else chooseGear(distancePerSecond);
 
     shiftTime = Math.max(0, shiftTime - dt);
-    const topSpeed = throttle < 0 ? vehicle.maxReverseSpeed : vehicle.maxSpeed;
-    // Holding top speed takes less than getting there.
-    const pull = distancePerSecond > topSpeed * 0.97 ? engine.cruiseLoad : 1;
+    const pull = getPull(distancePerSecond, throttle < 0);
     // The driver lets go of the throttle while changing gear.
     const wantedLoad = isPulling && shiftTime === 0 ? pull : 0;
     load = lerp(load, wantedLoad, smoothingFactor(engine.loadResponse, dt));

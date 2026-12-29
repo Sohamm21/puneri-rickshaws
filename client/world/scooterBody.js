@@ -13,6 +13,13 @@ const OUTLINE = [
   [0.95, HALF_WIDTH, 0.6],
   [1.08, 0.2, 0.4]
 ];
+// What the physics engine lets collide: 16 bits for what something is, and 16 for what it touches. Only the player's
+// vehicle has a bit of its own, so that a scooter can let it pass and still lie on the road.
+const PLAYER_BIT = 0x0002;
+const EVERYTHING = 0xffff;
+export const PLAYER_GROUPS = ((PLAYER_BIT << 16) | EVERYTHING) >>> 0;
+export const TOUCHES_ALL = 0xffffffff;
+export const TOUCHES_NO_PLAYER = ((EVERYTHING << 16) | (EVERYTHING & ~PLAYER_BIT)) >>> 0;
 const LYING_HALF_WIDTH = OUTLINE.at(-1)[0] / 2;
 const UP = new Vector3(0, 1, 0);
 
@@ -53,6 +60,11 @@ export function getKnock(before, now) {
 export function getKnockStrength(knock) {
   const { least, loudest } = PARKED_SCOOTER.knock;
   return knock > least ? clamp((knock - least) / (loudest - least), 0, 1) : null;
+}
+
+// How far over a scooter is, in radians. 0 is upright.
+export function getOverturn({ rotation }) {
+  return UP.clone().applyQuaternion(rotation).angleTo(UP);
 }
 
 // The ground a scooter covers, wider the further it has gone over.

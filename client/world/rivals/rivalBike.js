@@ -64,12 +64,14 @@ export function createRivalBike(surroundings) {
   function fallOver(state, side) {
     const { forward } = getDirections(state.yaw);
     const speed = state.speed * BIKE.fall.thrown.speedShare;
-    thrown.throwOff(state, { x: forward.x * speed, z: forward.z * speed }, side);
+    const onward = { x: forward.x * state.speed, z: forward.z * state.speed };
+    thrown.throwOff(state, { x: forward.x * speed, z: forward.z * speed }, side, onward);
     fall.goOver(side);
   }
 
-  // Call once per frame with how it drives, as from rideHeight.js, and how far away the camera is.
-  function update(state, distance, dt) {
+  // Call once per frame with how it drives, as from rideHeight.js and with the `bump` of rivalBumps.js, and how far away the camera is. `boxes` are the
+  // vehicles that its rider cannot go through, as { x, z, yaw, halfWidth, halfLength }.
+  function update(state, distance, dt, boxes) {
     group.visible = true;
     fall.update(state.speed, dt);
     const pose = fall.read(1);
@@ -80,9 +82,11 @@ export function createRivalBike(surroundings) {
     far.root.visible = !isNear;
     model.rider.root.visible = !isDown;
     if (isNear) {
-      model.update({ ...state, steer: getDrawnSteer(state, pose), lean }, {}, dt);
+      const { bump } = state;
+      const steer = getDrawnSteer(state, pose);
+      model.update({ ...state, steer, lean }, { bump: bump ?? undefined }, dt);
     } else far.update(state, lean, dt);
-    thrown.update(state, pose, dt);
+    thrown.update(state, pose, dt, boxes);
   }
 
   // Stands upright again and out of sight, for the next player.
@@ -97,6 +101,7 @@ export function createRivalBike(surroundings) {
     update,
     fallOver,
     reset,
+    getPeopleOnRoad: thrown.getPeopleOnRoad,
     // Lets the flame shoot out of the silencer.
     bang: model.bang,
     setPlate: model.setPlate,

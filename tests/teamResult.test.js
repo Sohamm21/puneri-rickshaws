@@ -39,10 +39,11 @@ describe('the words about the teams', () => {
   });
 
   it('exist for everything that smoke and teams do', () => {
-    expect(describeEvent({ type: 'smoked', left: null })).toMatch(/can’t see a thing\.$/);
-    expect(describeEvent({ type: 'smoked', left: 1 })).toMatch(/One more/);
+    expect(describeEvent({ type: 'smoked', mood: null })).toMatch(/can’t see a thing\.$/);
+    expect(describeEvent({ type: 'smoked', mood: 70 })).toMatch(/coughing/);
+    expect(describeEvent({ type: 'smoked', mood: 10 })).toMatch(/One more/);
     expect(describeEvent({ type: 'smokeHit', name: 'Raju' })).toMatch(/Raju/);
-    expect(describeEvent({ type: 'cancelled', reason: 'smoke' })).toMatch(/clouds/);
+    expect(describeEvent({ type: 'cancelled', reason: 'smoke' })).toMatch(/cloud/);
     for (const team of ['auto', 'bike'])
       for (const isOwn of [true, false])
         expect(describeEvent({ type: 'teamClose', team, isOwn })).toMatch(/win/);

@@ -64,7 +64,7 @@ describe('driving the rickshaw over speed breakers', () => {
 
   it('costs a little speed, most over a narrow one', () => {
     const [narrow, wide, rumble] = ['narrow', 'wide', 'rumble'].map(
-      (kind) => rideOver(kind, RICKSHAW.maxSpeed).speedLost
+      (kind) => rideOver(kind, RICKSHAW.usualSpeed).speedLost
     );
     expect(narrow).toBeGreaterThan(0.04);
     expect(narrow).toBeLessThan(0.2);

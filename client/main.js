@@ -44,6 +44,7 @@ import { createLoadingScreen } from './ui/loadingScreen.js';
 import { createLobbyScreen } from './ui/lobbyScreen.js';
 import { createMiniMap } from './ui/miniMap.js';
 import { createResultScreen } from './ui/resultScreen.js';
+import { createSettingsPanel } from './ui/settingsPanel.js';
 import { createSoot } from './ui/soot.js';
 import { showStartupError } from './ui/startupError.js';
 import { findChatSound } from '../shared/chatSounds.js';
@@ -61,7 +62,7 @@ const SCREENS = {
 const container = document.getElementById('app');
 const drivingBar = document.getElementById('driving-bar');
 const ignitionNote = document.getElementById('ignition');
-const trickNote = document.getElementById('trick');
+const trickNotes = document.querySelectorAll('.trick-name');
 const touchTrick = document.getElementById('touch-trick');
 const reconnectingNote = document.getElementById('reconnecting');
 const homeMusic = createHomeMusic();
@@ -152,12 +153,15 @@ const addRivalColours = createRivalColours();
 let shownRivals = [];
 const chatNote = createChatNote();
 const chatMenu = createChatMenu({
+  onOpen: () => settings.close(),
   onChoose(id) {
     chatSound.play(id);
     room?.playChatSound(id);
     chatNote.show({ name: 'You', colour: '#ffffff', sound: findChatSound(id).name });
   }
 });
+// Comes after the chat, which uses up the Esc key first.
+const settings = createSettingsPanel({ isAlone: () => room === null, onLeave: goHome });
 const soot = createSoot();
 const match = createMatchControl({
   onQuote: (option) => room?.quote(option),
@@ -225,6 +229,7 @@ function showLoading(isLoading) {
   miniMap.setVisible(isOnTheRoad);
   drivingBar.hidden = !isOnTheRoad;
   chatMenu.setVisible(isOnTheRoad);
+  settings.setVisible(isOnTheRoad);
   if (isOnTheRoad) return;
   chatSound.stop();
   chatNote.hide();
@@ -280,7 +285,7 @@ function tellReady() {
 // Names what Q and its button do, which depends on the vehicle.
 function showTrick() {
   const name = isOnBike() ? 'Bang!' : 'Spit';
-  trickNote.textContent = name;
+  for (const note of trickNotes) note.textContent = name;
   touchTrick.dataset.trick = isOnBike() ? 'bang' : 'spit';
   touchTrick.querySelector('span').textContent = name;
 }
@@ -404,6 +409,8 @@ async function enterRoom(getRoom, { message, explain, onEntered }) {
       onPutBack: (lastPlace) => game?.putBack(lastPlace),
       onStreet: (bytes, delay) => game?.showStreet(bytes, delay),
       onCrash: (numbers) => game?.showCrash(numbers),
+      onPlayerCrash: (crash) => game?.showPlayerCrash(crash),
+      onShove: (shove) => game?.showShove(shove),
       onKnockdown: (numbers) => game?.showKnockdown(numbers),
       onMatch: match.receive,
       onMatchEvent: match.tell,
@@ -468,6 +475,8 @@ startStreet({
   onScooterKnock: crashSound.play,
   onAccident: accidentSound.play,
   onSharedCrash: (numbers) => room?.crash(numbers),
+  onPlayerCrash: (id, numbers) => room?.crashWithPlayer(id, numbers),
+  onShoveBike: (id, numbers) => room?.shoveBike(id, numbers),
   onSharedKnockdown: (numbers) => room?.knockDown(numbers),
   onOwnCrash: match.crash,
   onOwnKnockdown: match.knockDown,

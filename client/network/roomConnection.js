@@ -80,7 +80,9 @@ function setUpReconnection({ reconnection }) {
 // changes, and the player's own place. `onRivals` gets the others each time one of them moves, and
 // `onPutBack` the last good place if the server did not believe a move. `onStreet` gets the
 // bytes of the traffic and the people and how many seconds they were on their way, `onCrash` the
-// numbers of shared/traffic/crashMessage.js and `onKnockdown` those of
+// numbers of shared/traffic/crashMessage.js, `onPlayerCrash` the { from, numbers } of a crash that another player had
+// with this one, as in shared/playerCrash.js, `onShove` the same if somebody drove into the player's lying bike, as in
+// shared/lyingBike.js, and `onKnockdown` those of
 // shared/people/knockdownMessage.js. `onMatch` gets what is new in the view of shared/match/match.js,
 // and `onMatchEvent` each of its events. `onChatSound` gets the { from, id } of a sound that another player plays:
 // theirs and that of shared/chatSounds.js. `onClosed` is called if the connection ends for good
@@ -93,6 +95,8 @@ function wrapRoom(
     onPutBack,
     onStreet,
     onCrash,
+    onPlayerCrash,
+    onShove,
     onKnockdown,
     onMatch,
     onMatchEvent,
@@ -141,6 +145,12 @@ function wrapRoom(
   });
   room.onMessage('crash', (numbers) => {
     if (!hasLeft) onCrash?.(numbers);
+  });
+  room.onMessage('playerCrash', (crash) => {
+    if (!hasLeft) onPlayerCrash?.(crash);
+  });
+  room.onMessage('shove', (shove) => {
+    if (!hasLeft) onShove?.(shove);
   });
   room.onMessage('knockdown', (numbers) => {
     if (!hasLeft) onKnockdown?.(numbers);
@@ -204,6 +214,14 @@ function wrapRoom(
     // Tells the others about an accident with the traffic, as packed by crashMessage.js.
     crash(numbers) {
       if (isOpen()) room.send('crash', numbers);
+    },
+    // Tells the player with this `id` that the two crashed, as packed by shared/playerCrash.js.
+    crashWithPlayer(id, numbers) {
+      if (isOpen()) room.send('playerCrash', { with: id, numbers });
+    },
+    // Tells the player with this `id` that their lying bike was shoved, as packed by shared/lyingBike.js.
+    shoveBike(id, numbers) {
+      if (isOpen()) room.send('shove', { with: id, numbers });
     },
     // The same for somebody who was knocked over, as packed by knockdownMessage.js.
     knockDown(numbers) {

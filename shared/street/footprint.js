@@ -39,18 +39,39 @@ export function isInside({ x, z }, vehicle) {
   );
 }
 
-// The shortest way to move `first` out of `second`: a direction { x, z } and a `depth` in metres.
-// Returns null if they do not touch. Each one has its own { x, z, yaw, halfWidth, halfLength }.
-export function getPushOut(first, second) {
-  let shortest = null;
-  for (const axis of [...getAxes(first), ...getAxes(second)]) {
+// The ways to move `first` straight out of `second`, one through each kind of side: directions { x, z } with a `depth`
+// in metres. Empty if they do not touch. Each one has its own { x, z, yaw, halfWidth, halfLength }.
+export function getWaysOut(first, second) {
+  const ways = [...getAxes(first), ...getAxes(second)].map((axis) => {
     const apart = (first.x - second.x) * axis.x + (first.z - second.z) * axis.z;
     const depth =
       getReach(first, axis, first) + getReach(second, axis, second) - Math.abs(apart);
-    if (depth <= 0) return null;
-    if (shortest && depth >= shortest.depth) continue;
     const away = apart < 0 ? -1 : 1;
-    shortest = { x: axis.x * away, z: axis.z * away, depth };
+    return { x: axis.x * away, z: axis.z * away, depth };
+  });
+  return ways.every(({ depth }) => depth > 0) ? ways : [];
+}
+
+// The way out through the side that `side` { x, z } points out of, for two who touch. It stays the same side however deep
+// they get into each other, while the shortest way changes to another one.
+export function getWayThrough(first, second, side) {
+  let best = null;
+  for (const axis of [...getAxes(first), ...getAxes(second)]) {
+    const along = axis.x * side.x + axis.z * side.z;
+    if (best && Math.abs(along) <= best.along) continue;
+    const sign = along < 0 ? -1 : 1;
+    const [x, z] = [axis.x * sign, axis.z * sign];
+    const reach = getReach(first, axis, first) + getReach(second, axis, second);
+    const depth = reach - (first.x - second.x) * x - (first.z - second.z) * z;
+    best = { x, z, depth, along: Math.abs(along) };
   }
+  return { x: best.x, z: best.z, depth: best.depth };
+}
+
+// The shortest of these ways, or null if they do not touch.
+export function getPushOut(first, second) {
+  let shortest = null;
+  for (const way of getWaysOut(first, second))
+    if (!shortest || way.depth < shortest.depth) shortest = way;
   return shortest;
 }

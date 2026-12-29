@@ -1,5 +1,6 @@
 import { ACCIDENT, PHYSICS, RICKSHAW } from '../../shared/config.js';
 import { clamp, lerp } from '../../shared/math.js';
+import { getDirections } from '../../shared/traffic/impact.js';
 import { interpolateState } from './interpolateState.js';
 
 // A fast wheel crosses the edge of a hole well within one physics step, so each is split up.
@@ -35,6 +36,22 @@ function getBodyHeight(bump, { x, z, direction }, pointX, pointZ) {
   return bump.bodyHeight * Math.sqrt(Math.max(0, 1 - (away / bump.bodyReach) ** 2));
 }
 
+// Height of a bike lying on the ground { x, z, yaw, halfWidth, halfLength }, below a point. Between the handlebar, the
+// engine and the tail a wheel sinks in a little.
+function getBikeHeight({ height, edge, dip }, footprint, pointX, pointZ) {
+  const { forward, right } = getDirections(footprint.yaw);
+  const dx = pointX - footprint.x;
+  const dz = pointZ - footprint.z;
+  const along = dx * forward.x + dz * forward.z;
+  const across = dx * right.x + dz * right.z;
+  const { halfWidth, halfLength } = footprint;
+  const inside = Math.min(halfWidth - Math.abs(across), halfLength - Math.abs(along));
+  if (inside <= 0) return 0;
+  const climbed = Math.sqrt(1 - (1 - Math.min(1, inside / edge)) ** 2);
+  const sunk = dip * Math.sin((along / halfLength) * Math.PI) ** 2;
+  return height * climbed * (1 - sunk);
+}
+
 // The place in the world of a point on the rickshaw.
 function placePoint({ x, z, yaw }, right, back) {
   return {
@@ -54,6 +71,7 @@ const createWheel = () => ({
   fall: 0,
   hasStruck: false,
   isOnBody: false,
+  isOnBike: false,
   breaker: 0,
   climb: 0
 });
@@ -65,7 +83,8 @@ const createRest = () => ({ height: 0, pitch: 0, roll: 0 });
 // edge of one or climbs over somebody, with { hardness, speedLost, turn, wheel, side }: how hard it is
 // from 0 to 1, the share of its speed that it loses, how fast it is thrown to the left, in radians a
 // second, the name of the wheel, and which side of the hole that hit, from -1 for right to 1 for left.
-// Only a hole also has `isPothole`. `vehicle` has the numbers of what is driven: RICKSHAW or BIKE.
+// Only a hole also has `isPothole`, and only a bike that lies on the road `isBike`. `vehicle` has the
+// numbers of what is driven: RICKSHAW or BIKE.
 export function createSuspension(
   { getHoleDepth = () => 0, getBreakerHeight = () => 0, onHit = () => {} } = {},
   vehicle = RICKSHAW
@@ -151,7 +170,7 @@ export function createSuspension(
     const wheel = WHEELS[name];
     const hardness =
       clamp(depth / SPRINGS.deepHole, 0, 1) *
-      clamp(Math.abs(state.speed) / vehicle.maxSpeed, 0, 1);
+      clamp(Math.abs(state.speed) / vehicle.usualSpeed, 0, 1);
     const pull = getPull(wheel, state);
     pushCorner(wheel, hardness * SPRINGS.edgeKick * wheel.share);
     if (SPRINGS.balance) velocity.roll += hardness * SPRINGS.balance.wobble * (pull || 1);
@@ -192,9 +211,17 @@ export function createSuspension(
     });
   }
 
+  // Tells once when a wheel gets onto something that lies on the road, with the numbers of what that does.
+  function feelLying(name, key, isOn, { hardness, speedLost }, more) {
+    const rolling = wheels[name];
+    if (isOn && !rolling[key])
+      onHit({ hardness, speedLost, turn: 0, wheel: name, side: 0, ...more });
+    rolling[key] = isOn;
+  }
+
   // Moves a wheel over the ground. It drops into holes, and hangs in the air when the body is
   // thrown up further than the springs can follow. Returns how fast it moves up.
-  function rollWheel(name, state, people, dt) {
+  function rollWheel(name, state, { people, bikes }, dt) {
     const wheel = WHEELS[name];
     const rolling = wheels[name];
     const { x, z } = placePoint(state, wheel.right, wheel.back);
@@ -202,8 +229,12 @@ export function createSuspension(
       0,
       ...people.map((lying) => getBodyHeight(BUMP, lying, x, z))
     );
+    const bike = Math.max(
+      0,
+      ...bikes.map((lying) => getBikeHeight(BUMP.lyingBike, lying, x, z))
+    );
     const breaker = getBreakerHeight(x, z);
-    const ground = Math.max(person, breaker) || 0 - getHoleDepth(x, z);
+    const ground = Math.max(person, bike, breaker) || 0 - getHoleDepth(x, z);
     const before = rolling.height;
 
     rolling.fall += SPRINGS.wheelDrop * dt;
@@ -221,16 +252,10 @@ export function createSuspension(
     }
     if (ground === 0) rolling.hasStruck = false;
 
-    const isOnBody = person > BUMP.bodyHeight / 3;
-    if (isOnBody && !rolling.isOnBody)
-      onHit({
-        hardness: BUMP.hardness,
-        speedLost: BUMP.speedLost,
-        turn: 0,
-        wheel: name,
-        side: 0
-      });
-    rolling.isOnBody = isOnBody;
+    feelLying(name, 'isOnBody', person > BUMP.bodyHeight / 3, BUMP);
+    feelLying(name, 'isOnBike', bike > BUMP.lyingBike.height / 3, BUMP.lyingBike, {
+      isBike: true
+    });
     return (rolling.height - before) / dt;
   }
 
@@ -260,6 +285,14 @@ export function createSuspension(
     return clamp(1 - getCorner(WHEELS.rear, body) / SPRINGS.droop, 0, 1);
   }
 
+  // A lying bike is so high that a fast wheel would throw the vehicle into the air or on its side. It gives way instead,
+  // so the body only rises and turns as fast as BUMP.lyingBike lets it.
+  function softenClimb() {
+    if (!Object.values(wheels).some(({ isOnBike }) => isOnBike)) return;
+    for (const [axis, most] of Object.entries(BUMP.lyingBike.fastest))
+      velocity[axis] = clamp(velocity[axis], -most, most);
+  }
+
   function moveBody(wheelSpeeds, { speeding, cornering }, dt) {
     for (const [name, wheel] of Object.entries(WHEELS)) {
       pushCorner(wheel, getSpringPush(name, wheelSpeeds[name]) * dt);
@@ -269,6 +302,7 @@ export function createSuspension(
     velocity.pitch += (diving / SPRINGS.pitchRadius ** 2) * dt;
     velocity.roll -= ((cornering * SPRINGS.leanHeight) / SPRINGS.rollRadius ** 2) * dt;
     if (SPRINGS.balance) steady(dt);
+    softenClimb();
     for (const axis of Object.keys(body)) body[axis] += velocity[axis] * dt;
   }
 
@@ -290,8 +324,13 @@ export function createSuspension(
     lastTiltRate = (state.tilt - from.tilt) / dt;
   }
 
-  // Call once per physics step with the new state. `people` are those lying on the road.
-  function update(state, people, dt) {
+  // Call once per physics step with the new state. `lying` is everything that the wheels can climb: people as
+  // { x, z, direction }, and bikes as { x, z, yaw, halfWidth, halfLength, isBike: true }.
+  function update(state, lying, dt) {
+    const onRoad = {
+      people: lying.filter(({ isBike }) => !isBike),
+      bikes: lying.filter(({ isBike }) => isBike)
+    };
     const from = lastState ?? state;
     const speeding = clamp(
       (state.speed - from.speed) / dt,
@@ -315,7 +354,7 @@ export function createSuspension(
       const wheelSpeeds = Object.fromEntries(
         Object.keys(WHEELS).map((name) => [
           name,
-          rollWheel(name, place, people, partTime)
+          rollWheel(name, place, onRoad, partTime)
         ])
       );
       moveBody(wheelSpeeds, { speeding, cornering }, partTime);

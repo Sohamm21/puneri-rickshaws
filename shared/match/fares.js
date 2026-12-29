@@ -1,4 +1,5 @@
-import { FARES, MATCH, PASSENGER_KINDS } from '../config.js';
+import { BARGAIN, FARES, MATCH, PASSENGER_KINDS } from '../config.js';
+import { lerp } from '../math.js';
 
 // How many kilometres of the game some metres of road are.
 export function getKilometres(metres) {
@@ -24,4 +25,16 @@ export function getQuotes(metres, demand) {
 // so that whoever refuses a price also refuses a higher one.
 export function acceptsQuote(kind, stinginess, option) {
   return stinginess < PASSENGER_KINDS[kind].accepts[option];
+}
+
+// The same for any price, as a `share` of the right fare. At the lowest price of all everybody agrees.
+export function acceptsShare(kind, stinginess, share) {
+  const shares = [BARGAIN.floor, ...FARES.quotes];
+  const chances = [1, ...PASSENGER_KINDS[kind].accepts];
+  const above = shares.findIndex((one) => share <= one);
+  if (above === 0) return true;
+  if (above < 0) return stinginess < chances.at(-1);
+  const [from, to] = [shares[above - 1], shares[above]];
+  const part = (share - from) / (to - from);
+  return stinginess < lerp(chances[above - 1], chances[above], part);
 }

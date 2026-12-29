@@ -38,5 +38,9 @@ export async function createRivalBikes(most, surroundings) {
     for (const bike of all) bike.setNightfall(amount);
   }
 
-  return { group, get, release, setNightfall };
+  // Everybody who has come off one of them and lies on the road, for suspension.js.
+  const getPeopleOnRoad = () =>
+    [...taken.values()].flatMap((bike) => bike.getPeopleOnRoad());
+
+  return { group, get, release, getPeopleOnRoad, setNightfall };
 }

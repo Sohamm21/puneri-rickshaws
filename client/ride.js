@@ -25,7 +25,13 @@ const NEVER_FALLS = {
 };
 
 // Nobody comes off a rickshaw either.
-const NOBODY_THROWN = { group: null, update() {}, reset() {}, getFootprints: () => [] };
+const NOBODY_THROWN = {
+  group: null,
+  update() {},
+  reset() {},
+  getFootprints: () => [],
+  getPeopleOnRoad: () => []
+};
 
 // What a rickshaw adds to createRide.
 function createAuto() {

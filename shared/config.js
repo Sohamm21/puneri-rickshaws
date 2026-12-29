@@ -55,7 +55,7 @@ export const MATCH = {
 // The teams of Bike vs Auto Mafia. Autos count rupees and bikes finished trips.
 export const TEAMS = {
   // What each member adds to the target of the team.
-  perMember: { auto: 500, bike: 4 },
+  perMember: { auto: 500, bike: 5 },
   // Everybody hears that a team is about to win when no more than this is missing: one ordinary fare, or one trip.
   closeLeft: { auto: 90, bike: 1 }
 };
@@ -80,6 +80,30 @@ export const PASSENGER_KINDS = {
 };
 
 // Where passengers wait and what they put up with. Seconds and metres.
+// Several drivers beside one passenger, in the mode for the most money: they take turns going lower.
+export const BARGAIN = {
+  // What is left of the lowest price with each move, and the lowest one of all as a share of the right fare.
+  moves: { lower: 0.85, drop: 0.7 },
+  floor: 0.6,
+  // Seconds to say something. Whoever is silent gives up.
+  turnTime: 3,
+  // A passenger who has just heard a price waits this long for another free driver within `comingReach` metres.
+  waitTime: 2,
+  comingReach: 30
+};
+
+// A match for the most money between two players, who would hardly meet otherwise.
+export const DUEL = {
+  // Only so many passengers wait at a time, so that both want the same one. Somebody who has lost them gets another.
+  waiting: 1,
+  // Instead of PASSENGERS.trip, in metres.
+  trip: { shortest: 130, longest: 260 },
+  // A new passenger waits where the way of one is at most `fairGap` metres longer than that of the other. If there is
+  // no such place it is one of the `fewest` fairest.
+  fairGap: 30,
+  fewest: 3
+};
+
 export const PASSENGERS = {
   // More of them than there are players.
   extraWaiting: 2,
@@ -146,6 +170,8 @@ export const PASSENGERS = {
       leaveTime: 0.72,
       blendShare: 0.36
     },
+    // Back to the bike after a fall: nobody runs who has just been lying on the road.
+    walkAfterFall: { speed: 1.9, fastest: 2.4, least: 0.3, most: 4 },
     // They turn to the vehicle for the last part of the way.
     turnShare: 0.8,
     turnRate: 11,
@@ -200,24 +226,29 @@ export const PASSENGERS = {
     nameReach: 16
   },
 
-  // From 100 for happy to 0.
+  // With no more than this share of the trip left, somebody who falls off a bike with its rider climbs back on.
+  nearlyThere: 0.2,
+
+  // From 100 for happy to 0, when they get off without paying. Everything that goes wrong on a trip adds up.
   mood: {
-    pothole: 14,
+    // What the shallowest and the deepest pothole cost, and how deep those are in metres.
+    pothole: { cost: [12, 30], depth: [0.07, 0.147] },
     // The lightest and the hardest crash with a vehicle.
     crash: [12, 35],
+    // The black smoke of a bike, which only autos drive into.
+    smoke: 30,
     // How fast a trip should go, in metres a second, the time for getting going, and what each
     // second after that costs.
     tripSpeed: 8,
     spareTime: 8,
-    delay: 1.5
+    delay: 1.5,
+    // After so many seconds in which nothing went wrong it rises by `rate` a second, while the vehicle moves and is
+    // not late.
+    calm: { after: 4, rate: 1.5 }
   },
-  // An auto drives into the black smoke of a bike. They get off at the cloud numbered `most`.
-  smoke: { mood: 12, most: 3 },
   potholes: {
     // How hard a wheel has to hit one, where 1 is a deep one at top speed.
     leastHardness: 0.6,
-    // They get off at this one.
-    most: 3,
     // Wheels of one rickshaw hit the same hole within this time.
     sameHitTime: 2,
     // How far apart the places of the page and the server may be.
@@ -332,6 +363,18 @@ export const RIVALS = {
   // After a longer silence, or a longer way between two positions, they jump instead of sliding.
   longSilence: 1,
   longestSlide: 5,
+  // Closer than `from` they are moved ahead of that delay, and fully from `full` metres on. `lineDelay` is about how long
+  // news of them is on the way, and they are shifted by `shiftSpeed` metres a second at most. After a crash with the player
+  // it takes up to `newsTime` until the page hears what it did to them.
+  // `velocityRate` is how quickly their velocity follows what their positions say.
+  lead: {
+    from: 30,
+    full: 14,
+    lineDelay: 0.06,
+    shiftSpeed: 5,
+    newsTime: 0.3,
+    velocityRate: 20
+  },
   viewDistance: 300,
   // Further away than this a bike is a simple one, as in the traffic.
   bikeDetail: 40,
@@ -573,7 +616,7 @@ export const PEOPLE = {
     slowSpeed: 1,
     // A horn makes people on the road ahead look up and hurry, and the ones at the kerb wait.
     horn: {
-      reach: 22,
+      reach: 32,
       // How far to either side of the rickshaw's path it feels meant for them.
       reachAcross: 5,
       ignoredShare: 0.15,
@@ -949,10 +992,11 @@ export const TRIPS = {
     signalFrom: 32
   },
   // Giving way before a turn: to whoever gets there within `leastTime` seconds, less after waiting for
-  // `patience` seconds, and to nobody after `longestWait`.
+  // `patience` seconds, and to nobody after `longestWait`. They see somebody coming from `watch` metres
+  // away, which has to be enough for the fastest bike.
   givingWay: {
     notice: 26,
-    watch: 38,
+    watch: 54,
     conflict: 6,
     leastTime: 2.4,
     pushyTime: 1,
@@ -1025,9 +1069,19 @@ export const RICKSHAW = {
   wheelRadius: 0.22,
   rearWheelX: 0.55,
 
-  maxSpeed: 14,
+  // As fast as it can ever go, 60 km/h, which takes a long clean stretch. `usualSpeed` is reached within
+  // seconds, and steering, tilt, drift and potholes are made for it.
+  maxSpeed: 16.7,
+  usualSpeed: 14,
   maxReverseSpeed: 4,
   acceleration: 6,
+  // Between these speeds it changes into top gear. There the engine only has a little more push than the
+  // air holds back, which grows with the square of the speed: `drag` for each kilogram. Real autos have
+  // about half of that, but everything in the game speeds up about twice as quickly.
+  topGear: { from: 13, to: 14.6, drag: 0.0035 },
+  // What the tyres scrub off in a bend, in metres per second squared: nothing up to `from` of sideways
+  // acceleration, and `most` at `full`, which is the hardest turn at speed.
+  cornering: { from: 3, full: 12, most: 2.5 },
   braking: 14,
   coasting: 2.5,
   // How fast the engine still pushes when a wall or a vehicle is in the way.
@@ -1186,6 +1240,17 @@ export const RICKSHAW = {
     speedLost: 0.07,
     // How hard that feels and sounds, where 1 is a deep pothole at top speed.
     hardness: 0.3,
+    // The same for a bike that lies there. It is at its full height from `edge` metres inside its rim, and has a `dip`
+    // between its higher parts, as a share of that. While a wheel is on it, the body moves no faster than `fastest`: up,
+    // in metres a second, and pitching and rolling, in radians a second. Faster ones throw an auto on its side.
+    lyingBike: {
+      height: 0.24,
+      edge: 0.4,
+      dip: 0.25,
+      speedLost: 0.12,
+      hardness: 0.55,
+      fastest: { height: 1, pitch: 1.7, roll: 0.7 }
+    },
     // Only part of the bump reaches the camera, because a jumping view makes people feel sick.
     cameraShare: 0.3
   }
@@ -1206,12 +1271,16 @@ export const BIKE = {
   // Its wheels are in one line. That is also how the driving code knows a bike.
   rearWheelX: 0,
 
-  maxSpeed: 17.5,
+  // 72 and 63 km/h.
+  maxSpeed: 20,
+  usualSpeed: 17.5,
   // As fast as the rider can push it back with his feet.
   maxReverseSpeed: 1.2,
   acceleration: 8,
-  // Share of its acceleration that is left at top speed.
+  // Share of its acceleration that is left at its usual speed.
   topPull: 0.4,
+  topGear: { from: 16.5, to: 18.2, drag: 0.0035 },
+  cornering: { from: 3, full: 11.5, most: 2.5 },
   braking: 10,
   coasting: 2.5,
   pushSpeed: 2,
@@ -1344,7 +1413,17 @@ export const BIKE = {
     turn: { swings: 5.5, calming: 0.22, most: 0.26, kick: 15, wobble: 3 },
     rearShare: 0.35
   },
-  bump: { ...RICKSHAW.bump, cameraShare: 0.25 },
+  bump: {
+    ...RICKSHAW.bump,
+    cameraShare: 0.25,
+    // It has a wheel less to lose speed with.
+    lyingBike: {
+      ...RICKSHAW.bump.lyingBike,
+      height: 0.26,
+      speedLost: 0.17,
+      fastest: { height: 1, pitch: 1.3, roll: 0.7 }
+    }
+  },
 
   // Being hit, as judged by shared/bikeFall.js.
   fall: {
@@ -1353,11 +1432,13 @@ export const BIKE = {
     leastFall: {
       // From the front or back: straight into a wall at 45 km/h, or into a standing car at about 50.
       along: 12.5,
+      // Hit from behind: by a rickshaw that comes in 35 km/h faster, or another bike at 47, also one of its own team.
+      behind: 6.6,
       // Struck in the side: by a bus at 22 km/h, a car at 26 or a rickshaw at 32.
       across: 6,
-      // Running into a wall at an angle, which a rider can save up to 30 degrees at any speed.
+      // Running into a wall at an angle, which a rider can save up to 30 degrees at 70 km/h.
       acrossSolid: 10,
-      // Coming together at 72 km/h always fells it. Only somebody who comes towards it is that fast.
+      // Coming together at 72 km/h always fells it. Hardly anything but somebody who comes towards it is that fast.
       headOn: 20
     },
     // Touches of a wall within this many seconds are one crash. It takes about 4 physics steps.
@@ -1385,6 +1466,8 @@ export const BIKE = {
       speedShare: 0.7,
       hitShare: 0.6,
       slowest: 3.6,
+      // The same for somebody who has to land near the bike.
+      gentlest: 1,
       fastest: 12.5,
       sideways: 2.8,
       tumble: 3.2,
@@ -1399,8 +1482,8 @@ export const BIKE = {
     // sets off after `departShare` of that, is at the bike at `arriveAt` whatever the distance, and
     // climbs on in the last `mountTime`.
     remount: {
-      lie: { least: 0.85, most: 1.1 },
-      riseTime: 0.65,
+      lie: { least: 0.75, most: 1.05 },
+      riseTime: 0.6,
       departShare: 0.75,
       arriveAt: 2.2,
       reachTime: 0.12,
@@ -1433,7 +1516,8 @@ export const BIKE = {
     idleRevs: 1500,
     clutchRevs: 3000,
     topRevs: 7500,
-    gearTopSpeeds: [4.8, 8.2, 11.8, 15.2, 18.8],
+    // It changes into fifth where `topGear` starts, and has a little left at its very fastest.
+    gearTopSpeeds: [5, 9, 13.6, 18.3, 21],
     changeUpAt: 0.9,
     changeDownAt: 0.65,
     shiftTime: 0.12,
@@ -1541,7 +1625,10 @@ export const ACCIDENT = {
     massHeight: 0.35,
     // It lies still for this long before it fades away, sooner if nobody is near.
     lyingTime: 18,
-    fadeTime: 1.5
+    fadeTime: 1.5,
+    // Leaning over further than this, in radians, it lies and wheels can climb it. They may do so from this many seconds
+    // before they touch it.
+    lying: { lean: 0.9, noticeTime: 0.05 }
   },
   // Its riders keep most of its speed, and land to both sides of it.
   rider: {
@@ -1560,6 +1647,63 @@ export const ACCIDENT = {
   },
   // What is left of an accident may vanish at once when the rickshaw is this far away.
   goneDistance: 90
+};
+
+// Two players who run into each other. Metres and seconds.
+export const PLAYER_CRASH = {
+  // How fast they have to come together. Below it they only stop each other.
+  leastClosing: 3,
+  // After a crash they need this speed for another one until they have been apart for so long, or two who keep pushing
+  // would bang all the time.
+  again: { time: 2, leastClosing: 7.5 },
+  // Two who touch have met no longer ago than this. It covers a page that draws only 10 pictures a second.
+  noticeTime: 0.1,
+  // A bike only goes over for somebody else's hit if both pages see it, because each of them guesses where the other one is.
+  // Its page waits so long for the word of the other one, holds that word so long until the two touch there as well, and
+  // takes this many metres between them for a touch.
+  // Whoever is `leastDepth` metres inside it by then has hit it in any case, so nobody is safe because a page says
+  // nothing. Less than that can be a wrong guess about somebody who has just missed it.
+  // Whoever brings less than `ownShare` of the speed between the two did not drive into the other one.
+  agree: { waitTime: 0.15, holdTime: 0.35, reach: 0.15, ownShare: 0.35, leastDepth: 0.4 },
+  // How fast each of them slides out of the other one. It has to beat an engine that keeps pushing.
+  slideOutSpeed: 4,
+  // The same for two who were inside each other when a fallen bike could be hit again.
+  partSpeed: 1.2,
+  // How far somebody who scrapes along another one is turned away, in radians a second for each metre a second.
+  glanceTurn: 0.12,
+  // An auto keeps this share of its speed when it knocks a bike down, and cannot knock down the same one again for
+  // `sameBikePause` seconds.
+  ramSpeedLeft: 0.4,
+  sameBikePause: 20,
+  // What the server allows for the line: how far apart they may be, and how much faster than it knows.
+  slack: 5,
+  speedSlack: 4,
+  // The same two cost each other's passengers their mood only once in so many seconds, however often a page says so.
+  moodPause: 3,
+  // More crashes than this in that time are not believed. In a pile-up everybody can hit all five others, and more
+  // than once.
+  claims: { mostInLimitTime: 15, limitTime: 3 }
+};
+
+// A player's bike that lies on the road, and whoever drives into it. Metres, seconds and metres a second.
+export const LYING_BIKE = {
+  // Its middle is this far beside its wheels, and it is about as wide as it was high.
+  across: 0.5,
+  halfWidth: 0.5,
+  // Slower than this it stops everybody. Faster, the wheels climb over it, and from `fallClosing` on that throws a bike.
+  leastClosing: 4,
+  fallClosing: 9,
+  // Whoever drives over it shoves it on by `share` of their speed, less for their weight, and turns it if they hit it
+  // beside its middle. The same one can do that once in `pause`.
+  shove: { share: 0.35, most: 3, turn: 0.9, mostTurn: 1.5, pause: 0.5 },
+  // How loud its player hears that, from 0 to 1.
+  shoveLoudness: 0.6,
+  // More shoves than this in that time are not believed, and no driver was further away than they get in `lateTime`.
+  claims: { mostInLimitTime: 6, limitTime: 3 },
+  lateTime: 0.4,
+  // In the last part of the time that it is down it slides out of whatever stands on it, at `clearSpeed`.
+  clearTime: 1.2,
+  clearSpeed: 2.5
 };
 
 // The bang from the modified silencer of a bike, in seconds and metres.
@@ -1666,8 +1810,9 @@ export const ENGINE = {
   // Pulling away from standing still.
   clutchRevs: 2300,
   topRevs: 5000,
-  // Speed at which each gear reaches its top revs.
-  gearTopSpeeds: [3.8, 7.2, 11, 15],
+  // Speed at which each gear reaches its top revs. It changes into the last one where `topGear` starts,
+  // and has a little left at its very fastest.
+  gearTopSpeeds: [4.4, 9, 14.4, 17.5],
   // Shares of a gear's top speed: when to change up, and when to go back down to it.
   changeUpAt: 0.9,
   changeDownAt: 0.65,

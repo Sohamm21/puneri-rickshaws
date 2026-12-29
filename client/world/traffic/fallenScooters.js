@@ -1,21 +1,29 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
 import { ACCIDENT, PARKED_SCOOTER, RIVALS } from '../../../shared/config.js';
-import { getPushOut } from '../../../shared/street/footprint.js';
+import { getShove, judgeDriveOver } from '../../../shared/lyingBike.js';
+import { getPlayerSize } from '../../../shared/playerSize.js';
+import { areTouching, getPushOut } from '../../../shared/street/footprint.js';
 import { clamp } from '../../../shared/math.js';
-import { getDirections } from '../../../shared/traffic/impact.js';
+import { getVehicleNumbers } from '../../../shared/vehicles.js';
+import { getDirections, getTouchPoint } from '../../../shared/traffic/impact.js';
 import {
   blendPoses,
   createScooterShape,
   getKnock,
   getKnockStrength,
+  getOverturn,
   getScooterFootprint,
   readMotion,
-  readPose
+  readPose,
+  TOUCHES_ALL,
+  TOUCHES_NO_PLAYER
 } from '../scooterBody.js';
 
 const { scooter: FALL } = ACCIDENT;
 const UP = new Vector3(0, 1, 0);
+// Half the width of a tyre, in metres.
+const HALF_TYRE = 0.05;
 // Metres a second below which a scooter lies still.
 const STILL = 0.08;
 // How fast it is moved out of a vehicle that it slides into, in metres a second.
@@ -79,11 +87,16 @@ export function createFallenScooters(world, surfaceHeightAt, onKnock = () => {})
         .setLinearDamping(FALL.slowing)
         .setAngularDamping(FALL.turnSlowing)
     );
-    world.createCollider(createShape(), body);
+    const collider = world.createCollider(createShape(), body);
     fallen.set(vehicle, {
       vehicle,
       isOwn,
       body,
+      collider,
+      // Whether the player's wheels are climbing over it. Otherwise it stops them.
+      isClimbed: false,
+      // Whether they came so fast that it throws a bike over.
+      isThrowing: false,
       pose: readPose(body),
       previous: {
         position: new Vector3(previousPlace.x, 0, previousPlace.z),
@@ -125,15 +138,55 @@ export function createFallenScooters(world, surfaceHeightAt, onKnock = () => {})
     }
   }
 
+  // Lets the wheels of the player climb a scooter that lies in their way, if they are fast enough, and shoves it on.
+  // From then on they do not collide until they are apart. `player` is a driving state, with the `vehicle` of
+  // vehicles.js that is driven.
+  function letPass(scooter, player) {
+    const { body, collider, pose, isClimbed } = scooter;
+    const footprint = getScooterFootprint(pose);
+    const { forward, right } = getDirections(player.yaw);
+    const { speed = 0, slip = 0, vehicle } = player;
+    const { halfWidth, halfLength } = getPlayerSize(player);
+    const { lean, noticeTime } = FALL.lying;
+    const reach = halfLength + Math.abs(speed) * noticeTime;
+    const box = { x: player.x, z: player.z, yaw: player.yaw, halfWidth };
+    if (!areTouching({ ...box, halfLength: reach }, footprint)) {
+      if (isClimbed) collider.setCollisionGroups(TOUCHES_ALL);
+      scooter.isClimbed = false;
+      return;
+    }
+    if (isClimbed || getOverturn(pose) < lean) return;
+    // If only the bodywork brushes it, there is nothing to climb.
+    const wheels = getVehicleNumbers(vehicle).rearWheelX + HALF_TYRE;
+    if (!areTouching({ ...box, halfWidth: wheels, halfLength: reach }, footprint)) return;
+    const move = body.linvel();
+    const closing = Math.abs(speed - move.x * forward.x - move.z * forward.z);
+    const verdict = judgeDriveOver(closing, vehicle);
+    if (verdict === 'stop') return;
+    scooter.isClimbed = true;
+    scooter.isThrowing = verdict === 'fall';
+    collider.setCollisionGroups(TOUCHES_NO_PLAYER);
+    const velocity = {
+      x: forward.x * speed + right.x * slip,
+      z: forward.z * speed + right.z * slip
+    };
+    const point = getTouchPoint({ ...box, halfLength }, footprint);
+    const { push, turn } = getShove(velocity, vehicle, point, footprint);
+    const spin = body.angvel();
+    body.setLinvel({ x: move.x + push.x, y: move.y, z: move.z + push.z }, true);
+    body.setAngvel({ x: spin.x, y: spin.y + turn, z: spin.z }, true);
+  }
+
   // Call once per physics step, after world.step(). `boxes` are the vehicles of the traffic, and
-  // `listener` is where the player is.
-  function update(boxes, listener, dt) {
+  // `player` is the driving state of the player, as for letPass.
+  function update(boxes, player, dt) {
     let loudest = null;
     for (const scooter of fallen.values()) {
       keepOutOf(boxes, scooter, dt);
+      letPass(scooter, player);
       const motion = readMotion(scooter.body);
       const strength = getKnockStrength(getKnock(scooter.motion, motion));
-      const share = getLoudness(scooter, listener);
+      const share = getLoudness(scooter, player);
       if (strength !== null && share > 0) loudest = Math.max(loudest, strength * share);
       const isStill = motion.move.length() < STILL && motion.turn.length() < STILL;
       scooter.motion = motion;
@@ -167,5 +220,25 @@ export function createFallenScooters(world, surfaceHeightAt, onKnock = () => {})
       .map(({ pose }) => getScooterFootprint(pose));
   }
 
-  return { fallen, add, remove, update, getVisibility, getPlaces, getFootprints };
+  // Those that the player is driving over, for suspension.js. `isThrowing` is true if that throws their bike over.
+  function getClimbed() {
+    return [...fallen.values()]
+      .filter(({ isClimbed }) => isClimbed)
+      .map(({ pose, isThrowing }) => ({
+        ...getScooterFootprint(pose),
+        isThrowing,
+        isBike: true
+      }));
+  }
+
+  return {
+    fallen,
+    add,
+    remove,
+    update,
+    getVisibility,
+    getPlaces,
+    getFootprints,
+    getClimbed
+  };
 }

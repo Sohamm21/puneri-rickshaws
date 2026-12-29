@@ -17,6 +17,10 @@ const LEAN_BOUNCE = 0.06;
 // Fast enough to have turned over by the time they land. Rolling on the road looks weightless.
 const ROLL_RATE = 10;
 const LIMP_RATE = 9;
+// How quickly a vehicle that runs into somebody in mid-fall takes them along, in metres per second squared, and the
+// fastest that they get from it.
+const PUSH_GAIN = 90;
+const MOST_PUSH = 10;
 
 // Starts a fall for someone thrown at `velocity` ({ x, z }, metres a second). `yaw` is the way
 // they were facing. `pose` from 0 to 1 decides how they end up; below 0.5 is on their back.
@@ -37,6 +41,8 @@ export function startFall({
     time: 0,
     speed,
     direction,
+    // What vehicles that ran into them since have added, in metres a second.
+    push: { x: 0, z: 0 },
     pose,
     yaw,
     finalYaw: pose < 0.5 ? faceDownYaw + Math.PI : faceDownYaw,
@@ -88,6 +94,29 @@ function dropDown(fall, dt) {
   return true;
 }
 
+// A vehicle shoves them along `way` { x, z } with `speed` metres a second. They stop flying towards it and are taken along.
+export function addPush(fall, way, speed, dt) {
+  const { direction, push } = fall;
+  const towards = -(direction.x * way.x + direction.z * way.z);
+  if (towards > 0) fall.speed *= Math.max(0, 1 - towards ** 2);
+  const gain = Math.min(speed, PUSH_GAIN * dt);
+  const x = push.x + way.x * gain;
+  const z = push.z + way.z * gain;
+  const scale = Math.min(1, MOST_PUSH / (Math.hypot(x, z) || 1));
+  fall.push = { x: x * scale, z: z * scale };
+}
+
+// Lets them stay where they are.
+export function stopSliding(fall) {
+  fall.speed = 0;
+  fall.push = { x: 0, z: 0 };
+}
+
+// Whether they still move over the road.
+export function isSliding({ speed, push }) {
+  return speed > 0 || push.x !== 0 || push.z !== 0;
+}
+
 // Moves the fall on by one frame. Returns how far the body travelled over the road.
 export function updateFall(fall, dt) {
   fall.time += dt;
@@ -97,12 +126,15 @@ export function updateFall(fall, dt) {
     // Feet alone hardly slow anybody down. The whole body does.
     const grip = ACCIDENT.friction * Math.sin(fall.lean) ** 2;
     fall.speed = Math.max(0, fall.speed - grip * dt);
+    const pushed = Math.hypot(fall.push.x, fall.push.z);
+    const left = pushed && Math.max(0, 1 - (grip * dt) / pushed);
+    fall.push = { x: fall.push.x * left, z: fall.push.z * left };
   }
   fall.yaw += angleDifference(fall.yaw, fall.finalYaw) * smoothingFactor(ROLL_RATE, dt);
-  if (fall.speed === 0 && fall.lean === FLAT) fall.stillFor += dt;
+  if (!isSliding(fall) && fall.lean === FLAT) fall.stillFor += dt;
   return {
-    x: fall.direction.x * fall.speed * dt,
-    z: fall.direction.z * fall.speed * dt
+    x: (fall.direction.x * fall.speed + fall.push.x) * dt,
+    z: (fall.direction.z * fall.speed + fall.push.z) * dt
   };
 }
 

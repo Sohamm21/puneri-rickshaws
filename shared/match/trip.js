@@ -1,7 +1,7 @@
 import { PASSENGERS } from '../config.js';
 import { clamp, lerp } from '../math.js';
 
-const { mood: MOOD, potholes: POTHOLES, smoke: SMOKE } = PASSENGERS;
+const { mood: MOOD } = PASSENGERS;
 
 // Somebody on the back seat, who pays `amount` rupees at the spot numbered `to`, after `metres` of
 // road.
@@ -11,41 +11,53 @@ export function createTrip({ id, kind, to }, { amount, metres }) {
     kind,
     to,
     amount,
+    metres,
     // Seconds until the passenger finds that it takes too long.
     timeLeft: metres / MOOD.tripSpeed + MOOD.spareTime,
     mood: 100,
-    potholes: 0,
-    clouds: 0
+    // Seconds since something went wrong.
+    calmFor: 0
   };
+}
+
+// Whether so little of a trip is left, with `metres` still to go, that the passenger puts up with a fall.
+export function isNearlyThere(trip, metres) {
+  return metres <= trip.metres * PASSENGERS.nearlyThere;
 }
 
 const isLate = ({ timeLeft }) => timeLeft < 0;
 
+// Each function below that annoys the passenger returns whether that was too much, and they get off.
 function lowerMood(trip, amount) {
   trip.mood = clamp(trip.mood - amount, 0, 100);
+  trip.calmFor = 0;
+  return trip.mood === 0;
 }
 
-// Moves a trip on. A late passenger gets more and more annoyed.
-export function updateTrip(trip, dt) {
+// Moves a trip on. A late passenger gets more and more annoyed, and one who is driven smoothly calms down.
+export function updateTrip(trip, dt, isMoving = true) {
   trip.timeLeft -= dt;
-  if (isLate(trip)) lowerMood(trip, MOOD.delay * dt);
+  if (isLate(trip)) return lowerMood(trip, MOOD.delay * dt);
+  if (!isMoving) return false;
+  trip.calmFor += dt;
+  const { after, rate } = MOOD.calm;
+  if (trip.calmFor > after) trip.mood = Math.min(100, trip.mood + rate * dt);
+  return false;
 }
 
-// A wheel hit a pothole hard. Returns whether that was one too many, and the passenger gets off.
-export function shakePassenger(trip) {
-  trip.potholes++;
-  lowerMood(trip, MOOD.pothole);
-  return trip.potholes >= POTHOLES.most;
+// A wheel hit a pothole hard, which is `depth` metres deep.
+export function shakePassenger(trip, depth) {
+  const [shallow, deep] = MOOD.pothole.depth;
+  const share = clamp((depth - shallow) / (deep - shallow), 0, 1);
+  return lowerMood(trip, lerp(...MOOD.pothole.cost, share));
 }
 
-// Black smoke came in. Returns whether that was one time too many, and the passenger gets off.
+// Black smoke came in.
 export function smokePassenger(trip) {
-  trip.clouds++;
-  lowerMood(trip, SMOKE.mood);
-  return trip.clouds >= SMOKE.most;
+  return lowerMood(trip, MOOD.smoke);
 }
 
-// The rickshaw crashed with a vehicle. `hardness` is from 0 to 1.
+// The vehicle crashed with another one. `hardness` is from 0 to 1.
 export function scarePassenger(trip, hardness) {
-  lowerMood(trip, lerp(...MOOD.crash, clamp(hardness, 0, 1)));
+  return lowerMood(trip, lerp(...MOOD.crash, clamp(hardness, 0, 1)));
 }

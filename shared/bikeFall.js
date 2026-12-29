@@ -26,7 +26,9 @@ export function judgeHit(
   const along = -x * Math.sin(yaw) - z * Math.cos(yaw);
   const across = x * Math.cos(yaw) - z * Math.sin(yaw);
   const leastAcross = isSolid ? leastFall.acrossSolid : leastFall.across;
-  const pushed = Math.hypot(along / leastFall.along, across / leastAcross);
+  // Pushed forwards, it was hit from behind.
+  const leastAlong = along > 0 ? (leastFall.behind ?? leastFall.along) : leastFall.along;
+  const pushed = Math.hypot(along / leastAlong, across / leastAcross);
   const { headOn = Infinity } = leastFall;
   const strength = Math.max(pushed, closing / headOn);
   const isFelt = Math.hypot(x, z) >= leastWobble;
@@ -140,7 +142,7 @@ export function createBikeFall(fall = BIKE.fall) {
       lie: side * lying,
       wobble,
       sinceFall: Math.min(time, fall.downTime),
-      slide: lying * clamp(Math.abs(speed) / BIKE.maxSpeed, 0, 1)
+      slide: lying * clamp(Math.abs(speed) / BIKE.usualSpeed, 0, 1)
     };
   }
 

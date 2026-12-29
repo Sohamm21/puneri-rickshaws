@@ -1,14 +1,19 @@
-import { PASSENGER_KINDS, PASSENGERS } from '../config.js';
+import { DUEL, PASSENGER_KINDS, PASSENGERS } from '../config.js';
 import { MAIN_ROAD } from './kerbSpots.js';
+import { isDoneWith } from './talks.js';
 
-const { trip: TRIP } = PASSENGERS;
 const KINDS = Object.keys(PASSENGER_KINDS);
 
 // The passengers who wait at the kerb. `spots` are those of kerbSpots.js, `random` returns numbers from
-// 0 to 1, `getTripMetres` is that of tripMetres.js, and `startDistance` is where on the road everybody starts. Each passenger is { id, kind,
-// spot, to, stinginess, talks }, where `spot` and `to` are numbers of spots, and `talks` is for
-// talks.js.
-export function createWaiting(spots, { random, getTripMetres, startDistance }) {
+// 0 to 1, `getTripMetres` is that of tripMetres.js, and `startDistance` is where on the road everybody starts. With `findFairest` of
+// fairSpots.js it is a duel between two. Each passenger is { id, kind, spot, to, stinginess, talks }, where `spot` and
+// `to` are numbers of spots, and `talks` is for talks.js
+// and `bargain` for bargain.js.
+export function createWaiting(
+  spots,
+  { random, getTripMetres, startDistance, findFairest = null }
+) {
+  const { shortest, longest } = findFairest ? DUEL.trip : PASSENGERS.trip;
   const passengers = [];
   let lastId = 0;
   let pause = PASSENGERS.returnDelay;
@@ -18,7 +23,7 @@ export function createWaiting(spots, { random, getTripMetres, startDistance }) {
   function chooseDestination(from) {
     const inReach = [...spots.keys()].filter((i) => {
       const metres = getTripMetres(from, spots[i]);
-      return metres >= TRIP.shortest && metres <= TRIP.longest;
+      return metres >= shortest && metres <= longest;
     });
     const named = inReach.filter((i) => spots[i].name !== null);
     const wantsNamed = random() < PASSENGERS.namedShare && named.length > 0;
@@ -48,7 +53,8 @@ export function createWaiting(spots, { random, getTripMetres, startDistance }) {
       spot,
       to: chooseDestination(spots[spot]),
       stinginess: random(),
-      talks: new Map()
+      talks: new Map(),
+      bargain: null
     });
   }
 
@@ -59,16 +65,26 @@ export function createWaiting(spots, { random, getTripMetres, startDistance }) {
     addAt(free.sort((one, other) => awayFrom(one) - awayFrom(other))[0]);
   }
 
-  // Lets somebody wait at any free spot, some of the time beside one of the smaller roads.
+  // Whether two still compete. One of them may have left the match.
+  const isDuel = (playerCount) => findFairest !== null && playerCount === 2;
+
+  // Lets somebody wait at any free spot, some of the time beside one of the smaller roads. In a duel it is about as far
+  // from both, unless one of them has lost the connection.
   function addAnywhere(places) {
-    const free = findFree(places);
+    const everywhere = findFree(places);
+    const free = isDuel(places.length) ? findFairest(everywhere, places) : everywhere;
     const wantsMain = random() >= PASSENGERS.sideRoadShare;
     const wanted = free.filter((i) => (spots[i].road === MAIN_ROAD) === wantsMain);
     addAt(pick(wanted.length > 0 ? wanted : free));
   }
 
-  // The first ones: one for each player not far from the start, and a few more anywhere.
+  // The first ones: one for each player not far from the start, and a few more anywhere. In a duel there is only the
+  // first of them.
   function fill(playerCount) {
+    if (isDuel(playerCount)) {
+      addNear(startDistance + PASSENGERS.firstFrom);
+      return;
+    }
     for (let i = 0; i < playerCount; i++) {
       addNear(startDistance + PASSENGERS.firstFrom + i * PASSENGERS.firstGap);
     }
@@ -81,9 +97,19 @@ export function createWaiting(spots, { random, getTripMetres, startDistance }) {
     pause = PASSENGERS.returnDelay;
   }
 
-  // Call every step. `places` are where all rickshaws are.
-  function update(dt, places, playerCount) {
-    if (passengers.length >= playerCount + PASSENGERS.extraWaiting) return;
+  // Whether as many wait as should. In a duel only those count whom both can still win, or somebody who was too slow
+  // would have nobody to drive to.
+  function isFull(playerIds) {
+    const most = playerIds.length + PASSENGERS.extraWaiting;
+    if (passengers.length >= most) return true;
+    if (!isDuel(playerIds.length)) return false;
+    const isForBoth = (passenger) => !playerIds.some((id) => isDoneWith(passenger, id));
+    return passengers.filter(isForBoth).length >= DUEL.waiting;
+  }
+
+  // Call every step. `places` are where all rickshaws are, and `playerIds` are those of everybody in the match.
+  function update(dt, places, playerIds) {
+    if (isFull(playerIds)) return;
     pause -= dt;
     if (pause > 0) return;
     pause = PASSENGERS.returnDelay;
