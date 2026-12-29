@@ -1,0 +1,79 @@
+# Puts the room server on Google Cloud Run, only when somebody asks for it: on GitHub under Actions, "Deploy
+# server", "Run workflow", where the branch is chosen too. docs/DEPLOY.md explains the rest.
+name: Deploy server
+run-name: Deploy server from ${{ github.ref_name }}
+
+on: workflow_dispatch
+
+# Never two at once, and the older one is finished first.
+concurrency:
+  group: deploy-server
+
+env:
+  PROJECT: project-6316bbbc-2f2d-4ba6-af9
+  REGION: asia-south1
+  SERVICE: mh12-server
+  IMAGE: asia-south1-docker.pkg.dev/project-6316bbbc-2f2d-4ba6-af9/mh12/server
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-tags: true
+          fetch-depth: 0
+      # The number is the one in package.json. The same number never stands for two different servers.
+      - id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          known=$(git rev-list -n 1 "v$version" 2>/dev/null || true)
+          if [ -n "$known" ] && [ "$known" != "$GITHUB_SHA" ]; then
+            echo "::error::Version $version is already out. Raise it in package.json first, see docs/DEPLOY.md"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    permissions:
+      # To write down the version.
+      contents: write
+      # To sign in at Google as this repository, without a stored key.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/540133766960/locations/global/workloadIdentityPools/github/providers/puneri-rickshaws
+          service_account: github-deployer@project-6316bbbc-2f2d-4ba6-af9.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+      - run: docker build --tag "$IMAGE:v$VERSION" .
+      - run: docker push "$IMAGE:v$VERSION"
+      # One server at most: the rooms live in its memory, and with two of them friends would not meet.
+      - run: >
+          gcloud run deploy "$SERVICE" --image "$IMAGE:v$VERSION" --project "$PROJECT" --region "$REGION"
+          --min-instances 0 --max-instances 1 --concurrency 200 --timeout 3600
+          --cpu 1 --memory 512Mi --quiet
+          --service-account "mh12-server@$PROJECT.iam.gserviceaccount.com"
+          --revision-suffix "v${VERSION//./-}-$GITHUB_RUN_NUMBER"
+      # Only what is really online becomes a version. One that is put online again has its entry already.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v$VERSION" ||
+            gh release create "v$VERSION" --target "$GITHUB_SHA" --title "MH12 $VERSION" --generate-notes

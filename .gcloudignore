@@ -1,0 +1,9 @@
+# Only what the server needs is sent to Google. The Dockerfile has to go too.
+*
+!package.json
+!package-lock.json
+!server
+!shared
+!Dockerfile
+!server/**
+!shared/**

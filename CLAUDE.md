@@ -61,7 +61,7 @@ Details and what was not chosen: docs/CONTEXT.md, section 13.
 ## Running
 - Needs Node 22.12 or newer.
 - `npm run dev` starts the page (port 5173) and the room server (port 2567). `npm start` runs the server alone.
-- A hosted page finds its server through `VITE_SERVER_URL` at build time.
+- A hosted page finds its server through `VITE_SERVER_URL` at build time. docs/DEPLOY.md says how to put both online: Google Cloud Run and Cloudflare Pages.
 
 ## Architecture
 - `client/` draws and handles the player's own driving. `server/` decides clock, passengers, fares, steals, crashes and warnings. `shared/` holds config, rules and map data used by both.
