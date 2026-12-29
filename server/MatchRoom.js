@@ -1,6 +1,7 @@
 import { matchMaker, Room, ServerError } from '@colyseus/core';
 import { ROOM, STREET_SHARING } from '../shared/config.js';
 import { cleanHorn } from '../shared/horns.js';
+import { cleanPlate, makePlate } from '../shared/numberPlates.js';
 import { loadMap } from '../shared/maps/index.js';
 import { cleanMode, DEFAULT_MODE, hasTeams, isMode } from '../shared/modes.js';
 import { packPlace, readMove, unpackMove, unpackPlayer } from '../shared/moves.js';
@@ -103,6 +104,7 @@ export class MatchRoom extends Room {
     const takenNames = [...players.values()].map(({ name }) => name);
     const player = new PlayerState();
     player.name = makeNameUnique(cleanName(options?.name) || DEFAULT_NAME, takenNames);
+    player.plate = cleanPlate(options?.plate) || makePlate();
     player.horn = cleanHorn(options?.horn);
     player.isConnected = true;
     player.isReady = false;

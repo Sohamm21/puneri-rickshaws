@@ -41,13 +41,12 @@ function createFarModel() {
   };
 }
 
-// The bike of another player with its rider. `number` is on its plate, and `getGroundHeight` and
+// The bike of another player with its rider. `getGroundHeight` and
 // `getFreeWay` are those of thrownRiders.js.
-export function createRivalBike(number, surroundings) {
+export function createRivalBike(surroundings) {
   const model = createBikeModel({
     riderDetail: 'near',
-    getGroundHeight: surroundings.getGroundHeight,
-    numberLines: ['MH 12', `BT ${String(number).padStart(4, '0')}`]
+    getGroundHeight: surroundings.getGroundHeight
   });
   const far = createFarModel();
   const fall = createBikeFall();
@@ -100,6 +99,7 @@ export function createRivalBike(number, surroundings) {
     reset,
     // Lets the flame shoot out of the silencer.
     bang: model.bang,
+    setPlate: model.setPlate,
     getPipeEnd: model.getPipeEnd,
     setNightfall(amount) {
       model.setNightfall(amount);

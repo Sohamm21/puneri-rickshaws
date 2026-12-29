@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createCanvasTexture } from '../canvasTexture.js';
+import { createRepaintable } from '../canvasTexture.js';
+import { drawPlate } from '../platePicture.js';
 import { COWL, TANK } from './bodywork.js';
 import { createPatch, SIDES } from './shapes.js';
 
@@ -21,21 +22,6 @@ function drawTaxi(context) {
   context.fillStyle = INK;
   context.font = 'italic bold 52px Arial, sans-serif';
   context.fillText('BIKE TAXI', width / 2, height / 2 + 3, width - 34);
-}
-
-// Yellow plate with its number on two lines, like that of the rickshaws.
-function drawPlate(context, lines) {
-  const { y, width, height } = PLATE;
-  context.fillStyle = YELLOW;
-  context.fillRect(0, y, width, height);
-  context.strokeStyle = INK;
-  context.lineWidth = 4;
-  context.strokeRect(5, y + 5, width - 10, height - 10);
-  context.fillStyle = INK;
-  context.font = 'bold 54px Arial, sans-serif';
-  lines.forEach((line, i) =>
-    context.fillText(line, width / 2, y + 42 + i * 56, width - 24)
-  );
 }
 
 // Gives a grid of `steps` its part of the picture. `getPlace` turns the shares across and along the
@@ -83,15 +69,16 @@ const createMesh = (geometry, material) => {
 };
 
 // Words and number plates in one picture. The front ones are apart because they turn with the
-// handlebar.
-export function createLabels(numberLines) {
-  const map = createCanvasTexture(SIZE, SIZE, (context) => {
+// handlebar. `setPlate` paints another number of shared/numberPlates.js on them.
+export function createLabels(numberPlate) {
+  const draw = (context, text) => {
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.clearRect(0, 0, SIZE, SIZE);
     drawTaxi(context);
-    drawPlate(context, numberLines);
-  });
+    drawPlate(context, PLATE, text);
+  };
+  const { texture: map, repaint } = createRepaintable(SIZE, SIZE, draw, numberPlate);
   map.anisotropy = 4;
   const material = new THREE.MeshStandardMaterial({
     map,
@@ -111,6 +98,7 @@ export function createLabels(numberLines) {
     .translate(0, 0.765, -0.625);
   return {
     body: createMesh(mergeGeometries([...SIDES.map(createTankLabel), rear]), material),
-    steering: createMesh(mergeGeometries([createCowlLabel(), front]), material)
+    steering: createMesh(mergeGeometries([createCowlLabel(), front]), material),
+    setPlate: repaint
   };
 }

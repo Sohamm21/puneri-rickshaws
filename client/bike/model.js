@@ -76,16 +76,12 @@ function findRoad({ x = 0, y = 0, z = 0, yaw = 0, crossfall = 0, surfaceHeightAt
 }
 
 // The bike taxi with its rider. `riderDetail` is how finely he is made, as in personModel.js. Only a
-// bike with a `close` rider can be looked at from his seat and takes a passenger. `numberLines` are on its plate.
+// bike with a `close` rider can be looked at from his seat and takes a passenger.
 // `getGroundHeight` is how high the road is at x, z, with its potholes and speed breakers, for the feet of the rider.
-export function createBikeModel({
-  riderDetail = 'close',
-  numberLines = ['MH 12', 'BT 0000'],
-  getGroundHeight = null
-} = {}) {
+export function createBikeModel({ riderDetail = 'close', getGroundHeight = null } = {}) {
   const isClose = riderDetail === 'close';
   const paint = createPainter();
-  const labels = createLabels(numberLines);
+  const labels = createLabels('');
   const rider = createRider(riderDetail);
   const passenger = isClose ? createPassengerSeat('near') : null;
   const hornPress = createHornPress();
@@ -249,6 +245,8 @@ export function createBikeModel({
     viewPitch: RIDER_VIEW_PITCH,
     // Takes the passenger { kind, id } on board, or null for nobody.
     setPassenger: passenger?.show,
+    // Paints a number of shared/numberPlates.js on its plates.
+    setPlate: labels.setPlate,
     setNightfall
   };
 }

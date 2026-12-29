@@ -50,11 +50,12 @@ function listRivals({ state, sessionId }) {
   return [...state.players.entries()]
     .filter(([id]) => id !== sessionId)
     .map(([id, player]) => {
-      const { name, horn, horns, bangs, falls, fallSide, smokes } = player;
+      const { name, plate, horn, horns, bangs, falls, fallSide, smokes } = player;
       const { time, x, z, yaw, speed, steer, tilt } = player;
       return {
         id,
         name,
+        plate,
         vehicle: cleanVehicle(player.vehicle),
         horn,
         horns,
@@ -230,7 +231,7 @@ async function enterRoom(enter, { signal, onSlow, ...handlers }) {
   }
 }
 
-// Opens a new room with this player as its host. `player` is { name, horn, timeOfDay }.
+// Opens a new room with this player as its host. `player` is { name, plate, horn, timeOfDay }.
 export function openRoom(player, options) {
   return enterRoom((client) => client.create(ROOM_TYPE, player), options);
 }

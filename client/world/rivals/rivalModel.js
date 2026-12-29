@@ -104,8 +104,8 @@ export function createRivalModel(most) {
   let turned = 0;
 
   // Shows a rickshaw for each driving state with its `crossfall`, and `travelled` for how many
-  // metres its wheels have rolled.
-  function show(states) {
+  // metres its wheels have rolled. `plates` are the meshes of numberPlates.js for each of them.
+  function show(states, plates = []) {
     states.forEach((state, i) => {
       // The model adds up how far its wheels roll, so it is given the way from the last rival's.
       model.update({ ...state, speed: state.travelled - turned }, AT_REST, 1);
@@ -116,6 +116,7 @@ export function createRivalModel(most) {
           mesh.setMatrixAt(i * parts.length + j, part.matrixWorld)
         );
       }
+      plates[i]?.matrix.copy(chassis.matrixWorld);
       [-1, 1].forEach((side, j) =>
         lamps[i * GLOW.count + j]
           .set(side * HEADLIGHT.x, HEADLIGHT.y, HEADLIGHT.z)

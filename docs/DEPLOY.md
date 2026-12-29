@@ -67,6 +67,10 @@ After a change in `shared/`, deploy "server and page", or the two follow differe
 
 Once, after the first page is online: in the Pages project, under Custom domains, add `mh12.bhatakgo.com`. The DNS of bhatakgo.com is in the same Cloudflare account, so Cloudflare adds the record `mh12` itself. Leave all other records alone, because `www` belongs to another project.
 
+## 4. Visitors
+
+Google Analytics counts visits, rooms opened, and matches started and finished (property MH12, `client/analytics/`). It works only on `mh12.bhatakgo.com`, and only for players who click "Allow" on the home screen. Names and room codes are never sent. Keep "Enhanced measurement" off in Google Analytics, because it could send the room code.
+
 ## Good to know
 
 - The recorded horns and voices are not in git, because their licences are unknown, so they are silent online.

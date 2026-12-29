@@ -1,10 +1,11 @@
 import { cleanHorn } from '../shared/horns.js';
+import { cleanPlate, makePlate } from '../shared/numberPlates.js';
 import { cleanName } from '../shared/room.js';
 import { cleanVehicle } from '../shared/vehicles.js';
 
 const STORAGE_KEY = 'puneri-rickshaws-player';
 
-// Name, horn and vehicle for practising from the last visit. Private windows can refuse to store anything.
+// Name, number plate, horn and vehicle for practising from the last visit. Private windows can refuse to store anything.
 export function loadPlayer() {
   let saved = null;
   try {
@@ -14,14 +15,15 @@ export function loadPlayer() {
   }
   return {
     name: cleanName(saved?.name),
+    plate: cleanPlate(saved?.plate) || makePlate(),
     horn: cleanHorn(saved?.horn),
     vehicle: cleanVehicle(saved?.vehicle)
   };
 }
 
-export function savePlayer({ name, horn, vehicle }) {
+export function savePlayer({ name, plate, horn, vehicle }) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ name, horn, vehicle }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ name, plate, horn, vehicle }));
   } catch {
     // Playing works without it.
   }

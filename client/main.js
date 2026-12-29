@@ -1,5 +1,8 @@
 import { DEFAULT_MODE, hasTeams } from '../shared/modes.js';
 import { PHASES } from '../shared/room.js';
+import { loadConsent, saveConsent } from './analytics/consent.js';
+import { getMatchEvent } from './analytics/matchEvents.js';
+import { createVisitCounter, isCountedPage } from './analytics/visitCounter.js';
 import { setLoudness } from './audio/audioContext.js';
 import { getFarShare } from './audio/farSound.js';
 import { createAccidentSound } from './audio/accidentSound.js';
@@ -29,6 +32,7 @@ import { keepSeatOverReload, takeSavedSeat } from './network/savedSeat.js';
 import { loadPlayer, savePlayer } from './playerSettings.js';
 import { getLoudness, loadSound, saveSound } from './soundSettings.js';
 import { getNextTime, loadTimes, saveTimes } from './timeSettings.js';
+import { createConsentPopup } from './ui/consentPopup.js';
 import { createHomeScreen } from './ui/homeScreen.js';
 import { createLoadingScreen } from './ui/loadingScreen.js';
 import { createLobbyScreen } from './ui/lobbyScreen.js';
@@ -66,6 +70,7 @@ const accidentSound = createAccidentSound();
 const potholeSound = createPotholeSound();
 const carAlarmSound = createCarAlarmSound();
 const backfireSound = createBackfireSound();
+const visitCounter = createVisitCounter();
 const sound = loadSound();
 let player = loadPlayer();
 let room = null;
@@ -103,7 +108,8 @@ const home = createHomeScreen({
     remember(chosen);
     enterRoom((options) => openRoom({ ...chosen, timeOfDay }, options), {
       message: 'Opening your room…',
-      explain: describeError
+      explain: describeError,
+      onEntered: () => visitCounter.count('room_opened')
     });
   },
   onJoin(code, chosen) {
@@ -153,8 +159,24 @@ createVolumeControl({
   }
 });
 
+// Asks whether this player may be counted, unless they answered before. Only the published page counts.
+function startCounting() {
+  if (!isCountedPage(window.location.hostname)) return;
+  const answer = loadConsent();
+  if (answer) visitCounter.setAllowed(true);
+  createConsentPopup({
+    answer,
+    onAnswer(isAllowed) {
+      saveConsent(isAllowed);
+      visitCounter.setAllowed(isAllowed);
+    }
+  });
+}
+
 // Shows one of 'home', 'lobby', 'loading', 'driving' or 'results'.
 function showScreen(name) {
+  const event = getMatchEvent(currentScreen, name, roomState);
+  if (event) visitCounter.count(event.name, event.details);
   currentScreen = name;
   home.setVisible(name === 'home');
   homeMusic.setPlaying(name === 'home');
@@ -265,6 +287,7 @@ function startGame() {
 function remember(chosen) {
   player = chosen;
   savePlayer(player);
+  game?.setPlate(player.plate);
 }
 
 // Changes how late it is on the street, now or once it is built.
@@ -329,8 +352,8 @@ function handleRoomClosed() {
 }
 
 // Gets into a room with `getRoom`, and stays on the home page if that fails. `message` says what
-// the player is waiting for, and `explain` turns an error into words.
-async function enterRoom(getRoom, { message, explain }) {
+// the player is waiting for, and `explain` turns an error into words. `onEntered` is called once inside.
+async function enterRoom(getRoom, { message, explain, onEntered }) {
   if (waiting || room) return;
   waiting = new AbortController();
   const { signal } = waiting;
@@ -352,6 +375,7 @@ async function enterRoom(getRoom, { message, explain }) {
     });
     showCodeInAddress(room.getSeat().code);
     tellReady();
+    onEntered?.();
   } catch (error) {
     if (!signal.aborted) home.showRoomProblem(explain(error));
   } finally {
@@ -374,10 +398,11 @@ function returnAfterReload() {
 // it is so big that the menu would have to wait for it.
 async function startStreet(listeners) {
   const { createGame } = await import('./game.js');
-  return createGame(container, { timeOfDay }, listeners);
+  return createGame(container, { timeOfDay, plate: player.plate }, listeners);
 }
 
 watchTouch();
+startCounting();
 showNextTime();
 keepSeatOverReload(() => room?.getSeat() ?? null);
 returnAfterReload();
@@ -432,6 +457,7 @@ startStreet({
     miniMap.prepare(game.map);
     // Somebody may have joined a room while the street was being built.
     game.setTimeOfDay(timeOfDay);
+    game.setPlate(player.plate);
     updateGame();
   })
   .catch((error) => {

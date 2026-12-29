@@ -1,5 +1,6 @@
 import { ROOM } from '../../shared/config.js';
 import { HORNS } from '../../shared/horns.js';
+import { cleanPlate, makePlate, PLATE_LENGTH } from '../../shared/numberPlates.js';
 import { cleanCode, cleanName } from '../../shared/room.js';
 import { VEHICLES } from '../../shared/vehicles.js';
 import { RANDOM_TIME } from '../timeSettings.js';
@@ -26,8 +27,8 @@ async function showPoster(poster) {
   poster.classList.add('is-ready');
 }
 
-// The landing page: name, horn, and ways to start. `player` fills in the last visit's choices.
-// The actions get { name, horn, vehicle }, and `onJoin` also gets the room code first. `timeChoice` is one of
+// The landing page: name, number plate, horn, and ways to start. `player` fills in the last visit's choices.
+// The actions get { name, plate, horn, vehicle }, and `onJoin` also gets the room code first. `timeChoice` is one of
 // TIME_CHOICES, and `onTimeChoice` gets each new one at once, so the street can get ready for it.
 // `onVehicleChoice` does the same with the vehicle for practising.
 // `invitedTo` is the code in the invite link, which may be incomplete, or null without one.
@@ -45,6 +46,7 @@ export function createHomeScreen({
 }) {
   const screen = find('home');
   const nameInput = find('player-name');
+  const plateInput = find('player-plate');
   const codeInput = find('room-code');
   const nameError = find('name-error');
   const roomError = find('room-error');
@@ -58,6 +60,8 @@ export function createHomeScreen({
   showPoster(screen.querySelector('.poster'));
   nameInput.value = player.name;
   nameInput.maxLength = ROOM.maxNameLength;
+  plateInput.value = player.plate;
+  plateInput.maxLength = PLATE_LENGTH;
   codeInput.value = invitedTo ?? '';
   if (invitedTo !== null && invitedTo.length < ROOM.codeLength) {
     roomError.textContent =
@@ -78,7 +82,17 @@ export function createHomeScreen({
   const getChosen = (group) =>
     screen.querySelector(`input[name="${group}"]:checked`).value;
   // Everything but the name, which may still be missing.
-  const getChoices = () => ({ horn: getChosen('horn'), vehicle: getChosen('vehicle') });
+  const getChoices = () => ({
+    plate: tidyPlate(),
+    horn: getChosen('horn'),
+    vehicle: getChosen('vehicle')
+  });
+
+  // Shows the number as it will be on the plate, or another one if the player cleared it.
+  function tidyPlate() {
+    plateInput.value = cleanPlate(plateInput.value) || makePlate();
+    return plateInput.value;
+  }
 
   // Puts a message under the field it is about, and takes the player there.
   function showProblem(output, input, message) {
@@ -119,6 +133,7 @@ export function createHomeScreen({
     showProblem(roomError, codeInput, '');
   });
   nameInput.addEventListener('input', () => showProblem(nameError, nameInput, ''));
+  plateInput.addEventListener('change', tidyPlate);
 
   find('open-room').addEventListener('click', () => {
     const chosen = readPlayer();

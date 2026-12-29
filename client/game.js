@@ -87,10 +87,11 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // called for each person. `onFall` gets the side that the player's bike goes over to, 1 for right and -1 for
 // left, and `onRivalBang` how many metres away the silencer of another one bangs.
 // `onSoot` gets every frame how much soot is on the picture, from 0 to 1. `onPothole` gets the number of a pothole that was hit hard. `timeOfDay` is one of shared/timeOfDay.js,
-// and `mapId` one of shared/maps/index.js, or nothing for the default map.
+// and `mapId` one of shared/maps/index.js, or nothing for the default map. `plate` is the number of the
+// player, as in shared/numberPlates.js.
 export async function createGame(
   container,
-  { mapId, timeOfDay },
+  { mapId, timeOfDay, plate },
   {
     onHorn,
     onSpit,
@@ -313,6 +314,7 @@ export async function createGame(
       onPassengerUp: passengers.walkAway
     });
     const { model, thrown } = rides[kind];
+    model.setPlate(plate);
     scene.add(model.root);
     if (thrown.group) scene.add(thrown.group);
     return rides[kind];
@@ -741,9 +743,16 @@ export async function createGame(
     prepareView();
   }
 
+  // Paints another number on the vehicles of the player.
+  function setPlate(chosen) {
+    plate = chosen;
+    for (const { model } of Object.values(rides)) model.setPlate(plate);
+  }
+
   return {
     map,
     showMatch,
+    setPlate,
     setDriving,
     prepare,
     setTimeOfDay,

@@ -1,4 +1,4 @@
-import { Matrix4 } from 'three';
+import { Matrix4, Object3D } from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRivalModel } from '../client/world/rivals/rivalModel.js';
 
@@ -56,5 +56,17 @@ describe('rival rickshaws', () => {
     }
     model.show([]);
     expect(getMeshes().every(({ count, visible }) => count === 0 && !visible)).toBe(true);
+  });
+
+  it('takes the number plates along', () => {
+    const plates = [new Object3D(), new Object3D()];
+    model.show(
+      [
+        { ...STANDING, x: 5, z: 1 },
+        { ...STANDING, x: -5, z: 2 }
+      ],
+      plates
+    );
+    expect(plates.map(({ matrix }) => Math.sign(matrix.elements[12]))).toEqual([1, -1]);
   });
 });

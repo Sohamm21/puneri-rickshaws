@@ -22,6 +22,14 @@ const THIN = { capSegments: 1, sides: 6 };
 // Where the two headlights are, on the right side. The glow in headlight.js uses it too.
 export const HEADLIGHT = { x: 0.3, y: 0.775, z: -1.19, radius: 0.078 };
 
+// The number plate above the badge.
+export const FRONT_PLATE = {
+  up: 0.94,
+  halfWidth: 0.115,
+  halfHeight: 0.045,
+  radius: 0.01
+};
+
 const WINDSCREEN = roundedOutline({
   up: 1.29,
   halfWidth: 0.485,
@@ -89,7 +97,12 @@ function createLamps(side) {
   };
 }
 
-// Vent, plain badge and yellow plate in the middle of the front.
+// The shape of the number plate, bent like the front. numberPlates.js paints it.
+export function createFrontPlate() {
+  return createPatch(getFrontPointAt, roundedOutline(FRONT_PLATE), { raised: 0.014 });
+}
+
+// Vent and plain badge in the middle of the front.
 function createCentre() {
   const vent = roundedOutline({
     up: 0.72,
@@ -105,12 +118,6 @@ function createCentre() {
     radius: 0.014,
     narrowing: -0.15
   });
-  const plate = roundedOutline({
-    up: 0.94,
-    halfWidth: 0.115,
-    halfHeight: 0.045,
-    radius: 0.01
-  });
   const slats = Array.from({ length: 5 }, (_, i) => {
     const y = 0.675 + i * 0.0225;
     const halfWidth = 0.088 + i * 0.006;
@@ -123,8 +130,7 @@ function createCentre() {
       createPatch(getFrontPointAt, vent, { raised: 0.004 }),
       createPatch(getFrontPointAt, badge, { raised: 0.014 })
     ],
-    chrome: [createRim(getFrontPointAt, badge, 0.012, 0.018)],
-    yellow: [createPatch(getFrontPointAt, plate, { raised: 0.014 })]
+    chrome: [createRim(getFrontPointAt, badge, 0.012, 0.018)]
   };
 }
 

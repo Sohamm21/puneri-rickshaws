@@ -52,6 +52,11 @@
   object-position: 60% 100%;
 }
 
+/* The rest of the street, for upright screens. */
+.poster-below {
+  display: none;
+}
+
 /* Never so wide that it covers the menu, nor so high that it leaves the street. */
 .poster-rickshaw {
   position: absolute;
@@ -217,7 +222,7 @@
   transform: rotate(-4deg);
 }
 
-/* The name is the yellow number plate of a Pune auto, screwed on a little crooked. */
+/* The name is a white number plate from Pune, screwed on a little crooked. */
 .lockup {
   position: relative;
   grid-area: 1 / 1 / 2 / 3;
@@ -241,7 +246,7 @@
 }
 
 .plate h1 {
-  --screw: radial-gradient(circle, #fff3c4 0 22%, var(--ink) 26% 60%, transparent 64%);
+  --screw: radial-gradient(circle, #d9d4d8 0 22%, var(--ink) 26% 60%, transparent 64%);
 
   display: flex;
   gap: 0.2em;
@@ -251,7 +256,7 @@
   background:
     var(--screw) 0.1em 50% / 0.13em 0.13em no-repeat,
     var(--screw) calc(100% - 0.1em) 50% / 0.13em 0.13em no-repeat,
-    #ffc52e;
+    #fff;
   font: inherit;
   letter-spacing: 0.04em;
 }
@@ -289,12 +294,14 @@
 
 .landing .driver {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem 0.7rem;
 }
 
-.driver-name {
-  grid-column: 1 / 3;
+.landing .text-input::placeholder {
+  color: #96705f;
+  font-weight: 600;
+  opacity: 1;
 }
 
 .landing .field-label {
@@ -313,6 +320,40 @@
   box-shadow: none;
   color: var(--ink);
   font: 700 1.05rem/1 var(--text-font);
+}
+
+/* Yellow, like the plate that it becomes on the street. */
+.plate-field {
+  display: flex;
+  gap: 0.35em;
+  align-items: baseline;
+  box-sizing: border-box;
+  height: 2.75rem;
+  padding: 0 0.6rem;
+  border: 3px solid var(--ink);
+  border-radius: 0.5rem;
+  background: #ffc52e;
+  /* As high as the field. Browsers do not make the line of an input any lower than its letters, so a
+     smaller one would leave the two parts at different heights. */
+  font: 700 1.05rem / calc(2.75rem - 6px) var(--text-font);
+  white-space: nowrap;
+}
+
+.plate-field input {
+  flex: 1;
+  width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-transform: uppercase;
+}
+
+.landing .plate-field:focus-within {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
 }
 
 .landing .rooms {
@@ -495,7 +536,7 @@
   color: var(--ink);
 }
 
-.landing :focus-visible:not(.choice input) {
+.landing :focus-visible:not(.choice input, .plate-field input) {
   outline: 3px solid var(--red);
   outline-offset: 2px;
 }
@@ -548,16 +589,18 @@
     font-size: 0.75rem;
   }
 
-  /* The label sits beside its field, to save a line. */
-  .driver-name {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    column-gap: 0.7rem;
-    align-items: center;
+  /* These two fields speak for themselves, which saves a line. Screen readers still get their labels. */
+  .panel :is(.driver-name, .driver-plate) .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
-  .driver-name .problem {
-    grid-column: 1 / 3;
+  .plate-field {
+    padding: 0 0.4rem;
+    font-size: 0.95rem;
   }
 
   .lockup {
@@ -607,16 +650,13 @@
     margin-bottom: 0.1rem;
   }
 
-  /* The label sits beside its field, to save a line. */
-  .driver-name {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    column-gap: 0.7rem;
-    align-items: center;
-  }
-
-  .driver-name .problem {
-    grid-column: 1 / 3;
+  /* These two fields speak for themselves, which saves a line. Screen readers still get their labels. */
+  .panel :is(.driver-name, .driver-plate) .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .landing .driver,
@@ -643,9 +683,23 @@
     position: absolute;
   }
 
-  /* The picture ends behind the board, where nobody sees its edge. */
+  /* The picture ends behind the board, and there the other one goes on with the same street. Both are
+     as big, and as far to the left. */
+  .poster {
+    --street: calc(100dvh - var(--menu) + 1.5rem);
+    --street-width: max(100vw, var(--street) * 16 / 9);
+  }
+
   .poster-street {
-    height: calc(100% - var(--menu) + 1.5rem);
+    height: var(--street);
+  }
+
+  .poster-below {
+    position: absolute;
+    top: calc(var(--street) - 1px);
+    left: calc((100vw - var(--street-width)) * 0.6);
+    display: block;
+    width: var(--street-width);
   }
 
   .poster-rickshaw {
@@ -666,6 +720,14 @@
 
   .pati {
     display: none;
+  }
+}
+
+/* The narrowest phones, where the number would not fit. */
+@media (width <= 22rem) {
+  .plate-field {
+    padding: 0 0.3rem;
+    font-size: 0.85rem;
   }
 }
 

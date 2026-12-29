@@ -3,6 +3,8 @@ import { schema, t } from '@colyseus/schema';
 // What every player in a room can see about one of them.
 export const PlayerState = schema({
   name: t.string(),
+  // The number of shared/numberPlates.js on their vehicle.
+  plate: t.string(),
   horn: t.string(),
   // One of shared/vehicles.js, drawn anew for each match.
   vehicle: t.string(),

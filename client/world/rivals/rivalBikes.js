@@ -7,7 +7,7 @@ import { createRivalBike } from './rivalBike.js';
 export async function createRivalBikes(most, surroundings) {
   const free = [];
   for (let i = 0; i < most; i++) {
-    free.push(createRivalBike(i + 1, surroundings));
+    free.push(createRivalBike(surroundings));
     await pause();
   }
   const all = [...free];
@@ -15,9 +15,13 @@ export async function createRivalBikes(most, surroundings) {
   // Which bike each player has, by their id. It stays the same one, because it remembers its fall.
   const taken = new Map();
 
-  // The bike of the player `id`, or undefined if there are none left.
-  function get(id) {
-    if (!taken.has(id) && free.length > 0) taken.set(id, free.pop());
+  // The bike of the player `id` with their number `plate`, or undefined if there are none left.
+  function get(id, plate) {
+    if (!taken.has(id) && free.length > 0) {
+      const bike = free.pop();
+      bike.setPlate(plate);
+      taken.set(id, bike);
+    }
     return taken.get(id);
   }
 

@@ -12,6 +12,7 @@ import { createHeadlight } from './headlight.js';
 import { createTailGlow } from '../world/tailGlow.js';
 import { TAIL_LAMPS } from './rear.js';
 import { createRickshawMaterials } from './materials.js';
+import { createNumberPlates } from './numberPlates.js';
 import { AUTO_SEAT } from './passengerPoses.js';
 import { createFrontFork, createWheel } from './wheels.js';
 
@@ -30,7 +31,8 @@ function createWheelMount(materials, x, z) {
 }
 
 // The whole rickshaw. `driverDetail` is how finely its driver is made, as in personModel.js. Only one
-// with a `close` driver has a cockpit and a seat for passengers, because nobody looks out of the others.
+// with a `close` driver has a cockpit and a seat for passengers, because nobody looks out of the others, and
+// number plates, because rivalModel.js draws those of the others.
 export function createRickshawModel({ driverDetail = 'close' } = {}) {
   const materials = createRickshawMaterials();
   const front = createWheelMount(materials, 0, FRONT_WHEEL_Z);
@@ -45,6 +47,7 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
   const cockpit = driverDetail === 'close' ? createCockpit(materials) : null;
   const passenger =
     driverDetail === 'close' ? createPassengerSeat('near', AUTO_SEAT) : null;
+  const plates = driverDetail === 'close' ? createNumberPlates() : null;
   const hornPress = createHornPress();
   let isSeenFromInside = false;
   const chassis = new THREE.Group();
@@ -53,11 +56,11 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
     driver.root,
     headlight.group,
     tailGlow.points,
-    createDecals(['MH 12', 'PR 0000']),
+    createDecals(),
     ...wheels.map(({ mount }) => mount)
   );
 
-  if (cockpit) chassis.add(cockpit.group, passenger.root);
+  if (cockpit) chassis.add(cockpit.group, passenger.root, plates.mesh);
 
   // The shadow sits outside the chassis so it stays flat on the road during a tilt.
   const root = new THREE.Group();
@@ -140,6 +143,8 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
     passenger,
     // Takes the passenger { kind, id } on board, or null for nobody.
     setPassenger: passenger?.show,
+    // Paints a number of shared/numberPlates.js on its plates.
+    setPlate: plates?.setPlate,
     wheels: wheels.map(({ wheel }) => wheel),
     update,
     getMouth,

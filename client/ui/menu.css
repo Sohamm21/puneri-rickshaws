@@ -135,9 +135,9 @@
   align-content: center;
   justify-items: center;
   min-height: 2.75rem;
-  border: 2px solid var(--line);
+  border: 2px solid var(--chalk-dim);
   border-radius: 0.4rem;
-  background: var(--body-raised);
+  background: #3a3529;
   cursor: pointer;
   font-size: 0.875rem;
   font-weight: 600;
@@ -153,7 +153,7 @@
 }
 
 .choice:hover {
-  border-color: var(--chalk-dim);
+  border-color: var(--chalk);
 }
 
 .choice:has(:checked) {

@@ -11,10 +11,14 @@
       name="description"
       content="Race your friends as rickshawalas on FC Road, Pune. Free in the browser, on mobile and PC."
     />
-    <title>MH12</title>
+    <title>MH12 | Pune Rickshaw Game</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
     <link rel="stylesheet" href="/client/ui/styles.css" />
     <link rel="stylesheet" href="/client/ui/menu.css" />
     <link rel="stylesheet" href="/client/ui/landing.css" />
+    <link rel="stylesheet" href="/client/ui/consent.css" />
     <link rel="stylesheet" href="/client/ui/loading.css" />
     <link rel="stylesheet" href="/client/ui/volume.css" />
     <link rel="stylesheet" href="/client/ui/match.css" />
@@ -32,6 +36,7 @@
       <section id="home" class="landing" aria-labelledby="home-title">
         <div class="poster">
           <img class="poster-street" src="/client/ui/landing/street.svg" alt="" />
+          <img class="poster-below" src="/client/ui/landing/street-below.svg" alt="" />
           <div
             class="poster-rickshaw"
             role="img"
@@ -168,11 +173,26 @@
                 class="text-input"
                 type="text"
                 autocomplete="nickname"
+                placeholder="Your name"
                 enterkeyhint="done"
                 spellcheck="false"
                 aria-describedby="name-error"
               />
               <p id="name-error" class="problem" role="alert"></p>
+            </div>
+            <div class="driver-plate">
+              <label class="field-label" for="player-plate">Your number plate</label>
+              <div class="plate-field">
+                <span aria-hidden="true">MH 12</span>
+                <input
+                  id="player-plate"
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  enterkeyhint="done"
+                  spellcheck="false"
+                />
+              </div>
             </div>
             <fieldset class="choice-set">
               <legend class="field-label">Your horn</legend>
@@ -216,6 +236,9 @@
             </div>
           </fieldset>
         </div>
+        <button id="consent-reopen" class="consent-reopen" type="button" hidden>
+          Cookies
+        </button>
       </section>
 
       <section id="lobby" class="board" aria-labelledby="lobby-title" hidden>
@@ -527,6 +550,23 @@
         </svg>
       </button>
     </div>
+
+    <dialog id="consent" class="consent" aria-labelledby="consent-title">
+      <h2 id="consent-title" tabindex="-1" autofocus>Allow cookies?</h2>
+      <p>
+        Only to count visitors.
+        <a
+          href="https://policies.google.com/technologies/partner-sites"
+          target="_blank"
+          rel="noopener"
+          >More</a
+        >
+      </p>
+      <div class="consent-answers">
+        <button id="consent-no" type="button">No thanks</button>
+        <button id="consent-yes" type="button">Allow</button>
+      </div>
+    </dialog>
 
     <a
       class="map-credit"

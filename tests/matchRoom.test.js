@@ -34,7 +34,14 @@ describe('match room', () => {
     return room;
   };
   const open = async (name = 'Raju') =>
-    getReady(await client.create('match', { name, horn: 'truck', timeOfDay: 'blue' }));
+    getReady(
+      await client.create('match', {
+        name,
+        plate: 'bhau 7',
+        horn: 'truck',
+        timeOfDay: 'blue'
+      })
+    );
   const join = async (room, name = 'Asha') =>
     getReady(await client.joinById(room.roomId, { name }));
   const getPlayers = (room) => [...room.state.players.values()];
@@ -56,6 +63,7 @@ describe('match room', () => {
     expect(friend.state.timeOfDay).toBe('blue');
     expect(friend.state.hostId).toBe(host.sessionId);
     expect(friend.state.players.get(host.sessionId).horn).toBe('truck');
+    expect(friend.state.players.get(host.sessionId).plate).toBe('BHAU 7');
     await Promise.all([host.leave(), friend.leave()]);
   });
 
@@ -153,9 +161,14 @@ describe('match room', () => {
   });
 
   it('never trusts what a page sends', async () => {
-    const host = await client.create('match', { name: '  ', horn: { bad: true } });
+    const host = await client.create('match', {
+      name: '  ',
+      plate: ['<b>'],
+      horn: { bad: true }
+    });
     await vi.waitFor(() => expect(getNames(host)).toEqual(['Rickshawala']));
     expect(host.state.players.get(host.sessionId).horn).toBe(DEFAULT_HORN);
+    expect(host.state.players.get(host.sessionId).plate).toMatch(/^[A-Z]{2} \d{4}$/);
     await host.leave();
   });
 

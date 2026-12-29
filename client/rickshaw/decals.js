@@ -5,7 +5,6 @@ import { createCanvasTexture } from '../canvasTexture.js';
 const TEXTURE_SIZE = 256;
 // Parts of the picture, in pixels from its top left corner.
 const REGIONS = {
-  plate: { x: 0, y: 0, width: 256, height: 136 },
   diamond: { x: 0, y: 136, width: 120, height: 120 },
   lens: { x: 128, y: 144, width: 120, height: 64 }
 };
@@ -15,23 +14,9 @@ const LENSES = [-1, 1].map((side) => ({
   place: [side * 0.43, 0.6425, 1.3275]
 }));
 const DECALS = [
-  { region: 'plate', size: [0.25, 0.133], place: [0.415, 0.497, 1.328] },
   { region: 'diamond', size: [0.1, 0.1], place: [-0.43, 0.505, 1.306] },
   ...LENSES
 ];
-
-// Yellow plate with its number on two lines.
-function drawPlate(context, lines) {
-  const { width, height } = REGIONS.plate;
-  context.fillStyle = '#f5b400';
-  context.fillRect(0, 0, width, height);
-  context.strokeStyle = '#1a1a1a';
-  context.lineWidth = 4;
-  context.strokeRect(5, 5, width - 10, height - 10);
-  context.fillStyle = '#111';
-  context.font = 'bold 54px Arial, sans-serif';
-  lines.forEach((line, i) => context.fillText(line, width / 2, 42 + i * 56, width - 24));
-}
 
 // White diamond that says the rickshaw runs on gas.
 function drawDiamond(context) {
@@ -75,13 +60,12 @@ function createDecal({ region, size, place }) {
   return geometry;
 }
 
-// Number plate, gas diamond and white lamp parts on the back, in one draw call.
-export function createDecals(numberLines) {
+// Gas diamond and white lamp parts on the back, in one draw call.
+export function createDecals() {
   const map = createCanvasTexture(TEXTURE_SIZE, TEXTURE_SIZE, (context) => {
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.clearRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE);
-    drawPlate(context, numberLines);
     drawDiamond(context);
     drawLens(context);
   });
