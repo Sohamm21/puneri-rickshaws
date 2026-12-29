@@ -26,10 +26,9 @@ import { createCrosserSource } from './network/crosserSource.js';
 import { createTrafficSource } from './network/trafficSource.js';
 import { pause } from './pause.js';
 import { createDriving } from './rickshaw/driving.js';
-import { createExhaustSmoke } from './rickshaw/exhaustSmoke.js';
 import { createGutkaSpit } from './rickshaw/gutkaSpit.js';
 import { interpolateState } from './rickshaw/interpolateState.js';
-import { createSmokeView } from './rickshaw/smokeView.js';
+import { createSmother } from './rickshaw/smother.js';
 import { createSpitView } from './rickshaw/spitView.js';
 import { getWheelPlace } from './rickshaw/suspension.js';
 import { createRide } from './ride.js';
@@ -56,6 +55,7 @@ import { createSpitTargets } from './world/spitTargets.js';
 import { createSkidMarks, getSkidWheels } from './world/skidMarks.js';
 import { createStreet } from './world/street/index.js';
 import { addStreetColliders } from './world/streetColliders.js';
+import { createStreetSmoke } from './world/streetSmoke.js';
 import { createAccidents } from './world/traffic/accidents.js';
 import { createAccidentView } from './world/traffic/accidentView.js';
 import { createTrafficContact } from './world/traffic/trafficContact.js';
@@ -83,7 +83,8 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // traffic of a room, and `onSharedKnockdown` those of knockdownMessage.js. For the match of somebody
 // who drives alone, `onOwnCrash` gets how hard each of these accidents was, and `onOwnKnockdown` is
 // called for each person. `onFall` gets the side that the player's bike goes over to, 1 for right and -1 for
-// left, and `onRivalBang` how many metres away the silencer of another one bangs. `onPothole` gets the number of a pothole that was hit hard. `timeOfDay` is one of shared/timeOfDay.js,
+// left, and `onRivalBang` how many metres away the silencer of another one bangs.
+// `onSoot` gets every frame how much soot is on the picture, from 0 to 1. `onPothole` gets the number of a pothole that was hit hard. `timeOfDay` is one of shared/timeOfDay.js,
 // and `mapId` one of shared/maps/index.js, or nothing for the default map.
 export async function createGame(
   container,
@@ -111,6 +112,7 @@ export async function createGame(
     onRivalHorn,
     onRivalBang,
     onPassengerCall,
+    onSoot,
     onLoading
   }
 ) {
@@ -227,10 +229,11 @@ export async function createGame(
   // The vehicles that the player has driven, by their kind, and the one of now.
   const rides = {};
   let ride = buildRide(DEFAULT_VEHICLE);
-  const smoke = createExhaustSmoke();
-  const smokeView = createSmokeView(smoke.puffs);
+  const smoke = createStreetSmoke();
+  // What the smoke of a bike does to the player's auto.
+  const smother = createSmother();
   const skidMarks = createSkidMarks({ getGroundHeight });
-  scene.add(smokeView.mesh, spitView.group, skidMarks.mesh);
+  scene.add(smoke.group, spitView.group, skidMarks.mesh);
 
   const lampCasters = createLampCasters(map, traffic, accidents, street.getPlacesNear);
   const lampShadows = createLampShadows(street.lampHeads, lampCasters.getFixed());
@@ -248,7 +251,8 @@ export async function createGame(
     onBang({ state, pipeEnd, distance }) {
       onRivalBang(distance);
       spreadBang(state, pipeEnd);
-    }
+    },
+    onSmoking: smoke.addWisps
   });
 
   // When each kind of vehicle can be shown, and which ones have been drawn before.
@@ -422,9 +426,19 @@ export async function createGame(
   // Smoke from the silencer of the player or of somebody else, whose bike has this driving `state`, and
   // everybody who jumps. In a room the server decides what the traffic does.
   function spreadBang(state, pipeEnd) {
-    smoke.burst(state, pipeEnd);
+    smoke.addCloud(state, pipeEnd);
     street.hearBang(state);
     parkedCars.scare(state);
+  }
+
+  // Shows the soot on the windscreen and the smoke that still comes out of the auto.
+  function showSmother(state, dt) {
+    smother.update(dt);
+    const soot = smother.getSoot();
+    const isInside = isLookingOut();
+    ride.model.setSoot?.(isInside ? soot : 0);
+    onSoot(isInside ? 0 : soot);
+    if (smother.isOn()) smoke.addWisps(state, dt);
   }
 
   // Whether the camera is in the driver's head. Nobody wants to look through the eyes of a rider who falls.
@@ -549,6 +563,7 @@ export async function createGame(
     maxFrameTime: PHYSICS.maxFrameTime,
     step(dt) {
       velocityBefore = driving.getVelocity();
+      driving.limitSpeed(smother.getTopSpeed());
       driving.update(readControls(), dt);
       traffic.update(dt, {
         rickshaws: [currentState, ...rivals.getStates()],
@@ -612,10 +627,11 @@ export async function createGame(
     const mouth = ride.canSpit ? ride.model.getMouth() : ride.model.getEyes();
     gutka.update(drawnState, mouth, frameTime);
     spitView.update();
-    if (ride.hasSmoke) smoke.update(drawnState, frameTime, ride.ignition.getSmoke());
-    // Lets the old smoke drift off without making any more.
-    else smoke.update({ ...drawnState, speed: 0 }, frameTime);
-    smokeView.update();
+    showSmother(drawnState, frameTime);
+    smoke.update(drawnState, frameTime, {
+      cranking: ride.ignition.getSmoke(),
+      isSmoking: ride.hasSmoke
+    });
     if (isDriving && !ride.ignition.isCranking()) {
       onSkid(skid, visibleState.speed);
       onEngineTurn(ride.engine.update(visibleState.speed, readControls(), frameTime));
@@ -705,6 +721,7 @@ export async function createGame(
       return;
     }
     ride.ignition.cancel();
+    smother.reset();
     skidMarks.clear();
     putBack(spawn);
     parkedScooters.reset();
@@ -722,6 +739,8 @@ export async function createGame(
     // The other players as listed by roomConnection.js, or nobody.
     showRivals: (players) => rivals.receive(players, currentState),
     putBack,
+    // The player's auto has driven into the smoke of a bike, as the server says.
+    feelSmoke: () => smother.start(currentState.speed),
     setCovered: (isOn) => (isCovered = isOn),
     shareStreet,
     showStreet,

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PASSENGERS } from '../../shared/config.js';
 import {
   ANKLE,
   createStandingPose,
@@ -161,8 +162,8 @@ const getMovement = ({ isSaree }, ground, height) =>
 
 // The seat of a bike for passenger.js. `getSeat` is how somebody with a look of PASSENGER_LOOKS sits,
 // `door` and `getFacing` where they stand before and after, `getClimb` and `getDescent` the movements on
-// and off for a `ground` seen from the vehicle and somebody `height` times as tall, and `outAt` the share
-// of the latter when a foot is on the ground.
+// and off for a `ground` seen from the vehicle and somebody `height` times as tall, `outAt` the share
+// of the latter when a foot is on the ground, and `pace` how quick all that is.
 export const BIKE_SEAT = {
   door: DOOR,
   getSeat: ({ isSaree }) => (isSaree ? SIDEWAYS : ASTRIDE),
@@ -170,5 +171,6 @@ export const BIKE_SEAT = {
   getExitFacing: ({ isSaree }) => (isSaree ? LEFT : 0),
   getClimb: getMovement,
   getDescent: (...how) => reverseMovement(getMovement(...how)),
-  outAt: 0.65
+  outAt: 0.65,
+  pace: PASSENGERS.boarding.quick
 };

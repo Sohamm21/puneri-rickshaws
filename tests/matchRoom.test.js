@@ -6,8 +6,10 @@ import { describeError, describeReturnError } from '../client/network/roomErrors
 import { createGameServer } from '../server/createGameServer.js';
 import { BACKFIRE, MATCH, MOVES, ROOM } from '../shared/config.js';
 import { findKerbSpots } from '../shared/match/kerbSpots.js';
+import { lerp } from '../shared/math.js';
 import { packMove, unpackMove } from '../shared/moves.js';
 import { countConnected, PHASES } from '../shared/room.js';
+import { getCloudPlace } from '../shared/smokeClouds.js';
 import { DEFAULT_HORN } from '../shared/horns.js';
 import { loadMap } from '../shared/maps/index.js';
 import { packCrash } from '../shared/traffic/crashMessage.js';
@@ -478,6 +480,59 @@ describe('match room', () => {
       friend.send('mode', 'autos');
       await vi.waitFor(() => expect(friend.state.mode).toBe('autos'));
       await friend.leave();
+    });
+
+    it('slows an auto down in the smoke of a bike, and tells both', async () => {
+      const [bike, auto] = await startTeams();
+      const [rider, driver] = [follow(bike), follow(auto)];
+      await vi.waitFor(() => expect(driver.view.teams.auto.target).toBe(500));
+      const start = getPlace(bike, bike);
+      const from = getPlace(auto, auto);
+      bike.send('bang');
+      await pause(400);
+      expect(driver.events).toEqual([]);
+      const cloud = getCloudPlace(start);
+      for (let i = 1; i <= 10; i++) {
+        const x = lerp(from.x, cloud.x, i / 10);
+        const z = lerp(from.z, cloud.z, i / 10);
+        auto.send('move', packMove({ ...from, x, z, speed: 5 }, i / 10));
+        await pause(100);
+      }
+      await vi.waitFor(() =>
+        expect(driver.events).toContainEqual({ type: 'smoked', left: null })
+      );
+      await vi.waitFor(() =>
+        expect(rider.events.map(({ type }) => type)).toEqual(['smokeHit'])
+      );
+      expect(bike.state.players.get(auto.sessionId).smokes).toBe(1);
+      expect(bike.state.players.get(bike.sessionId).smokes).toBe(0);
+      await Promise.all([bike.leave(), auto.leave()]);
+    });
+
+    it('waits for a team that lost the connection, and ends when it is gone', async () => {
+      const [bike, auto] = await startTeams();
+      const { reconnectionToken } = bike;
+      await drop(bike);
+      await pause(300);
+      expect(auto.state.phase).toBe(PHASES.driving);
+      const back = getReady(await client.reconnect(reconnectionToken));
+      const again = follow(back);
+      await vi.waitFor(() => expect(again.view.teams.bike.target).toBe(4));
+      await back.leave();
+      await vi.waitFor(() => expect(auto.state.phase).toBe(PHASES.results));
+      const late = follow(auto);
+      await vi.waitFor(() =>
+        expect(late.view.teams.result).toEqual({ winner: 'auto', reason: 'gone' })
+      );
+      // Another match with teams begins like the first one.
+      auto.send('again');
+      await vi.waitFor(() => expect(auto.state.phase).toBe(PHASES.lobby));
+      const friend = await join(auto);
+      auto.send('ready', 'mafia');
+      friend.send('ready', 'mafia');
+      auto.send('start');
+      await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
+      await Promise.all([auto.leave(), friend.leave()]);
     });
 
     it('lets the others know about bangs and falls, but not too many', async () => {

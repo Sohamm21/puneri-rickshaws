@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RIVALS, ROOM } from '../../../shared/config.js';
+import { RIVALS, ROOM, SMOKE } from '../../../shared/config.js';
 import { unpackPlayer } from '../../../shared/moves.js';
 import { countBikes } from '../../../shared/teams.js';
 import { getVehicleNumbers } from '../../../shared/vehicles.js';
@@ -11,11 +11,13 @@ import { createRivalModel } from './rivalModel.js';
 
 // The autos and bikes of the other players. `getRoadHeight(x, z)` is what they stand on, and `onHorn` is
 // called with { id, horn, distance } when one of them sounds theirs. `onBang` gets the { state, pipeEnd,
-// distance } of a bike whose silencer bangs. The rest is for riders who fall, as for thrownRiders.js.
+// distance } of a bike whose silencer bangs, and `onSmoking` the driving state of an auto that drove into the smoke of
+// one, with the seconds since the last frame, for as long as it suffers. The rest is for riders who fall, as for thrownRiders.js.
 export function createRivals({
   getRoadHeight,
   onHorn,
   onBang,
+  onSmoking,
   getGroundHeight,
   getFreeWay
 }) {
@@ -36,7 +38,7 @@ export function createRivals({
     bikes = built;
   }
 
-  function add(id, { name, vehicle, horns, bangs, falls }) {
+  function add(id, { name, vehicle, horns, bangs, falls, smokes }) {
     const label = createNameLabel(name, vehicle);
     group.add(label.sprite);
     rivals.set(id, {
@@ -45,6 +47,9 @@ export function createRivals({
       horns,
       bangs,
       falls,
+      smokes,
+      // Seconds that smoke still comes out of it.
+      smokingFor: 0,
       timeline: createMoveTimeline(),
       applyRideHeight: createRideHeight(getRoadHeight, getVehicleNumbers(vehicle)),
       travelled: 0,
@@ -87,6 +92,8 @@ export function createRivals({
       const state = unpackPlayer({ vehicle, ...move });
       rival.timeline.add(state, now);
       showBikeNews(rival, player, viewer);
+      if (player.smokes !== rival.smokes) rival.smokingFor = SMOKE.victim.time;
+      rival.smokes = player.smokes;
       if (horns === rival.horns) continue;
       rival.horns = horns;
       const distance = Math.hypot(state.x - viewer.x, state.z - viewer.z);
@@ -101,6 +108,9 @@ export function createRivals({
       rival.travelled += state.speed * dt;
       const { travelled } = rival;
       rival.state = { ...rival.applyRideHeight(state, dt), travelled };
+      if (rival.smokingFor <= 0) continue;
+      rival.smokingFor -= dt;
+      onSmoking(rival.state, dt);
     }
   }
 

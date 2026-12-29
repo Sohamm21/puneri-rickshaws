@@ -1,8 +1,7 @@
 import { PASSENGERS } from '../config.js';
 import { clamp, lerp } from '../math.js';
-import { getTip } from './fares.js';
 
-const { mood: MOOD, potholes: POTHOLES } = PASSENGERS;
+const { mood: MOOD, potholes: POTHOLES, smoke: SMOKE } = PASSENGERS;
 
 // Somebody on the back seat, who pays `amount` rupees at the spot numbered `to`, after `metres` of
 // road.
@@ -15,7 +14,8 @@ export function createTrip({ id, kind, to }, { amount, metres }) {
     // Seconds until the passenger finds that it takes too long.
     timeLeft: metres / MOOD.tripSpeed + MOOD.spareTime,
     mood: 100,
-    potholes: 0
+    potholes: 0,
+    clouds: 0
   };
 }
 
@@ -38,13 +38,14 @@ export function shakePassenger(trip) {
   return trip.potholes >= POTHOLES.most;
 }
 
+// Black smoke came in. Returns whether that was one time too many, and the passenger gets off.
+export function smokePassenger(trip) {
+  trip.clouds++;
+  lowerMood(trip, SMOKE.mood);
+  return trip.clouds >= SMOKE.most;
+}
+
 // The rickshaw crashed with a vehicle. `hardness` is from 0 to 1.
 export function scarePassenger(trip, hardness) {
   lowerMood(trip, lerp(...MOOD.crash, clamp(hardness, 0, 1)));
-}
-
-// What the passenger pays on arrival, as { amount, tip } in rupees.
-export function payTrip(trip) {
-  const { amount, mood } = trip;
-  return { amount, tip: getTip(amount, { mood, isLate: isLate(trip) }) };
 }

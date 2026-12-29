@@ -3,7 +3,7 @@ import { createDriving } from '../client/rickshaw/driving.js';
 import { createPhysicsWorld } from '../client/world/physics.js';
 import { BIKE } from '../shared/config.js';
 import { createBikeFall, getDrawnLean, getHitChange } from '../shared/bikeFall.js';
-import { PARKED_SCOOTER, PHYSICS, RICKSHAW } from '../shared/config.js';
+import { PARKED_CAR, PHYSICS, RICKSHAW, TRAFFIC } from '../shared/config.js';
 
 const dt = PHYSICS.timestep;
 const { downTime, protectedTime, lieAngle } = BIKE.fall;
@@ -53,7 +53,7 @@ describe('hits on a bike', () => {
   it('does not shake harder and harder while it scrapes along a wall', () => {
     let furthest = 0;
     for (let i = 0; i < 300; i++) {
-      fall.hit({ x: 1.5, z: 0 }, NORTH);
+      fall.hit({ x: 0.3, z: 0, isSolid: true }, NORTH);
       const [{ wobble }] = wait(dt);
       furthest = Math.max(furthest, Math.abs(wobble));
     }
@@ -61,33 +61,64 @@ describe('hits on a bike', () => {
   });
 
   it('is knocked down by a rickshaw that rams its side, away from it', () => {
-    expect(hit(8.5, TO_RIGHT, RICKSHAW.mass)).toBe('fall');
+    expect(hit(7, TO_RIGHT, RICKSHAW.mass)).toBe('wobble');
+    fall.reset();
+    expect(hit(10, TO_RIGHT, RICKSHAW.mass)).toBe('fall');
     expect(wait(1).at(-1).lie).toBe(1);
     fall.reset();
-    expect(hit(8.5, TO_LEFT, RICKSHAW.mass)).toBe('fall');
+    expect(hit(10, TO_LEFT, RICKSHAW.mass)).toBe('fall');
     expect(wait(1).at(-1).lie).toBe(-1);
   });
 
   it('judges the side from where the bike faces', () => {
     // Driving west, a push to the north is one to the right.
-    expect(hit(8.5, { x: 0, z: -1 }, RICKSHAW.mass, { yaw: Math.PI / 2 })).toBe('fall');
+    expect(hit(10, { x: 0, z: -1 }, RICKSHAW.mass, { yaw: Math.PI / 2 })).toBe('fall');
     expect(wait(1).at(-1).lie).toBe(1);
   });
 
-  it('stands firmer against a hit from the front, but not against a wall at speed', () => {
-    expect(hit(8.5, TO_RIGHT, RICKSHAW.mass)).toBe('fall');
-    fall.reset();
-    expect(hit(6, BACKWARDS, RICKSHAW.mass)).toBe('wobble');
-    fall.reset();
-    expect(hit(12, BACKWARDS, PARKED_SCOOTER.mass)).toBe('wobble');
-    fall.reset();
-    expect(hit(12, BACKWARDS, Infinity, { yaw: 0, tilt: 0.2 })).toBe('fall');
+  const { car, bus, scooter } = TRAFFIC.kinds;
+
+  it.each([
+    ['a rickshaw behind it at full speed, while it rides at 25 km/h', 7, RICKSHAW.mass],
+    ['a car behind it at full speed, while it stands', car.maxSpeed, car.mass],
+    ['a bus behind it at full speed, while it stands', bus.maxSpeed, bus.mass],
+    ['riding into the back of a slow car at top speed', BIKE.maxSpeed - 5, car.mass],
+    ['riding into a parked car at half speed', BIKE.maxSpeed / 2, PARKED_CAR.mass],
+    ['meeting a scooter head-on at 50 km/h', 14, scooter.mass]
+  ])('is only shaken by %s', (name, closing, mass) => {
+    expect(hit(closing, BACKWARDS, mass)).toBe('wobble');
+  });
+
+  it.each([
+    ['riding into a parked car at top speed', BIKE.maxSpeed, BACKWARDS, PARKED_CAR.mass],
+    ['meeting a scooter head-on at top speed', 22.5, BACKWARDS, scooter.mass],
+    ['a car that rams its side', car.maxSpeed, TO_RIGHT, car.mass],
+    ['a bus that rams its side', bus.maxSpeed, TO_RIGHT, bus.mass]
+  ])('goes down after %s', (name, closing, away, mass) => {
+    expect(hit(closing, away, mass)).toBe('fall');
+  });
+
+  it('goes over to the side that it leans to when it is hit from the front', () => {
+    expect(hit(14, BACKWARDS, Infinity, { yaw: 0, tilt: 0.2 })).toBe('fall');
     expect(wait(1).at(-1).lie).toBe(1);
+  });
+
+  it('adds up the steps of one crash into a wall, but not hits further apart', () => {
+    const touch = { x: 0, z: 5, isSolid: true };
+    const touchThrice = (pause) =>
+      [1, 2, 3].map(() => {
+        const result = fall.hit(touch, NORTH);
+        wait(pause);
+        return result;
+      });
+    expect(touchThrice(0.2)).not.toContain('fall');
+    fall.reset();
+    expect(touchThrice(dt).at(-1)).toBe('fall');
   });
 
   it('lies down without controls for 3 seconds, then stands', () => {
     const input = { throttle: 1, steer: 1, brake: 0 };
-    hit(8, TO_RIGHT, RICKSHAW.mass);
+    hit(10, TO_RIGHT, RICKSHAW.mass);
     expect(fall.getControls(input)).toMatchObject({ throttle: 0, steer: 0 });
     const poses = wait(downTime - 0.1, 5);
     expect(fall.isDown()).toBe(true);
@@ -103,7 +134,7 @@ describe('hits on a bike', () => {
   });
 
   it('cannot be knocked down again until 3 seconds after it stands', () => {
-    hit(8, TO_RIGHT, RICKSHAW.mass);
+    hit(10, TO_RIGHT, RICKSHAW.mass);
     wait(1);
     expect(hit(14, TO_LEFT, RICKSHAW.mass)).toBe('none');
     wait(downTime + protectedTime - 1.1);

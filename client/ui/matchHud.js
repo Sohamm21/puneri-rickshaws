@@ -1,5 +1,9 @@
 import { MATCH } from '../../shared/config.js';
+import { setText } from './boardParts.js';
 import { describeEvent } from './matchLines.js';
+import { createRankingBoard } from './rankingBoard.js';
+import { createTeamBoard } from './teamBoard.js';
+import { describeOwnPart } from './teamNames.js';
 
 const MESSAGE_TIME = 4000;
 // Moods from which on the face looks happy, or at least calm.
@@ -16,41 +20,29 @@ export function formatTime(seconds) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-// Changes a text only if it is different, because this happens many times a second.
-function setText(id, text) {
-  const element = find(id);
-  if (element.textContent !== text) element.textContent = text;
-}
-
 // What a driver sees of the match: the clock, the money, the passenger on board, who is ahead and
 // short messages. Where to go is on the mini map.
 export function createMatchHud() {
   const hud = find('hud');
   const message = find('hud-message');
+  const showTeams = createTeamBoard();
+  const showRanking = createRankingBoard();
   let messageTimer = null;
 
   // Shows a view of shared/match/match.js to the player `myId`.
-  function show({ players, trip }, myId) {
+  function show(view, myId) {
+    const { players, trip, teams } = view;
     const me = players.find(({ id }) => id === myId);
-    setText('hud-money', `₹${me?.money ?? 0}`);
-    const ranking = find('hud-ranking');
-    // Alone there is nobody to compare with.
-    ranking.hidden = players.length < 2;
-    ranking.replaceChildren(
-      ...players.map(({ id, name, money, rank }) => {
-        const line = document.createElement('li');
-        if (id === myId) line.className = 'is-me';
-        for (const text of [rank, name, `₹${money}`]) {
-          const part = document.createElement('span');
-          part.textContent = text;
-          line.append(part);
-        }
-        return line;
-      })
+    // With teams, bikers are not after the money.
+    setText(
+      find('hud-money'),
+      teams && me ? describeOwnPart(me.vehicle, me) : `₹${me?.money ?? 0}`
     );
+    showTeams(view, myId);
+    showRanking(view, myId);
     find('hud-trip').hidden = !trip;
     if (!trip) return;
-    setText('hud-fare', `₹${trip.amount}`);
+    setText(find('hud-fare'), `₹${trip.amount}`);
     const face = FACES.find(({ from }) => trip.mood >= from).name;
     find('hud-mood').dataset.face = face;
     find('hud-mood').setAttribute('aria-label', `Passenger: ${face}`);
@@ -59,7 +51,7 @@ export function createMatchHud() {
 
   // Shows the clock.
   function update(timeLeft) {
-    setText('hud-clock', formatTime(timeLeft));
+    setText(find('hud-clock'), formatTime(timeLeft));
     hud.classList.toggle('is-rush', timeLeft <= MATCH.rushLength);
   }
 

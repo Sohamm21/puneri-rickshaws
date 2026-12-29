@@ -1,6 +1,5 @@
 import { hasTeams } from '../../shared/modes.js';
-
-const TEAM_NAMES = { auto: 'Autos', bike: 'Bikes' };
+import { TEAM_NAMES } from './teamNames.js';
 
 // The teams of a match for the loading screen, the player's own first, as { title, names }. `room` is as in
 // roomConnection.js, or null. The list is empty without teams.

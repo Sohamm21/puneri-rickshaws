@@ -25,7 +25,7 @@ const STANDING = Object.fromEntries(
 
 // Turn that points a bone of a standing person along `direction`, without twisting it: what was
 // on its right stays as far to the right as it can.
-function aim(standingDirection, direction) {
+export function aim(standingDirection, direction) {
   const getBasis = (along) => {
     const back = RIGHT.clone().cross(along).normalize();
     return new THREE.Matrix4().makeBasis(back.clone().cross(along).negate(), along, back);

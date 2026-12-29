@@ -246,6 +246,12 @@
   outline-offset: 2px;
 }
 
+/* A button with a border shows it there. A ring around it would look like a second border. */
+:is(.board, .driving-bar, .phone-result) .button:not(.is-main):focus-visible {
+  border-color: var(--hood);
+  outline: none;
+}
+
 /* A field being typed in only changes its own border. */
 .board .text-input:focus-visible,
 .board .meter:focus-visible {

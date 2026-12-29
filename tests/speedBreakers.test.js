@@ -1,9 +1,7 @@
 import { Raycaster, Vector3 } from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  createBreakerSigns,
-  createBreakerView
-} from '../client/world/street/speedBreakers.js';
+import { placeBreakerSigns } from '../client/world/street/breakerSigns.js';
+import { createBreakerView } from '../client/world/street/speedBreakers.js';
 import { getMixSpot, paintGroundMix } from '../client/world/street/groundMix.js';
 import { HEIGHTS } from '../client/world/street/surfaces.js';
 import { SPEED_BREAKERS, STREET } from '../shared/config.js';
@@ -168,7 +166,7 @@ describe('the look of speed breakers', () => {
   });
 
   it('has a warning sign that no tree or stall hides', () => {
-    const [sign] = createBreakerSigns(map);
+    const [sign] = placeBreakerSigns(map);
     for (const { x, z } of [...layout.trees, ...layout.stalls, ...layout.lamps]) {
       expect(Math.hypot(x - sign.x, z - sign.z)).toBeGreaterThan(1.6);
     }

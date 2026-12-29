@@ -46,6 +46,7 @@ function createFarModel() {
 export function createRivalBike(number, surroundings) {
   const model = createBikeModel({
     riderDetail: 'near',
+    getGroundHeight: surroundings.getGroundHeight,
     numberLines: ['MH 12', `BT ${String(number).padStart(4, '0')}`]
   });
   const far = createFarModel();

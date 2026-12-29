@@ -48,6 +48,14 @@ export const MATCH = {
   clockPause: 5
 };
 
+// The teams of Bike vs Auto Mafia. Autos count rupees and bikes finished trips.
+export const TEAMS = {
+  // What each member adds to the target of the team.
+  perMember: { auto: 500, bike: 4 },
+  // Everybody hears that a team is about to win when no more than this is missing: one ordinary fare, or one trip.
+  closeLeft: { auto: 90, bike: 1 }
+};
+
 // What a trip costs, in rupees. The street is short, so a kilometre of the game has fewer metres.
 export const FARES = {
   base: 30,
@@ -57,12 +65,7 @@ export const FARES = {
   quotes: [1, 1.25, 1.5, 2],
   quoteTime: 5,
   // After this many refusals the passenger walks off.
-  mostRefusals: 2,
-  tip: {
-    // The most, as a share of the fare, and the mood from which on there is any.
-    mostShare: 0.25,
-    leastMood: 50
-  }
+  mostRefusals: 2
 };
 
 // Who takes a rickshaw, and how likely they pay each of FARES.quotes.
@@ -131,6 +134,14 @@ export const PASSENGERS = {
     walk: { speed: 2.4, fastest: 3.8, least: 0.4, most: 1 },
     climbTime: 0.95,
     leaveTime: 1.35,
+    // A bike is open on all sides and nobody has to duck, so everything takes a little more than half as long:
+    // they jog the last steps and swing a leg over.
+    quick: {
+      walk: { speed: 3.4, fastest: 3.9, least: 0.25, most: 0.8 },
+      climbTime: 0.58,
+      leaveTime: 0.72,
+      blendShare: 0.36
+    },
     // They turn to the vehicle for the last part of the way.
     turnShare: 0.8,
     turnRate: 11,
@@ -196,6 +207,8 @@ export const PASSENGERS = {
     spareTime: 8,
     delay: 1.5
   },
+  // An auto drives into the black smoke of a bike. They get off at the cloud numbered `most`.
+  smoke: { mood: 12, most: 3 },
   potholes: {
     // How hard a wheel has to hit one, where 1 is a deep one at top speed.
     leastHardness: 0.6,
@@ -1189,7 +1202,8 @@ export const BIKE = {
   rearWheelX: 0,
 
   maxSpeed: 17.5,
-  maxReverseSpeed: 2.5,
+  // As fast as the rider can push it back with his feet.
+  maxReverseSpeed: 1.2,
   acceleration: 8,
   // Share of its acceleration that is left at top speed.
   topPull: 0.4,
@@ -1246,12 +1260,14 @@ export const BIKE = {
 
   maxKnock: 1.4,
   // Meeting another two-wheeler, which weighs about the same, so both feel it alike. From
-  // `leastClosing` on they shove each other, by up to `maxKnock`, and `fall` below decides which of
+  // `leastClosing` on they shove each other, by up to `maxKnock`, and bikeFall.js decides which of
   // them goes over. The other one slides sideways until `sideFriction` stops it, is turned by `swerve`
   // for each metre a second of that, and holds its new speed for `holdTime`.
   meeting: {
     leastClosing: 2,
     maxKnock: 9,
+    // What fells the other one, as for `fall` below.
+    leastFall: { along: 7, across: 5.4 },
     sideFriction: 5,
     swerve: 0.07,
     hardestSwerve: 0.25,
@@ -1279,6 +1295,29 @@ export const BIKE = {
     rider: { leanShare: 0.35, aheadShare: 0.02, mostAhead: 0.16, rate: 6 }
   },
 
+  // The rider's feet at a stop and while he pushes the bike backwards, as in client/bike/feet.js. They
+  // are only for the picture.
+  feet: {
+    // They are down below this speed, and in reverse. Above it they come down when the bike is about to
+    // stop: slower than `fastest`, with less than `lower` seconds to go and leaning less than `mostLean`.
+    // They go back up when more than `keep` seconds are left. `hold` is the least time between changes.
+    downBelow: 0.6,
+    stopping: { fastest: 4.5, lower: 0.5, keep: 0.9, mostLean: 0.25, noticeRate: 14 },
+    hold: 0.2,
+    // Seconds for one foot, and how far it is on its way when the other one follows.
+    lowerTime: 0.28,
+    raiseTime: 0.32,
+    followAt: 0.4,
+    // A foot is only set down on the road below `below`, and floats over it until then.
+    planting: { below: 0.5, release: 0.9, floating: 0.05, floatFrom: 1.6, rate: 20 },
+    // Where they stand: metres behind the middle of the bike, further back while he pushes, and in `steps`
+    // beside it. Steps are as for BIKE.fall.remount. A bike that jumps further than `lost` takes them along.
+    back: { standing: 0.07, pushing: 0.1 },
+    returnRate: 9,
+    lost: 0.8,
+    steps: { apart: 0.31, threshold: 0.03, time: 0.3 }
+  },
+
   suspension: {
     ...RICKSHAW.suspension,
     travel: 0.11,
@@ -1304,11 +1343,20 @@ export const BIKE = {
 
   // Being hit, as judged by shared/bikeFall.js.
   fall: {
-    // How much its speed has to change at once, in metres a second, for a wobble and for a fall. It
-    // stands firmest against a hit from the front or back, and goes over easily from the side.
+    // How much its speed has to change at once, in metres a second, for a wobble and for a fall.
     leastWobble: 0.8,
-    // Walls and buses pass on nearly all of the speed of a hit, so below about 20 km/h nothing fells it.
-    leastFall: { along: 7, across: 5.4 },
+    leastFall: {
+      // From the front or back: straight into a wall at 45 km/h, or into a standing car at about 50.
+      along: 12.5,
+      // Struck in the side: by a bus at 22 km/h, a car at 26 or a rickshaw at 32.
+      across: 6,
+      // Running into a wall at an angle, which a rider can save up to 30 degrees at any speed.
+      acrossSolid: 10,
+      // Coming together at 72 km/h always fells it. Only somebody who comes towards it is that fast.
+      headOn: 20
+    },
+    // Touches of a wall within this many seconds are one crash. It takes about 4 physics steps.
+    sameCrash: 0.06,
     // Seconds that it is down, with going over and getting up inside them. It stands again `upBefore`
     // the end, for the rider to climb on. `protectedTime` is how long nothing can
     // knock it down after that.
@@ -1372,7 +1420,7 @@ export const BIKE = {
     },
     // A light touch only shakes it, as a spring that is kicked. `kick` is for a hit that almost
     // knocks it down, and `pause` is the least time between two kicks.
-    wobble: { swings: 2.2, calming: 0.2, kick: 3.2, pause: 0.5 }
+    wobble: { swings: 2.2, calming: 0.2, kick: 4, pause: 0.5 }
   },
 
   // An engine that turns faster than a rickshaw's, with a fifth gear.
@@ -1517,8 +1565,6 @@ export const BACKFIRE = {
   pause: 0.28,
   // Share of the heat from which the metal glows.
   glowsFrom: 0.45,
-  // Black smoke, in puffs of EXHAUST with a `shade` from 0 for black to 1.
-  smoke: { puffs: 13, thickness: 1.35, shade: 0.12, blowSpeed: 3 },
   // How far away people still jump. It takes them up to `slowest` to notice, and between `shortest` and
   // `longest` until their hands are down again.
   startle: {
@@ -1534,6 +1580,59 @@ export const BACKFIRE = {
   alarm: { reach: 7, most: 2, push: 0.35 },
   // How much the bike itself jumps forward.
   jolt: 0.5
+};
+
+// The black cloud that a bang leaves on the road. Metres, seconds and metres a second.
+export const SMOKE = {
+  // Its middle, behind the middle of the bike, and how far it reaches from there.
+  back: 2.7,
+  radius: 1.3,
+  thickensIn: 0.25,
+  lasts: 3,
+  // How it is drawn. The first size is that at the pipe, and the others the least and the most in the cloud. Of the
+  // `radius` only so much is `filled` with the middles of puffs.
+  puffs: {
+    most: 144,
+    perCloud: 18,
+    filled: 0.72,
+    height: [0.55, 1.45],
+    size: [0.3, 1.1, 2],
+    growth: 0.25,
+    life: [2.8, 3.5],
+    opacity: [0.75, 1],
+    shade: [0.05, 0.36],
+    arrival: 0.12,
+    thinsFrom: 0.62,
+    blowRate: 7,
+    rise: 0.13,
+    spin: 0.5,
+    pipeHeight: 0.3,
+    aboveRoad: 0.38
+  },
+  // What still comes out of an auto afterwards.
+  wisps: {
+    perSecond: 26,
+    spread: 0.9,
+    height: 1.2,
+    back: 0.6,
+    rise: 0.7,
+    size: [0.4, 0.9, 1.3],
+    life: [0.7, 1.1],
+    opacity: [0.8, 1]
+  },
+  // What it does to an auto that drives into it, in a room with teams.
+  victim: {
+    leastSpeed: 1,
+    // It keeps this share of its speed for `time`, but at least `leastTopSpeed`, and is safe for `safeTime` after that.
+    speedShare: 2 / 3,
+    leastTopSpeed: 5,
+    time: 3,
+    safeTime: 8,
+    // How long it takes to get that slow, and how the soot on the windscreen comes and goes: it starts to clear so long
+    // `before` the end and is gone so long `after` it.
+    slowingTime: 1,
+    soot: { arrival: 0.35, before: 1.1, after: 0.5 }
+  }
 };
 
 // Smoke when a rickshaw accelerates. Sizes are in metres and speeds in metres a second.

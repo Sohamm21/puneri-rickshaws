@@ -64,8 +64,8 @@ function createHurry() {
 // Somebody who gets on from `from` { x, z, yaw }. They walk to the `door` and turn by `facing` radians
 // to the left of where the vehicle points, and then climb. `update` returns their `phase`, 'walk',
 // 'climb' or 'seated', how far they have `climbed` from 0 to 1, how much they `hurry`, and the `place`
-// where they walk with their `speed`.
-export function createBoarding(from, door, facing) {
+// where they walk with their `speed`. `pace` has the times of PASSENGERS.boarding, or those of a quicker vehicle.
+export function createBoarding(from, door, facing, pace = BOARDING) {
   const hurrying = createHurry();
   let walked = 0;
   let climbed = 0;
@@ -77,12 +77,9 @@ export function createBoarding(from, door, facing) {
   function walk(vehicle, step, dt) {
     const way = findWayIn(toPlace(vehicle, from), door);
     if (walkTime === null) {
-      const { least, most, fastest } = BOARDING.walk;
+      const { least, most, fastest } = pace.walk;
       const length = getLength(way);
-      walkTime = Math.max(
-        clamp(length / BOARDING.walk.speed, least, most),
-        length / fastest
-      );
+      walkTime = Math.max(clamp(length / pace.walk.speed, least, most), length / fastest);
     }
     walked = Math.min(1, walked + step / walkTime);
     // Off quickly, and only a little slower at both ends.
@@ -104,7 +101,7 @@ export function createBoarding(from, door, facing) {
     if (walked < 1) {
       walk(vehicle, step, dt);
     } else {
-      climbed = Math.min(1, climbed + step / BOARDING.climbTime);
+      climbed = Math.min(1, climbed + step / pace.climbTime);
     }
     const phase = climbed === 1 ? 'seated' : climbed > 0 ? 'climb' : 'walk';
     return { phase, climbed, hurry, place, speed };
@@ -117,8 +114,8 @@ export function createBoarding(from, door, facing) {
 // returns their `phase`, 'wait', 'leave' or 'done', how far they have `left` the seat from 0 to 1, how
 // much they `hurry`, and once their feet are on the ground the `frame` { x, z, yaw } where they go on,
 // whatever the vehicle does. Before that `frame` is null, and they move along with it. `outAt` is the
-// share when a foot touches the ground.
-export function createAlighting({ isCancelled, outAt }) {
+// share when a foot touches the ground, and `pace` is that of createBoarding.
+export function createAlighting({ isCancelled, outAt, pace = BOARDING }) {
   const hurrying = createHurry();
   const rate = isCancelled ? BOARDING.cancelledRate : 1;
   let waited = 0;
@@ -135,7 +132,7 @@ export function createAlighting({ isCancelled, outAt }) {
     const hurry = hurrying.update(vehicle, dt);
     left = Math.min(
       1,
-      left + (dt * lerp(rate, BOARDING.hurriedRate, hurry)) / BOARDING.leaveTime
+      left + (dt * lerp(rate, BOARDING.hurriedRate, hurry)) / pace.leaveTime
     );
     if (frame) {
       // Whoever hops off runs out the speed that they had.

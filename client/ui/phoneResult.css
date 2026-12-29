@@ -1,0 +1,353 @@
+/* The end of a match on a phone: the whole screen, one thing after another. Larger screens show the table of match.css. */
+.phone-result {
+  display: none;
+}
+
+@media (width <= 40rem), (height <= 34rem) {
+  #results {
+    display: none;
+  }
+
+  /* Phones have their own volume buttons, and nothing may lie on the result. */
+  main:has(.phone-result:not([hidden])) ~ .volume {
+    display: none;
+  }
+
+  /* The strip at the bottom is for the credit of the map. */
+  .phone-result {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    display: block;
+    box-sizing: border-box;
+    padding: max(1.25rem, env(safe-area-inset-top))
+      max(1.5rem, env(safe-area-inset-right)) calc(1.75rem + env(safe-area-inset-bottom))
+      max(1.5rem, env(safe-area-inset-left));
+    background: var(--body);
+    color: var(--chalk);
+    color-scheme: dark;
+    font: 1rem/1.35 var(--text-font);
+    font-variant-numeric: tabular-nums;
+  }
+
+  main:has(.phone-result:not([hidden])) ~ .map-credit {
+    top: auto;
+    bottom: calc(0.35rem + env(safe-area-inset-bottom));
+    z-index: 2;
+  }
+}
+
+.phone-result p,
+.phone-result :is(ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phone-result :is(p, ol, ul):empty {
+  display: none;
+}
+
+.phone-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  height: 100%;
+}
+
+.phone-summary h2,
+.phone-everybody h2 {
+  margin: 0;
+  font: 400 3.6rem/1 var(--sign-font);
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.phone-summary h2 {
+  color: var(--hood);
+}
+
+.phone-result[data-winner='bike'] .phone-summary h2 {
+  color: var(--bike);
+}
+
+.phone-result .phone-outcome {
+  margin-top: 0.4rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.phone-teams {
+  display: grid;
+  gap: 1rem;
+}
+
+.phone-win {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.phone-team {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.3rem 0.6rem;
+  align-items: center;
+  color: var(--team);
+  opacity: 0.75;
+}
+
+.phone-team .phone-bar {
+  grid-column: 1 / -1;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgb(246 241 228 / 18%);
+}
+
+.phone-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentcolor;
+}
+
+/* The winner stands out, and in a draw nobody does. */
+.phone-team.is-winner {
+  font-size: 1.35rem;
+  font-weight: 700;
+  opacity: 1;
+}
+
+.phone-result[data-winner=''] .phone-team {
+  opacity: 1;
+}
+
+.phone-team.is-winner .phone-bar {
+  height: 0.9rem;
+}
+
+.phone-own {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.phone-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+}
+
+.phone-place {
+  flex-basis: 100%;
+  color: var(--chalk-dim);
+}
+
+.phone-mine strong {
+  font-size: 1.6rem;
+}
+
+.phone-best {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.phone-best li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.phone-best .is-me {
+  color: var(--hood);
+  font-weight: 700;
+}
+
+.phone-best .board-icon {
+  flex: none;
+  color: var(--team);
+}
+
+.phone-best .board-crown {
+  width: 1.15rem;
+}
+
+.phone-rank {
+  width: 1rem;
+  color: var(--chalk-dim);
+}
+
+.phone-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-score {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.phone-line {
+  color: var(--chalk-dim);
+}
+
+.phone-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem 1rem;
+  margin-top: auto;
+}
+
+.phone-actions > :is(.button, p) {
+  grid-column: 1 / -1;
+}
+
+.phone-actions p {
+  align-self: center;
+  color: var(--chalk-dim);
+}
+
+.phone-actions .link-button {
+  justify-self: start;
+  min-width: 4rem;
+  text-align: left;
+}
+
+.phone-actions .link-button:last-child {
+  grid-column: 2;
+  justify-self: end;
+  text-align: right;
+}
+
+.phone-result :focus-visible {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
+}
+
+/* Everybody, on a page of its own. */
+.phone-everybody header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.phone-everybody h2 {
+  font-size: 2rem;
+}
+
+.phone-everybody .button {
+  min-height: 2.75rem;
+}
+
+.phone-groups {
+  display: grid;
+  gap: 1.5rem 2rem;
+  align-items: start;
+  margin-top: 1rem;
+}
+
+.phone-group {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.phone-group :is(th, td) {
+  overflow: hidden;
+  padding: 0.35rem 0;
+  font-weight: 400;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-group th:first-child {
+  font-weight: 600;
+  text-align: left;
+}
+
+.phone-group thead th {
+  width: 4rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--chalk-dim);
+  font-size: 0.875rem;
+}
+
+.phone-group thead th:nth-child(3) {
+  width: 3rem;
+}
+
+.phone-group thead th:first-child {
+  width: auto;
+  color: var(--team, var(--chalk));
+  font-size: 1rem;
+}
+
+.phone-group .board-icon {
+  display: inline-block;
+  margin-right: 0.5rem;
+  vertical-align: -0.2rem;
+}
+
+.phone-group .is-me {
+  background: rgb(246 241 228 / 14%);
+}
+
+/* Only where there is plenty of height. */
+@media (height <= 46rem) {
+  .phone-line {
+    display: none;
+  }
+}
+
+/* Held sideways: who won on the left, and the player's own result with the buttons on the right. */
+@media (orientation: landscape) {
+  .phone-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.5rem;
+  }
+
+  .phone-win {
+    align-content: center;
+  }
+
+  .phone-side {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1rem;
+  }
+
+  .phone-actions {
+    margin-top: 0;
+  }
+
+  .phone-summary h2 {
+    font-size: 3.2rem;
+  }
+
+  .phone-groups:has(:nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .phone-groups {
+    margin-top: 0.5rem;
+  }
+
+  .phone-group :is(th, td) {
+    padding: 0.2rem 0;
+  }
+}
+
+/* Held upright, both halves follow each other. */
+@media (orientation: portrait) {
+  .phone-side {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1.75rem;
+  }
+}

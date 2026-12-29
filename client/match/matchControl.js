@@ -12,8 +12,9 @@ const getNow = () => performance.now() / 1000;
 
 // Joins a match with what the player sees of it, whether the room server runs it or, for somebody
 // alone, this page. `onView` gets every new view, or null when there is no match any more, `onQuote`
-// the quote that a player in a room asks for, and `onAloneOver` is called at the end of a match alone.
-export function createMatchControl({ onView, onQuote, onAloneOver }) {
+// the quote that a player in a room asks for, `onAloneOver` is called at the end of a match
+// alone, and `onSmoked` when the player's auto drives into the smoke of a bike.
+export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked }) {
   const hud = createMatchHud();
   const quotePanel = createQuotePanel({
     onQuote: (option) => (local ? local.quote(option) : onQuote(option)),
@@ -58,6 +59,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver }) {
   function tell(event) {
     hud.tell(event);
     if (event.type === 'paid') playMoneySound();
+    if (event.type === 'smoked') onSmoked();
   }
 
   // Starts a match for somebody who drives alone.
@@ -129,6 +131,8 @@ export function createMatchControl({ onView, onQuote, onAloneOver }) {
       else if (view?.offer) quotePanel.show(view.offer);
     },
     getPlayers: () => view?.players ?? [],
+    // The score of both teams, or null in a match without them.
+    getTeams: () => view?.teams ?? null,
     // What happens to somebody who drives alone. In a room the server knows it by itself.
     crash: (hardness) => local?.crash(hardness),
     knockDown: () => local?.knockDown(),

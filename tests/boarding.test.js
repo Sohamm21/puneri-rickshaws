@@ -155,7 +155,7 @@ describe.each(['auto', 'bike'])('a passenger of the %s', (vehicleKind) => {
     const how = { takeFromKerb: () => KERB, isCancelled: false };
     transfer.show(model, { kind, id: 3 }, how);
     const body = seat.getSitting();
-    for (let i = 0; i < 20; i++) step(body);
+    for (let i = 0; i < 10; i++) step(body);
     expect(body.mesh.visible).toBe(true);
     transfer.group.updateMatrixWorld(true);
     const walking = new Box3().setFromObject(body.mesh, true);
@@ -173,7 +173,8 @@ describe.each(['auto', 'bike'])('a passenger of the %s', (vehicleKind) => {
     expect(off[0].x).toBeCloseTo(x);
     expect(off[0].z).toBeCloseTo(z);
     expect(body.mesh.visible).toBe(false);
-    expect(fastest).toBeLessThan(14);
+    // An arm or a foot swings quicker on the way to a bike, where they jog.
+    expect(fastest).toBeLessThan(vehicleKind === 'bike' ? 23 : 14);
   });
 
   it('leaves somebody on the road whose trip is cancelled on the way to it', () => {

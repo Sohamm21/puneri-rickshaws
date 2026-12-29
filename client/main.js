@@ -32,6 +32,7 @@ import { createLoadingScreen } from './ui/loadingScreen.js';
 import { createLobbyScreen } from './ui/lobbyScreen.js';
 import { createMiniMap } from './ui/miniMap.js';
 import { createResultScreen } from './ui/resultScreen.js';
+import { createSoot } from './ui/soot.js';
 import { showStartupError } from './ui/startupError.js';
 import { RIVALS } from '../shared/config.js';
 import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
@@ -125,6 +126,7 @@ const results = createResultScreen({
   onLeave: goHome
 });
 const miniMap = createMiniMap();
+const soot = createSoot();
 const match = createMatchControl({
   onQuote: (option) => room?.quote(option),
   onView(view) {
@@ -132,7 +134,8 @@ const match = createMatchControl({
     // After a reload the ranking may come later than the news that the match is over.
     if (view && currentScreen === 'results') showResult(room?.describe() ?? null);
   },
-  onAloneOver: () => showScreen('results')
+  onAloneOver: () => showScreen('results'),
+  onSmoked: () => game?.feelSmoke()
 });
 document.getElementById('leave-street').addEventListener('click', goHome);
 setLoudness(getLoudness(sound));
@@ -159,7 +162,7 @@ function showScreen(name) {
 
 // Shows who made how much. `state` is the room, or null for somebody alone.
 function showResult(state) {
-  results.show(match.getPlayers(), state?.myId ?? 'me');
+  results.show(match.getPlayers(), state?.myId ?? 'me', match.getTeams());
   results.showRoom(state);
 }
 
@@ -376,6 +379,7 @@ startStreet({
   },
   onRivalHorn: rivalHorns.play,
   onPassengerCall: passengerCallSound.play,
+  onSoot: soot.show,
   onSpit: playSpitSound,
   onSpitHit: victimSound.play,
   onBackfire(heat) {

@@ -1,4 +1,4 @@
-import { BACKFIRE, EXHAUST, RICKSHAW } from '../../shared/config.js';
+import { EXHAUST, RICKSHAW } from '../../shared/config.js';
 import { clamp, lerp, smoothingFactor } from '../../shared/math.js';
 
 // How hard the engine is pulling, from 0 to 1. Braking and coasting count as nothing.
@@ -25,43 +25,24 @@ export function createExhaustSmoke(random = Math.random) {
   let effort = 0;
   let owed = 0;
 
-  // Blown out backwards at `end` of a pipe, though a moving rickshaw drags it along a little. `shade` is from 0
-  // for black smoke to 1 for the usual one.
-  function addPuff(
-    state,
-    {
-      end = getPipeEnd(state),
-      blowSpeed = EXHAUST.blowSpeed,
-      thickness = effort,
-      shade = 1
-    } = {}
-  ) {
+  // Blown out backwards, though a moving rickshaw drags it along a little.
+  function addPuff(state) {
     if (puffs.length >= EXHAUST.maxPuffs) return;
-    const push = Math.abs(state.speed) * EXHAUST.dragAlong - blowSpeed;
+    const push = Math.abs(state.speed) * EXHAUST.dragAlong - EXHAUST.blowSpeed;
     const spread = () => (random() - 0.5) * EXHAUST.spread;
     puffs.push({
-      ...end,
+      ...getPipeEnd(state),
       velocityX: -Math.sin(state.yaw) * push + spread(),
       velocityY: EXHAUST.riseSpeed * (0.6 + random() * 0.8),
       velocityZ: -Math.cos(state.yaw) * push + spread(),
       age: 0,
       life: EXHAUST.life * (0.7 + random() * 0.6),
-      thickness: thickness * (0.7 + random() * 0.3),
+      thickness: effort * (0.7 + random() * 0.3),
       turn: random() * Math.PI * 2,
       size: 0,
       opacity: 0,
-      shade
+      shade: 1
     });
-  }
-
-  // A cloud of black smoke at once, out of a pipe that ends at `end` { x, y, z }.
-  function burst(state, end) {
-    const { puffs: count, thickness, shade, blowSpeed } = BACKFIRE.smoke;
-    for (let i = 0; i < count; i++) {
-      // Some of it gets farther than the rest.
-      const speed = blowSpeed * (0.3 + 0.7 * random());
-      addPuff(state, { end: { ...end }, blowSpeed: speed, thickness, shade });
-    }
   }
 
   function agePuff(puff, dt) {
@@ -106,5 +87,5 @@ export function createExhaustSmoke(random = Math.random) {
     }
   }
 
-  return { puffs, update, burst };
+  return { puffs, update };
 }

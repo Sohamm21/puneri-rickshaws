@@ -93,7 +93,9 @@ function nextSpeed(speed, { throttle, brake = 0 }, vehicle, dt) {
 // It builds up like normal driving, so nothing changes on an open road.
 function nextPush(push, { throttle, brake = 0 }, vehicle, dt) {
   if (brake || throttle === 0 || push * throttle < 0) return 0;
-  return moveTowards(push, throttle * vehicle.pushSpeed, vehicle.acceleration * dt);
+  const { pushSpeed, maxReverseSpeed, acceleration } = vehicle;
+  const fastest = throttle > 0 ? pushSpeed : Math.min(pushSpeed, maxReverseSpeed);
+  return moveTowards(push, throttle * fastest, acceleration * dt);
 }
 
 // How far the front wheel turns at full steer, in radians. A bike can only turn as hard as it leans, so
@@ -121,6 +123,8 @@ function turnRate(speed, steer, vehicle) {
 export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
   let vehicle = firstVehicle;
   let { body, bodywork } = createBody(world, spawn, vehicle);
+  // The fastest that it can go now, for limitSpeed.
+  let topSpeed = Infinity;
   let push = 0;
   let steer = 0;
   // Where the steering is going. A bike leans for this turn before it makes it.
@@ -221,11 +225,13 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
       return;
     }
     const { forward, right, vertical, ...motion } = getMotion();
+    const engine =
+      topSpeed < vehicle.maxSpeed ? { ...vehicle, maxSpeed: topSpeed } : vehicle;
     // With the steering turned, the handbrake is for a drift and does not stop it.
     const driftShare = drift.getDriftShare(motion.speed, steer);
     let speed = lerp(
-      nextSpeed(motion.speed, input, vehicle, dt),
-      nextSpeed(motion.speed, { throttle: input.throttle }, vehicle, dt),
+      nextSpeed(motion.speed, input, engine, dt),
+      nextSpeed(motion.speed, { throttle: input.throttle }, engine, dt),
       driftShare
     );
     push = nextPush(push, input, vehicle, dt);
@@ -324,25 +330,30 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
   }
 
   // How hard walls, parked scooters and other solid things hit it in the last step, as the change of its
-  // velocity { x, z } in metres a second. Call right after world.step(). Two things are no hit: an engine
+  // velocity { x, z } in metres a second, with `isSolid` for bikeFall.js. Call right after world.step(). Two things are no hit: an engine
   // that pushes against a wall without getting anywhere, and what the physics engine adds to part two
   // bodies that overlap. Nothing that stands still can change more than the speed towards it.
   function getStruck() {
     const { x, z } = body.linvel();
     const struck = { x: x - givenVelocity.x, z: z - givenVelocity.z };
     const change = Math.hypot(struck.x, struck.z);
-    if (change === 0) return struck;
+    if (change === 0) return { ...struck, isSolid: true };
     const getSpeedInto = (velocity) =>
       -(velocity.x * struck.x + velocity.z * struck.z) / change;
     const closing = getSpeedInto(givenVelocity) - Math.max(0, getSpeedInto(heldPush));
     const share = clamp(closing / change, 0, 1);
-    return { x: struck.x * share, z: struck.z * share };
+    return { x: struck.x * share, z: struck.z * share, isSolid: true };
   }
 
   // Hitting something soft, such as a person, slows it down without stopping it dead.
   function loseSpeed(shareLeft) {
     const { x, y, z } = body.linvel();
     setVelocity({ x: x * shareLeft, y, z: z * shareLeft });
+  }
+
+  // Keeps the engine from going faster than this, in metres a second. Infinity lets it go as fast as it can.
+  function limitSpeed(fastest) {
+    topSpeed = fastest;
   }
 
   // A wheel hit something in the road, as told by suspension.js.
@@ -388,6 +399,7 @@ export function createDriving(world, spawn = ORIGIN, firstVehicle = RICKSHAW) {
     leanAway,
     takeHit,
     loseSpeed,
+    limitSpeed,
     hitBump,
     getState,
     getWeight,

@@ -50,7 +50,7 @@ function createAuto() {
 
 // What a bike taxi adds to createRide.
 function createBike(surroundings) {
-  const model = createBikeModel();
+  const model = createBikeModel({ getGroundHeight: surroundings.getGroundHeight });
   const fall = createBikeFall();
   const silencer = createSilencer();
   const { rider } = model;

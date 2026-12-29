@@ -45,6 +45,8 @@ export function createReturningRider({
     isWalking = false;
     back = seatBack;
     sitting = createSeatPose(rider.getHolds(), -back);
+    // At a stop his feet were on the road.
+    sitting.feet = rider.getFeet(-back);
   }
 
   // On his feet, first on the way and then bending down to the bike.

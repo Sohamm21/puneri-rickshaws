@@ -46,6 +46,12 @@ describe('driving a bike', () => {
     expect(drive(1.9, { brake: 1 }).at(-1).speed).toBeCloseTo(0, 2);
   });
 
+  it('goes back no faster than the rider can push it with his feet', () => {
+    const speeds = drive(3, { throttle: -1 }).map(({ speed }) => speed);
+    expect(speeds.at(-1)).toBeCloseTo(-BIKE.maxReverseSpeed, 2);
+    expect(Math.min(...speeds)).toBeGreaterThan(-BIKE.maxReverseSpeed - 0.05);
+  });
+
   // How many radians the nose may dip, and how far the tail may come up. The spring keeps the wheel down for `droop`, and
   // a deep hole at top speed throws the tail up by 9 centimetres even without braking.
   it.each([

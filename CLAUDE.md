@@ -4,17 +4,18 @@ Multiplayer browser game set in Pune, for mobile and PC. Each player is a ricksh
 
 Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to the owner)
 
-## Status (28 December 2026)
+## Status (29 December 2026)
 - **Done, street and driving:** FC Road with its side lanes, three times of day, moving traffic with signals, rash delivery riders and bike taxis (no brand names), people walking and crossing, potholes and speed breakers with suspension, accidents with vehicles and people, horns that move traffic, engine and horn sounds, spitting gutka, chase view and driver's view (V) with a working dashboard.
 - **Done, rooms:** a drawn landing page (our own SVGs, no pictures of the game), rooms with unique codes, reconnecting, reloads and host changes. Players see and hear each other drive. The server runs the traffic, the signals and the people who cross, the same for the whole room, and checks every position and crash.
-- **Done, bike:** a bike taxi to drive when practising alone or in Bike vs Auto Mafia, with a passenger behind the rider, falls, and a rider who gets up and climbs back on. Q lets its फटाका silencer bang (an auto driver spits with Q): fire and black smoke, people cover their ears, traffic clears the way and car alarms go off. Three bangs, then it has to cool down. In a room the others see and hear it too. Passengers do not mind it yet.
+- **Done, bike:** a bike taxi to drive when practising alone or in Bike vs Auto Mafia, with a passenger behind the rider, falls, and a rider who gets up and climbs back on. Only hard crashes knock it down, about 45 km/h straight into a wall. The rider puts his feet down at a stop and paddles the bike back in reverse. Q lets its फटाका silencer bang (an auto driver spits with Q): fire and black smoke, people cover their ears, traffic clears the way and car alarms go off. Three bangs, then it has to cool down. In a room the others see and hear it too. Passengers do not mind it yet.
 - **Done, map:** FC Road from Cafe Goodluck to Shirole Road, with one loop beside it: Agarkar Road, Lane No. 3 and the lane beside Westside. Soham cut the map to this on 28 and 29 December 2026, because players hardly met on a bigger one: ask before adding roads. All other lanes are dead ends of about 100 m. Every end is closed across its whole width with barricades, and FC Road also with a tin hoarding, with nothing behind it. The loop has buildings, shops, trees, lamps, parked vehicles and people on the footpaths, and passengers, but no signals or crossing people yet. Traffic drives round the loop, and along FC Road from one side lane to another: it appears and leaves at the barricades of the lanes, never close to a player. A round mini map shows the roads and waiting passengers, and the way to the destination once a passenger is aboard. M opens the full map with names, and N mutes.
 - **Done, drift:** Space with steering slides the auto or bike round a corner, with tyre marks and a screech. Other players do not see the marks yet.
 - **Done, loading:** the street loads quietly behind the menu, in small steps that never freeze the page. Whoever starts before it is ready sees a loading screen. In a room the match begins once everybody has loaded, or after a minute at the latest.
 - **Done, realism:** in the evening shops, boards and stalls throw light on the footpath, and vehicles have head lamps and brake lights and are more in number. Windows show rooms, balconies are lived in, stalls have sellers and customers, leaves and litter move, and the road is worn where wheels run. A view stays around 400,000 triangles at most, so look at that before adding more.
-- **Done, second mode, first step:** the host chooses Autos or Bike vs Auto Mafia in the lobby, the server draws the two teams for each match, and the loading screen shows them. Bikes drive in rooms, and the others see them fall. The most money still wins for each player.
-- **In progress:** the match itself. Clock, passengers, fares, money and result are built, and tried in the browser alone; a full match and a paid trip in a room with two players have not been tried yet.
-- **Not built:** players bumping into each other (they pass through), team targets and a winning team, gutka on a visor, stealing, cops, touch controls. Never tried on real phones or mobile data. People on the footpath and knocked-over parked vehicles differ per page.
+- **Done, second mode, first two steps:** the host chooses Autos or Bike vs Auto Mafia in the lobby, the server draws the two teams for each match, and the loading screen shows them. Bikes drive in rooms, and the others see them fall. Each team has a target, a board shows who leads in percent, and the result says which team won. The black smoke of a bike slows autos down. Passengers get on and off a bike quicker, but only to look at: the trip starts at the pickup in any case.
+- **Done, phone result:** small screens get a result of their own, with everybody behind "All players". The table is for computers. The lobby and the loading screen are still cluttered or cut off on a phone held sideways.
+- **In progress:** the match itself. Clock, passengers, fares, money and result work in rooms, tried with several pages on one computer; no full match with real people yet.
+- **Not built:** players bumping into each other (they pass through), gutka on a visor, stealing, cops, touch controls. Never tried on real phones or mobile data. People on the footpath and knocked-over parked vehicles differ per page.
 
 ## Stack
 - JavaScript only. No TypeScript, no React.
@@ -31,6 +32,7 @@ Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to th
 
 ## Rules
 - Fare = (base + km * rate) * demand. Starting values: base 30, rate 20 per km.
+- No tips: a passenger pays the agreed fare and nothing more (Soham's decision, 29 December 2026).
 - Player has 5 seconds to quote. Too slow means that passenger is lost to them for good (Soham's decision, 29 December 2026). A passenger can reject a high fare; one lower counter-offer, then they leave.
 - Chance of accepting at 1x / 1.25x / 1.5x / 2x: kaku 95/40/10/0, late IT employee 95/90/75/45, tourist 95/90/85/65.
 - Final minute is rush hour: fares 1.5x, cops leave for chai.
@@ -44,10 +46,13 @@ Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to th
 ### Bike vs Auto Mafia
 Details and what was not chosen: docs/CONTEXT.md, section 13.
 - Two random, equal teams: autos and bike taxis. With 3 or 5 players the bikes get the extra one.
-- Autos need an amount of fares, bikes a number of trips. First to the target wins; otherwise the closest one after 5 minutes.
+- Autos need an amount of fares, bikes a number of trips. First to the target wins; otherwise the closest one, in percent, after 5 minutes. Starting values: 500 rupees for each auto and 4 trips for each bike in the team.
 - Bikes are faster. An auto that hits one hard knocks it down: the trip is lost, it comes back after 3 seconds and cannot be hit for another 3. A light touch only makes it wobble.
 - Gutka stains a biker's view, and tapping a key wipes the visor. An auto has 3 spits and refills them at a paan stall.
 - Two autos side by side can close the road.
+- The bang of a bike (Q) leaves a cloud of black smoke behind it. An auto that drives into it gets a black windscreen and loses a third of its speed for 3 seconds, and its passenger gets annoyed and leaves at the 3rd cloud of a trip. Then the same auto is safe for 8 seconds.
+- Passengers get on and off a bike about twice as fast.
+- Limits on ramming: only a hard hit from the side or behind counts, the auto loses most of its speed too, and it cannot knock down the same bike again for 20 seconds. In the last 20% of a trip a fallen bike keeps its passenger.
 
 ## Running
 - Needs Node 22.12 or newer.
@@ -95,7 +100,7 @@ Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehi
 Jokes target everyone: drivers, passengers, cops and roads. Original voice lines only; no film clips. Only famous places (Vaishali, Roopali, Goodluck and the like) keep their real names, as plain text; every other shop gets a generic sign (Soham's decision, 27 December 2026); no real logos or copied sign designs. Vaishali, Roopali, Haldiram's and Goodluck are modelled on photos of the real buildings (`client/maps/fcRoad/`). Never joke at a real shop's expense.
 
 ## Still open
-Final name, language mix, swearing, the targets of both teams in Bike vs Auto Mafia.
+Final name, language mix, swearing.
 
 ## Full context
 Read this before planning or coding:

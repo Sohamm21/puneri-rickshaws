@@ -3,21 +3,32 @@ import { clamp, easeBetween, lerp } from './math.js';
 import { createSpring } from './spring.js';
 
 const HANDS_OFF = { throttle: 0, steer: 0 };
+// Riders of the traffic go over more easily than the player.
+const TRAFFIC_RIDER = { ...BIKE.fall, leastFall: BIKE.meeting.leastFall };
 
 // How much a hit changes the velocity of a bike, as { x, z }. `closing` is how fast the two come
 // together, `away` the direction out of the other one, and `otherMass` its weight, or Infinity for
-// something that does not move.
+// something that does not move. It keeps `closing`, which a fast head-on crash is judged by.
 export function getHitChange({ closing, away, otherMass }, mass = BIKE.mass) {
   const share = otherMass === Infinity ? 1 : otherMass / (otherMass + mass);
-  return { x: away.x * closing * share, z: away.z * closing * share };
+  return { x: away.x * closing * share, z: away.z * closing * share, closing };
 }
 
-// Judges a hit that changes the velocity of a bike facing `yaw` by { x, z }. Returns `strength`,
-// where 1 is just enough to knock it down, and `across`, the part to its right in metres a second.
-export function judgeHit({ x, z }, yaw, { leastWobble, leastFall } = BIKE.fall) {
+// Judges a hit that changes the velocity of a bike facing `yaw` by { x, z }. `closing` is that of
+// getHitChange, and `isSolid` says that the bike itself ran into something that is not a vehicle, as
+// told by driving.js. The last argument is BIKE.fall for the player. Returns `strength`, where 1 is
+// just enough to knock it down, and `across`, the part to its right in metres a second.
+export function judgeHit(
+  { x, z, closing = 0, isSolid = false },
+  yaw,
+  { leastWobble, leastFall } = TRAFFIC_RIDER
+) {
   const along = -x * Math.sin(yaw) - z * Math.cos(yaw);
   const across = x * Math.cos(yaw) - z * Math.sin(yaw);
-  const strength = Math.hypot(along / leastFall.along, across / leastFall.across);
+  const leastAcross = isSolid ? leastFall.acrossSolid : leastFall.across;
+  const pushed = Math.hypot(along / leastFall.along, across / leastAcross);
+  const { headOn = Infinity } = leastFall;
+  const strength = Math.max(pushed, closing / headOn);
   const isFelt = Math.hypot(x, z) >= leastWobble;
   const light = isFelt ? 'wobble' : 'none';
   return { result: strength >= 1 ? 'fall' : light, strength, across };
@@ -38,6 +49,10 @@ export function createBikeFall(fall = BIKE.fall) {
   let side;
   let spring;
   let sinceWobble;
+  // How hard the last wobble was kicked, from 0 to 1.
+  let kicked;
+  // What walls did to it a moment ago, as { x, z, age }.
+  let touches;
   let pose;
   let previousPose;
 
@@ -47,6 +62,8 @@ export function createBikeFall(fall = BIKE.fall) {
     side = 1;
     spring = createSpring(fall.wobble);
     sinceWobble = Infinity;
+    kicked = 0;
+    touches = [];
     pose = { lie: 0, wobble: 0, slide: 0, sinceFall: fall.downTime };
     previousPose = pose;
   }
@@ -57,26 +74,40 @@ export function createBikeFall(fall = BIKE.fall) {
   const isProtected = () => time < fall.downTime + fall.protectedTime;
 
   // Shakes it towards the side that it is pushed to. Scraping along a wall touches it in every step,
-  // which should not shake it harder and harder.
+  // which should not shake it harder and harder, so soon after a kick only the rest of a harder one counts.
   function startWobble(strength, across) {
-    if (sinceWobble < fall.wobble.pause) return;
-    sinceWobble = 0;
-    spring.kick(Math.min(strength, 1) * fall.wobble.kick * (across < 0 ? -1 : 1));
+    const isNew = sinceWobble >= fall.wobble.pause;
+    const wanted = Math.min(strength, 1);
+    const kick = isNew ? wanted : wanted - kicked;
+    if (kick <= 0) return;
+    if (isNew) sinceWobble = 0;
+    kicked = wanted;
+    spring.kick(kick * fall.wobble.kick * (across < 0 ? -1 : 1));
+  }
+
+  // The whole of a crash into a wall. At an angle the nose turns away first and the side follows, so the
+  // physics engine spreads it over a few steps, and each of them alone would look harmless.
+  function addTouches(change) {
+    if (!change.isSolid) return change;
+    if (change.x !== 0 || change.z !== 0) touches.push({ ...change, age: 0 });
+    const sum = (key) => touches.reduce((total, touch) => total + touch[key], 0);
+    return { x: sum('x'), z: sum('z'), isSolid: true };
   }
 
   // Lets it fall to one side: 1 for right and -1 for left. Also for a bike whose fall was judged elsewhere.
   function goOver(newSide) {
     time = 0;
+    touches = [];
     side = newSide;
     pose = { ...pose, sinceFall: 0 };
   }
 
-  // Feels a hit that changes its velocity by `change` { x, z }, for example from getHitChange. `state`
+  // Feels a hit that changes its velocity by `change`, from getHitChange or driving.js. `state`
   // is the driving state { yaw, tilt }. Returns 'none', 'wobble' or 'fall'. While it is down or
   // protected nothing happens.
   function hit(change, { yaw, tilt = 0 }) {
     if (isProtected()) return 'none';
-    const { result, strength, across } = judgeHit(change, yaw, fall);
+    const { result, strength, across } = judgeHit(addTouches(change), yaw, fall);
     if (result === 'wobble') startWobble(strength, across);
     if (result === 'fall') {
       // Hit straight from the front or back, it goes over to the side that it leans to.
@@ -100,6 +131,8 @@ export function createBikeFall(fall = BIKE.fall) {
   function update(speed, dt) {
     time += dt;
     sinceWobble += dt;
+    for (const touch of touches) touch.age += dt;
+    touches = touches.filter(({ age }) => age < fall.sameCrash);
     const lying = getLying();
     const wobble = spring.update(0, dt);
     previousPose = pose;

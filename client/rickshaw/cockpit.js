@@ -9,6 +9,7 @@ import { createMirror, createWiper } from './front.js';
 import { FRONT } from './frontShape.js';
 import { createHandlebar } from './handlebar.js';
 import { createHood } from './hood.js';
+import { createSootyGlass } from './sootyGlass.js';
 
 // What the driver sees around him. It stands in for the parts of the body that would hide the road
 // or lie below the picture. All sizes are in metres. x is right, y is up and -z is the front.
@@ -17,6 +18,11 @@ const SIDES = [-1, 1];
 const { smoothstep } = THREE.MathUtils;
 // How much higher the front of the roof is, so that it stays out of the view of the road.
 const ROOF_LIFT = 0.1;
+// Just inside the glass, for sootyGlass.js.
+const GLASS = {
+  bottom: { y: METAL_TOP - 0.03, halfWidth: 0.545, side: 0.9, middle: 1.03 },
+  top: { y: FRONT.topY + ROOF_LIFT - 0.01, halfWidth: 0.53, side: 0.85, middle: 0.98 }
+};
 // At the far right against the windscreen post, so that the glass stays free.
 const FARE_CARD_PLACE = [0.495, FRONT.topY + ROOF_LIFT - 0.02, -0.78];
 // Parts of the body that are not drawn from inside, but still throw their shadows.
@@ -87,8 +93,10 @@ export function createCockpit(outside) {
   const handlebar = createHandlebar(print);
   const dashboard = createDashboard(print);
   const fareCard = createFareCard(FARE_CARD_PLACE);
+  const soot = createSootyGlass(GLASS);
   const group = new THREE.Group().add(
     surroundings,
+    soot.mesh,
     handlebar.group,
     dashboard.group,
     fareCard.group
@@ -115,5 +123,5 @@ export function createCockpit(outside) {
     fareCard.update(speed, turnRate, dt);
   }
 
-  return { group, setVisible, update };
+  return { group, setVisible, update, setSoot: soot.show };
 }

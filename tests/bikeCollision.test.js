@@ -1,11 +1,12 @@
 import { PerspectiveCamera } from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRiderShift } from '../client/bike/lean.js';
 import { createDriving } from '../client/rickshaw/driving.js';
 import { createChaseCamera } from '../client/world/chaseCamera.js';
 import { createPhysicsWorld } from '../client/world/physics.js';
 import { createTrafficContact } from '../client/world/traffic/trafficContact.js';
-import { getHitChange, judgeHit } from '../shared/bikeFall.js';
+import { createBikeFall, getHitChange, judgeHit } from '../shared/bikeFall.js';
 import { BIKE, CAMERA, PHYSICS, RICKSHAW } from '../shared/config.js';
 import { loadMap } from '../shared/maps/index.js';
 import { createTraffic } from '../shared/traffic/traffic.js';
@@ -83,8 +84,51 @@ describe('a bike that hits something', () => {
     for (let angle = 0; angle < Math.PI; angle += 0.1) {
       const away = { x: Math.sin(angle), z: Math.cos(angle) };
       const change = getHitChange({ closing: SLOW - 0.05, away, otherMass: Infinity });
-      expect(judgeHit(change, 0).result).toBe('wobble');
+      expect(judgeHit(change, 0, BIKE.fall).result).toBe('wobble');
     }
+  });
+
+  // Rides at `speed` into a long wall that runs at `degrees` to its path. Returns 'fall', 'wobble' or 'none'.
+  async function rideIntoWall(speed, degrees) {
+    world = await createPhysicsWorld();
+    const angle = (degrees * Math.PI) / 180;
+    const thick = 0.5;
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(thick, 2, 40)
+        .setTranslation(-Math.cos(angle) * thick, 2, -Math.sin(angle) * thick)
+        .setRotation({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) })
+    );
+    const driving = createDriving(world, { x: 0, z: 6, yaw: 0 }, BIKE);
+    driving.takeHit({ push: { x: 0, z: -speed }, turn: 0 });
+    const fall = createBikeFall();
+    const results = new Set();
+    for (let i = 0; i < 1.5 / dt; i++) {
+      driving.update(
+        { throttle: driving.getState().speed < speed ? 1 : 0, steer: 0 },
+        dt
+      );
+      world.step();
+      results.add(fall.hit(driving.getStruck(), driving.getState()));
+      fall.update(driving.getState().speed, dt);
+    }
+    return ['fall', 'wobble', 'none'].find((result) => results.has(result));
+  }
+
+  it.each([10, 20, 30])(
+    'scrapes along a wall at %i degrees at top speed',
+    async (angle) => {
+      expect(await rideIntoWall(BIKE.maxSpeed, angle)).toBe('wobble');
+    }
+  );
+
+  it.each([
+    [90, 11, 14],
+    [60, 11, 15],
+    [45, 11, 15]
+  ])('goes down at %i degrees only when it is fast', async (angle, slow, fast) => {
+    expect(await rideIntoWall(slow, angle)).toBe('wobble');
+    world.free();
+    expect(await rideIntoWall(fast, angle)).toBe('fall');
   });
 
   it('is felt once, and not while it only pushes against it', async () => {

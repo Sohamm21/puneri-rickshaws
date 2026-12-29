@@ -22,7 +22,9 @@ export const PlayerState = schema({
   // The same for the bangs and falls of a bike, and which side it last fell to: 1 for right, -1 for left.
   bangs: t.uint8(),
   falls: t.uint8(),
-  fallSide: t.int8()
+  fallSide: t.int8(),
+  // The same for an auto that drove into the smoke of a bike.
+  smokes: t.uint8()
 });
 
 // Colyseus sends changes to this to everybody in the room.

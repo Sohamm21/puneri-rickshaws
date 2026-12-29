@@ -1,0 +1,285 @@
+/* The colours and drawings of the two teams. */
+:root {
+  --auto: var(--hood);
+  --bike: #8ed4f2;
+}
+
+[data-team='auto'] {
+  --team: var(--auto);
+  --icon: url('./landing/icon-auto.svg');
+}
+
+[data-team='bike'] {
+  --team: var(--bike);
+  --icon: url('./landing/icon-bike.svg');
+}
+
+/* Who is ahead while driving, below the volume. One look has to be enough. */
+.hud-board {
+  position: fixed;
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 4rem);
+  right: max(0.75rem, env(safe-area-inset-right));
+  box-sizing: border-box;
+  width: 14.5rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: rgb(22 20 15 / 82%);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.hud-board[hidden] {
+  display: none;
+}
+
+.hud-board :is(ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-headline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.35rem 0.6rem 0.3rem;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.board-headline strong {
+  display: flex;
+  gap: 0.3em;
+  min-width: 0;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+/* A long name gives way to what it does. */
+.board-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-board[data-leader='auto'] strong {
+  color: var(--auto);
+}
+
+.hud-board[data-leader='bike'] strong {
+  color: var(--bike);
+}
+
+.board-between {
+  flex: none;
+}
+
+/* A team: icon, name and percent, then the bar, then what it has done. */
+.board-team {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.1rem 0.45rem;
+  align-items: center;
+  padding: 0.35rem 0.6rem;
+  color: var(--team);
+}
+
+.board-team + .board-team {
+  border-top: 1px solid var(--line);
+}
+
+.board-icon {
+  width: 1.7rem;
+  height: 1.28rem;
+  background: currentcolor;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.board-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9375rem;
+}
+
+.board-you {
+  padding: 0 0.35rem;
+  border-radius: 0.2rem;
+  background: var(--chalk);
+  color: var(--body);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.board-you[hidden] {
+  display: none;
+}
+
+.board-percent {
+  grid-row: span 2;
+  min-width: 2.6rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: right;
+}
+
+.board-bar {
+  grid-column: 1 / 3;
+  height: 0.45rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgb(246 241 228 / 22%);
+}
+
+.board-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentcolor;
+  transition: width 0.3s;
+}
+
+.board-score {
+  grid-column: 1 / -1;
+  color: var(--chalk);
+}
+
+/* The one that takes the lead passes in front. */
+.board-team.is-leader {
+  position: relative;
+  z-index: 1;
+}
+
+/* The team behind is quieter. */
+.hud-board:not([data-leader='']) .board-team:not(.is-leader) .board-percent {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.hud-board:not([data-leader='']) .board-team:not(.is-leader) .board-bar {
+  height: 0.3rem;
+}
+
+.board-players {
+  grid-column: 1 / -1;
+}
+
+.board-player {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-inline: -0.25rem;
+  padding: 0.05rem 0.25rem;
+  border-radius: 0.2rem;
+  color: var(--chalk-dim);
+}
+
+.board-player.is-me {
+  background: rgb(246 241 228 / 18%);
+  color: var(--chalk);
+  font-weight: 700;
+}
+
+.board-crown {
+  flex: none;
+  width: 0.85rem;
+  fill: var(--hood);
+}
+
+.board-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Without teams each row is a place, and names need the whole width. */
+.hud-ranking .board-headline {
+  display: block;
+}
+
+.hud-ranking ol {
+  padding: 0.3rem 0.6rem;
+}
+
+.hud-ranking .board-player {
+  padding-block: 0.1rem;
+  font-size: 0.875rem;
+}
+
+.board-rank {
+  flex: none;
+  width: 0.8rem;
+}
+
+.board-rank[hidden] {
+  display: none;
+}
+
+/* Phones have no room for the whole team, so only the player's own line stays. */
+@media ((orientation: portrait) and (width <= 40rem)) or ((orientation: landscape) and (height <= 34rem)) {
+  .hud-board {
+    width: 10.75rem;
+    font-size: 0.75rem;
+  }
+
+  .board-headline {
+    padding: 0.2rem 0.5rem;
+  }
+
+  .board-headline strong {
+    font-size: 1rem;
+  }
+
+  .board-team {
+    row-gap: 0;
+    padding: 0.2rem 0.5rem;
+  }
+
+  .board-title {
+    font-size: 0.8125rem;
+  }
+
+  .board-icon {
+    width: 1.4rem;
+    height: 1.05rem;
+  }
+
+  .board-percent {
+    font-size: 1.15rem;
+  }
+
+  .board-team .board-player:not(.is-me) {
+    display: none;
+  }
+
+  .hud-ranking ol {
+    padding: 0.15rem 0.5rem;
+  }
+
+  .hud-ranking .board-player {
+    padding-block: 0;
+    font-size: 0.75rem;
+  }
+}
+
+@media (orientation: landscape) and (height <= 34rem) {
+  .hud-board {
+    top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.6rem);
+  }
+
+  /* The fares need the height for a few seconds, so only the headline stays. */
+  body:has(.quote:not([hidden])) .hud-board ol {
+    display: none;
+  }
+}
+
+/* The volume is lower here, below the credit of the map. */
+@media (orientation: portrait) and (width <= 40rem) {
+  .hud-board {
+    top: calc(max(1.6rem, env(safe-area-inset-top)) + 3.7rem);
+  }
+}

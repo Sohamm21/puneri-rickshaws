@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FARES, MATCH, PASSENGERS, ROOM } from '../shared/config.js';
+import { FARES, MATCH, PASSENGERS, ROOM, TEAMS } from '../shared/config.js';
 import { loadMap } from '../shared/maps/index.js';
 import { findKerbSpots } from '../shared/match/kerbSpots.js';
 import { createMatch } from '../shared/match/match.js';
@@ -16,9 +16,9 @@ const STEP = 0.1;
 const NOWHERE = { x: 5000, z: 5000 };
 
 // A match in which every driver can be put anywhere. `ids` are also their names.
-function start(ids = ['a'], seed = 7) {
-  const players = ids.map((id) => ({ id, name: id }));
-  const match = createMatch(map, { seed, players });
+function start(ids = ['a'], seed = 7, vehicles = null) {
+  const players = ids.map((id, i) => ({ id, name: id, vehicle: vehicles?.[i] }));
+  const match = createMatch(map, { seed, players, hasTeams: vehicles !== null });
   const places = new Map(ids.map((id) => [id, NOWHERE]));
   const events = [];
   // Lets some seconds go by.
@@ -38,7 +38,7 @@ function start(ids = ['a'], seed = 7) {
 }
 
 // Tries seeds until the first passenger is one that `isWanted` gets the answers of, for each quote.
-function startWith(isWanted, ids = ['a']) {
+function startWith(isWanted, ids = ['a'], vehicles = null) {
   for (let seed = 1; seed < 500; seed++) {
     const answers = FARES.quotes.map((_, option) => {
       const { match, view, go, wait } = start(ids, seed);
@@ -47,7 +47,7 @@ function startWith(isWanted, ids = ['a']) {
       wait(STEP);
       return view().trip !== null;
     });
-    if (isWanted(answers)) return start(ids, seed);
+    if (isWanted(answers)) return start(ids, seed, vehicles);
   }
   throw new Error('No such passenger');
 }
@@ -290,7 +290,7 @@ describe('a trip', () => {
     game.go('a', spots[to]);
     expect(game.view().trip).toBeNull();
     const [player] = game.view().players;
-    expect(player).toMatchObject({ trips: 1, money: Math.round(amount * 1.25) });
+    expect(player).toMatchObject({ trips: 1, money: amount });
   });
 
   // The rickshaw stands in this pothole, as the server sees it.
@@ -397,6 +397,68 @@ describe('the end of a match', () => {
     game.go('a', spots[to]);
     expect(game.view()).toMatchObject({ isOver: true, timeLeft: 0, trip: null });
     expect(game.view().players[0].money).toBe(0);
+  });
+});
+
+describe('a match of autos against bikes', () => {
+  const startTeams = (vehicles = ['auto', 'bike']) =>
+    startWith(isEasy, ['a', 'b'], vehicles);
+
+  it('knows the teams, which the usual match does not have', () => {
+    const { teams, players } = startTeams().view();
+    expect(teams.auto.target).toBe(TEAMS.perMember.auto);
+    expect(teams.bike.target).toBe(TEAMS.perMember.bike);
+    expect(players[0].vehicle).toBe('auto');
+    const usual = start(['a', 'b']).view();
+    expect(usual).not.toHaveProperty('teams');
+    expect(JSON.stringify(usual.players[0])).not.toMatch(/vehicle/);
+  });
+
+  it('ends for everybody when a team is at its target', () => {
+    const usual = TEAMS.perMember.bike;
+    TEAMS.perMember.bike = 1;
+    try {
+      const game = startTeams(['bike', 'auto']);
+      pickUp(game);
+      expect(game.getTypes('b')).toEqual(['teamClose']);
+      game.go('a', spots[game.view().trip.to]);
+      const { isOver, timeLeft, teams } = game.view('b');
+      expect(isOver).toBe(true);
+      expect(timeLeft).toBeGreaterThan(MATCH.length / 2);
+      expect(teams.result).toEqual({ winner: 'bike', reason: 'target' });
+      expect(game.view().players[0].money).toBeGreaterThan(0);
+    } finally {
+      TEAMS.perMember.bike = usual;
+    }
+  });
+
+  it('is decided when the time is up or a team is gone', () => {
+    const late = startTeams();
+    late.wait(MATCH.length + 1);
+    expect(late.view().teams.result).toEqual({ winner: null, reason: 'time' });
+    const alone = startTeams();
+    alone.wait(1);
+    alone.match.leave('b');
+    expect(alone.match.isOver()).toBe(true);
+    expect(alone.view().teams.result).toEqual({ winner: 'auto', reason: 'gone' });
+  });
+
+  it('annoys a passenger with smoke, who gets off at the third cloud', () => {
+    const game = startTeams();
+    game.match.smoke('a', 'b');
+    pickUp(game);
+    game.match.smoke('a', 'b');
+    expect(game.view().trip.mood).toBe(100 - PASSENGERS.smoke.mood);
+    game.match.smoke('a', 'b');
+    expect(game.view().trip).not.toBeNull();
+    game.match.smoke('a', 'b');
+    expect(game.view().trip).toBeNull();
+    game.match.smoke('nobody', 'b');
+    game.wait(STEP);
+    const smoked = game.events.filter(({ type }) => type === 'smoked');
+    expect(smoked.map(({ left }) => left)).toEqual([null, 2, 1, 0]);
+    expect(game.getTypes('b')).toEqual(Array(4).fill('smokeHit'));
+    expect(game.events.at(-1)).toMatchObject({ to: 'a', reason: 'smoke' });
   });
 });
 

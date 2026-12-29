@@ -151,8 +151,17 @@ export function createSteps(numbers = REMOUNT.steps) {
 
   // Puts both feet down at `places` { -1, 1 } of the world.
   function reset(places) {
-    feet = SIDES.map((side) => ({ side, ...places[side], from: null, share: 0 }));
+    feet = SIDES.map((side) => ({ side, yaw: 0, ...places[side], from: null, share: 0 }));
     before = null;
+  }
+
+  // Puts the foot of one side down at a `place` { x, z, yaw }, even in the middle of a step.
+  function put(side, place) {
+    Object.assign(
+      feet.find((foot) => foot.side === side),
+      place,
+      { from: null, share: 0 }
+    );
   }
 
   // Lifts the foot that is furthest from where it should be.
@@ -165,12 +174,12 @@ export function createSteps(numbers = REMOUNT.steps) {
       }))
       .sort((one, other) => other.off - one.off);
     if (next.off < numbers.threshold) return;
-    next.foot.from = { x: next.foot.x, z: next.foot.z };
+    next.foot.from = { x: next.foot.x, z: next.foot.z, yaw: next.foot.yaw };
     next.foot.share = 0;
   }
 
-  // Follows a body at `place` { x, z, yaw }. Returns both feet as { side, x, z, lift }, with `lift`
-  // from 0 to 1.
+  // Follows a body at `place` { x, z, yaw }. Returns both feet as { side, x, z, yaw, lift }, with
+  // `lift` from 0 to 1.
   function update(place, dt) {
     before ??= place;
     const speed =
@@ -189,15 +198,17 @@ export function createSteps(numbers = REMOUNT.steps) {
       const share = easeBetween(0, 1, foot.share);
       foot.x = lerp(foot.from.x, target.x, share);
       foot.z = lerp(foot.from.z, target.z, share);
+      foot.yaw = foot.from.yaw + angleDifference(foot.from.yaw, place.yaw) * share;
       if (foot.share === 1) foot.from = null;
     }
-    return feet.map(({ side, x, z, from, share }) => ({
+    return feet.map(({ side, x, z, yaw, from, share }) => ({
       side,
       x,
       z,
+      yaw,
       lift: from ? Math.sin(share * Math.PI) : 0
     }));
   }
 
-  return { reset, update };
+  return { reset, put, update };
 }

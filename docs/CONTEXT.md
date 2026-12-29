@@ -22,7 +22,7 @@ Handover from the planning chat on 26 December 2026. It replaces the chat histor
 - [Suggested] fare = (base + km * rate) * demand. Base 30, rate 20/km. Example: 2 km = 70; at 1.3x demand = 91. Game values, not official Pune fares.
 - [Suggested] 4 seconds to quote. After a rejection, one lower offer, then the passenger leaves.
 - [Suggested] The driver can also refuse a passenger and drive off.
-- [Suggested] A smooth, fast trip earns a tip. A rough one cuts the payment.
+- [Soham, 29 December 2026] No tips: a passenger pays the agreed fare, nothing more.
 - [Suggested] If two rickshaws reach one passenger, both quote secretly and the lower quote is considered first.
 
 | Chance of accepting | 1x | 1.25x | 1.5x | 2x |
@@ -31,7 +31,7 @@ Handover from the planning chat on 26 December 2026. It replaces the chat histor
 | Late IT employee | 95% | 90% | 75% | 45% |
 | Tourist | 95% | 90% | 85% | 65% |
 
-Mood drops with potholes, crashes and delays. It affects the tip, the payment and how easily the passenger can be stolen.
+Mood drops with potholes, crashes and delays. It affects how easily the passenger can be stolen.
 
 ## 4. Crashing and stealing
 - [Soham] Players can crash into each other and take rivals' passengers by quoting a lower amount.
@@ -132,5 +132,11 @@ Two teams, autos and bike taxis, compete on the same street. The first mode, whe
 - [Suggested] A passenger cancels at the 3rd pothole that is hit hard.
 - Not chosen for now: shortcuts for bikes, cops called on autos, a union strike, jackpot trips, a double last minute, autos taking over the passenger of a fallen bike.
 - No real brand names: "bike taxi" on screen and in the code.
+
+Decided on 29 December 2026, because the bikes were too weak:
+- [Soham] Bikes need something that slows an auto down. It is the black smoke of the फटाका silencer: see CLAUDE.md for the numbers, which are [Suggested].
+- [Suggested] Quick pickups for bikes, limits on ramming, and a safe passenger near the end of a trip.
+- [Suggested] Targets grow with the team: 500 rupees for each auto and 4 trips for each bike.
+- Not chosen: kicking mirrors, turning off the key of an auto, and dropping barricades, which nobody can carry on a bike.
 
 Build order for it: clock, passengers and trips; players bumping into each other; a bike to drive; teams, spit on the visor and choosing the mode in the lobby.

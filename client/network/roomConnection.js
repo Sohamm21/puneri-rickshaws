@@ -50,7 +50,7 @@ function listRivals({ state, sessionId }) {
   return [...state.players.entries()]
     .filter(([id]) => id !== sessionId)
     .map(([id, player]) => {
-      const { name, horn, horns, bangs, falls, fallSide } = player;
+      const { name, horn, horns, bangs, falls, fallSide, smokes } = player;
       const { time, x, z, yaw, speed, steer, tilt } = player;
       return {
         id,
@@ -61,6 +61,7 @@ function listRivals({ state, sessionId }) {
         bangs,
         falls,
         fallSide,
+        smokes,
         move: { time, x, z, yaw, speed, steer, tilt }
       };
     });

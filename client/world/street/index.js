@@ -14,6 +14,7 @@ import { applySplats } from '../splatting.js';
 import { enableShadows } from '../sun.js';
 import { prepareTempoPicture } from '../traffic/tempoPicture.js';
 import { weatherGroup } from '../weathering.js';
+import { createBreakerSigns } from './breakerSigns.js';
 import { createBillboards } from './billboards.js';
 import { prepareBoardPictures } from './boardPictures.js';
 import { createBuildings, findOpenFronts, planBuildings } from './buildings.js';
@@ -46,7 +47,7 @@ import { createRoadWear } from './roadWear.js';
 import { createShops } from './shops.js';
 import { createSignals } from './signals.js';
 import { createSigns } from './signs.js';
-import { createBreakerSigns, createBreakerView } from './speedBreakers.js';
+import { createBreakerView } from './speedBreakers.js';
 import { createSurfaces } from './surfaces.js';
 import { createTrees } from './trees.js';
 import { createTyreMarks } from './tyreMarks.js';
@@ -154,11 +155,7 @@ export async function createStreet(
     ...frontBuildings,
     ...createLaneBuildings(lanes, frontBuildings, network)
   ]);
-  const streetSigns = [
-    ...createStreetSigns(map),
-    ...createEndSigns(road),
-    ...createBreakerSigns(map)
-  ];
+  const streetSigns = [...createStreetSigns(map), ...createEndSigns(road)];
   const famousShops = placeFamousShops(plans, map);
   const ordinaryShops = placeOrdinaryShops(plans, map, famousShops);
   await prepareBoardPictures();
@@ -235,6 +232,7 @@ export async function createStreet(
     weatherGroup(boards, PATI_WEAR),
     weatherGroup(createGarbageHeaps(garbage.heaps, getHeight), VEHICLE_WEAR),
     createSignPosts(streetSigns),
+    createBreakerSigns(map),
     createSigns([...shops.signs, ...createCampusSigns(map), ...streetSigns])
   );
   await pause();

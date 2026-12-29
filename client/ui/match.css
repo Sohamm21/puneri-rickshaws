@@ -106,6 +106,7 @@
 }
 
 .hud-message[data-type='paid'],
+.hud-message[data-type='teamClose'],
 .hud-message[data-type='rushHour'] {
   background: var(--hood);
 }
@@ -116,38 +117,7 @@
   background: var(--problem);
 }
 
-.hud-ranking {
-  position: fixed;
-  top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.4rem);
-  right: max(0.75rem, env(safe-area-inset-right));
-  box-sizing: border-box;
-  width: 9.75rem;
-  margin: 0;
-  padding: 0.3rem 0.5rem;
-  border-radius: 0.4rem;
-  background: rgb(22 20 15 / 65%);
-  font-size: 0.8125rem;
-  list-style: none;
-}
-
-.hud-ranking li {
-  display: grid;
-  grid-template-columns: 0.8rem minmax(0, 1fr) auto;
-  gap: 0.35rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.hud-ranking li span:nth-child(2) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hud-ranking .is-me {
-  color: var(--hood);
-}
-
-/* The fares a driver can ask for. Only there while the rickshaw stands still. */
+/* Who made how much, on larger screens. For phones see phoneResult.css. */
 .results-table {
   width: 100%;
   border-collapse: collapse;
@@ -179,6 +149,24 @@
   color: var(--hood);
 }
 
+/* The score of a team above its players. */
+.results-table .team-row th {
+  max-width: none;
+  padding-top: 0.6rem;
+  border-bottom-color: var(--chalk-dim);
+  text-align: left;
+}
+
+.results-table .team-row.is-own th {
+  border-bottom-color: var(--hood);
+  color: var(--hood);
+}
+
+.board-top .results-reason {
+  font-size: 1rem;
+  white-space: normal;
+}
+
 .results-actions p {
   margin: 0 0 0.6rem;
 }
@@ -207,12 +195,8 @@
     top: calc(max(0.75rem, env(safe-area-inset-top)) + 4rem);
     left: max(0.75rem, env(safe-area-inset-left));
     justify-items: start;
-    width: calc(100vw - 12rem);
+    width: calc(100vw - 12.75rem);
     transform: none;
-  }
-
-  .hud-ranking {
-    top: calc(max(1.6rem, env(safe-area-inset-top)) + 3.4rem);
   }
 }
 
@@ -225,6 +209,7 @@
   .hud-top {
     top: max(0.5rem, env(safe-area-inset-top));
     gap: 0.25rem;
+    width: min(26rem, calc(100vw - 25rem));
   }
 
   .hud-line {
@@ -237,10 +222,6 @@
 
   .hud-money {
     font-size: 1.1rem;
-  }
-
-  .results-body {
-    grid-template-columns: 1.5fr 1fr;
   }
 }
 

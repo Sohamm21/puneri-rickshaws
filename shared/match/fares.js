@@ -1,5 +1,4 @@
 import { FARES, MATCH, PASSENGER_KINDS } from '../config.js';
-import { clamp } from '../math.js';
 
 // How many kilometres of the game some metres of road are.
 export function getKilometres(metres) {
@@ -25,12 +24,4 @@ export function getQuotes(metres, demand) {
 // so that whoever refuses a price also refuses a higher one.
 export function acceptsQuote(kind, stinginess, option) {
   return stinginess < PASSENGER_KINDS[kind].accepts[option];
-}
-
-// Rupees on top of the fare. Only for a trip in good time, and more in a better mood.
-export function getTip(amount, { mood, isLate }) {
-  const { mostShare, leastMood } = FARES.tip;
-  if (isLate) return 0;
-  const share = clamp((mood - leastMood) / (100 - leastMood), 0, 1);
-  return Math.round(amount * mostShare * share);
 }

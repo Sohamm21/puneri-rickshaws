@@ -36,12 +36,29 @@ const LINES = {
 const CANCELLED = {
   potholes: ['Three potholes! “My back and I are getting off.” No pay.'],
   knockdown: ['You ran somebody over! Passenger gone, no pay.'],
+  smoke: ['Three clouds! “I will smell like a silencer for a week.” No pay.'],
   fall: ['Down you go! “I’ll walk, thanks.” No pay.'],
   time: ['Time’s up. The passenger on board pays nothing.']
 };
 const POTHOLES_LEFT = {
   1: ['One more pothole like that and they get off.'],
   2: ['“Was that a road or a well?” Two more and they get off.']
+};
+const SMOKED = 'Smoke! You can’t see a thing.';
+const CLOUDS_LEFT = {
+  1: ' One more and your passenger gets off.',
+  2: ' Your passenger is coughing.'
+};
+const SMOKE_HITS = [
+  (name) => `${name} drives through your smoke. Beautiful.`,
+  (name) => `Got ${name}! That auto needs a wash.`
+];
+const TEAM_CLOSE = {
+  own: { auto: 'One good fare and you win!', bike: 'One more trip and you win!' },
+  other: {
+    auto: 'The Autos are one fare away from winning!',
+    bike: 'The Bikes are one trip away from winning!'
+  }
 };
 const NO_CHANGE = ['Sutte nahit!', 'Keep the change? Obviously.', 'Next!'];
 const RESULTS = {
@@ -82,12 +99,12 @@ const BARGAINING = {
 export const saySomething = (kind, moment) => pick(BARGAINING[moment][kind]);
 
 // The words for an event of shared/match/match.js.
-export function describeEvent({ type, kind, amount, tip, left, reason }) {
-  if (type === 'paid') {
-    const extra = tip > 0 ? ` and ₹${tip} tip` : '';
-    return `₹${amount}${extra}. ${pick(NO_CHANGE)}`;
-  }
+export function describeEvent({ type, kind, amount, left, reason, name, team, isOwn }) {
+  if (type === 'paid') return `₹${amount}. ${pick(NO_CHANGE)}`;
   if (type === 'cancelled') return pick(CANCELLED[reason]);
+  if (type === 'smoked') return SMOKED + (CLOUDS_LEFT[left] ?? '');
+  if (type === 'smokeHit') return pick(SMOKE_HITS)(name);
+  if (type === 'teamClose') return TEAM_CLOSE[isOwn ? 'own' : 'other'][team];
   if (type === 'pothole') return pick(POTHOLES_LEFT[left]);
   return pick(LINES[type][kind] ?? LINES[type]);
 }

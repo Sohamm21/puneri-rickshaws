@@ -7,7 +7,6 @@ import {
   getBreakerPoint,
   getBumpMiddles
 } from '../../../shared/street/speedBreakers.js';
-import { signedOffset } from '../../../shared/street/streetLayout.js';
 import { groupByArea, loft } from '../../geometry.js';
 import { chooseScan } from '../scans.js';
 import { createBreakerTexture, getPaintSpot } from './breakerPaint.js';
@@ -16,14 +15,6 @@ import { HEIGHTS } from './surfaces.js';
 // Pieces along one bump. Together with `getColumns` it decides how many triangles they cost.
 const PIECES = { wide: 10, narrow: 6, rumble: 4 };
 const { edgeOffset, shoulderWidth } = STREET.tar;
-const SIGN = {
-  // How many metres before the breaker it stands.
-  before: 16,
-  name: 'Speed Breaker',
-  marathi: 'गतिरोधक',
-  colour: '#d9a514',
-  textColour: '#1c1a16'
-};
 
 // Distances from the middle at which the shape is measured: wherever the road below it bends, and
 // where the breaker dies away.
@@ -89,16 +80,4 @@ export function createBreakerView(breakers) {
     group.add(mesh);
   }
   return group;
-}
-
-// The warning signs that the city got round to, for signs.js: only breakers with a `signSide`.
-export function createBreakerSigns({ road, places }) {
-  const { before, ...label } = SIGN;
-  return places.roadBreakers
-    .filter(({ signSide }) => signSide)
-    .map(({ distance, signSide }) => {
-      const offset = signedOffset(signSide, STREET.boundaryOffset - 1);
-      const { x, z, yaw } = road.at(distance - before, offset);
-      return { ...label, x, y: 2.6, z, yaw, width: 2.6 };
-    });
 }

@@ -17,12 +17,13 @@ import {
   ROOM_ERRORS
 } from '../shared/room.js';
 import { findStartSlots } from '../shared/street/startSlots.js';
+import { createSmokeClouds } from '../shared/smokeClouds.js';
 import { packKnockdown, readKnockdown } from '../shared/people/knockdownMessage.js';
 import { drawVehicles } from '../shared/teams.js';
 import { cleanTimeOfDay } from '../shared/timeOfDay.js';
 import { packCrash, readCrash } from '../shared/traffic/crashMessage.js';
 import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
-import { letBang, letFall } from './bikeEvents.js';
+import { letBang, letFall, letSmokeIn } from './bikeEvents.js';
 import { createDriver } from './driver.js';
 import { createRoomMatch } from './roomMatch.js';
 import { releaseCode, reserveCode } from './roomCodes.js';
@@ -50,6 +51,8 @@ export class MatchRoom extends Room {
   drivers = new Map();
   // The traffic and the people on the road, from the start of the match.
   street = null;
+  // The black smoke of the bikes. Only with teams.
+  smoke = null;
   // The passengers and the money, until everybody goes back to the lobby.
   match = null;
   // Ends the wait for somebody who loads for too long. Only set while the room is loading.
@@ -107,6 +110,7 @@ export class MatchRoom extends Room {
     player.horns = 0;
     player.bangs = 0;
     player.falls = 0;
+    player.smokes = 0;
     players.set(client.sessionId, player);
     this.updateHost();
   }
@@ -227,23 +231,33 @@ export class MatchRoom extends Room {
     this.runMatch();
   }
 
-  // Runs the street and the match until its time is up. Everybody gets all of the street each
+  // Runs the street and the match until it is over. Everybody gets all of the street each
   // time, so whoever comes back needs nothing else.
   runMatch() {
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const { players } = this.state;
-    const names = [...players].map(([id, { name }]) => ({ id, name }));
+    const { players, mode } = this.state;
+    const drivers = [...players].map(([id, { name, vehicle }]) => ({
+      id,
+      name,
+      vehicle
+    }));
     this.street = createRoomStreet(map, {
       seed,
       startSlots,
       timeOfDay: this.state.timeOfDay
     });
-    this.match = createRoomMatch(map, { seed, players: names });
+    this.match = createRoomMatch(map, {
+      seed,
+      players: drivers,
+      hasTeams: hasTeams(mode)
+    });
+    this.smoke = hasTeams(mode) ? createSmokeClouds() : null;
     let lastTime = getNow();
     this.setTimestep(() => {
       const now = getNow();
       const rickshaws = [...players.values()].map(unpackPlayer);
       this.street.advance(now - lastTime, { rickshaws });
+      if (this.smoke) letSmokeIn({ smoke: this.smoke, players, match: this.match }, now);
       this.match.update(now - lastTime, this.getPlaces());
       lastTime = now;
       this.broadcastBytes('street', this.street.pack());
@@ -260,7 +274,8 @@ export class MatchRoom extends Room {
 
   // Stops the street and shows everybody the result.
   endMatch() {
-    this.setTimestep();
+    // Without any step the clock of the room would stand still, and the next match would never begin.
+    this.setTimestep(() => {});
     this.state.phase = PHASES.results;
   }
 
@@ -327,9 +342,9 @@ export class MatchRoom extends Room {
 
   // All that belongs to a player on the road, for bikeEvents.js. Without a match some of it is missing.
   getParts({ sessionId: id }) {
-    const { street, match } = this;
+    const { street, match, smoke } = this;
     const player = this.state.players.get(id);
-    return { id, driver: this.drivers.get(id), player, street, match };
+    return { id, driver: this.drivers.get(id), player, street, match, smoke };
   }
 
   // Lets the others and the street hear a player's horn, but not without end.

@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { FARES, MATCH, PASSENGER_KINDS, PASSENGERS } from '../shared/config.js';
-import {
-  acceptsQuote,
-  getDemand,
-  getFare,
-  getQuotes,
-  getTip
-} from '../shared/match/fares.js';
+import { acceptsQuote, getDemand, getFare, getQuotes } from '../shared/match/fares.js';
 import { rankPlayers } from '../shared/match/ranking.js';
 import {
   createTrip,
-  payTrip,
   scarePassenger,
   shakePassenger,
   updateTrip
@@ -63,21 +56,12 @@ describe('a trip', () => {
   const create = () =>
     createTrip({ id: 1, kind: 'kaku', to: 3 }, { amount: 100, metres: 300 });
 
-  it('earns a tip if it was quick and smooth', () => {
+  it('lowers the mood when it is late, and not before', () => {
     const trip = create();
     updateTrip(trip, 30);
-    expect(payTrip(trip)).toEqual({ amount: 100, tip: 25 });
-    shakePassenger(trip);
-    expect(payTrip(trip).tip).toBe(18);
-    expect(getTip(100, { mood: 50, isLate: false })).toBe(0);
-    expect(getTip(100, { mood: 20, isLate: false })).toBe(0);
-  });
-
-  it('pays the fare but no tip when it is late, and the mood goes down', () => {
-    const trip = create();
-    updateTrip(trip, 60);
+    expect(trip.mood).toBe(100);
+    updateTrip(trip, 30);
     expect(trip.mood).toBeLessThan(100);
-    expect(payTrip(trip)).toEqual({ amount: 100, tip: 0 });
   });
 
   it('is worse after a hard crash than after a light one, and never below nothing', () => {

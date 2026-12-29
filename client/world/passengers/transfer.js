@@ -77,7 +77,7 @@ export function createTransfer({ getGroundHeight, onOff }) {
       seat,
       body,
       steps,
-      motion: createBoarding(from, place.door, place.getFacing(look)),
+      motion: createBoarding(from, place.door, place.getFacing(look), place.pace),
       waving: createWavingPose(from.hand, size.height),
       time: 0,
       place: from,
@@ -132,7 +132,7 @@ export function createTransfer({ getGroundHeight, onOff }) {
       body.size.height
     );
     const climbing = placePose(readMovement(boarding.keys, now.climbed), matrix);
-    const share = easeBetween(0, BOARDING.blendShare, now.climbed);
+    const share = easeBetween(0, (seat.place.pace ?? BOARDING).blendShare, now.climbed);
     draw(body, blendPoses(boarding.lastPose ?? climbing, climbing, share), now.hurry);
     // Not right before the eyes of a rider who looks out.
     body.mesh.visible = seat.root.visible;
@@ -154,7 +154,11 @@ export function createTransfer({ getGroundHeight, onOff }) {
       model,
       seat,
       body,
-      motion: createAlighting({ isCancelled, outAt: seat.place.outAt }),
+      motion: createAlighting({
+        isCancelled,
+        outAt: seat.place.outAt,
+        pace: seat.place.pace
+      }),
       keys: null,
       frame: null,
       matrix: null

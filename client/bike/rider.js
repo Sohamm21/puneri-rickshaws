@@ -9,6 +9,7 @@ import { createSeatedPose, getPointInHand, poseArm } from '../world/street/perso
 import { getHornTouch } from './handlebar.js';
 import { HEADLESS_LOOK, RIDER_LOOK } from './looks.js';
 import { GRIP, RIDER_PEG, STEERING } from './measures.js';
+import { createLegs, tieLegs } from './riderLegs.js';
 import { getSteeringTurn } from './steering.js';
 
 // How he sits, as in personPose.js: knees at the tank and feet on the pegs.
@@ -44,8 +45,9 @@ export function createPersonMaterial({ hasPattern = false } = {}) {
 }
 
 // One skinned mesh of him, dressed as in looks.js.
-function createBody(look, material) {
-  const body = new THREE.SkinnedMesh(createSeatedGeometry(look), material);
+function createBody(look, material, firstLegBone) {
+  const geometry = tieLegs(createSeatedGeometry(look), firstLegBone, SEAT);
+  const body = new THREE.SkinnedMesh(geometry, material);
   body.name = 'rider';
   body.castShadow = true;
   body.receiveShadow = true;
@@ -62,9 +64,15 @@ export function createRider(detail) {
   const pose = createSeatedPose(SEAT);
   const material = createPersonMaterial();
   const isClose = detail === 'close';
+  const hip = new THREE.Vector3(0, SEAT.hip.y, SEAT.hip.z);
+  const { bones, arms } = createSeatedBones(pose, hip);
+  const firstLegBone = Object.keys(bones).length;
+  const legs = createLegs(SEAT);
+  Object.assign(bones, legs.bones);
   const body = createBody(
     { ...RIDER_LOOK, pose, detail: isClose ? 'near' : detail },
-    material
+    material,
+    firstLegBone
   );
   // Finer hands, which only a camera at his eyes sees.
   const ownBody = isClose
@@ -75,12 +83,11 @@ export function createRider(detail) {
           detail,
           thumbTip: getPointInHand(-1, getHornTouch()).toArray()
         },
-        material
+        material,
+        firstLegBone
       )
     : null;
 
-  const hip = new THREE.Vector3(0, SEAT.hip.y, SEAT.hip.z);
-  const { bones, arms } = createSeatedBones(pose, hip);
   const eyes = new THREE.Object3D();
   eyes.position.set(...EYES);
   const root = new THREE.Group().add(body, eyes, ...Object.values(bones));
@@ -94,6 +101,9 @@ export function createRider(detail) {
   }
 
   let steer = null;
+  // How far he has sunk and moved on the seat: for the view from his eyes, and to reach the road.
+  const sunk = new THREE.Vector3();
+  const slide = new THREE.Vector3();
   const turn = new THREE.Quaternion();
   const turnBack = new THREE.Quaternion();
   const toBar = (point) => point.sub(PIVOT).applyQuaternion(turnBack).add(PIVOT);
@@ -102,7 +112,7 @@ export function createRider(detail) {
   // Keeps a hand on its grip. The arm is posed as if the bar was straight, and turned with it.
   function reach(arm) {
     const { side, rest } = arm;
-    const sunk = bones.waist.position.clone().sub(hip);
+    const moved = bones.waist.position.clone().sub(hip);
     const now = poseArm(
       side,
       toBar(
@@ -114,7 +124,7 @@ export function createRider(detail) {
       ),
       new THREE.Vector3(side * GRIP.x, GRIP.y, GRIP.z),
       toBar(
-        new THREE.Vector3(side * SEAT.elbow[0], SEAT.elbow[1], SEAT.elbow[2]).add(sunk)
+        new THREE.Vector3(side * SEAT.elbow[0], SEAT.elbow[1], SEAT.elbow[2]).add(moved)
       ),
       -side * GRIP.sweep
     );
@@ -164,6 +174,7 @@ export function createRider(detail) {
     const { waist, neck } = bones;
     if (body.visible) waist.rotation.set(-ahead, 0, -across);
     else waist.rotation.set(0, 0, 0);
+    waist.position.copy(hip).add(sunk).add(slide);
     neck.position
       .copy(pose.neck)
       .sub(hip)
@@ -177,15 +188,22 @@ export function createRider(detail) {
   }
 
   function setInside(isInside) {
-    const [down, back] = isInside ? [SUNK.y, SUNK.z] : [0, 0];
-    bones.waist.position.set(0, hip.y + down, hip.z + back);
-    bones.neck.position.copy(pose.neck).add(new THREE.Vector3(0, down, back));
+    sunk.set(0, isInside ? SUNK.y : 0, isInside ? SUNK.z : 0);
     body.visible = !isInside;
     ownBody.visible = isInside;
-    arms.forEach(reach);
+    setShift({ across: 0, ahead: 0 });
+  }
+
+  // Puts his feet where those of feet.js are, or on the pegs with null. Call it once the bike is in its
+  // place. `getGroundHeight` is how high the road is at x, z.
+  function setFeet(feet, getGroundHeight) {
+    root.updateWorldMatrix(true, false);
+    slide.copy(legs.setFeet(feet, root.matrixWorld, getGroundHeight));
+    bones.seat.position.copy(slide);
   }
 
   setSteer(0);
+  setFeet(null);
   return {
     root,
     body,
@@ -196,6 +214,9 @@ export function createRider(detail) {
     setShift,
     setThumb,
     setInside,
+    setFeet,
+    // His feet as in a pose of riderPoses.js, `back` metres further back.
+    getFeet: legs.getPose,
     getHolds
   };
 }

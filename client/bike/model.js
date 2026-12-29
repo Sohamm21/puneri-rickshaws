@@ -6,6 +6,7 @@ import { createGrabRail, createSeatAndTail, createTank, TANK } from './bodywork.
 import { createBackfire } from './backfire.js';
 import { createDisplay } from './display.js';
 import { createCrashGuard, createEngine, createExhaust } from './engine.js';
+import { createFeet, isOnPegs } from './feet.js';
 import { createFillerCap } from './fillerCap.js';
 import { createFrame, createRearEnd, createShocks } from './frame.js';
 import { createCloseHandlebar, createHornButton } from './handlebar.js';
@@ -66,11 +67,21 @@ function createRollingWheel(name, mesh, axle) {
   return wheel;
 }
 
+// How high the road is at x, z below a bike in this driving `state`, if nobody says so: that of the
+// drawn state, or a plane under the wheels.
+function findRoad({ x = 0, y = 0, z = 0, yaw = 0, crossfall = 0, surfaceHeightAt }) {
+  if (surfaceHeightAt) return surfaceHeightAt;
+  return (atX, atZ) =>
+    y + ((atX - x) * Math.cos(yaw) - (atZ - z) * Math.sin(yaw)) * Math.tan(crossfall);
+}
+
 // The bike taxi with its rider. `riderDetail` is how finely he is made, as in personModel.js. Only a
 // bike with a `close` rider can be looked at from his seat and takes a passenger. `numberLines` are on its plate.
+// `getGroundHeight` is how high the road is at x, z, with its potholes and speed breakers, for the feet of the rider.
 export function createBikeModel({
   riderDetail = 'close',
-  numberLines = ['MH 12', 'BT 0000']
+  numberLines = ['MH 12', 'BT 0000'],
+  getGroundHeight = null
 } = {}) {
   const isClose = riderDetail === 'close';
   const paint = createPainter();
@@ -79,6 +90,7 @@ export function createBikeModel({
   const passenger = isClose ? createPassengerSeat('near') : null;
   const hornPress = createHornPress();
   const shiftRider = createRiderShift(BIKE.lean);
+  const feet = createFeet();
   const headlamp = createHeadlamp(isClose);
   const tailGlow = createTailGlow([TAIL_LAMP]);
   const backfire = createBackfire();
@@ -171,7 +183,14 @@ export function createBikeModel({
     steering.turning.rotation.y = angle;
     rider.setSteer(angle);
     rider.setLean(lean);
-    rider.setShift?.(shiftRider({ lean, speed }, dt));
+    rider.setShift(shiftRider({ lean, speed }, dt));
+    // Whoever climbs back on puts his feet on the pegs first.
+    if (!rider.root.visible) feet.reset();
+    const shownFeet = feet.update({ x, z, yaw, speed, lean }, dt);
+    rider.setFeet(
+      isOnPegs(shownFeet) ? null : shownFeet,
+      getGroundHeight ?? findRoad(state)
+    );
     frontSuspension.position.copy(FORK).multiplyScalar(bump.wheels.front);
     swingarm.hinge.rotation.x = -bump.wheels.rear / (REAR_AXLE.z - SWINGARM_PIVOT.z);
     for (const wheel of [frontWheel, rearWheel]) {

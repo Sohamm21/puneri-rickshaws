@@ -18,11 +18,14 @@
     <link rel="stylesheet" href="/client/ui/loading.css" />
     <link rel="stylesheet" href="/client/ui/volume.css" />
     <link rel="stylesheet" href="/client/ui/match.css" />
+    <link rel="stylesheet" href="/client/ui/standings.css" />
+    <link rel="stylesheet" href="/client/ui/phoneResult.css" />
     <link rel="stylesheet" href="/client/ui/quote.css" />
     <link rel="stylesheet" href="/client/ui/miniMap.css" />
   </head>
   <body>
     <div id="app"></div>
+    <canvas id="soot" class="soot" aria-hidden="true" hidden></canvas>
 
     <main>
       <section id="home" class="landing" aria-labelledby="home-title">
@@ -202,7 +205,7 @@
             </button>
           </div>
           <fieldset class="choice-set practice">
-            <legend class="field-label">Or practise alone</legend>
+            <legend class="field-label">Or practice alone</legend>
             <div class="practice-row">
               <div id="vehicles" class="choices"></div>
               <button id="drive-alone" class="button" type="button">Drive</button>
@@ -242,6 +245,7 @@
       <section id="results" class="board" aria-labelledby="results-title" hidden>
         <header class="board-top">
           <h2 id="results-title">Time is up</h2>
+          <p id="results-reason" class="results-reason" hidden></p>
         </header>
         <div class="board-body results-body">
           <table class="results-table">
@@ -267,6 +271,51 @@
               Leave room
             </button>
           </div>
+        </div>
+      </section>
+
+      <section
+        id="phone-result"
+        class="phone-result"
+        aria-labelledby="phone-title"
+        hidden
+      >
+        <div id="phone-summary" class="phone-summary">
+          <div class="phone-win">
+            <div>
+              <h2 id="phone-title"></h2>
+              <p id="phone-outcome" class="phone-outcome"></p>
+            </div>
+            <ol id="phone-teams" class="phone-teams"></ol>
+          </div>
+          <div class="phone-side">
+            <div class="phone-own">
+              <p class="phone-mine">
+                <span id="phone-place" class="phone-place"></span>
+                <strong id="phone-money"></strong>
+                <strong id="phone-trips"></strong>
+              </p>
+              <ol id="phone-best" class="phone-best"></ol>
+            </div>
+            <p id="phone-line" class="phone-line"></p>
+            <div class="phone-actions">
+              <p id="phone-status" role="status"></p>
+              <button id="phone-again" class="button is-main" type="button">
+                Play again
+              </button>
+              <button id="phone-open-everybody" class="link-button" type="button">
+                All players
+              </button>
+              <button id="phone-leave" class="link-button" type="button">Leave</button>
+            </div>
+          </div>
+        </div>
+        <div id="phone-everybody" class="phone-everybody" hidden>
+          <header>
+            <h2>All players</h2>
+            <button id="phone-close" class="button" type="button">Close</button>
+          </header>
+          <div id="phone-groups" class="phone-groups"></div>
         </div>
       </section>
 
@@ -303,7 +352,12 @@
         </div>
         <p id="hud-message" class="hud-message" role="status" hidden></p>
       </div>
-      <ol id="hud-ranking" class="hud-ranking" aria-label="Ranking" hidden></ol>
+      <section id="hud-teams" class="hud-board" aria-label="Teams" hidden>
+        <ol></ol>
+      </section>
+      <section id="hud-ranking" class="hud-board hud-ranking" aria-label="Ranking" hidden>
+        <ol></ol>
+      </section>
     </div>
 
     <div id="mini-map" class="mini-map" hidden>

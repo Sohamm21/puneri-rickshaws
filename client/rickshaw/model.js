@@ -146,6 +146,8 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
     getEyes,
     pressHorn: hornPress.start,
     showFromInside,
+    // How much soot the driver sees on the windscreen, from 0 to 1.
+    setSoot: cockpit?.setSoot,
     setNightfall
   };
 }

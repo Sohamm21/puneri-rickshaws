@@ -16,6 +16,7 @@ attribute vec3 look;
 varying vec2 vUv;
 varying float vOpacity;
 varying float vShade;
+varying float vUp;
 void main() {
   vUv = uv;
   vShade = look.z;
@@ -25,7 +26,9 @@ void main() {
   vec4 mvPosition = viewMatrix * vec4(place.xyz, 1.0);
   // Fades out near the camera, so it never covers the screen.
   vOpacity = look.x * smoothstep(1.5, 4.0, -mvPosition.z);
-  mvPosition.xy += mat2(c, s, -s, c) * position.xy * place.w;
+  vec2 corner = mat2(c, s, -s, c) * position.xy;
+  vUp = corner.y;
+  mvPosition.xy += corner * place.w;
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }
@@ -39,9 +42,12 @@ uniform float nightfall;
 varying vec2 vUv;
 varying float vOpacity;
 varying float vShade;
+varying float vUp;
 void main() {
+  // Daylight falls on the top of thick black smoke, which gives it a shape. Thin smoke lets it through.
+  float lit = mix(clamp(1.0 + vUp * 2.4, 0.4, 2.0), 1.0, vShade);
   // Nothing lights the smoke here, so it has to get darker by itself.
-  gl_FragColor = vec4(colour * vShade * mix(1.0, 0.2, nightfall), texture2D(map, vUv).a * vOpacity);
+  gl_FragColor = vec4(colour * vShade * lit * mix(1.0, 0.2, nightfall), texture2D(map, vUv).a * vOpacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -67,18 +73,17 @@ function createPuffTexture() {
   });
 }
 
-// Draws the puffs of exhaustSmoke.js in one draw call.
-export function createSmokeView(puffs) {
+// Draws up to `most` puffs of exhaustSmoke.js or blackSmoke.js in one draw call.
+export function createSmokeView(puffs, most = EXHAUST.maxPuffs) {
   const plane = new THREE.PlaneGeometry();
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.index = plane.index;
   geometry.setAttribute('position', plane.attributes.position);
   geometry.setAttribute('uv', plane.attributes.uv);
   const createAttribute = (size) =>
-    new THREE.InstancedBufferAttribute(
-      new Float32Array(EXHAUST.maxPuffs * size),
-      size
-    ).setUsage(THREE.DynamicDrawUsage);
+    new THREE.InstancedBufferAttribute(new Float32Array(most * size), size).setUsage(
+      THREE.DynamicDrawUsage
+    );
   const places = createAttribute(4);
   const looks = createAttribute(3);
   geometry.setAttribute('place', places);
