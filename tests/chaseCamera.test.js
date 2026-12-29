@@ -31,6 +31,20 @@ describe('chase camera', () => {
     expect(camera.position.x).toBeCloseTo(0);
   });
 
+  it('stands closer on a phone, behind an auto and behind a bike', () => {
+    const near = createChaseCamera(camera, 0, CAMERA.phoneFrame);
+    near.update(PARKED, NO_INPUT, 1 / 60);
+    const flatShare = Math.cos(CAMERA.pitch) * CAMERA.phoneFrame.distanceShare;
+    expect(camera.position.z).toBeCloseTo(CAMERA.distance * flatShare);
+
+    const bikeView = { ...CAMERA, ...BIKE.camera };
+    near.setView(bikeView);
+    near.update(PARKED, NO_INPUT, 1 / 60);
+    expect(camera.position.z).toBeLessThan(
+      bikeView.distance * CAMERA.phoneFrame.distanceShare
+    );
+  });
+
   it('moves in when a building is close behind', () => {
     const wallDistance = 5;
     for (let i = 0; i < 60; i++) {

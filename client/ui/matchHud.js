@@ -49,9 +49,9 @@ export function createMatchHud() {
     find('hud-mood-bar').style.width = `${trip.mood}%`;
   }
 
-  // Shows the clock.
+  // Shows the clock, which stands still until every engine runs.
   function update(timeLeft) {
-    setText(find('hud-clock'), formatTime(timeLeft));
+    setText(find('hud-clock'), formatTime(Math.min(timeLeft, MATCH.length)));
     hud.classList.toggle('is-rush', timeLeft <= MATCH.rushLength);
   }
 

@@ -13,6 +13,7 @@ Handover from the planning chat on 26 December 2026. It replaces the chat histor
 - [Soham] Real players only. No bots.
 - [Soham] No rain.
 - [Suggested] 5 minutes, 2-6 players, private rooms joined by code.
+- [Soham, 29 December 2026] The clock starts once the engines run.
 - [Suggested] Trips of 30-45 seconds, about 5-6 per player.
 - [Suggested] Final minute is rush hour: fares 1.5x and cops leave for chai, so last place can still win.
 - [Suggested] A passenger still on board at zero pays nothing. Part payment is the alternative; not confirmed.

@@ -73,5 +73,5 @@ Google Analytics counts visits, rooms opened, and matches started and finished (
 
 ## Good to know
 
-- The recorded horns and voices are not in git, because their licences are unknown, so they are silent online.
+- Two horns (Hato! and Chal na!) and all voices are clips without a known licence. They are not in git, so online these horns cannot be chosen and the voices are silent. The other horns are free to use, says Soham (29 December 2026).
 - When the trial of Google Cloud ends, the server stops. Nothing is stored on it, so it can move anywhere that runs a Dockerfile.

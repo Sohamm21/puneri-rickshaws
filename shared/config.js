@@ -1719,6 +1719,10 @@ export const CAMERA = {
   distance: 9,
   minDistance: 5,
   maxDistance: 18,
+  // The share of these distances, and how many metres lower the camera looks so that the wheels stay in
+  // the picture: usually, and on phones and tablets, where everything looks small.
+  usualFrame: { distanceShare: 1, lookDown: 0 },
+  phoneFrame: { distanceShare: 0.79, lookDown: 1.15 },
   pitch: 0.21,
   minPitch: 0.05,
   maxPitch: 1.4,

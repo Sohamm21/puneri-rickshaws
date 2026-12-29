@@ -18,8 +18,6 @@
   color: var(--chalk);
   font: 700 0.6875rem/1 var(--text-font);
   touch-action: none;
-  user-select: none;
-  -webkit-touch-callout: none;
 }
 
 /* Below each thumb. A finger between two buttons still counts, for the nearest one. */
@@ -119,10 +117,6 @@
 #touch-trick :is(.is-spit, .is-bang) {
   fill: currentcolor;
   stroke: none;
-}
-
-#touch-trick:not(:active) {
-  border-color: var(--hood);
 }
 
 /* Each vehicle has its own trick. */

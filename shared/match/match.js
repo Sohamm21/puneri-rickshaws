@@ -1,4 +1,4 @@
-import { FARES, MATCH, PASSENGERS } from '../config.js';
+import { FARES, IGNITION, MATCH, PASSENGERS } from '../config.js';
 import { createRandom } from '../random.js';
 import { getDemand, getQuotes } from './fares.js';
 import { findKerbSpots } from './kerbSpots.js';
@@ -57,7 +57,8 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
   );
   const teams = hasTeams ? createTeamScore(players) : null;
   let events = [];
-  let timeLeft = MATCH.length;
+  // More than the clock shows while the engines are still starting, so that nobody loses time to that.
+  let timeLeft = MATCH.length + IGNITION.length;
   waiting.fill(drivers.size);
 
   const isOver = () => timeLeft <= 0 || Boolean(teams?.isOver());

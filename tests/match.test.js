@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FARES, MATCH, PASSENGERS, ROOM, TEAMS } from '../shared/config.js';
+import { FARES, IGNITION, MATCH, PASSENGERS, ROOM, TEAMS } from '../shared/config.js';
 import { loadMap } from '../shared/maps/index.js';
 import { findKerbSpots } from '../shared/match/kerbSpots.js';
 import { createMatch } from '../shared/match/match.js';
@@ -13,6 +13,8 @@ const spots = findKerbSpots(map);
 const mainSpots = spots.filter(({ road }) => road === MAIN_ROAD);
 const getTripMetres = createTripMetres(map);
 const STEP = 0.1;
+// The clock waits until the engines run, so a match lasts a little longer than its clock.
+const WHOLE_MATCH = IGNITION.length + MATCH.length;
 const NOWHERE = { x: 5000, z: 5000 };
 
 // A match in which every driver can be put anywhere. `ids` are also their names.
@@ -368,10 +370,20 @@ describe('a trip', () => {
   });
 });
 
+describe('the clock', () => {
+  it('only counts once the engines run', () => {
+    const game = start();
+    game.wait(IGNITION.length);
+    expect(game.view().timeLeft).toBeCloseTo(MATCH.length, 1);
+    game.wait(10);
+    expect(game.view().timeLeft).toBeCloseTo(MATCH.length - 10, 1);
+  });
+});
+
 describe('the end of a match', () => {
   it('announces the last minute, when fares are higher', () => {
     const game = start();
-    game.wait(MATCH.length - MATCH.rushLength - 1);
+    game.wait(WHOLE_MATCH - MATCH.rushLength - 1);
     expect(game.getTypes('a')).toEqual([]);
     game.wait(2);
     expect(game.getTypes('a')).toEqual(['rushHour']);
@@ -383,7 +395,7 @@ describe('the end of a match', () => {
 
   it('pays nothing for a passenger who is still on board, and nothing happens after it', () => {
     const game = startWith(isEasy);
-    game.wait(MATCH.length - 10);
+    game.wait(WHOLE_MATCH - 10);
     // Whoever is first now may be another one, so any that accepts will do.
     for (const { spot } of game.view().passengers) {
       game.go('a', spots[spot]);
@@ -434,7 +446,7 @@ describe('a match of autos against bikes', () => {
 
   it('is decided when the time is up or a team is gone', () => {
     const late = startTeams();
-    late.wait(MATCH.length + 1);
+    late.wait(WHOLE_MATCH + 1);
     expect(late.view().teams.result).toEqual({ winner: null, reason: 'time' });
     const alone = startTeams();
     alone.wait(1);

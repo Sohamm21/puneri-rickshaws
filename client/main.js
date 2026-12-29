@@ -19,6 +19,7 @@ import { playSpitSound } from './audio/spitSound.js';
 import { createStartSound } from './audio/startSound.js';
 import { createPassengerCallSound } from './audio/passengerCallSound.js';
 import { createVictimSound } from './audio/victimSound.js';
+import { enterFullScreen } from './input/fullScreen.js';
 import { watchTouch } from './input/touchScreen.js';
 import { createMatchControl } from './match/matchControl.js';
 import { getInvitedCode, showCodeInAddress } from './network/inviteLink.js';
@@ -105,6 +106,7 @@ const home = createHomeScreen({
   },
   // The room gets the time of day that its host sees.
   onOpen(chosen) {
+    enterFullScreen();
     remember(chosen);
     enterRoom((options) => openRoom({ ...chosen, timeOfDay }, options), {
       message: 'Opening your room…',
@@ -113,6 +115,7 @@ const home = createHomeScreen({
     });
   },
   onJoin(code, chosen) {
+    enterFullScreen();
     remember(chosen);
     enterRoom((options) => joinRoom(code, chosen, options), {
       message: `Joining room ${code}…`,
@@ -121,6 +124,7 @@ const home = createHomeScreen({
   },
   onStopWaiting: () => waiting?.abort(),
   onAlone(chosen) {
+    enterFullScreen();
     remember(chosen);
     showScreen('driving');
   }

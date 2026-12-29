@@ -1,6 +1,6 @@
 // Which part of each recording is the horn, in seconds, and how much louder to play it so that
 // all horns sound about equally loud. The files are in public/sounds/horns, named after the horn.
-// They are not in git, because their licences are unknown. Without them the horns are silent.
+// Those of the private horns are not in git. Without its file a horn is silent.
 export const RECORDINGS = {
   trumpet: { from: 0, to: 1.92, volume: 0.85 },
   truck: { from: 0.1, to: 2.6, volume: 0.85 },

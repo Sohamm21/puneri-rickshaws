@@ -89,7 +89,7 @@ export function createMiniMap() {
   const wayPlace = document.getElementById('mini-map-place');
   const wayDistance = document.getElementById('mini-map-distance');
   const context = canvas.getContext('2d');
-  const colours = readColours();
+  let colours = {};
   let roads = [];
   // Whether all of the map is shown, and what only that needs.
   let isWhole = false;
@@ -317,7 +317,9 @@ export function createMiniMap() {
     showRivals,
     setVisible(isVisible) {
       box.hidden = !isVisible;
-      if (!isVisible) showWhole(false);
+      // Not sooner: Safari can run this script before it has the styles, and the map would be black.
+      if (isVisible) colours = readColours();
+      else showWhole(false);
     },
     // Call every frame with the driving state and the time in seconds. `getPlaces` returns the
     // { passengers, drop, way } of matchControl.js, and is only asked when there is something to draw.

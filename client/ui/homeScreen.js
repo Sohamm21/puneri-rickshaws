@@ -1,10 +1,10 @@
 import { ROOM } from '../../shared/config.js';
-import { HORNS } from '../../shared/horns.js';
 import { cleanPlate, makePlate, PLATE_LENGTH } from '../../shared/numberPlates.js';
 import { cleanCode, cleanName } from '../../shared/room.js';
 import { VEHICLES } from '../../shared/vehicles.js';
 import { RANDOM_TIME } from '../timeSettings.js';
 import { createChoice } from './choice.js';
+import { AVAILABLE_HORNS } from '../audio/availableHorns.js';
 import { addStepper } from './stepper.js';
 
 const TIME_CHOICES = [
@@ -13,6 +13,9 @@ const TIME_CHOICES = [
   { id: 'golden', name: 'Golden' },
   { id: 'blue', name: 'Blue' }
 ];
+
+// What phones paint around the page: the sky of the drawing here, and black in the game.
+const BAR_COLOURS = { home: '#e9503a', game: '#16140f' };
 
 const find = (id) => document.getElementById(id);
 
@@ -45,6 +48,7 @@ export function createHomeScreen({
   onVehicleChoice
 }) {
   const screen = find('home');
+  const barColour = document.querySelector('meta[name="theme-color"]');
   const nameInput = find('player-name');
   const plateInput = find('player-plate');
   const codeInput = find('room-code');
@@ -67,7 +71,9 @@ export function createHomeScreen({
     roomError.textContent =
       'This invite link is not complete. Ask your friend for the room code.';
   }
-  find('horns').append(...HORNS.map((horn) => createChoice('horn', horn, player.horn)));
+  find('horns').append(
+    ...AVAILABLE_HORNS.map((horn) => createChoice('horn', horn, player.horn))
+  );
   find('times').append(
     ...TIME_CHOICES.map((time) => createChoice('time', time, timeChoice))
   );
@@ -157,7 +163,10 @@ export function createHomeScreen({
   });
 
   return {
-    setVisible: (isVisible) => (screen.hidden = !isVisible),
+    setVisible(isVisible) {
+      screen.hidden = !isVisible;
+      barColour.content = isVisible ? BAR_COLOURS.home : BAR_COLOURS.game;
+    },
     // Says what the player is waiting for, or ends the wait without a message. Nothing can be
     // pressed twice in the meantime.
     setWaiting(message) {

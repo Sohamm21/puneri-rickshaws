@@ -20,6 +20,7 @@ Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to th
 - **Done, music:** the home screen plays 40 seconds of "Dhol And Neon" by kaazoom (Pixabay, chosen by Soham on 29 December 2026), from the first touch until the player leaves it. The lobby and the match have no music.
 - **Done, online:** the page is on Cloudflare Pages at mh12.bhatakgo.com and the room server on Google Cloud Run. Only Soham deploys, by hand, see docs/DEPLOY.md. Google Analytics counts visits and matches of players who allow it.
 - **Done, number plates:** everybody chooses the second line of their plate beside their name (MH 12 stays). It is on the front and back of their auto or bike, and the others see it.
+- **Done, full screen:** on Android the bars of the browser go away when a player creates, joins or drives. An iPhone only allows it for a game on its home screen (Share, Add to Home Screen). Not yet tried on real phones.
 - **In progress:** the match itself. Clock, passengers, fares, money and result work in rooms, tried with several pages on one computer; no full match with real people yet.
 - **Not built:** players bumping into each other (they pass through), gutka on a visor, stealing, cops. Never tried on real phones or mobile data. People on the footpath and knocked-over parked vehicles differ per page.
 

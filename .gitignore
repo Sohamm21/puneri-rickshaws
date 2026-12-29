@@ -4,5 +4,6 @@ dist/
 *.log
 
 # Clips without a known licence. They stay on this computer until they are replaced.
-public/sounds/horns/
+public/sounds/horns/hato.mp3
+public/sounds/horns/chal.mp3
 public/sounds/voices/

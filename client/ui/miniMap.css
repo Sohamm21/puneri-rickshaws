@@ -78,11 +78,16 @@
   pointer-events: auto;
 }
 
-/* Held upright, the clock and the trip are there already. */
-@media (orientation: portrait) and (width <= 40rem) {
-  .mini-map,
+/* Held sideways, the bars of the browser leave so little height that the thumb is right below the button to
+   leave. The map stands beside that button and beyond the thumb. */
+@media (orientation: landscape) and (height <= 34rem) {
   .has-touch .mini-map:not(.is-whole) {
-    top: calc(max(0.75rem, env(safe-area-inset-top)) + 14.5rem);
+    top: max(0.5rem, env(safe-area-inset-top));
+    left: calc(env(safe-area-inset-left) + max(6rem, var(--thumb-room) + 5.1rem));
+  }
+
+  .has-touch .mini-map:not(.is-whole) .mini-map-way {
+    min-width: 0;
   }
 }
 

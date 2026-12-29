@@ -277,6 +277,13 @@
   }
 }
 
+/* With the bars of a browser on top there is no room for the list above the thumb either. */
+@media (orientation: landscape) and (height <= 20rem) {
+  .has-touch .hud-board ol {
+    display: none;
+  }
+}
+
 /* The volume is lower here, below the credit of the map. */
 @media (orientation: portrait) and (width <= 40rem) {
   .hud-board {

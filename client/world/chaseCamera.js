@@ -10,13 +10,15 @@ function getViewYaw({ yaw, speed, slip = 0, skid = 0 }) {
 
 // Follows behind the rickshaw. Dragging orbits around it, and the view returns behind once
 // the player lets go and is driving, so they can always see the road. Whoever looks around starts from the
-// view they had, and the rickshaw stays where it was in the picture.
-export function createChaseCamera(camera, initialYaw = 0) {
+// view they had, and the rickshaw stays where it was in the picture. `frame` is one
+// of the frames of CAMERA.
+export function createChaseCamera(camera, initialYaw = 0, frame = CAMERA.usualFrame) {
+  const { distanceShare, lookDown } = frame;
   let view = CAMERA;
   let followYaw = initialYaw;
   let orbitYaw = 0;
   let pitch = CAMERA.pitch;
-  let distance = CAMERA.distance;
+  let distance = CAMERA.distance * distanceShare;
   // How much closer than usual a building is forcing the camera.
   let wallPull = 0;
   let timeSinceDrag = Infinity;
@@ -33,7 +35,7 @@ export function createChaseCamera(camera, initialYaw = 0) {
     );
     distance = clamp(
       distance * Math.exp(input.scroll * CAMERA.zoomSensitivity),
-      view.minDistance,
+      view.minDistance * distanceShare,
       CAMERA.maxDistance
     );
     timeSinceDrag = input.isDragging ? 0 : timeSinceDrag + dt;
@@ -99,7 +101,7 @@ export function createChaseCamera(camera, initialYaw = 0) {
     );
     camera.lookAt(
       target.x + forwardX * lookAhead + right.x * lag,
-      lookY,
+      lookY - lookDown,
       target.z + forwardZ * lookAhead + right.z * lag
     );
   }
@@ -118,7 +120,7 @@ export function createChaseCamera(camera, initialYaw = 0) {
   function setView(newView) {
     if (newView === view) return;
     view = newView;
-    distance = view.distance;
+    distance = view.distance * distanceShare;
     pitch = view.pitch;
   }
 

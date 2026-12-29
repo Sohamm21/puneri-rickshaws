@@ -72,6 +72,10 @@ export function createTouchControls({ onHorn, onTrick, onView }) {
   createTouchButton('touch-view', onView);
   // A long touch would open a menu of the browser.
   box.addEventListener('contextmenu', (event) => event.preventDefault());
+  // An iPhone would select words and zoom in, whatever is done with the pointer events.
+  box.addEventListener('touchstart', (event) => event.preventDefault(), {
+    passive: false
+  });
 
   return {
     // `canSlide` is that of getPadControls.

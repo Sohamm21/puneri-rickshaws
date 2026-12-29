@@ -283,6 +283,7 @@
 }
 
 .lobby-code .meter {
+  -webkit-user-select: all;
   user-select: all;
 }
 

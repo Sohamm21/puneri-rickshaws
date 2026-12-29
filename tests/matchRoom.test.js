@@ -356,7 +356,8 @@ describe('match room', () => {
 
   it('runs a match with passengers, a result and a way back to the lobby', async () => {
     const usualLength = MATCH.length;
-    MATCH.length = 9;
+    // With the time that the engines take to start, about nine seconds.
+    MATCH.length = 4;
     try {
       const { host, friend } = await startDriving();
       const [own, other] = [follow(host), follow(friend)];

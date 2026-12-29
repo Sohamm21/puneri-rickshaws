@@ -24,6 +24,7 @@ import { createCameraDrag } from './input/cameraDrag.js';
 import { createKeyboard } from './input/keyboard.js';
 import { addControls } from './input/drivingPads.js';
 import { createTouchControls } from './input/touchControls.js';
+import { isPhoneOrTablet } from './input/touchScreen.js';
 import { createCrosserSource } from './network/crosserSource.js';
 import { createTrafficSource } from './network/trafficSource.js';
 import { pause } from './pause.js';
@@ -216,7 +217,11 @@ export async function createGame(
     onKnock: onScooterKnock,
     onAccident: (impact, away) => feelAccident('car', impact, away, PARKED_CAR.mass)
   });
-  const chaseCamera = createChaseCamera(camera, spawn.yaw);
+  const chaseCamera = createChaseCamera(
+    camera,
+    spawn.yaw,
+    isPhoneOrTablet() ? CAMERA.phoneFrame : CAMERA.usualFrame
+  );
   const driverCamera = createDriverCamera(camera);
   const menuCamera = createMenuCamera(camera);
   const passengers = createPassengerView(map);
