@@ -63,7 +63,7 @@ describe('names and codes', () => {
   });
 
   it('replaces unknown horns', () => {
-    expect(cleanHorn('truck')).toBe('truck');
+    expect(cleanHorn('chicken')).toBe('chicken');
     expect(cleanHorn('nuclear')).toBe(DEFAULT_HORN);
   });
 });

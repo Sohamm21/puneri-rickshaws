@@ -1,7 +1,7 @@
 // Horns a driver can choose from. Their sounds are in client/audio.
 export const HORNS = [
   { id: 'trumpet', name: 'Trumpet' },
-  { id: 'truck', name: 'Truck' },
+  { id: 'chicken', name: 'Chicken' },
   { id: 'funny', name: 'Funny' },
   { id: 'meme', name: 'Meme' },
   { id: 'hato', name: 'Hato!' },

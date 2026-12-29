@@ -14,7 +14,7 @@ const camera = {
   position: { x: 0, y: 2, z: 5, distanceTo: () => 5 },
   projectionMatrix: { elements: [1, 0, 0, 0, 0, 1] }
 };
-const NEWS = { name: 'Raju', horn: 'truck', horns: 0, bangs: 0, falls: 0, fallSide: 0 };
+const NEWS = { name: 'Raju', horn: 'chicken', horns: 0, bangs: 0, falls: 0, fallSide: 0 };
 const STEP = 0.05;
 const onBang = vi.fn();
 let rivals;

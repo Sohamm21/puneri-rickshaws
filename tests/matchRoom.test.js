@@ -38,7 +38,7 @@ describe('match room', () => {
       await client.create('match', {
         name,
         plate: 'bhau 7',
-        horn: 'truck',
+        horn: 'chicken',
         timeOfDay: 'blue'
       })
     );
@@ -62,7 +62,7 @@ describe('match room', () => {
     });
     expect(friend.state.timeOfDay).toBe('blue');
     expect(friend.state.hostId).toBe(host.sessionId);
-    expect(friend.state.players.get(host.sessionId).horn).toBe('truck');
+    expect(friend.state.players.get(host.sessionId).horn).toBe('chicken');
     expect(friend.state.players.get(host.sessionId).plate).toBe('BHAU 7');
     await Promise.all([host.leave(), friend.leave()]);
   });

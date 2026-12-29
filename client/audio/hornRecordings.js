@@ -3,7 +3,7 @@
 // Without its file a horn is silent.
 export const RECORDINGS = {
   trumpet: { from: 0, to: 1.92, volume: 0.85 },
-  truck: { from: 0.1, to: 2.6, volume: 0.85 },
+  chicken: { from: 0.25, to: 2.25, volume: 3.8 },
   funny: { from: 0, to: 1.1, volume: 0.55 },
   meme: { from: 0.1, to: 2.8, volume: 1.9 },
   // The first of several lines in the recording.
