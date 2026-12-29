@@ -1,5 +1,6 @@
 import { matchMaker, Room, ServerError } from '@colyseus/core';
 import { ROOM, STREET_SHARING } from '../shared/config.js';
+import { findChatSound } from '../shared/chatSounds.js';
 import { cleanHorn } from '../shared/horns.js';
 import { cleanPlate, makePlate } from '../shared/numberPlates.js';
 import { loadMap } from '../shared/maps/index.js';
@@ -78,6 +79,7 @@ export class MatchRoom extends Room {
     this.onMessage('ready', (client, mode) => this.setReady(client, mode));
     this.onMessage('move', (client, message) => this.movePlayer(client, message));
     this.onMessage('horn', (client) => this.soundHorn(client));
+    this.onMessage('chatSound', (client, id) => this.playChatSound(client, id));
     this.onMessage('bang', (client) => letBang(this.getParts(client), getNow()));
     this.onMessage('fall', (client, side) =>
       letFall(this.getParts(client), side, getNow())
@@ -355,5 +357,12 @@ export class MatchRoom extends Room {
     if (!driver?.canHonk(getNow())) return;
     player.horns = (player.horns + 1) % 256;
     street.honk(unpackPlayer(player));
+  }
+
+  // Plays a sound of the chat menu for everybody else in the room, and says who it is from.
+  playChatSound(client, id) {
+    const driver = this.drivers.get(client.sessionId);
+    if (!driver || !findChatSound(id) || !driver.canChat(getNow())) return;
+    this.broadcast('chatSound', { from: client.sessionId, id }, { except: client });
   }
 }

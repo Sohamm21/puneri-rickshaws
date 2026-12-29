@@ -36,6 +36,10 @@ export const ROOM = {
   mostMessagesPerSecond: 150
 };
 
+// The sounds of the chat menu, in seconds: the least time between two of the same player, and how long a note says
+// who it was.
+export const CHAT = { pause: 5, noteTime: 5 };
+
 // The match that most money wins. Seconds and metres.
 export const MATCH = {
   length: 300,

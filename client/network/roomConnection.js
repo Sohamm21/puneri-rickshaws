@@ -82,7 +82,8 @@ function setUpReconnection({ reconnection }) {
 // bytes of the traffic and the people and how many seconds they were on their way, `onCrash` the
 // numbers of shared/traffic/crashMessage.js and `onKnockdown` those of
 // shared/people/knockdownMessage.js. `onMatch` gets what is new in the view of shared/match/match.js,
-// and `onMatchEvent` each of its events. `onClosed` is called if the connection ends for good
+// and `onMatchEvent` each of its events. `onChatSound` gets the { from, id } of a sound that another player plays:
+// theirs and that of shared/chatSounds.js. `onClosed` is called if the connection ends for good
 // without the player leaving.
 function wrapRoom(
   room,
@@ -95,6 +96,7 @@ function wrapRoom(
     onKnockdown,
     onMatch,
     onMatchEvent,
+    onChatSound,
     onClosed
   }
 ) {
@@ -149,6 +151,9 @@ function wrapRoom(
   room.onMessage('matchEvent', (event) => {
     if (!hasLeft) onMatchEvent?.(event);
   });
+  room.onMessage('chatSound', (played) => {
+    if (!hasLeft) onChatSound?.(played);
+  });
   room.onLeave(() => {
     if (!hasLeft) onClosed();
   });
@@ -183,6 +188,10 @@ function wrapRoom(
     },
     honk() {
       if (isOpen()) room.send('horn');
+    },
+    // Plays a sound of shared/chatSounds.js for the others.
+    playChatSound(id) {
+      if (isOpen()) room.send('chatSound', id);
     },
     // Lets the others hear the silencer of this player's bike.
     bang() {

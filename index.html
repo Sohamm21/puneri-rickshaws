@@ -33,6 +33,7 @@
     <link rel="stylesheet" href="/client/ui/quote.css" />
     <link rel="stylesheet" href="/client/ui/miniMap.css" />
     <link rel="stylesheet" href="/client/ui/touch.css" />
+    <link rel="stylesheet" href="/client/ui/chat.css" />
   </head>
   <body>
     <div id="app"></div>
@@ -385,6 +386,10 @@
           </span>
         </div>
         <p id="hud-message" class="hud-message" role="status" hidden></p>
+        <p id="chat-note" class="hud-line chat-note" role="status" hidden>
+          <strong id="chat-note-name"></strong>
+          <span id="chat-note-sound"></span>
+        </p>
       </div>
       <section id="hud-teams" class="hud-board" aria-label="Teams" hidden>
         <ol></ol>
@@ -526,10 +531,34 @@
           <span>Map</span>
         </div>
         <div class="key-group">
+          <kbd>C</kbd>
+          <span>Sounds</span>
+        </div>
+        <div class="key-group">
           <kbd>N</kbd>
           <span>Mute</span>
         </div>
       </div>
+    </div>
+
+    <div id="chat" class="chat" hidden>
+      <button
+        id="chat-button"
+        class="chat-button"
+        type="button"
+        aria-label="Play a sound for everybody"
+        aria-expanded="false"
+        aria-controls="chat-menu"
+        title="Sounds (C)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M4 4h16a1.500 1.500 0 0 1 1.500 1.500v10A1.500 1.500 0 0 1 20 17h-8l-5 4v-4H4a1.500 1.500 0 0 1-1.500-1.500v-10A1.500 1.500 0 0 1 4 4z"
+          />
+          <path d="M8 9.500v2M12 7.500v6M16 9.500v2" />
+        </svg>
+      </button>
+      <div id="chat-menu" class="chat-menu" role="group" aria-label="Sounds" hidden></div>
     </div>
 
     <div class="volume" role="group" aria-label="Sound">

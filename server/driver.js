@@ -1,6 +1,7 @@
 import {
   BACKFIRE,
   BIKE,
+  CHAT,
   CROSSER_SHARING,
   MOVES,
   TRAFFIC_SHARING
@@ -21,6 +22,7 @@ export function createDriver(map, vehicle, now) {
     vehicle,
     travel: createTravelCheck(map, now, vehicle),
     canHonk: createAccidentLimit({ mostInLimitTime: 1, limitTime: MOVES.hornPause }),
+    canChat: createAccidentLimit({ mostInLimitTime: 1, limitTime: CHAT.pause }),
     canPutBack: createAccidentLimit({
       mostInLimitTime: 1,
       limitTime: MOVES.putBackPause

@@ -570,6 +570,24 @@ describe('match room', () => {
     });
   });
 
+  it('plays a sound of the chat menu for the others, and says who it is from', async () => {
+    const { host, friend } = await startDriving();
+    const heard = { host: [], friend: [] };
+    host.onMessage('chatSound', (played) => heard.host.push(played));
+    friend.onMessage('chatSound', (played) => heard.friend.push(played));
+    host.send('chatSound', 'nuclear');
+    host.send('chatSound', { id: 'violin' });
+    host.send('chatSound', 'violin');
+    // Not so soon after the last one.
+    host.send('chatSound', 'laugh');
+    friend.send('chatSound', 'lekin');
+    await vi.waitFor(() => expect(heard.host).toHaveLength(1));
+    await pause(100);
+    expect(heard.friend).toEqual([{ from: host.sessionId, id: 'violin' }]);
+    expect(heard.host).toEqual([{ from: friend.sessionId, id: 'lekin' }]);
+    await Promise.all([host.leave(), friend.leave()]);
+  });
+
   it('does not cut off somebody who drives and honks all the time', async () => {
     const { host, friend } = await startDriving();
     const start = getPlace(friend, host);

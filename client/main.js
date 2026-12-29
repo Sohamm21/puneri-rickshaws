@@ -7,6 +7,7 @@ import { setLoudness } from './audio/audioContext.js';
 import { getFarShare } from './audio/farSound.js';
 import { createAccidentSound } from './audio/accidentSound.js';
 import { createBackfireSound } from './audio/backfireSound.js';
+import { createChatSound } from './audio/chatSound.js';
 import { createCarAlarmSound } from './audio/carAlarmSound.js';
 import { createCrashSound } from './audio/crashSound.js';
 import { createEngineSound } from './audio/engineSound.js';
@@ -33,6 +34,8 @@ import { keepSeatOverReload, takeSavedSeat } from './network/savedSeat.js';
 import { loadPlayer, savePlayer } from './playerSettings.js';
 import { getLoudness, loadSound, saveSound } from './soundSettings.js';
 import { getNextTime, loadTimes, saveTimes } from './timeSettings.js';
+import { createChatMenu } from './ui/chatMenu.js';
+import { createChatNote } from './ui/chatNote.js';
 import { createRivalColours } from './rivalColours.js';
 import { createConsentPopup } from './ui/consentPopup.js';
 import { showFullScreenTip } from './ui/fullScreenTip.js';
@@ -43,6 +46,7 @@ import { createMiniMap } from './ui/miniMap.js';
 import { createResultScreen } from './ui/resultScreen.js';
 import { createSoot } from './ui/soot.js';
 import { showStartupError } from './ui/startupError.js';
+import { findChatSound } from '../shared/chatSounds.js';
 import { RIVALS } from '../shared/config.js';
 import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
 import { createVolumeControl } from './ui/volumeControl.js';
@@ -63,6 +67,7 @@ const reconnectingNote = document.getElementById('reconnecting');
 const homeMusic = createHomeMusic();
 const hornSound = createHornSound();
 const rivalHorns = createRivalHorns();
+const chatSound = createChatSound();
 const startSound = createStartSound();
 const engineSound = createEngineSound();
 const skidSound = createSkidSound();
@@ -143,6 +148,16 @@ const results = createResultScreen({
 });
 const miniMap = createMiniMap();
 const addRivalColours = createRivalColours();
+// The other players on the road, with their colours.
+let shownRivals = [];
+const chatNote = createChatNote();
+const chatMenu = createChatMenu({
+  onChoose(id) {
+    chatSound.play(id);
+    room?.playChatSound(id);
+    chatNote.show({ name: 'You', colour: '#ffffff', sound: findChatSound(id).name });
+  }
+});
 const soot = createSoot();
 const match = createMatchControl({
   onQuote: (option) => room?.quote(option),
@@ -209,6 +224,10 @@ function showLoading(isLoading) {
   match.setVisible(isOnTheRoad);
   miniMap.setVisible(isOnTheRoad);
   drivingBar.hidden = !isOnTheRoad;
+  chatMenu.setVisible(isOnTheRoad);
+  if (isOnTheRoad) return;
+  chatSound.stop();
+  chatNote.hide();
 }
 
 // Whether the player shares the street, or will do so soon.
@@ -313,9 +332,18 @@ function showNextTime() {
 
 // Shows the other players on the street and on the mini map.
 function showRivals(rivals) {
-  const coloured = addRivalColours(rivals);
-  game?.showRivals(coloured);
-  miniMap.showRivals(coloured);
+  shownRivals = addRivalColours(rivals);
+  game?.showRivals(shownRivals);
+  miniMap.showRivals(shownRivals);
+}
+
+// Plays a sound that another player chose, and says who it was.
+function playForeignSound({ from, id }) {
+  const sender = shownRivals.find((rival) => rival.id === from);
+  const sound = findChatSound(id);
+  if (!sender || !sound || drivingBar.hidden) return;
+  chatSound.play(id);
+  chatNote.show({ name: sender.name, colour: sender.colour, sound: sound.name });
 }
 
 function goHome() {
@@ -379,6 +407,7 @@ async function enterRoom(getRoom, { message, explain, onEntered }) {
       onKnockdown: (numbers) => game?.showKnockdown(numbers),
       onMatch: match.receive,
       onMatchEvent: match.tell,
+      onChatSound: playForeignSound,
       onClosed: handleRoomClosed
     });
     showCodeInAddress(room.getSeat().code);

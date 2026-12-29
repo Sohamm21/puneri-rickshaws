@@ -1,0 +1,147 @@
+/* The button for sounds that the whole room hears, beside the volume, and its menu. */
+.chat-button {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 11.5rem);
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 2px solid var(--chalk);
+  border-radius: 0.4rem;
+  background: rgb(22 20 15 / 75%);
+  color: var(--chalk);
+  cursor: pointer;
+}
+
+.chat-button:hover {
+  color: var(--hood);
+}
+
+.chat-button[aria-expanded='true'] {
+  border-color: var(--hood);
+  background: var(--hood);
+  color: var(--body);
+}
+
+.chat-button:disabled {
+  color: var(--chalk);
+  cursor: default;
+  opacity: 0.45;
+}
+
+.chat-button svg {
+  width: 1.6rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.chat-menu {
+  position: fixed;
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.5rem);
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 11.5rem);
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.4rem;
+  box-sizing: border-box;
+  width: min(24rem, 100vw - 1.5rem);
+  padding: 0.5rem;
+  border-radius: 0.6rem;
+  background: rgb(22 20 15 / 92%);
+}
+
+.chat-menu button {
+  min-height: 2.75rem;
+  padding: 0.2rem 0.5rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.4rem;
+  background: none;
+  color: var(--chalk);
+  cursor: pointer;
+  font: 600 0.9375rem/1.2 var(--text-font);
+}
+
+.chat-menu button:is(:hover, :active) {
+  border-color: var(--hood);
+  background: var(--hood);
+  color: var(--body);
+}
+
+.chat :focus-visible {
+  outline: 2px solid var(--hood);
+  outline-offset: 2px;
+}
+
+/* Who played a sound, in the colour that they have on the map. */
+.chat-note {
+  gap: 0.45rem;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.chat-note::before {
+  flex: none;
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: 50%;
+  background: var(--player);
+  content: '';
+}
+
+.chat-note strong {
+  color: var(--player);
+}
+
+.chat-note span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* With a touch screen there is no slider, and the button for the view stands between. */
+.has-touch .chat-button {
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 7.2rem);
+}
+
+.has-touch .chat-menu {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* Phones held sideways are wide and not high. */
+@media (orientation: landscape) and (height <= 34rem) {
+  .chat-menu {
+    grid-template-columns: repeat(4, 1fr);
+    width: min(37rem, 100vw - 1.5rem);
+  }
+}
+
+/* Held upright the top is full, so it stands above the thumb that drives. */
+@media (orientation: portrait) and (width <= 40rem) {
+  .has-touch {
+    --above-thumbs: calc(
+      env(safe-area-inset-bottom) + 1.6rem + 2 * clamp(4rem, 20vmin, 5.25rem) + 1.4rem
+    );
+  }
+
+  .has-touch .chat-button {
+    top: auto;
+    right: auto;
+    bottom: var(--above-thumbs);
+    left: calc(
+      var(--thumb-room) + env(safe-area-inset-left) +
+        (clamp(4rem, 20vmin, 5.25rem) - 3rem) / 2
+    );
+  }
+
+  .has-touch .chat-menu {
+    top: auto;
+    bottom: calc(var(--above-thumbs) + 3.5rem);
+  }
+}
