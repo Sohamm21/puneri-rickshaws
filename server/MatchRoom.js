@@ -1,16 +1,11 @@
 import { matchMaker, Room, ServerError } from '@colyseus/core';
-import {
-  MOVES,
-  ROOM,
-  STREET_SHARING,
-  TRAFFIC_SHARING,
-  CROSSER_SHARING
-} from '../shared/config.js';
+import { ROOM, STREET_SHARING } from '../shared/config.js';
 import { cleanHorn } from '../shared/horns.js';
 import { loadMap } from '../shared/maps/index.js';
-import { createTravelCheck } from '../shared/moveRules.js';
-import { packPlace, readMove, unpackMove } from '../shared/moves.js';
+import { cleanMode, DEFAULT_MODE, hasTeams, isMode } from '../shared/modes.js';
+import { packPlace, readMove, unpackMove, unpackPlayer } from '../shared/moves.js';
 import {
+  canChangeMode,
   canPlayAgain,
   canStart,
   chooseHost,
@@ -22,10 +17,13 @@ import {
   ROOM_ERRORS
 } from '../shared/room.js';
 import { findStartSlots } from '../shared/street/startSlots.js';
-import { readKnockdown } from '../shared/people/knockdownMessage.js';
+import { packKnockdown, readKnockdown } from '../shared/people/knockdownMessage.js';
+import { drawVehicles } from '../shared/teams.js';
 import { cleanTimeOfDay } from '../shared/timeOfDay.js';
 import { packCrash, readCrash } from '../shared/traffic/crashMessage.js';
-import { createAccidentLimit } from '../shared/traffic/crashRules.js';
+import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
+import { letBang, letFall } from './bikeEvents.js';
+import { createDriver } from './driver.js';
 import { createRoomMatch } from './roomMatch.js';
 import { releaseCode, reserveCode } from './roomCodes.js';
 import { PlayerState, RoomState } from './roomState.js';
@@ -48,8 +46,7 @@ async function isCodeInUse(code) {
 export class MatchRoom extends Room {
   maxClients = ROOM.maxPlayers;
   maxMessagesPerSecond = ROOM.mostMessagesPerSecond;
-  // What only the server knows about each driver, by their id: { travel, hornAt, putBackAt,
-  // canCrash, canKnockDown }.
+  // What only the server knows about each driver, by their id, as from driver.js.
   drivers = new Map();
   // The traffic and the people on the road, from the start of the match.
   street = null;
@@ -57,6 +54,8 @@ export class MatchRoom extends Room {
   match = null;
   // Ends the wait for somebody who loads for too long. Only set while the room is loading.
   loadLimit = null;
+  // Whether the loading screen has shown the teams for long enough.
+  areTeamsRead = true;
 
   async onCreate(options) {
     this.reservedCode = await reserveCode(isCodeInUse);
@@ -68,11 +67,17 @@ export class MatchRoom extends Room {
     this.state.phase = PHASES.lobby;
     this.state.hostId = '';
     this.state.timeOfDay = cleanTimeOfDay(options?.timeOfDay);
+    this.state.mode = DEFAULT_MODE;
     await this.setPrivate(true);
+    this.onMessage('mode', (client, mode) => this.changeMode(client, mode));
     this.onMessage('start', (client) => this.startMatch(client));
-    this.onMessage('ready', (client) => this.setReady(client));
+    this.onMessage('ready', (client, mode) => this.setReady(client, mode));
     this.onMessage('move', (client, message) => this.movePlayer(client, message));
     this.onMessage('horn', (client) => this.soundHorn(client));
+    this.onMessage('bang', (client) => letBang(this.getParts(client), getNow()));
+    this.onMessage('fall', (client, side) =>
+      letFall(this.getParts(client), side, getNow())
+    );
     this.onMessage('crash', (client, message) => this.crashInto(client, message));
     this.onMessage('knockdown', (client, message) => this.knockDown(client, message));
     this.onMessage('quote', (client, option) =>
@@ -98,7 +103,10 @@ export class MatchRoom extends Room {
     player.horn = cleanHorn(options?.horn);
     player.isConnected = true;
     player.isReady = false;
+    player.vehicle = DEFAULT_VEHICLE;
     player.horns = 0;
+    player.bangs = 0;
+    player.falls = 0;
     players.set(client.sessionId, player);
     this.updateHost();
   }
@@ -154,10 +162,20 @@ export class MatchRoom extends Room {
     this.state.hostId = chooseHost(this.state.players.entries(), this.state.hostId);
   }
 
-  // Notes that somebody's page has loaded the street, which can be long before the match.
-  setReady(client) {
+  // The host chooses what is played. The other mode needs other vehicles, so every page has to say again
+  // that it is ready.
+  changeMode(client, mode) {
+    const { state } = this;
+    if (!canChangeMode(state, client.sessionId)) return;
+    if (!isMode(mode) || mode === state.mode) return;
+    state.mode = mode;
+    for (const player of state.players.values()) player.isReady = false;
+  }
+
+  // Notes that somebody's page has loaded all that `mode` needs, which can be long before the match.
+  setReady(client, mode) {
     const player = this.state.players.get(client.sessionId);
-    if (!player) return;
+    if (!player || cleanMode(mode) !== this.state.mode) return;
     player.isReady = true;
     this.driveWhenReady();
   }
@@ -168,21 +186,33 @@ export class MatchRoom extends Room {
     const { hostId, phase, players } = this.state;
     const connectedCount = countConnected(players.values());
     if (!canStart({ hostId, phase, connectedCount }, client.sessionId)) return;
-    // Nobody waits for a player who was away already.
-    for (const player of players.values()) if (!player.isConnected) player.isReady = true;
+    // Drawn now and not later, so that the loading screen can show the teams.
+    const vehicles = drawVehicles(this.state.mode, players, Math.random);
+    for (const [id, player] of players) {
+      player.vehicle = vehicles.get(id);
+      // Nobody waits for a player who was away already.
+      if (!player.isConnected) player.isReady = true;
+    }
     this.state.phase = PHASES.loading;
     this.loadLimit = this.clock.setTimeout(
       () => this.startDriving(),
       ROOM.loadTime * 1000
     );
+    this.areTeamsRead = !hasTeams(this.state.mode);
+    if (!this.areTeamsRead) {
+      this.clock.setTimeout(() => {
+        this.areTeamsRead = true;
+        this.driveWhenReady();
+      }, ROOM.teamsTime * 1000);
+    }
     this.driveWhenReady();
   }
 
   // Ends the loading as soon as nobody has to be waited for.
   driveWhenReady() {
     const { phase, players } = this.state;
-    if (phase === PHASES.loading && isEverybodyReady(players.values()))
-      this.startDriving();
+    if (phase !== PHASES.loading || !this.areTeamsRead) return;
+    if (isEverybodyReady(players.values())) this.startDriving();
   }
 
   // Sends everybody onto the road, each to a place of their own.
@@ -191,14 +221,7 @@ export class MatchRoom extends Room {
     this.loadLimit = null;
     [...this.state.players].forEach(([id, player], i) => {
       player.assign(packPlace(startSlots[i]));
-      const travel = createTravelCheck(map, getNow());
-      this.drivers.set(id, {
-        travel,
-        hornAt: -Infinity,
-        putBackAt: -Infinity,
-        canCrash: createAccidentLimit(TRAFFIC_SHARING.crash),
-        canKnockDown: createAccidentLimit(CROSSER_SHARING.knockdown)
-      });
+      this.drivers.set(id, createDriver(map, player.vehicle, getNow()));
     });
     this.state.phase = PHASES.driving;
     this.runMatch();
@@ -219,7 +242,7 @@ export class MatchRoom extends Room {
     let lastTime = getNow();
     this.setTimestep(() => {
       const now = getNow();
-      const rickshaws = [...players.values()].map(unpackMove);
+      const rickshaws = [...players.values()].map(unpackPlayer);
       this.street.advance(now - lastTime, { rickshaws });
       this.match.update(now - lastTime, this.getPlaces());
       lastTime = now;
@@ -261,14 +284,13 @@ export class MatchRoom extends Room {
   // stay at the last good place, and their page is told to go back to it.
   movePlayer(client, message) {
     const driver = this.drivers.get(client.sessionId);
-    const move = readMove(message);
-    if (!driver || !move) return;
+    const move = driver && readMove(message, driver.vehicle);
+    if (!move) return;
     const player = this.state.players.get(client.sessionId);
     const now = getNow();
     if (driver.travel.accept(player, move, now)) {
       player.assign(move);
-    } else if (now - driver.putBackAt >= MOVES.putBackPause) {
-      driver.putBackAt = now;
+    } else if (driver.canPutBack(now)) {
       client.send('putBack');
     }
   }
@@ -278,9 +300,9 @@ export class MatchRoom extends Room {
   crashInto(client, message) {
     const driver = this.drivers.get(client.sessionId);
     if (!driver?.canCrash(getNow())) return;
-    const crash = readCrash(message, this.street.vehicles.length);
+    const crash = readCrash(message, this.street.vehicles.length, driver.vehicle);
     if (!crash) return;
-    const player = unpackMove(this.state.players.get(client.sessionId));
+    const player = unpackPlayer(this.state.players.get(client.sessionId));
     if (!this.street.crash(crash, player)) return;
     this.match.crash(client.sessionId, crash.impact.hardness);
     this.broadcast('crash', packCrash(crash.index, crash.impact, crash.rickshaw));
@@ -290,22 +312,31 @@ export class MatchRoom extends Room {
   knockDown(client, message) {
     const driver = this.drivers.get(client.sessionId);
     if (!driver?.canKnockDown(getNow())) return;
-    const claim = readKnockdown(message, this.street.crossers.length);
+    const claim = readKnockdown(message, this.street.crossers.length, driver.vehicle);
     if (!claim) return;
-    const player = unpackMove(this.state.players.get(client.sessionId));
+    const player = unpackPlayer(this.state.players.get(client.sessionId));
     if (!this.street.knockDown(claim, player)) return;
     this.match.knockDown(client.sessionId);
-    this.broadcast('knockdown', message);
+    // Not the message itself, because what was too much in it has been cut down.
+    const { id, place, pose, rickshaw } = claim;
+    this.broadcast(
+      'knockdown',
+      packKnockdown({ id, ...place, fall: { pose } }, rickshaw)
+    );
+  }
+
+  // All that belongs to a player on the road, for bikeEvents.js. Without a match some of it is missing.
+  getParts({ sessionId: id }) {
+    const { street, match } = this;
+    const player = this.state.players.get(id);
+    return { id, driver: this.drivers.get(id), player, street, match };
   }
 
   // Lets the others and the street hear a player's horn, but not without end.
   soundHorn(client) {
-    const driver = this.drivers.get(client.sessionId);
-    const now = getNow();
-    if (!driver || now - driver.hornAt < MOVES.hornPause) return;
-    driver.hornAt = now;
-    const player = this.state.players.get(client.sessionId);
+    const { driver, player, street } = this.getParts(client);
+    if (!driver?.canHonk(getNow())) return;
     player.horns = (player.horns + 1) % 256;
-    this.street.honk(unpackMove(player));
+    street.honk(unpackPlayer(player));
   }
 }

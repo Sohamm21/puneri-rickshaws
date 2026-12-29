@@ -1,5 +1,6 @@
-import { MOVES, RICKSHAW, WORLD } from './config.js';
+import { WORLD } from './config.js';
 import { angleDifference, clamp } from './math.js';
+import { DEFAULT_VEHICLE, getBelievedSpeed, getVehicleNumbers } from './vehicles.js';
 
 // How the page and the server tell each other where a rickshaw is: whole numbers in a fixed order,
 // which take about 25 bytes. These are the steps per metre, radian or metre a second.
@@ -10,7 +11,6 @@ const FURTHEST = (WORLD.groundSize / 2) * STEPS.x;
 // The most that these can really be. Anything beyond it is cut down.
 const MOST = {
   yaw: Math.ceil(Math.PI * STEPS.yaw),
-  speed: RICKSHAW.maxSpeed * MOVES.speedSlack * STEPS.speed,
   steer: STEPS.steer,
   tilt: Math.round((Math.PI / 2) * STEPS.tilt)
 };
@@ -33,15 +33,17 @@ export function packMove(state, time) {
   ];
 }
 
-// Reads a message from anybody. Returns whole numbers by name, or null if it makes no sense.
-export function readMove(message) {
+// Reads a message from anybody who drives this `vehicle`. Returns whole numbers by name, or null if it
+// makes no sense.
+export function readMove(message, vehicle = DEFAULT_VEHICLE) {
   if (!Array.isArray(message) || message.length !== NAMES.length) return null;
   if (!message.every(Number.isInteger)) return null;
   const move = Object.fromEntries(NAMES.map((name, i) => [name, message[i]]));
   if (move.time < 0 || move.time > LATEST_TIME) return null;
   if (Math.abs(move.x) > FURTHEST || Math.abs(move.z) > FURTHEST) return null;
-  for (const [name, most] of Object.entries(MOST)) {
-    move[name] = Math.round(clamp(move[name], -most, most));
+  const most = { ...MOST, speed: getBelievedSpeed(vehicle) * STEPS.speed };
+  for (const [name, limit] of Object.entries(most)) {
+    move[name] = Math.round(clamp(move[name], -limit, limit));
   }
   return move;
 }
@@ -51,4 +53,10 @@ export function unpackMove(packed) {
   const state = { time: packed.time / 1000, y: 0 };
   for (const [name, steps] of Object.entries(STEPS)) state[name] = packed[name] / steps;
   return state;
+}
+
+// The driving state of a player in the room state, with the size of what they drive.
+export function unpackPlayer(player) {
+  const { halfWidth, halfLength } = getVehicleNumbers(player.vehicle);
+  return { ...unpackMove(player), halfWidth, halfLength };
 }

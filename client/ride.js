@@ -1,9 +1,9 @@
 import { BIKE, CAMERA, DRIVER_CAMERA, RICKSHAW } from '../shared/config.js';
 import { createBikeFall, getDrawnLean } from '../shared/bikeFall.js';
+import { getDrawnSteer } from './bike/drawnSteer.js';
 import { STEERING } from './bike/measures.js';
 import { createThrownRiders } from './bike/thrownRiders.js';
 import { createBikeModel } from './bike/model.js';
-import { getSteerAngle } from './rickshaw/driving.js';
 import { createEngine } from './rickshaw/engine.js';
 import { createHandlebarShake } from './rickshaw/handlebarShake.js';
 import { createIgnition } from './rickshaw/ignition.js';
@@ -66,10 +66,7 @@ function createBike(surroundings) {
     chaseView: { ...CAMERA, ...BIKE.camera },
     driverView: { ...DRIVER_CAMERA, ...BIKE.driverCamera },
     draw(state, { bump, bar, pose }, dt) {
-      // The bar turns as far as the front wheel does, and flops over when the bike lies down.
-      const turned = (state.steer * getSteerAngle(state.speed, BIKE)) / STEERING.turn;
-      const flopped = -pose.lie * BIKE.fall.barFlop;
-      const steer = turned + flopped + bar.turn / STEERING.turn;
+      const steer = getDrawnSteer(state, pose) + bar.turn / STEERING.turn;
       rider.root.visible = !fall.isDown();
       silencer.update(dt);
       model.update(

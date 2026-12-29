@@ -51,7 +51,7 @@ import { createTransfer } from './world/passengers/transfer.js';
 import { createPhysicsWorld } from './world/physics.js';
 import { loadScans } from './world/scans.js';
 import { createScene } from './world/scene.js';
-import { createRivals } from './world/rivals/index.js';
+import { createRivalStage } from './world/rivals/rivalStage.js';
 import { createSpitTargets } from './world/spitTargets.js';
 import { createSkidMarks, getSkidWheels } from './world/skidMarks.js';
 import { createStreet } from './world/street/index.js';
@@ -82,7 +82,8 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // `onSharedCrash` gets the numbers of crashMessage.js for each accident with the
 // traffic of a room, and `onSharedKnockdown` those of knockdownMessage.js. For the match of somebody
 // who drives alone, `onOwnCrash` gets how hard each of these accidents was, and `onOwnKnockdown` is
-// called for each person, and `onFall` when a bike goes over. `onPothole` gets the number of a pothole that was hit hard. `timeOfDay` is one of shared/timeOfDay.js,
+// called for each person. `onFall` gets the side that the player's bike goes over to, 1 for right and -1 for
+// left, and `onRivalBang` how many metres away the silencer of another one bangs. `onPothole` gets the number of a pothole that was hit hard. `timeOfDay` is one of shared/timeOfDay.js,
 // and `mapId` one of shared/maps/index.js, or nothing for the default map.
 export async function createGame(
   container,
@@ -108,6 +109,7 @@ export async function createGame(
     onSkid,
     onMove,
     onRivalHorn,
+    onRivalBang,
     onPassengerCall,
     onLoading
   }
@@ -234,10 +236,20 @@ export async function createGame(
   const lampShadows = createLampShadows(street.lampHeads, lampCasters.getFixed());
 
   let shownTime = null;
-  // The other players. Only built for a room, so driving alone costs nothing extra.
-  let rivals = null;
-  // When they can be shown.
-  let rivalsReady = null;
+  const rivals = createRivalStage({
+    renderer,
+    scene,
+    camera,
+    getNightfall: () => DAYLIGHT[shownTime].nightfall,
+    getRoadHeight: (x, z) => map.surfaceHeightAt(x, z) + getBreaker(x, z),
+    getGroundHeight,
+    getFreeWay,
+    onHorn: onRivalHorn,
+    onBang({ state, pipeEnd, distance }) {
+      onRivalBang(distance);
+      spreadBang(state, pipeEnd);
+    }
+  });
 
   // When each kind of vehicle can be shown, and which ones have been drawn before.
   const vehiclesReady = { [DEFAULT_VEHICLE]: Promise.resolve() };
@@ -256,7 +268,7 @@ export async function createGame(
     traffic.setEvening(isEvening(name));
     const { nightfall } = DAYLIGHT[name];
     for (const lit of [street, trafficView, ...getModels()]) lit.setNightfall(nightfall);
-    rivals?.setNightfall(nightfall);
+    rivals.setNightfall(nightfall);
   }
   showTimeOfDay(timeOfDay, firstSky);
   await prepareShaders(renderer, scene, camera, {
@@ -321,11 +333,16 @@ export async function createGame(
     await prepareShaders(renderer, scene, camera, { root });
   }
 
+  // The same, unless that has been done.
+  function buildVehicle(kind) {
+    vehiclesReady[kind] ??= addVehicle(kind);
+    return vehiclesReady[kind];
+  }
+
   // Lets the player drive another kind of vehicle, one of shared/vehicles.js. Only while parked.
   async function setVehicle(kind) {
     wantedVehicle = kind;
-    vehiclesReady[kind] ??= addVehicle(kind);
-    await vehiclesReady[kind];
+    await buildVehicle(kind);
     // By now another one may have been chosen.
     if (wantedVehicle !== kind || rides[kind] === ride) return;
     const isNew = !seenVehicles.has(kind);
@@ -364,31 +381,12 @@ export async function createGame(
     passengers.show(view);
   }
 
-  // Builds the rickshaws of the other players ahead of time.
-  async function addRivals() {
-    rivals = createRivals({
-      getRoadHeight: (x, z) => map.surfaceHeightAt(x, z) + getBreaker(x, z),
-      onHorn: onRivalHorn
-    });
-    rivals.setNightfall(DAYLIGHT[shownTime].nightfall);
-    rivals.group.visible = false;
-    scene.add(rivals.group);
-    await prepareShaders(renderer, scene, camera, { root: rivals.group });
-    rivals.group.visible = true;
-    warmUp(renderer, scene, camera, rivals.group);
-  }
-
-  // Gets everything ready that the player needs: their vehicle, and in a room the other players.
-  // Does nothing more if that has been done.
-  async function prepare({ vehicle, hasRivals }) {
-    if (hasRivals) rivalsReady ??= addRivals();
-    await Promise.all([setVehicle(vehicle), rivalsReady]);
-  }
-
-  // Shows the other players as listed by roomConnection.js, or nobody.
-  function showRivals(players) {
-    if (players.length > 0) rivalsReady ??= addRivals();
-    rivals?.receive(players, performance.now() / 1000, currentState);
+  // Gets everything ready that the player needs: their vehicle, and in a room the other players. With
+  // `hasBikes` anybody in the room may get a bike in a moment. Does nothing more if that has been done.
+  async function prepare({ vehicle, hasRivals, hasBikes }) {
+    if (hasBikes) await buildVehicle('bike');
+    if (hasRivals) await rivals.prepare({ hasBikes });
+    await setVehicle(vehicle);
   }
 
   // How it moved over the ground just before the last hit, and where it faced when it last fell.
@@ -416,11 +414,17 @@ export async function createGame(
   function backfire() {
     ride.model.bang();
     onBackfire(ride.silencer.getHeat());
-    smoke.burst(currentState, ride.model.getPipeEnd());
     ride.suspension.jolt({ along: BACKFIRE.jolt, across: 0 });
     traffic.honk(currentState, { isBang: true });
-    street.hearBang(currentState);
-    parkedCars.scare(currentState);
+    spreadBang(currentState, ride.model.getPipeEnd());
+  }
+
+  // Smoke from the silencer of the player or of somebody else, whose bike has this driving `state`, and
+  // everybody who jumps. In a room the server decides what the traffic does.
+  function spreadBang(state, pipeEnd) {
+    smoke.burst(state, pipeEnd);
+    street.hearBang(state);
+    parkedCars.scare(state);
   }
 
   // Whether the camera is in the driver's head. Nobody wants to look through the eyes of a rider who falls.
@@ -476,7 +480,7 @@ export async function createGame(
     driving.spinOut(side);
     onScooterKnock(1);
     if (isInCabin) prepareView();
-    onFall();
+    onFall(side);
   }
 
   // Lets the rickshaw rock and the bang be heard after an accident with some `kind` of vehicle that
@@ -499,7 +503,8 @@ export async function createGame(
     feelAccident(vehicle.kind, impact, away, TRAFFIC.kinds[vehicle.kind].mass);
     // Pushing another two-wheeler on without a fall is no crash for a passenger.
     if (!impact.vehicle.isUpright) onOwnCrash(impact.hardness);
-    if (!traffic.isShared()) return;
+    // The server would knock over a two-wheeler that is only shoved.
+    if (!traffic.isShared() || impact.vehicle.isUpright) return;
     onSharedCrash(packCrash(traffic.vehicles.indexOf(vehicle), impact, state));
   }
 
@@ -546,7 +551,7 @@ export async function createGame(
       velocityBefore = driving.getVelocity();
       driving.update(readControls(), dt);
       traffic.update(dt, {
-        rickshaws: [currentState, ...(rivals?.getStates() ?? [])],
+        rickshaws: [currentState, ...rivals.getStates()],
         people: street.getPeopleInTraffic(),
         obstacles: [
           ...parkedScooters.getObstacles(),
@@ -589,7 +594,7 @@ export async function createGame(
     lastTime = now;
 
     ride.ignition.update(frameTime);
-    rivals?.update(now / 1000, frameTime);
+    rivals.update(now / 1000, frameTime);
     const progress = advancePhysics(frameTime);
     const visibleState = interpolateState(previousState, currentState, progress);
     if (isDriving) onMove(visibleState, now / 1000);
@@ -633,7 +638,9 @@ export async function createGame(
     } else {
       menuCamera.update(visibleState, frameTime);
     }
-    rivals?.draw(camera, window.innerHeight);
+    // Before anything looks at how far away the camera is.
+    inspector?.update();
+    rivals.draw(camera, window.innerHeight, frameTime);
     passengers.update(camera, window.innerHeight, frameTime);
     // Nobody calls an auto that has somebody on board.
     if (isDriving && ride.isCalled && !shownTrip)
@@ -658,14 +665,20 @@ export async function createGame(
     lampShadows.update(renderer, camera, (place, reach) =>
       lampCasters.getMovingNear(place, reach, visibleState, progress)
     );
-    inspector?.update();
     renderer.render(scene, camera);
   });
 
   // Lets whoever builds the game look at things from close by. Not in the published page.
   if (import.meta.env.DEV) {
     const { createInspector } = await import('./inspector.js');
-    inspector = createInspector({ camera, renderer, map, traffic, onLook: putBack });
+    inspector = createInspector({
+      camera,
+      renderer,
+      map,
+      traffic,
+      getRivals: rivals.getStates,
+      onLook: putBack
+    });
   }
 
   // Puts the rickshaw at { x, z, yaw } without sliding there.
@@ -706,7 +719,8 @@ export async function createGame(
     setDriving,
     prepare,
     setTimeOfDay,
-    showRivals,
+    // The other players as listed by roomConnection.js, or nobody.
+    showRivals: (players) => rivals.receive(players, currentState),
     putBack,
     setCovered: (isOn) => (isCovered = isOn),
     shareStreet,

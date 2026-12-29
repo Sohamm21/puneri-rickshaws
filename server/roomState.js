@@ -4,8 +4,10 @@ import { schema, t } from '@colyseus/schema';
 export const PlayerState = schema({
   name: t.string(),
   horn: t.string(),
+  // One of shared/vehicles.js, drawn anew for each match.
+  vehicle: t.string(),
   isConnected: t.boolean(),
-  // Whether their page has loaded the street.
+  // Whether their page has loaded all that the mode of the room needs.
   isReady: t.boolean(),
   // Where they drive, in the whole numbers of shared/moves.js, and by whose clock.
   time: t.uint32(),
@@ -16,7 +18,11 @@ export const PlayerState = schema({
   steer: t.int8(),
   tilt: t.int16(),
   // How often they have sounded their horn. After 255 it starts again at 0.
-  horns: t.uint8()
+  horns: t.uint8(),
+  // The same for the bangs and falls of a bike, and which side it last fell to: 1 for right, -1 for left.
+  bangs: t.uint8(),
+  falls: t.uint8(),
+  fallSide: t.int8()
 });
 
 // Colyseus sends changes to this to everybody in the room.
@@ -24,5 +30,7 @@ export const RoomState = schema({
   phase: t.string(),
   hostId: t.string(),
   timeOfDay: t.string(),
+  // One of shared/modes.js.
+  mode: t.string(),
   players: t.map(PlayerState)
 });

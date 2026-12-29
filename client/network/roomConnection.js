@@ -1,7 +1,9 @@
 import { ROOM } from '../../shared/config.js';
+import { cleanMode } from '../../shared/modes.js';
 import { unpackMove } from '../../shared/moves.js';
 import { PHASES } from '../../shared/room.js';
 import { cleanTimeOfDay } from '../../shared/timeOfDay.js';
+import { cleanVehicle } from '../../shared/vehicles.js';
 import { createLineDelay } from './lineDelay.js';
 import { createMoveSender } from './moveSender.js';
 import { limitTime, untilAborted, waitForServer } from './serverWait.js';
@@ -18,21 +20,19 @@ function getServerAddress() {
 
 // Plain copy of the room for the screens, so they do not depend on Colyseus.
 function describeRoom(room) {
-  const { phase, hostId, timeOfDay, players } = room.state;
+  const { phase, hostId, timeOfDay, mode, players } = room.state;
   return {
     code: room.roomId,
     phase,
     hostId,
     timeOfDay: cleanTimeOfDay(timeOfDay),
+    mode: cleanMode(mode),
     myId: room.sessionId,
     isReconnecting: room.reconnection.isReconnecting,
-    players: [...players.entries()].map(([id, { name, horn, isConnected, isReady }]) => ({
-      id,
-      name,
-      horn,
-      isConnected,
-      isReady
-    }))
+    players: [...players.entries()].map(([id, player]) => {
+      const { name, horn, vehicle, isConnected, isReady } = player;
+      return { id, name, horn, vehicle: cleanVehicle(vehicle), isConnected, isReady };
+    })
   };
 }
 
@@ -50,8 +50,19 @@ function listRivals({ state, sessionId }) {
   return [...state.players.entries()]
     .filter(([id]) => id !== sessionId)
     .map(([id, player]) => {
-      const { name, horn, horns, time, x, z, yaw, speed, steer, tilt } = player;
-      return { id, name, horn, horns, move: { time, x, z, yaw, speed, steer, tilt } };
+      const { name, horn, horns, bangs, falls, fallSide } = player;
+      const { time, x, z, yaw, speed, steer, tilt } = player;
+      return {
+        id,
+        name,
+        vehicle: cleanVehicle(player.vehicle),
+        horn,
+        horns,
+        bangs,
+        falls,
+        fallSide,
+        move: { time, x, z, yaw, speed, steer, tilt }
+      };
     });
 }
 
@@ -86,7 +97,8 @@ function wrapRoom(
   }
 ) {
   let hasLeft = false;
-  let isReady = false;
+  // The mode that this page has loaded everything for.
+  let readyFor = null;
   let shown = null;
   const showChange = () => {
     if (hasLeft || !room.state?.players) return;
@@ -112,7 +124,7 @@ function wrapRoom(
     // Colyseus still has to tell the server that this page is back.
     queueMicrotask(() => {
       room.send('sync');
-      if (isReady) room.send('ready');
+      if (readyFor !== null) room.send('ready', readyFor);
     });
   });
   room.onMessage('putBack', () => {
@@ -142,11 +154,16 @@ function wrapRoom(
   room.send('sync');
   return {
     start: () => room.send('start'),
-    // Says that this page has loaded the street. Telling it again does nothing.
-    setReady() {
-      if (isReady) return;
-      isReady = true;
-      if (isOpen()) room.send('ready');
+    // Says that this page has loaded all that `mode` needs, unless the server knows it already. It forgets
+    // that when the mode changes.
+    setReady(mode) {
+      readyFor = mode;
+      if (isOpen() && !room.state?.players?.get(room.sessionId)?.isReady)
+        room.send('ready', mode);
+    },
+    // Chooses what is played, if this player is the host. `mode` is one of shared/modes.js.
+    setMode(mode) {
+      if (isOpen()) room.send('mode', mode);
     },
     // Takes everybody back to the lobby after a match, if this player is the host.
     playAgain: () => room.send('again'),
@@ -164,6 +181,14 @@ function wrapRoom(
     },
     honk() {
       if (isOpen()) room.send('horn');
+    },
+    // Lets the others hear the silencer of this player's bike.
+    bang() {
+      if (isOpen()) room.send('bang');
+    },
+    // Says that this player's bike fell to a `side`, 1 for right and -1 for left.
+    fall(side) {
+      if (isOpen()) room.send('fall', side);
     },
     // Tells the others about an accident with the traffic, as packed by crashMessage.js.
     crash(numbers) {

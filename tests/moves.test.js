@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { MOVES, RICKSHAW, ROOM, STREET } from '../shared/config.js';
+import { BIKE, MOVES, RICKSHAW, ROOM, STREET } from '../shared/config.js';
 import { loadMap } from '../shared/maps/index.js';
 import { createTravelCheck, isOnStreet } from '../shared/moveRules.js';
-import { packMove, packPlace, readMove, unpackMove } from '../shared/moves.js';
+import {
+  packMove,
+  packPlace,
+  readMove,
+  unpackMove,
+  unpackPlayer
+} from '../shared/moves.js';
 import { areTouching } from '../shared/street/footprint.js';
 import { SCOOTER_FOOTPRINT } from '../shared/street/scooterParking.js';
 import { findStartSlots } from '../shared/street/startSlots.js';
@@ -31,6 +37,16 @@ describe('move messages', () => {
       expect(readMove(bad)).toBeNull();
     }
     expect(unpackMove(readMove(spoil(4, 1e6))).speed).toBeLessThan(20);
+  });
+
+  it('may be faster for a bike, which is also smaller', () => {
+    const fast = packMove({ ...STATE, speed: 50 }, 1);
+    const speedOf = (vehicle) => unpackMove(readMove(fast, vehicle)).speed;
+    expect(speedOf('bike')).toBeGreaterThan(BIKE.maxSpeed);
+    expect(speedOf('auto')).toBeLessThan(speedOf('bike'));
+    const sizeOf = (vehicle) => unpackPlayer({ ...readMove(fast), vehicle }).halfWidth;
+    expect(sizeOf('bike')).toBe(BIKE.halfWidth);
+    expect(sizeOf('auto')).toBe(RICKSHAW.halfWidth);
   });
 });
 
@@ -70,8 +86,8 @@ describe('checking moves', () => {
   });
 
   it('lets somebody drive at top speed, but not faster', () => {
-    const drive = (speed) => {
-      const { accept } = createTravelCheck(map, 0);
+    const drive = (speed, vehicle) => {
+      const { accept } = createTravelCheck(map, 0, vehicle);
       let from = at(100);
       for (let time = 0.05; time < 20; time += 0.05) {
         const to = at(100 + speed * time);
@@ -82,6 +98,8 @@ describe('checking moves', () => {
     };
     expect(drive(RICKSHAW.maxSpeed)).toBe(true);
     expect(drive(RICKSHAW.maxSpeed * 1.8)).toBe(false);
+    expect(drive(BIKE.maxSpeed, 'bike')).toBe(true);
+    expect(drive(BIKE.maxSpeed * MOVES.speedSlack, 'auto')).toBe(false);
   });
 
   it('takes moves that a bad line held up, all at once', () => {

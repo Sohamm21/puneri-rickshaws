@@ -1,8 +1,7 @@
-import { MOVES, RICKSHAW, ROOM, STREET } from './config.js';
+import { MOVES, ROOM, STREET } from './config.js';
 import { unpackMove } from './moves.js';
 import { isNearLane } from './street/lanes.js';
-
-const FASTEST = RICKSHAW.maxSpeed * MOVES.speedSlack;
+import { DEFAULT_VEHICLE, getBelievedSpeed } from './vehicles.js';
 
 // Whether a rickshaw can be here at all: on the main road, in one of its lanes
 // or on one of the roads around it.
@@ -13,10 +12,11 @@ export function isOnStreet({ road, lanes, network }, x, z) {
   return isNearLane(lanes, x, z, margin) || network.isNearRoute(x, z, margin);
 }
 
-// Judges the moves of one driver, who starts at `startTime`. Nobody gets further than the time
+// Judges the moves of one driver of this `vehicle`, who starts at `startTime`. Nobody gets further than the time
 // that has passed allows. Unused time is kept, because moves that were held up arrive all at once,
 // but no more of it than one bad moment on the line.
-export function createTravelCheck(map, startTime) {
+export function createTravelCheck(map, startTime, vehicle = DEFAULT_VEHICLE) {
+  const fastest = getBelievedSpeed(vehicle);
   let lastTime = startTime;
   let metresLeft = 0;
 
@@ -26,8 +26,8 @@ export function createTravelCheck(map, startTime) {
     const silence = Math.min(now - lastTime, ROOM.reconnectTime);
     lastTime = now;
     // Whoever lost the connection drives on meanwhile, so a long silence counts in full.
-    const most = Math.max(silence, MOVES.lagTime) * FASTEST;
-    metresLeft = Math.min(metresLeft + silence * FASTEST, most);
+    const most = Math.max(silence, MOVES.lagTime) * fastest;
+    metresLeft = Math.min(metresLeft + silence * fastest, most);
     const [before, after] = [unpackMove(from), unpackMove(to)];
     const metres = Math.hypot(after.x - before.x, after.z - before.z);
     if (metres > metresLeft || !isOnStreet(map, after.x, after.z)) return false;

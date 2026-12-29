@@ -1,0 +1,33 @@
+import {
+  BACKFIRE,
+  BIKE,
+  CROSSER_SHARING,
+  MOVES,
+  TRAFFIC_SHARING
+} from '../shared/config.js';
+import { createTravelCheck } from '../shared/moveRules.js';
+import { createAccidentLimit } from '../shared/traffic/crashRules.js';
+
+// Whoever keeps pressing gets a few bangs while the silencer heats up, and as many again while it cools.
+const BANGS = { mostInLimitTime: 2 * BACKFIRE.bangs, limitTime: BACKFIRE.coolingTime };
+const FALLS = { mostInLimitTime: 1, limitTime: BIKE.fall.downTime };
+
+// What only the server knows about somebody who drives this `vehicle` from the time `now` on: whether they
+// can have got somewhere, and how often they may do things.
+export function createDriver(map, vehicle, now) {
+  const isBike = vehicle === 'bike';
+  const never = () => false;
+  return {
+    vehicle,
+    travel: createTravelCheck(map, now, vehicle),
+    canHonk: createAccidentLimit({ mostInLimitTime: 1, limitTime: MOVES.hornPause }),
+    canPutBack: createAccidentLimit({
+      mostInLimitTime: 1,
+      limitTime: MOVES.putBackPause
+    }),
+    canCrash: createAccidentLimit(TRAFFIC_SHARING.crash),
+    canKnockDown: createAccidentLimit(CROSSER_SHARING.knockdown),
+    canBang: isBike ? createAccidentLimit(BANGS) : never,
+    canFall: isBike ? createAccidentLimit(FALLS) : never
+  };
+}

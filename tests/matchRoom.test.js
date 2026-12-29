@@ -4,7 +4,7 @@ import { matchMaker } from '@colyseus/core';
 import { joinRoom, openRoom, returnToRoom } from '../client/network/roomConnection.js';
 import { describeError, describeReturnError } from '../client/network/roomErrors.js';
 import { createGameServer } from '../server/createGameServer.js';
-import { MATCH, MOVES, ROOM } from '../shared/config.js';
+import { BACKFIRE, MATCH, MOVES, ROOM } from '../shared/config.js';
 import { findKerbSpots } from '../shared/match/kerbSpots.js';
 import { packMove, unpackMove } from '../shared/moves.js';
 import { countConnected, PHASES } from '../shared/room.js';
@@ -393,6 +393,112 @@ describe('match room', () => {
     } finally {
       MATCH.length = usualLength;
     }
+  });
+
+  describe('with bikes against autos', () => {
+    const usualTime = ROOM.teamsTime;
+    beforeAll(() => (ROOM.teamsTime = 0.3));
+    afterAll(() => (ROOM.teamsTime = usualTime));
+
+    const isBike = (room, { sessionId }) =>
+      room.state.players.get(sessionId).vehicle === 'bike';
+    // Two friends on the road, the one on the bike first.
+    async function startTeams() {
+      const host = await open();
+      const friend = await join(host);
+      await vi.waitFor(() => expect(getNames(host)).toHaveLength(2));
+      host.send('mode', 'mafia');
+      await vi.waitFor(() => expect(friend.state.mode).toBe('mafia'));
+      host.send('ready', 'mafia');
+      friend.send('ready', 'mafia');
+      host.send('start');
+      await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.loading));
+      expect(isBike(friend, host)).not.toBe(isBike(friend, friend));
+      await vi.waitFor(() => expect(host.state.phase).toBe(PHASES.driving));
+      return isBike(friend, host) ? [host, friend] : [friend, host];
+    }
+
+    it('lets only the host choose the mode, and waits until all pages have it', async () => {
+      const host = await open();
+      const friend = await join(host);
+      await vi.waitFor(() =>
+        expect(getPlayers(host).every((one) => one.isReady)).toBe(true)
+      );
+      friend.send('mode', 'mafia');
+      for (const bad of ['tanks', null, { id: 'mafia' }]) host.send('mode', bad);
+      await pause(150);
+      expect(host.state.mode).toBe('autos');
+      host.send('mode', 'mafia');
+      await vi.waitFor(() => expect(friend.state.mode).toBe('mafia'));
+      await vi.waitFor(() =>
+        expect(getPlayers(friend).map(({ isReady }) => isReady)).toEqual([false, false])
+      );
+      // What was loaded for the other mode is not enough.
+      friend.send('ready', 'autos');
+      host.send('ready', 'mafia');
+      host.send('start');
+      await pause(500);
+      expect(host.state.phase).toBe(PHASES.loading);
+      host.send('mode', 'autos');
+      friend.send('ready', 'mafia');
+      await vi.waitFor(() => expect(host.state.phase).toBe(PHASES.driving));
+      expect(host.state.mode).toBe('mafia');
+      await Promise.all([host.leave(), friend.leave()]);
+    });
+
+    it('gives autos only in the usual mode, and lets nobody there bang', async () => {
+      const { host, friend } = await startDriving();
+      expect(getPlayers(friend).map(({ vehicle }) => vehicle)).toEqual(['auto', 'auto']);
+      host.send('bang');
+      host.send('fall', 1);
+      await pause(200);
+      expect(friend.state.players.get(host.sessionId)).toMatchObject({
+        bangs: 0,
+        falls: 0
+      });
+      await Promise.all([host.leave(), friend.leave()]);
+    });
+
+    it('keeps the vehicle over a reload, and hands the choice to the next host', async () => {
+      const [bike, auto] = await startTeams();
+      const { reconnectionToken } = bike;
+      await drop(bike);
+      const back = await client.reconnect(reconnectionToken);
+      await vi.waitFor(() => expect(back.state?.phase).toBe(PHASES.driving));
+      expect(isBike(back, back)).toBe(true);
+      await Promise.all([back.leave(), auto.leave()]);
+
+      const host = await open();
+      const friend = await join(host);
+      host.send('mode', 'mafia');
+      await vi.waitFor(() => expect(friend.state.mode).toBe('mafia'));
+      await host.leave();
+      await vi.waitFor(() => expect(friend.state.hostId).toBe(friend.sessionId));
+      expect(friend.state.mode).toBe('mafia');
+      friend.send('mode', 'autos');
+      await vi.waitFor(() => expect(friend.state.mode).toBe('autos'));
+      await friend.leave();
+    });
+
+    it('lets the others know about bangs and falls, but not too many', async () => {
+      const [bike, auto] = await startTeams();
+      const seen = () => auto.state.players.get(bike.sessionId);
+      for (let i = 0; i < 30; i++) bike.send('bang');
+      for (const side of [0, 'x', null, 5]) bike.send('fall', side);
+      await pause(150);
+      expect(seen().falls).toBe(0);
+      expect(seen().bangs).toBe(2 * BACKFIRE.bangs);
+      bike.send('fall', -1);
+      bike.send('fall', 1);
+      auto.send('fall', 1);
+      auto.send('bang');
+      await vi.waitFor(() => expect(seen()).toMatchObject({ falls: 1, fallSide: -1 }));
+      await pause(100);
+      expect(seen().falls).toBe(1);
+      const other = auto.state.players.get(auto.sessionId);
+      expect([other.falls, other.bangs]).toEqual([0, 0]);
+      await Promise.all([bike.leave(), auto.leave()]);
+    });
   });
 
   it('does not cut off somebody who drives and honks all the time', async () => {

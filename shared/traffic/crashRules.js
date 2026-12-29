@@ -1,4 +1,5 @@
-import { ACCIDENT, RICKSHAW, TRAFFIC_SHARING } from '../config.js';
+import { ACCIDENT, TRAFFIC_SHARING } from '../config.js';
+import { getPlayerSize } from '../playerSize.js';
 
 const { crash: CRASH } = TRAFFIC_SHARING;
 
@@ -12,7 +13,7 @@ function getApart(first, second) {
 // apart, because of the line.
 export function canHaveCrashed(vehicle, { place, player, claimed }) {
   if (vehicle.isAway || vehicle.crash?.age < ACCIDENT.pause) return false;
-  const touching = vehicle.halfLength + RICKSHAW.halfLength;
+  const touching = vehicle.halfLength + getPlayerSize(player).halfLength;
   return (
     getApart(player, claimed) <= CRASH.slack &&
     getApart(place, claimed) <= touching + CRASH.slack

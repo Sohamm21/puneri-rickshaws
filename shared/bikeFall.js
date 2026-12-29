@@ -64,6 +64,13 @@ export function createBikeFall(fall = BIKE.fall) {
     spring.kick(Math.min(strength, 1) * fall.wobble.kick * (across < 0 ? -1 : 1));
   }
 
+  // Lets it fall to one side: 1 for right and -1 for left. Also for a bike whose fall was judged elsewhere.
+  function goOver(newSide) {
+    time = 0;
+    side = newSide;
+    pose = { ...pose, sinceFall: 0 };
+  }
+
   // Feels a hit that changes its velocity by `change` { x, z }, for example from getHitChange. `state`
   // is the driving state { yaw, tilt }. Returns 'none', 'wobble' or 'fall'. While it is down or
   // protected nothing happens.
@@ -72,11 +79,9 @@ export function createBikeFall(fall = BIKE.fall) {
     const { result, strength, across } = judgeHit(change, yaw, fall);
     if (result === 'wobble') startWobble(strength, across);
     if (result === 'fall') {
-      time = 0;
-      pose = { ...pose, sinceFall: 0 };
       // Hit straight from the front or back, it goes over to the side that it leans to.
       const isFromSide = Math.abs(across) >= fall.leastWobble;
-      side = Math.sign(isFromSide ? across : tilt) || -1;
+      goOver(Math.sign(isFromSide ? across : tilt) || -1);
     }
     return result;
   }
@@ -129,6 +134,7 @@ export function createBikeFall(fall = BIKE.fall) {
   reset();
   return {
     hit,
+    goOver,
     update,
     getControls,
     isDown,

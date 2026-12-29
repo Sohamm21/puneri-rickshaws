@@ -1,4 +1,5 @@
 import { CROSSER_SHARING, PEOPLE } from '../config.js';
+import { getPlayerSize } from '../playerSize.js';
 import { BODY_ROOM } from './crosserPlaces.js';
 import { describeRickshaw, isTouching, seenFrom } from './crosserRickshaws.js';
 
@@ -20,9 +21,10 @@ export function canHaveKnockedDown(road, crosser, claim, player) {
   if (fromPlayer > KNOCKDOWN.playerSlack || fromCrosser > KNOCKDOWN.crosserSlack) {
     return false;
   }
+  const size = getPlayerSize(player);
   const seen = seenFrom(
-    describeRickshaw(road, rickshaw),
+    describeRickshaw(road, { ...rickshaw, ...size }),
     road.at(place.distance, place.offset)
   );
-  return isTouching(seen, BODY_ROOM + KNOCKDOWN.touchSlack);
+  return isTouching(seen, BODY_ROOM + KNOCKDOWN.touchSlack, size);
 }

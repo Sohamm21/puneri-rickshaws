@@ -222,10 +222,13 @@
             <button id="copy-link" class="button" type="button">Copy link</button>
           </div>
           <ol id="lobby-players" class="seats"></ol>
-          <p class="note">
-            Five minutes, most money wins. Stop beside a passenger, quote a fare, and
-            drive gently.
-          </p>
+          <div class="mode">
+            <fieldset id="mode-set" class="choice-set">
+              <legend id="mode-title" class="field-label"></legend>
+              <div id="modes" class="choices"></div>
+            </fieldset>
+            <p id="mode-note" class="note" role="status"></p>
+          </div>
           <div class="lobby-actions">
             <p id="lobby-status" role="status"></p>
             <button id="start-match" class="button is-main" type="button">
@@ -272,6 +275,7 @@
           <h2 id="loading-title">Loading FC Road</h2>
           <p id="loading-line" class="loading-line"></p>
         </div>
+        <dl id="loading-teams" class="loading-teams"></dl>
         <progress id="loading-bar" class="loading-bar" max="1" value="0"></progress>
         <p id="loading-status" role="status"></p>
         <button id="leave-loading" class="link-button" type="button">Leave</button>

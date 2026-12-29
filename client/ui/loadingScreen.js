@@ -1,4 +1,5 @@
 import { pickLoadingLine } from './loadingLines.js';
+import { describeTeams } from './teamLines.js';
 
 const find = (id) => document.getElementById(id);
 
@@ -25,6 +26,18 @@ export function createLoadingScreen({ onLeave }) {
     find('loading-status').textContent = describeLoading(progress, room);
   }
 
+  // Shows which team the player is in, and who else is in both.
+  function showTeams() {
+    find('loading-teams').replaceChildren(
+      ...describeTeams(room).flatMap(({ title, names }) => {
+        const [term, list] = ['dt', 'dd'].map((tag) => document.createElement(tag));
+        term.textContent = title;
+        list.textContent = names;
+        return [term, list];
+      })
+    );
+  }
+
   return {
     setVisible(isVisible) {
       if (isVisible && screen.hidden)
@@ -37,9 +50,10 @@ export function createLoadingScreen({ onLeave }) {
       progress = share;
       showStatus();
     },
-    // Shows who is still loading in the player's room, or nobody.
+    // Shows the teams of the player's room and who is still loading, or nobody.
     showRoom(state) {
       room = state;
+      showTeams();
       showStatus();
     }
   };

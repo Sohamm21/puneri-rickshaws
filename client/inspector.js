@@ -4,7 +4,7 @@
 const RADIANS = Math.PI / 180;
 
 // `onLook` puts the player's vehicle at { x, z, yaw }, because people and detail follow the player.
-export function createInspector({ camera, renderer, map, traffic, onLook }) {
+export function createInspector({ camera, renderer, map, traffic, getRivals, onLook }) {
   // Returns the { x, y, z, yaw } to look at now, or null while the game has its own camera.
   let findTarget = null;
   let view = null;
@@ -23,8 +23,10 @@ export function createInspector({ camera, renderer, map, traffic, onLook }) {
 
   // Puts the camera in its place. Called after the game has placed it and before the picture is drawn.
   function update() {
-    if (!findTarget) return;
-    const { x, y = 0, z, yaw = 0 } = findTarget();
+    const target = findTarget?.();
+    // Another player may have left.
+    if (!target) return;
+    const { x, y = 0, z, yaw = 0 } = target;
     const { distance, angle, height, aim } = view;
     const away = yaw + angle * RADIANS;
     camera.position.set(
@@ -52,6 +54,8 @@ export function createInspector({ camera, renderer, map, traffic, onLook }) {
       const vehicle = listMoving(kind)[index];
       look(() => traffic.getPlacement(vehicle), options);
     },
+    // Follows another player in the same room.
+    rival: (index, options) => look(() => getRivals()[index], options),
     // Triangles and draw calls of the last picture, with its shadows.
     measure: () => ({ ...renderer.info.render }),
     // Gives the camera back to the game.

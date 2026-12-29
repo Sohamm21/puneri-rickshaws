@@ -67,7 +67,7 @@ function createRollingWheel(name, mesh, axle) {
 }
 
 // The bike taxi with its rider. `riderDetail` is how finely he is made, as in personModel.js. Only a
-// bike with a `close` rider can be looked at from his seat. `numberLines` are on its plate.
+// bike with a `close` rider can be looked at from his seat and takes a passenger. `numberLines` are on its plate.
 export function createBikeModel({
   riderDetail = 'close',
   numberLines = ['MH 12', 'BT 0000']
@@ -76,7 +76,7 @@ export function createBikeModel({
   const paint = createPainter();
   const labels = createLabels(numberLines);
   const rider = createRider(riderDetail);
-  const passenger = createPassengerSeat(isClose ? 'near' : riderDetail);
+  const passenger = isClose ? createPassengerSeat('near') : null;
   const hornPress = createHornPress();
   const shiftRider = createRiderShift(BIKE.lean);
   const headlamp = createHeadlamp(isClose);
@@ -130,10 +130,10 @@ export function createBikeModel({
     swingarm.hinge,
     steering.hinge,
     rider.root,
-    passenger.root,
     tailGlow.points,
     backfire.group
   );
+  if (passenger) chassis.add(passenger.root);
   chassis.name = 'chassis';
   const suspension = new THREE.Group().add(chassis);
   suspension.name = 'suspension';
@@ -229,7 +229,7 @@ export function createBikeModel({
     showFromInside,
     viewPitch: RIDER_VIEW_PITCH,
     // Takes the passenger { kind, id } on board, or null for nobody.
-    setPassenger: passenger.show,
+    setPassenger: passenger?.show,
     setNightfall
   };
 }

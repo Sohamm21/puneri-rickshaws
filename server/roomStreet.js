@@ -71,10 +71,10 @@ export function createRoomStreet(map, { seed, startSlots, timeOfDay }) {
     return true;
   }
 
-  // Lets drivers and people hear the horn of a rickshaw.
-  function honk(rickshaw) {
-    traffic.honk(rickshaw);
-    people.honk(rickshaw);
+  // Lets drivers and people hear the horn of a player, or with `isBang` the silencer of a bike.
+  function honk(player, options) {
+    traffic.honk(player, options);
+    people.honk(player, options);
   }
 
   // Everything that the pages have to know, in one message: first the traffic, then the people.

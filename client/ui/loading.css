@@ -41,6 +41,33 @@
   font-size: 1.1rem;
 }
 
+/* One row for each team, the player's own in the colour of the hood. */
+.loading-teams {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.3rem 1rem;
+  margin: 0;
+  font-size: 1.1rem;
+  text-align: left;
+}
+
+.loading-teams:empty {
+  display: none;
+}
+
+.loading-teams dt {
+  font-weight: 700;
+}
+
+.loading-teams dt:first-child {
+  color: var(--hood);
+}
+
+.loading-teams dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Tar with a white line down the middle. */
 .loading-bar {
   width: min(34rem, 100%);

@@ -1,5 +1,7 @@
+import { DEFAULT_MODE, hasTeams } from '../shared/modes.js';
 import { PHASES } from '../shared/room.js';
 import { setLoudness } from './audio/audioContext.js';
+import { getFarShare } from './audio/farSound.js';
 import { createAccidentSound } from './audio/accidentSound.js';
 import { createBackfireSound } from './audio/backfireSound.js';
 import { createCarAlarmSound } from './audio/carAlarmSound.js';
@@ -31,6 +33,7 @@ import { createLobbyScreen } from './ui/lobbyScreen.js';
 import { createMiniMap } from './ui/miniMap.js';
 import { createResultScreen } from './ui/resultScreen.js';
 import { showStartupError } from './ui/startupError.js';
+import { RIVALS } from '../shared/config.js';
 import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
 import { createVolumeControl } from './ui/volumeControl.js';
 
@@ -61,6 +64,8 @@ const backfireSound = createBackfireSound();
 const sound = loadSound();
 let player = loadPlayer();
 let room = null;
+// The room as last described by roomConnection.js, or null outside one.
+let roomState = null;
 // Where the room server says that the player is, or null for the usual start.
 let place = null;
 // Stops the wait for the room server. Only set during that wait.
@@ -72,8 +77,8 @@ let game = null;
 let currentScreen = 'home';
 // Counts what the street had to get ready for, so that only the latest goes on.
 let preparations = 0;
-// Whether the street and the rickshaws of the others are there.
-let isReadyForRoom = false;
+// The modes for which the street and the vehicles of the others are there.
+const readyModes = new Set();
 
 const home = createHomeScreen({
   player,
@@ -110,7 +115,11 @@ const home = createHomeScreen({
   }
 });
 const loading = createLoadingScreen({ onLeave: goHome });
-const lobby = createLobbyScreen({ onStart: () => room?.start(), onLeave: goHome });
+const lobby = createLobbyScreen({
+  onStart: () => room?.start(),
+  onLeave: goHome,
+  onMode: (mode) => room?.setMode(mode)
+});
 const results = createResultScreen({
   onAgain: () => (room ? room.playAgain() : showScreen('driving')),
   onLeave: goHome
@@ -168,9 +177,26 @@ function isWithOthers() {
   return room !== null || place !== null || ['lobby', 'loading'].includes(currentScreen);
 }
 
-// Whether the player rides a bike. In a room everybody drives a rickshaw.
-function isOnBike() {
-  return !isWithOthers() && player.vehicle === 'bike';
+// What the player drives. In a room the server decides that.
+function getVehicle() {
+  if (!isWithOthers()) return player.vehicle;
+  const me = roomState?.players.find(({ id }) => id === roomState.myId);
+  return me?.vehicle ?? DEFAULT_VEHICLE;
+}
+
+const isOnBike = () => getVehicle() === 'bike';
+
+// Gets the player's vehicle ready, and in a room all that its mode needs, which the room is then told.
+async function prepareGame() {
+  const mode = isWithOthers() ? (roomState?.mode ?? DEFAULT_MODE) : null;
+  await game.prepare({
+    vehicle: getVehicle(),
+    hasRivals: mode !== null,
+    hasBikes: hasTeams(mode)
+  });
+  if (mode === null) return;
+  readyModes.add(mode);
+  tellReady();
 }
 
 // Gets the street ready for the screen of now, and then tells it whether somebody is driving. It
@@ -180,23 +206,17 @@ async function updateGame() {
   showLoading(['loading', 'driving'].includes(currentScreen));
   if (!game) return;
   game.setCovered(currentScreen === 'home');
-  const hasRivals = isWithOthers();
-  await game.prepare({
-    vehicle: isOnBike() ? 'bike' : DEFAULT_VEHICLE,
-    hasRivals
-  });
+  await prepareGame();
   if (turn !== preparations) return;
-  isReadyForRoom = hasRivals;
-  tellReady();
   // The server ends this once everybody is ready.
   if (currentScreen === 'loading') return;
   showLoading(false);
   startGame();
 }
 
-// Tells the room that this page is ready. The street may be ready before or after getting in.
+// Tells the room if this page is ready for its mode. The street may be ready before or after getting in.
 function tellReady() {
-  if (isReadyForRoom) room?.setReady();
+  if (roomState && readyModes.has(roomState.mode)) room?.setReady(roomState.mode);
 }
 
 // Lets the player drive, or parks the vehicle for the menus.
@@ -253,6 +273,7 @@ function showRivals(rivals) {
 function goHome() {
   room?.leave();
   room = null;
+  roomState = null;
   place = null;
   loading.showRoom(null);
   match.stop();
@@ -264,6 +285,8 @@ function goHome() {
 }
 
 function handleRoomChange(state, ownPlace) {
+  const isNewMode = state.mode !== roomState?.mode;
+  roomState = state;
   place = ownPlace;
   match.enterRoom(state.myId);
   lobby.show(state);
@@ -274,6 +297,9 @@ function handleRoomChange(state, ownPlace) {
   const wanted = SCREENS[state.phase] ?? 'lobby';
   if (wanted !== currentScreen) showScreen(wanted);
   else if (wanted === 'results') results.showRoom(state);
+  // Gets the vehicles of the new mode ready while everybody is still in the lobby.
+  else if (isNewMode && game) prepareGame();
+  tellReady();
 }
 
 function handleRoomClosed() {
@@ -342,6 +368,7 @@ startStreet({
     hornSound.play(player.horn);
     room?.honk();
   },
+  onRivalBang: (distance) => backfireSound.play(0, getFarShare(distance, RIVALS.bang)),
   onMove(state, now) {
     room?.move(state, now);
     match.move(state, now);
@@ -351,14 +378,20 @@ startStreet({
   onPassengerCall: passengerCallSound.play,
   onSpit: playSpitSound,
   onSpitHit: victimSound.play,
-  onBackfire: backfireSound.play,
+  onBackfire(heat) {
+    backfireSound.play(heat);
+    room?.bang();
+  },
   onScooterKnock: crashSound.play,
   onAccident: accidentSound.play,
   onSharedCrash: (numbers) => room?.crash(numbers),
   onSharedKnockdown: (numbers) => room?.knockDown(numbers),
   onOwnCrash: match.crash,
   onOwnKnockdown: match.knockDown,
-  onFall: match.fall,
+  onFall(side) {
+    match.fall();
+    room?.fall(side);
+  },
   onPothole(index) {
     if (!match.hitPothole(index)) room?.hitPothole(index);
   },
@@ -367,7 +400,7 @@ startStreet({
   onEngineStarted() {
     ignitionNote.hidden = true;
     // The recording is that of a rickshaw, which takes longer to start than a bike.
-    if (!room && player.vehicle === 'bike') startSound.stop();
+    if (isOnBike()) startSound.stop();
   },
   onEngineTurn: engineSound.update,
   onSkid: skidSound.update,

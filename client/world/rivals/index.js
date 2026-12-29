@@ -1,26 +1,52 @@
 import * as THREE from 'three';
 import { RIVALS, ROOM } from '../../../shared/config.js';
-import { unpackMove } from '../../../shared/moves.js';
+import { unpackPlayer } from '../../../shared/moves.js';
+import { countBikes } from '../../../shared/teams.js';
+import { getVehicleNumbers } from '../../../shared/vehicles.js';
 import { createMoveTimeline } from '../../network/moveTimeline.js';
 import { createRideHeight } from '../../rickshaw/rideHeight.js';
 import { createNameLabel } from './nameLabel.js';
+import { createRivalBikes } from './rivalBikes.js';
 import { createRivalModel } from './rivalModel.js';
 
-// The rickshaws of the other players. `getRoadHeight(x, z)` is what they stand on, and `onHorn` is
-// called with { id, horn, distance } when one of them sounds theirs.
-export function createRivals({ getRoadHeight, onHorn }) {
-  const model = createRivalModel(ROOM.maxPlayers - 1);
-  const group = new THREE.Group().add(model.group);
+// The autos and bikes of the other players. `getRoadHeight(x, z)` is what they stand on, and `onHorn` is
+// called with { id, horn, distance } when one of them sounds theirs. `onBang` gets the { state, pipeEnd,
+// distance } of a bike whose silencer bangs. The rest is for riders who fall, as for thrownRiders.js.
+export function createRivals({
+  getRoadHeight,
+  onHorn,
+  onBang,
+  getGroundHeight,
+  getFreeWay
+}) {
+  const autos = createRivalModel(ROOM.maxPlayers - 1);
+  const group = new THREE.Group().add(autos.group);
   const rivals = new Map();
+  // Only built for a mode with bikes.
+  let bikes = null;
 
-  function add(id, { name, horns }) {
-    const label = createNameLabel(name);
+  // Builds the bikes. `prepare` gets their group, to show it once it can be drawn.
+  async function addBikes(prepare) {
+    const built = await createRivalBikes(countBikes(ROOM.maxPlayers), {
+      getGroundHeight,
+      getFreeWay
+    });
+    group.add(built.group);
+    await prepare(built.group);
+    bikes = built;
+  }
+
+  function add(id, { name, vehicle, horns, bangs, falls }) {
+    const label = createNameLabel(name, vehicle);
     group.add(label.sprite);
     rivals.set(id, {
       label,
+      vehicle,
       horns,
+      bangs,
+      falls,
       timeline: createMoveTimeline(),
-      applyRideHeight: createRideHeight(getRoadHeight),
+      applyRideHeight: createRideHeight(getRoadHeight, getVehicleNumbers(vehicle)),
       travelled: 0,
       state: null
     });
@@ -30,7 +56,23 @@ export function createRivals({ getRoadHeight, onHorn }) {
     const { label } = rivals.get(id);
     group.remove(label.sprite);
     label.dispose();
+    bikes?.release(id);
     rivals.delete(id);
+  }
+
+  // Lets the bike of a rival bang or fall over, if one of the counters has moved on. `viewer` hears it.
+  function showBikeNews(rival, { id, bangs, falls, fallSide }, viewer) {
+    const hasBanged = bangs !== rival.bangs;
+    const hasFallen = falls !== rival.falls;
+    Object.assign(rival, { bangs, falls });
+    const { state } = rival;
+    const bike = state && rival.vehicle === 'bike' ? bikes?.get(id) : null;
+    if (!bike) return;
+    if (hasFallen) bike.fallOver(state, fallSide);
+    if (!hasBanged) return;
+    bike.bang();
+    const distance = Math.hypot(state.x - viewer.x, state.z - viewer.z);
+    onBang({ state, pipeEnd: bike.getPipeEnd(), distance });
   }
 
   // Takes the latest news about everybody else, as listed by roomConnection.js. Whoever is not in
@@ -39,11 +81,12 @@ export function createRivals({ getRoadHeight, onHorn }) {
     const ids = new Set(players.map(({ id }) => id));
     for (const id of rivals.keys()) if (!ids.has(id)) remove(id);
     for (const player of players) {
-      const { id, horn, horns, move } = player;
+      const { id, horn, horns, vehicle, move } = player;
       if (!rivals.has(id)) add(id, player);
       const rival = rivals.get(id);
-      const state = unpackMove(move);
+      const state = unpackPlayer({ vehicle, ...move });
       rival.timeline.add(state, now);
+      showBikeNews(rival, player, viewer);
       if (horns === rival.horns) continue;
       rival.horns = horns;
       const distance = Math.hypot(state.x - viewer.x, state.z - viewer.z);
@@ -67,17 +110,23 @@ export function createRivals({ getRoadHeight, onHorn }) {
   }
 
   // Draws everybody as seen by the camera, which has to be in its place already.
-  function draw(camera, screenHeight) {
-    for (const { label, state } of rivals.values()) {
-      if (state) label.update(state, camera, screenHeight);
-    }
+  function draw(camera, screenHeight, dt) {
     const { x, z } = camera.position;
-    model.show(
-      getStates().filter(
-        (state) => Math.hypot(state.x - x, state.z - z) < RIVALS.viewDistance
-      )
-    );
+    const shownAutos = [];
+    for (const [id, { label, vehicle, state }] of rivals) {
+      if (!state) continue;
+      label.update(state, camera, screenHeight);
+      const distance = Math.hypot(state.x - x, state.z - z);
+      if (vehicle === 'bike') bikes?.get(id)?.update(state, distance, dt);
+      else if (distance < RIVALS.viewDistance) shownAutos.push(state);
+    }
+    autos.show(shownAutos);
   }
 
-  return { group, receive, update, getStates, draw, setNightfall: model.setNightfall };
+  function setNightfall(amount) {
+    autos.setNightfall(amount);
+    bikes?.setNightfall(amount);
+  }
+
+  return { group, addBikes, receive, update, getStates, draw, setNightfall };
 }

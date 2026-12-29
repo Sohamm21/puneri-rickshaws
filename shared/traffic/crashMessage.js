@@ -1,5 +1,6 @@
-import { ACCIDENT, RICKSHAW, TRAFFIC_SHARING, WORLD } from '../config.js';
+import { ACCIDENT, TRAFFIC_SHARING, WORLD } from '../config.js';
 import { clamp } from '../math.js';
+import { FASTEST_VEHICLE, getVehicleNumbers } from '../vehicles.js';
 
 // How the page of whoever crashed with a vehicle tells the server, and the server everybody: whole
 // numbers in this order, in hundredths.
@@ -31,8 +32,9 @@ function limitLength({ x, z }, most) {
 }
 
 // Reads a message from anybody, with everything in it cut down to what an accident can really do.
-// Returns { index, impact, rickshaw }, or null if it makes no sense for `count` vehicles.
-export function readCrash(message, count) {
+// Returns { index, impact, rickshaw }, or null if it makes no sense for `count` vehicles. `vehicle` is what
+// the player drives, if that is known.
+export function readCrash(message, count, vehicle = FASTEST_VEHICLE) {
   if (!Array.isArray(message) || message.length !== COUNT) return null;
   if (!message.every(Number.isInteger)) return null;
   const [index, ...steps] = message;
@@ -48,7 +50,7 @@ export function readCrash(message, count) {
     impact: {
       hardness: clamp(hardness, 0, 1),
       vehicle: {
-        push: limitLength({ x: pushX, z: pushZ }, RICKSHAW.maxSpeed),
+        push: limitLength({ x: pushX, z: pushZ }, getVehicleNumbers(vehicle).maxSpeed),
         velocity: limitLength({ x: velocityX, z: velocityZ }, fastestVehicle),
         turn: clamp(turn, -hardestTurn, hardestTurn)
       }

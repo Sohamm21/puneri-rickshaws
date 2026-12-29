@@ -88,6 +88,11 @@ export function canStart({ hostId, phase, connectedCount }, playerId) {
   );
 }
 
+// Whether this player may choose what is played.
+export function canChangeMode({ hostId, phase }, playerId) {
+  return playerId === hostId && phase === PHASES.lobby;
+}
+
 // Whether this player may take everybody back to the lobby after a match.
 export function canPlayAgain({ hostId, phase }, playerId) {
   return playerId === hostId && phase === PHASES.results;

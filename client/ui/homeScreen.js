@@ -3,6 +3,7 @@ import { HORNS } from '../../shared/horns.js';
 import { cleanCode, cleanName } from '../../shared/room.js';
 import { VEHICLES } from '../../shared/vehicles.js';
 import { RANDOM_TIME } from '../timeSettings.js';
+import { createChoice } from './choice.js';
 import { addStepper } from './stepper.js';
 
 const TIME_CHOICES = [
@@ -23,19 +24,6 @@ async function showPoster(poster) {
   // A picture that is missing must not hide the others.
   await Promise.allSettled(pictures.map((picture) => picture.decode()));
   poster.classList.add('is-ready');
-}
-
-// One of a `group` to choose from, as a radio button that looks like a push button.
-function createChoice(group, { id, name }, chosen) {
-  const label = document.createElement('label');
-  label.className = 'choice';
-  const input = document.createElement('input');
-  input.type = 'radio';
-  input.name = group;
-  input.value = id;
-  input.checked = id === chosen;
-  label.append(input, name);
-  return label;
 }
 
 // The landing page: name, horn, and ways to start. `player` fills in the last visit's choices.

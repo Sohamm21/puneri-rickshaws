@@ -1,6 +1,7 @@
 import { ROOM } from '../../shared/config.js';
 import { canStart, countConnected } from '../../shared/room.js';
 import { getInviteLink } from '../network/inviteLink.js';
+import { createModeChoice } from './modeChoice.js';
 
 const COPIED_TIME = 2000;
 const find = (id) => document.getElementById(id);
@@ -49,11 +50,13 @@ function describeWait({ players, hostId, myId, isReconnecting }) {
   return `Waiting for ${host?.name ?? 'the host'} to start.`;
 }
 
-// The room before the match: its code, who is in it, and the start button for the host.
-export function createLobbyScreen({ onStart, onLeave }) {
+// The room before the match: its code, who is in it, what is played, and the start button for the host.
+// `onMode` gets the mode that the host chooses.
+export function createLobbyScreen({ onStart, onLeave, onMode }) {
   const screen = find('lobby');
   const copyButton = find('copy-link');
   const startButton = find('start-match');
+  const modeChoice = createModeChoice({ onChoice: onMode });
   let code = '';
 
   find('leave-room').addEventListener('click', onLeave);
@@ -82,6 +85,7 @@ export function createLobbyScreen({ onStart, onLeave }) {
           createSeat(room.players[i], i + 1, room)
         )
       );
+      modeChoice.show(room);
       find('lobby-status').textContent = describeWait(room);
       startButton.hidden = room.hostId !== room.myId;
       startButton.disabled =

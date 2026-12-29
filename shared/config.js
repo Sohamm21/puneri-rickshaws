@@ -28,6 +28,8 @@ export const ROOM = {
   enterTime: 15,
   // How long the others wait at most for somebody whose street is still loading.
   loadTime: 60,
+  // How long the loading screen shows the teams at least, so that everybody can read them.
+  teamsTime: 4,
   serverPort: 2567,
   // More than this and somebody is cut off. It has to be far above what a page sends, because after
   // a bad moment on a phone everything from the last seconds arrives at once.
@@ -314,8 +316,11 @@ export const RIVALS = {
   longSilence: 1,
   longestSlide: 5,
   viewDistance: 300,
+  // Further away than this a bike is a simple one, as in the traffic.
+  bikeDetail: 40,
   name: { height: 22, fadeFrom: 55, fadeTo: 70 },
   horn: { halfVolumeDistance: 14, reach: 120 },
+  bang: { halfVolumeDistance: 16, reach: 150 },
   // The clatter of a scooter that one of them has knocked over.
   crash: { halfVolumeDistance: 10, reach: 45 }
 };

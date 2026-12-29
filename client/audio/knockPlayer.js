@@ -27,8 +27,8 @@ export function createKnockPlayer({ createSamples, seed, volume }) {
     });
   }
 
-  // `strength` is from 0 for a light knock to 1 for a hard one.
-  function play(strength) {
+  // `strength` is from 0 for a light knock to 1 for a hard one, and `share` how loud it is from far away.
+  function play(strength, share = 1) {
     prepare();
     const context = getAudioContext();
     const now = context.currentTime;
@@ -39,7 +39,7 @@ export function createKnockPlayer({ createSamples, seed, volume }) {
     // Hard knocks sound lower, and no two are the same.
     source.playbackRate.value = lerp(1.02, 0.8, strength) * (0.92 + Math.random() * 0.16);
     const loudness = context.createGain();
-    loudness.gain.value = lerp(volume.least, volume.most, strength);
+    loudness.gain.value = lerp(volume.least, volume.most, strength) * share;
     source.connect(loudness).connect(getAudioOutput());
     source.start(now);
   }
