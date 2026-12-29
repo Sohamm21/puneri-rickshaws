@@ -22,6 +22,8 @@ import { getTrafficBytes } from '../shared/traffic/snapshot.js';
 import { createFixedTimestep } from './fixedTimestep.js';
 import { createCameraDrag } from './input/cameraDrag.js';
 import { createKeyboard } from './input/keyboard.js';
+import { addControls } from './input/drivingPads.js';
+import { createTouchControls } from './input/touchControls.js';
 import { createCrosserSource } from './network/crosserSource.js';
 import { createTrafficSource } from './network/trafficSource.js';
 import { pause } from './pause.js';
@@ -180,6 +182,11 @@ export async function createGame(
     onTrick: doTrick,
     onView: changeView,
     onMap
+  });
+  const touch = createTouchControls({
+    onHorn: honk,
+    onTrick: doTrick,
+    onView: changeView
   });
   const cameraDrag = createCameraDrag(renderer.domElement);
   const driving = createDriving(world, spawn);
@@ -553,8 +560,11 @@ export async function createGame(
 
   // What the driver does now. Nothing while the engine is being started or a bike lies on its side.
   function readControls() {
+    const canSlide = currentState.speed > ride.numbers.drift.sliding.from;
     return ride.fall.getControls(
-      ride.ignition.isCranking() ? HANDS_OFF : keyboard.read()
+      ride.ignition.isCranking()
+        ? HANDS_OFF
+        : addControls(keyboard.read(), touch.read(canSlide))
     );
   }
 
@@ -712,6 +722,7 @@ export async function createGame(
   function setDriving(isOn, place = null) {
     isDriving = isOn;
     keyboard.setEnabled(isOn);
+    touch.setEnabled(isOn);
     sky.holdSurroundings(isOn);
     if (isOn) {
       if (place) putBack(place);

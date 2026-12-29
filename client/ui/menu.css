@@ -437,10 +437,8 @@
 }
 
 /* There is no keyboard on a phone. */
-@media (hover: none) and (pointer: coarse) {
-  .keys {
-    display: none;
-  }
+.has-touch .keys {
+  display: none;
 }
 
 /* Laptops: the name of the game fits on one line, so nothing needs scrolling. */

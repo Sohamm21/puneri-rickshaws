@@ -1,0 +1,190 @@
+/* Driving with two thumbs, only with a touch screen: forward and back on the left, steering on the right. */
+.touch {
+  display: none;
+}
+
+/* How far the buttons stay away from the edge of the phone, where a thumb hardly bends. */
+.has-touch {
+  --thumb-room: clamp(1.1rem, 5.5vw, 4rem);
+}
+
+.has-touch .touch:not([hidden]) {
+  --pad: clamp(4rem, 20vmin, 5.25rem);
+  --small: clamp(3.1rem, 15vmin, 3.75rem);
+  --gap: 0.6rem;
+  --bottom: calc(env(safe-area-inset-bottom) + 1.6rem);
+
+  display: block;
+  color: var(--chalk);
+  font: 700 0.6875rem/1 var(--text-font);
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Below each thumb. A finger between two buttons still counts, for the nearest one. */
+.touch-steer,
+.touch-drive {
+  position: fixed;
+  bottom: var(--bottom);
+  display: grid;
+  gap: var(--gap);
+  align-items: end;
+  touch-action: none;
+}
+
+.touch-steer {
+  right: calc(var(--thumb-room) + env(safe-area-inset-right));
+  grid-template-columns: repeat(2, var(--pad));
+}
+
+.touch-drive {
+  left: calc(var(--thumb-room) + env(safe-area-inset-left));
+  grid-template-columns: var(--pad);
+}
+
+.touch-pad,
+.touch-button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.15rem;
+  box-sizing: border-box;
+  width: var(--small);
+  height: var(--small);
+  padding: 0;
+  border: 2px solid rgb(246 241 228 / 70%);
+  border-radius: 50%;
+  background: rgb(22 20 15 / 50%);
+  color: inherit;
+  font: inherit;
+  touch-action: none;
+}
+
+.touch-pad {
+  width: var(--pad);
+  height: var(--pad);
+}
+
+:is(.touch-pad, .touch-button) svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.touch-pad svg {
+  width: calc(var(--pad) * 0.55);
+  height: calc(var(--pad) * 0.55);
+  fill: currentcolor;
+}
+
+.touch-pad.is-held,
+.touch-button:active {
+  border-color: var(--hood);
+  background: var(--hood);
+  color: var(--body);
+}
+
+.touch-pad.is-held {
+  transform: scale(0.94);
+}
+
+/* Each above one of the steering buttons, so that the other thumb never has to leave the accelerator. */
+#touch-trick,
+#touch-horn {
+  --above-right: calc(
+    var(--thumb-room) + env(safe-area-inset-right) + (var(--pad) - var(--small)) / 2
+  );
+
+  position: fixed;
+  right: var(--above-right);
+  bottom: calc(var(--bottom) + var(--pad) + var(--gap));
+}
+
+#touch-trick {
+  right: calc(var(--above-right) + var(--pad) + var(--gap));
+}
+
+#touch-trick svg,
+#touch-horn svg {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
+#touch-horn .is-solid,
+#touch-trick :is(.is-spit, .is-bang) {
+  fill: currentcolor;
+  stroke: none;
+}
+
+#touch-trick:not(:active) {
+  border-color: var(--hood);
+}
+
+/* Each vehicle has its own trick. */
+#touch-trick:not([data-trick='bang']) .is-bang,
+#touch-trick[data-trick='bang'] .is-spit {
+  display: none;
+}
+
+/* Rarely needed, so it is out of the way beside the speaker. */
+#touch-view {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 3.6rem);
+  width: 3rem;
+  height: 3rem;
+  border-color: var(--chalk);
+  border-radius: 0.4rem;
+}
+
+#touch-view:not(:active) {
+  background: rgb(22 20 15 / 75%);
+}
+
+/* The fares lie between the thumbs. */
+.has-touch :is(.quote, .mini-map) {
+  z-index: 1;
+}
+
+@media (orientation: landscape) {
+  .has-touch .quote {
+    --pad: clamp(4rem, 20vmin, 5.25rem);
+    --left: calc((var(--thumb-room) + env(safe-area-inset-left)) + var(--pad) + 0.75rem);
+
+    left: var(--left);
+    width: min(
+      35rem,
+      calc(
+        100vw - var(--left) - (var(--thumb-room) + env(safe-area-inset-right)) - 2 *
+          var(--pad) - 1.35rem
+      )
+    );
+    animation: none;
+    transform: none;
+  }
+}
+
+/* The map makes room for the thumb below it. */
+@media (orientation: landscape) and (height <= 23rem) {
+  .has-touch {
+    --mini-map-size: 5.75rem;
+  }
+}
+
+/* Held upright there is room above the thumbs. */
+@media (orientation: portrait) {
+  .has-touch .quote {
+    bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 11.5rem);
+  }
+}
+
+@media (orientation: portrait) and (width <= 40rem) {
+  #touch-view {
+    top: max(1.6rem, env(safe-area-inset-top));
+  }
+}

@@ -15,6 +15,7 @@ import { playSpitSound } from './audio/spitSound.js';
 import { createStartSound } from './audio/startSound.js';
 import { createPassengerCallSound } from './audio/passengerCallSound.js';
 import { createVictimSound } from './audio/victimSound.js';
+import { watchTouch } from './input/touchScreen.js';
 import { createMatchControl } from './match/matchControl.js';
 import { getInvitedCode, showCodeInAddress } from './network/inviteLink.js';
 import { joinRoom, openRoom, returnToRoom } from './network/roomConnection.js';
@@ -49,6 +50,7 @@ const container = document.getElementById('app');
 const drivingBar = document.getElementById('driving-bar');
 const ignitionNote = document.getElementById('ignition');
 const trickNote = document.getElementById('trick');
+const touchTrick = document.getElementById('touch-trick');
 const reconnectingNote = document.getElementById('reconnecting');
 const hornSound = createHornSound();
 const rivalHorns = createRivalHorns();
@@ -222,12 +224,19 @@ function tellReady() {
   if (roomState && readyModes.has(roomState.mode)) room?.setReady(roomState.mode);
 }
 
+// Names what Q and its button do, which depends on the vehicle.
+function showTrick() {
+  const name = isOnBike() ? 'Bang!' : 'Spit';
+  trickNote.textContent = name;
+  touchTrick.dataset.trick = isOnBike() ? 'bang' : 'spit';
+  touchTrick.querySelector('span').textContent = name;
+}
+
 // Lets the player drive, or parks the vehicle for the menus.
 function startGame() {
   const isDriving = currentScreen === 'driving';
   ignitionNote.hidden = !isDriving;
-  // What Q does depends on the vehicle.
-  trickNote.textContent = isOnBike() ? 'Bang!' : 'Spit';
+  showTrick();
   engineSound.stop();
   skidSound.stop();
   if (isDriving) {
@@ -363,6 +372,7 @@ async function startStreet(listeners) {
   return createGame(container, { timeOfDay }, listeners);
 }
 
+watchTouch();
 showNextTime();
 keepSeatOverReload(() => room?.getSeat() ?? null);
 returnAfterReload();

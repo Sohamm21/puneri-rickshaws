@@ -81,7 +81,7 @@ function readColours() {
 }
 
 // The round map in the corner, which turns with the player. `toggleWhole` makes it a big one of all roads,
-// with north up and with names. It only shows, and reacts to nothing.
+// with north up and with names, and so does a tap on it where miniMap.css allows that.
 export function createMiniMap() {
   const box = document.getElementById('mini-map');
   const canvas = document.getElementById('mini-map-picture');
@@ -290,6 +290,16 @@ export function createMiniMap() {
       return { x, z, colour: rivalColours.get(id) };
     });
   }
+
+  canvas.addEventListener('click', () => showWhole(!isWhole));
+
+  // On a touch screen the full map also closes with a touch anywhere beside it. It listens before the buttons
+  // for driving do, and they still work.
+  function closeFromOutside({ target }) {
+    const hasTouch = document.documentElement.classList.contains('has-touch');
+    if (isWhole && hasTouch && target !== canvas) showWhole(false);
+  }
+  window.addEventListener('pointerdown', closeFromOutside, true);
 
   function showWhole(isOn) {
     isWhole = isOn;

@@ -1,4 +1,4 @@
-/* The map in the bottom left corner while driving. It never reacts to a click or a tap. */
+/* The map in the bottom left corner while driving. With a touch screen a tap opens the full map. */
 :root {
   --mini-map-size: clamp(6.75rem, 24vmin, 10.625rem);
   --mini-map-left: max(1rem, env(safe-area-inset-left));
@@ -53,7 +53,7 @@
 }
 
 /* On phones the thumbs and the fares need the bottom, so the map goes below the button to leave. */
-@media ((hover: none) and (pointer: coarse)) or (width <= 56rem) {
+@media (width <= 56rem) {
   .mini-map {
     top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.5rem);
     bottom: auto;
@@ -66,9 +66,22 @@
   }
 }
 
+/* The same on larger touch screens. */
+.has-touch .mini-map:not(.is-whole) {
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.5rem);
+  bottom: auto;
+  left: max(0.75rem, env(safe-area-inset-left));
+  flex-direction: column;
+}
+
+.has-touch .mini-map-picture {
+  pointer-events: auto;
+}
+
 /* Held upright, the clock and the trip are there already. */
 @media (orientation: portrait) and (width <= 40rem) {
-  .mini-map {
+  .mini-map,
+  .has-touch .mini-map:not(.is-whole) {
     top: calc(max(0.75rem, env(safe-area-inset-top)) + 14.5rem);
   }
 }

@@ -98,10 +98,8 @@
 }
 
 /* Phones have their own volume buttons, so muting is enough and the road stays clear. */
-@media (hover: none) and (pointer: coarse) {
-  .volume-slider {
-    display: none;
-  }
+.has-touch .volume-slider {
+  display: none;
 }
 
 /* The map credit is in the same corner here. */

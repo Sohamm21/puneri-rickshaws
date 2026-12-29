@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="/client/ui/phoneResult.css" />
     <link rel="stylesheet" href="/client/ui/quote.css" />
     <link rel="stylesheet" href="/client/ui/miniMap.css" />
+    <link rel="stylesheet" href="/client/ui/touch.css" />
   </head>
   <body>
     <div id="app"></div>
@@ -379,6 +380,76 @@
         <p id="quote-words" class="quote-words" aria-live="polite"></p>
       </div>
       <div id="quote-buttons" class="quote-buttons"></div>
+    </div>
+
+    <div id="touch" class="touch" hidden>
+      <div id="touch-steer" class="touch-steer">
+        <button class="touch-pad" data-pad="left" type="button" aria-label="Left">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4 5 12l11 8z" /></svg>
+        </button>
+        <button class="touch-pad" data-pad="right" type="button" aria-label="Right">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 11 8-11 8z" /></svg>
+        </button>
+      </div>
+      <div id="touch-drive" class="touch-drive">
+        <button class="touch-pad" data-pad="forward" type="button" aria-label="Forward">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 8-11 8 11z" /></svg>
+        </button>
+        <button
+          class="touch-pad"
+          data-pad="back"
+          type="button"
+          aria-label="Brake and back"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 8 11 8-11z" /></svg>
+        </button>
+      </div>
+      <button id="touch-horn" class="touch-button" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <ellipse class="is-solid" cx="4.600" cy="15" rx="4" ry="3.300" />
+          <path
+            class="is-solid"
+            d="M8 13.900c4 0 6-1.900 8-6.400l1.500.6v13.800l-1.500.6c-2-4.500-4-6.400-8-6.400z"
+          />
+          <path d="M20 11.500 22.500 10M20.300 15H23M20 18.500l2.500 1.500" />
+        </svg>
+        <span>Horn</span>
+      </button>
+      <button id="touch-trick" class="touch-button" type="button">
+        <svg class="is-spit" viewBox="232 112 332 352" aria-hidden="true">
+          <path
+            d="M268 320C250 300 235 285 238 240 244 160 290 118 350 118c60 0 100 22 126 54l36 28-30 3 22 29-32-4 6 30-26-18c0 22 24 36 24 52-2 8-12 12-13 20 5 8-1 14 1 22-6 6 0 14-6 22-4 24-38 24-66 17-16 17-16 27-6 57 4 16 0 30-8 30-48-2-98-20-124-54 21-21 30-56 14-86z"
+          />
+          <path
+            d="M480 320c20-24 42-34 58-30 12 4 8 16-6 16-20 0-36 4-52 14zM472 328c28-12 58-8 76 8 14 14 10 24-4 21-20-5-38-23-72-29z"
+          />
+        </svg>
+        <svg class="is-bang" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M1 16.500h7.500v5H1a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" />
+          <path d="m9.500 19 3-3 .3 2 3.700-.6-2.500 1.900 2.500 2.200-3.700-.8-.5 2z" />
+          <circle cx="14" cy="12.500" r="2.300" />
+          <circle cx="13" cy="7.500" r="3.300" />
+          <circle cx="17.500" cy="5" r="4" />
+          <circle cx="19.500" cy="10" r="3.400" />
+          <circle cx="16.500" cy="9" r="3" />
+        </svg>
+        <span>Spit</span>
+      </button>
+      <button
+        id="touch-view"
+        class="touch-button"
+        type="button"
+        aria-label="Change the view"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M4 6.500h3.500L9 4h6l1.500 2.500H20a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.500a2 2 0 0 1 2-2z"
+          />
+          <path
+            d="M8.300 12.500a3.800 3.800 0 0 1 7-1.500M15.600 8.800V11h-2.200M15.700 13.700a3.800 3.800 0 0 1-7 1.500M8.400 17.400v-2.200h2.200"
+          />
+        </svg>
+      </button>
     </div>
 
     <div id="driving-bar" class="driving-bar" hidden>
