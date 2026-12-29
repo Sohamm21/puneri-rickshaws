@@ -1,4 +1,6 @@
-# Puneri Rickshaws
+# MH12
+
+The name since 29 December 2026, with the line आम्ही बाराचे below it (both Soham's decision). The folder, the repository and the keys of saved settings keep the old one, puneri-rickshaws.
 
 Multiplayer browser game set in Pune, for mobile and PC. Each player is a rickshawala. Highest earnings after 5 minutes wins.
 
@@ -101,7 +103,7 @@ Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehi
 Jokes target everyone: drivers, passengers, cops and roads. Original voice lines only; no film clips. Only famous places (Vaishali, Roopali, Goodluck and the like) keep their real names, as plain text; every other shop gets a generic sign (Soham's decision, 27 December 2026); no real logos or copied sign designs. Vaishali, Roopali, Haldiram's and Goodluck are modelled on photos of the real buildings (`client/maps/fcRoad/`). Never joke at a real shop's expense.
 
 ## Still open
-Final name, language mix, swearing.
+Language mix, swearing.
 
 ## Full context
 Read this before planning or coding:

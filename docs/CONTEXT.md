@@ -115,7 +115,7 @@ Send positions about 15-20 times a second and smooth rivals in between. Biggest 
 
 ## 12. Status and open questions
 - Nothing is built yet. Next: step 1.
-- Open: final name, first area, Marathi/Hindi/English mix, swearing or an optional unfiltered mode.
+- Open: first area, Marathi/Hindi/English mix, swearing or an optional unfiltered mode.
 - The folder is inside OneDrive. node_modules may slow syncing or lock files; moving it to something like C:\Projects would avoid that.
 - Soham is on Windows and uses Antigravity IDE. He prefers short answers, and wants fewer permission questions.
 

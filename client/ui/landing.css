@@ -209,7 +209,7 @@
   transform: rotate(-4deg);
 }
 
-/* Painted like the back of a rickshaw: leaning letters with a thick red shadow. */
+/* The name is the yellow number plate of a Pune auto, screwed on a little crooked. */
 .lockup {
   position: relative;
   grid-area: 1 / 1 / 2 / 3;
@@ -217,34 +217,46 @@
   padding: clamp(1rem, 4vh, 2.5rem) 0 0 var(--edge);
 }
 
-.lockup h1 {
-  --depth: 0.022em;
-
-  margin: 0;
-  color: var(--cream);
-  font: 400 min(6.2vw, 12.5vh) / 0.86 var(--sign-font);
-  letter-spacing: 0.015em;
-  text-shadow:
-    var(--depth) 0 var(--ink),
-    calc(var(--depth) * -1) 0 var(--ink),
-    0 var(--depth) var(--ink),
-    0 calc(var(--depth) * -1) var(--ink),
-    0.02em 0.035em var(--red),
-    0.035em 0.055em var(--red),
-    0.05em 0.075em var(--red),
-    0.07em 0.1em var(--ink),
-    0.085em 0.12em var(--ink);
-  text-transform: uppercase;
-  transform: rotate(-3deg) skewX(-6deg);
+.plate {
+  width: max-content;
+  overflow: hidden;
+  border: 0.045em solid var(--ink);
+  border-radius: 0.13em;
+  background: var(--ink);
+  box-shadow:
+    0.05em 0.07em 0 var(--red),
+    0.08em 0.11em 0 var(--ink);
+  color: var(--ink);
+  font: 400 min(8.2vw, 15vh) / 1 var(--sign-font);
+  transform: rotate(-3deg);
   transform-origin: 0 100%;
 }
 
-.lockup h1 span {
-  display: block;
+.plate h1 {
+  --screw: radial-gradient(circle, #fff3c4 0 22%, var(--ink) 26% 60%, transparent 64%);
+
+  display: flex;
+  gap: 0.2em;
+  justify-content: center;
+  margin: 0;
+  padding: 0.07em 0.38em 0.04em;
+  background:
+    var(--screw) 0.1em 50% / 0.13em 0.13em no-repeat,
+    var(--screw) calc(100% - 0.1em) 50% / 0.13em 0.13em no-repeat,
+    #ffc52e;
+  font: inherit;
+  letter-spacing: 0.04em;
 }
 
-.lockup h1 span:first-child {
+/* The slogan is a strip of the plate, as painted on the back of an auto. */
+.tagline {
+  margin: 0;
+  padding: 0.22em 0 0.16em;
+  background: var(--ink);
   color: #ffc52e;
+  font: 800 0.31em/1.25 var(--text-font);
+  text-align: center;
+  word-spacing: 0.15em;
 }
 
 /* One painted board with everything to choose, outlined like the drawing. */
@@ -545,12 +557,8 @@
     padding: 1.2rem 0 0 1.5rem;
   }
 
-  .lockup h1 {
-    font-size: min(5.6vw, 13vh);
-  }
-
-  .lockup h1 span {
-    display: inline;
+  .plate {
+    font-size: min(7.6vw, 15vh);
   }
 
   .poster-rickshaw {
@@ -603,8 +611,9 @@
     padding-top: 1.6rem;
   }
 
-  .lockup h1 {
-    font-size: min(16.5vw, 9vh);
+  .plate {
+    /* Clear of the volume beside it. */
+    font-size: min(14vw, 11vh);
   }
 
   .pati {
