@@ -3,6 +3,7 @@ import {
   BIKE,
   CHAT,
   CROSSER_SHARING,
+  GUTKA,
   LYING_BIKE,
   MOVES,
   PLAYER_CRASH,
@@ -40,6 +41,12 @@ export function createDriver(map, vehicle, now) {
     fellAt: -Infinity,
     canKnockDown: createAccidentLimit(CROSSER_SHARING.knockdown),
     canBang: isBike ? createAccidentLimit(BANGS) : never,
+    canSpit: isBike
+      ? never
+      : createAccidentLimit({ mostInLimitTime: 1, limitTime: GUTKA.pause }),
+    // When this driver last spat, until that has hit somebody, and until when gutka cannot hit him again.
+    spatAt: -Infinity,
+    cleanUntil: -Infinity,
     canFall: isBike ? createAccidentLimit(FALLS) : never
   };
 }

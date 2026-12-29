@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { STREET } from '../../shared/config.js';
+import { PAAN_STALL, STREET } from '../../shared/config.js';
 import {
   HEDGE_LENGTH,
   invertRanges,
@@ -145,6 +145,10 @@ export function addStreetColliders(wholeWorld, { road, layout, lanes, network })
   layout.lamps.forEach((lamp) => addBox(world, lamp, 0.08, 2, 0.08));
   layout.cornerPosts.forEach((post) => addBox(world, post, 0.08, 0.7, 0.08));
   layout.stalls.forEach((stall) => addBox(world, stall, 0.6, 1.2, 1.05));
+  layout.paanStalls.forEach((stall) => {
+    const { halfWidth, height, halfLength } = PAAN_STALL;
+    addBox(world, stall, halfWidth, height / 2, halfLength);
+  });
   layout.signals.forEach((signal) => addBox(world, signal, 0.1, 2, 0.1));
   layout.hedges.forEach((hedge) => addBox(world, hedge, 0.35, 0.4, HEDGE_LENGTH / 2));
   return { keepNear };

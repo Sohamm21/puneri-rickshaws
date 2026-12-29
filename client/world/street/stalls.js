@@ -289,7 +289,8 @@ function createStall(kind, detailName, material) {
   return new THREE.Group().add(new THREE.Mesh(mergeGeometries(parts), material));
 }
 
-function createMaterial() {
+// The material of everything at a stall, with all pictures of stallPictures.js.
+export function createStallMaterial() {
   const material = new THREE.MeshStandardMaterial({
     map: createStallTexture(),
     vertexColors: true,
@@ -300,15 +301,21 @@ function createMaterial() {
   return lightFromBulb(material);
 }
 
-// Stalls along the footpath, all facing the road. Each sells something else than the next one.
-export function createStalls(stalls) {
-  const placements = stalls.map((stall, i) => ({
+// Turns the places of layout.stalls to the road, whichever side they are on.
+export function faceRoad(stalls) {
+  return stalls.map((stall) => ({
     ...stall,
-    variant: (((i * KIND_STEP) % KINDS.length) + 0.5) / KINDS.length,
     y: STREET.footpathHeight,
     yaw: stall.side === 'east' ? stall.yaw + Math.PI : stall.yaw
   }));
-  const material = createMaterial();
+}
+
+// Stalls along the footpath, all facing the road. Each sells something else than the next one.
+export function createStalls(stalls, material) {
+  const placements = faceRoad(stalls).map((stall, i) => ({
+    ...stall,
+    variant: (((i * KIND_STEP) % KINDS.length) + 0.5) / KINDS.length
+  }));
   return new THREE.Group().add(
     ...createVariants(KINDS, placements, (kind, sameKind) =>
       createDetailedInstances(

@@ -1,9 +1,19 @@
-import { PHYSICS, SPIT } from '../../shared/config.js';
+import { GUTKA, PHYSICS, SPIT } from '../../shared/config.js';
 import { isInside } from '../../shared/street/footprint.js';
 import { clamp, lerp } from '../../shared/math.js';
 
 // Starts and ends gently, as a body does.
 const ease = (share) => share * share * (3 - 2 * share);
+
+// Where the mouth of a driver is who leans out of an auto with this driving state.
+export function getMouthPlace({ x, y, z, yaw }) {
+  const { right, up, front } = GUTKA.mouth;
+  return {
+    x: x + Math.cos(yaw) * right - Math.sin(yaw) * front,
+    y: y + up,
+    z: z - Math.sin(yaw) * right - Math.cos(yaw) * front
+  };
+}
 
 // The driver leaning out of the right side to spit gutka: a stream of drops that flies in an
 // arc, and the stains it leaves on the road. `onSpit` is called as it leaves his mouth, and
@@ -19,11 +29,13 @@ export function createGutkaSpit(
   // Seconds since he began to lean out, or null while he sits up.
   let time = null;
   let hasHit = false;
+  // The streams of other players, as { getState, time }.
+  let foreign = [];
 
   const vary = (amount) => (random() * 2 - 1) * amount;
 
   // A drop that left the mouth `age` seconds ago, when `share` of the stream was out.
-  function addDrop({ yaw, speed }, mouth, share, age) {
+  function addDrop({ yaw, speed }, mouth, share, age, isOwn = true) {
     if (drops.length >= SPIT.maxDrops) return;
     const right = { x: Math.cos(yaw), z: -Math.sin(yaw) };
     const forward = { x: -Math.sin(yaw), z: -Math.cos(yaw) };
@@ -32,6 +44,7 @@ export function createGutkaSpit(
     const outwards = lerp(SPIT.startSpeed, SPIT.endSpeed, share) + vary(spread);
     const onwards = SPIT.forwardSpeed + vary(spread);
     const drop = {
+      isOwn,
       x: mouth.x,
       y: mouth.y,
       z: mouth.z,
@@ -75,6 +88,33 @@ export function createGutkaSpit(
     time ??= 0;
   }
 
+  // Lets the drops out that belong between two moments of a stream.
+  function pour(state, mouth, before, after, isOwn) {
+    const getCount = (moment) =>
+      Math.round(clamp(moment / SPIT.streamTime, 0, 1) * SPIT.drops);
+    // Spread evenly over the frame, or the stream would come out in clumps.
+    for (let i = getCount(before); i < getCount(after); i++) {
+      const share = i / SPIT.drops;
+      addDrop(state, mouth, share, after - share * SPIT.streamTime, isOwn);
+    }
+  }
+
+  // Another player spits. `getState` returns how their auto is drawn now, or null once it is gone. The page of
+  // whoever spits decides what it hits, so these drops only look like it.
+  function addForeign(getState) {
+    foreign.push({ getState, time: 0 });
+  }
+
+  function updateForeign(dt) {
+    for (const stream of foreign) {
+      const state = stream.getState();
+      const before = stream.time;
+      stream.time += dt;
+      if (state) pour(state, getMouthPlace(state), before, stream.time, false);
+    }
+    foreign = foreign.filter(({ time }) => time < SPIT.streamTime);
+  }
+
   // Moves the leaning along, and lets the stream out while his head is outside.
   function updateDriver(state, mouth, dt) {
     if (time === null) return;
@@ -85,13 +125,7 @@ export function createGutkaSpit(
       hasHit = false;
       onSpit();
     }
-    const getCount = (moment) =>
-      Math.round(clamp(moment / SPIT.streamTime, 0, 1) * SPIT.drops);
-    // Spread evenly over the frame, or the stream would come out in clumps.
-    for (let i = getCount(before); i < getCount(after); i++) {
-      const share = i / SPIT.drops;
-      addDrop(state, mouth, share, after - share * SPIT.streamTime);
-    }
+    pour(state, mouth, before, after, true);
     if (time >= SPIT.leanOutTime + SPIT.holdTime + SPIT.sitUpTime) time = null;
   }
 
@@ -106,16 +140,17 @@ export function createGutkaSpit(
   // `state` is how the rickshaw is drawn, as { yaw, speed }, and `mouth` where his mouth is.
   function update(state, mouth, dt) {
     updateDriver(state, mouth, dt);
-    const targets = drops.length > 0 ? getTargets(mouth) : [];
+    updateForeign(dt);
+    const targets = drops.some(({ isOwn }) => isOwn) ? getTargets(mouth) : [];
     for (let i = drops.length - 1; i >= 0; i--) {
       const drop = drops[i];
       drop.velocityY += PHYSICS.gravity * dt;
       drop.x += (drop.velocityX + drop.carriedX) * dt;
       drop.y += drop.velocityY * dt;
       drop.z += (drop.velocityZ + drop.carriedZ) * dt;
-      const hit = targets.find(
-        (target) => drop.y < target.height && isInside(drop, target)
-      );
+      const hit =
+        drop.isOwn &&
+        targets.find((target) => drop.y < target.height && isInside(drop, target));
       if (hit) {
         drops.splice(i, 1);
         if (!hasHit) onHit(hit);
@@ -135,5 +170,8 @@ export function createGutkaSpit(
     while (stains.length > 0 && stains[0].share === 0) stains.shift();
   }
 
-  return { drops, stains, start, getLean, update };
+  // Whether he can begin with another one.
+  const isBusy = () => time !== null;
+
+  return { drops, stains, start, isBusy, addForeign, getLean, update };
 }

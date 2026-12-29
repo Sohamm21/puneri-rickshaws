@@ -1,4 +1,4 @@
-import { GARBAGE, SPEED_BREAKERS, STREET } from '../config.js';
+import { GARBAGE, PAAN_STALL, SPEED_BREAKERS, STREET } from '../config.js';
 import { lerp } from '../math.js';
 import { createRandom } from '../random.js';
 import { parkCars } from './carParking.js';
@@ -98,6 +98,11 @@ export function createStreetLayout({
 }) {
   const { shops, billboards, campuses, stallZones, hedgeZones, carZones, patiWall } =
     places;
+  const paanStalls = places.paanStalls.map(({ side, distance }) => ({
+    side,
+    distance,
+    ...road.at(distance, signedOffset(side, PAAN_STALL.offset))
+  }));
   const random = createRandom(SEED);
   const { openings, mouths } = findLaneOpenings(lanes, road);
   const laneParking = createLaneParking(lanes);
@@ -327,7 +332,19 @@ export function createStreetLayout({
     return [{ side, distance, size: 0.5, variant: 0.3, ...place }];
   }
 
-  return {
+  // Leaves out what would stand in a paan stall, or in the way of an auto that stops at it. What stands in a side lane
+  // has no distance along the road.
+  function clearPaanStalls(items, room) {
+    return items.filter(({ side, distance, x, z }) =>
+      paanStalls.every((stall) =>
+        side === undefined || distance === undefined
+          ? Math.hypot(stall.x - x, stall.z - z) > room
+          : side !== stall.side || Math.abs(stall.distance - distance) > room
+      )
+    );
+  }
+
+  const layout = {
     cornerPosts,
     openings,
     mouths,
@@ -349,4 +366,7 @@ export function createStreetLayout({
       .filter((hedge) => !hidesPati(hedge, heapView)),
     signals: clearCorners(signals, KERB_OFFSET, CORNER_ROOM.post)
   };
+  for (const [kind, room] of Object.entries(PAAN_STALL.rooms))
+    layout[kind] = clearPaanStalls(layout[kind], room);
+  return { ...layout, paanStalls };
 }

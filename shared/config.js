@@ -215,6 +215,7 @@ export const PASSENGERS = {
       trees: 1.3,
       lamps: 0.9,
       stalls: 1.7,
+      paanStalls: 2.2,
       cornerPosts: 0.9
     },
     hedgeRoom: 1.5,
@@ -237,6 +238,8 @@ export const PASSENGERS = {
     crash: [12, 35],
     // The black smoke of a bike, which only autos drive into.
     smoke: 30,
+    // Gutka that an auto driver spat at a bike.
+    gutka: 30,
     // How fast a trip should go, in metres a second, the time for getting going, and what each
     // second after that costs.
     tripSpeed: 8,
@@ -382,6 +385,7 @@ export const RIVALS = {
   name: { height: 31, fadeFrom: 80, fadeTo: 110 },
   horn: { halfVolumeDistance: 14, reach: 120 },
   bang: { halfVolumeDistance: 16, reach: 150 },
+  spit: { halfVolumeDistance: 6, reach: 30 },
   // The clatter of a scooter that one of them has knocked over.
   crash: { halfVolumeDistance: 10, reach: 45 }
 };
@@ -1857,8 +1861,26 @@ export const SPIT = {
   splash: 6.5,
   stainLife: 45,
   dryingTime: 6,
-  maxDrops: 90,
+  // Enough for three drivers who spit at once.
+  maxDrops: 210,
   maxStains: 600
+};
+
+// Gutka as a weapon against bikes, in a room with teams. Times are in seconds and distances in metres.
+export const GUTKA = {
+  // How often a driver can spit before he needs a paan stall, and how near its middle he has to stop there.
+  spits: 3,
+  refillReach: 5.5,
+  // The least time between two spits, a little less than one takes.
+  pause: 0.8,
+  // After a hit nobody can hit the same biker for so long.
+  safeTime: 8,
+  // What the server allows between a spit and its hit: the time, and how far apart the two middles are.
+  claim: { time: 2, reach: 6.5 },
+  // The stain on the view of the biker: how long it stays, with fading out at the end, and how many wipes clear it.
+  stain: { time: 7, fadeTime: 2, wipes: 4, wipeTime: 0.16 },
+  // Where the mouth of a driver who leans out is, to the right, up and to the front of the middle of his auto.
+  mouth: { right: 0.9, up: 1.2, front: 0.4 }
 };
 
 // Pixels for each point of the screen. Phones have small, sharp screens, and may use `mostOnPhone` of them. When the
@@ -2049,6 +2071,28 @@ export const SKID_MARKS = {
   bikeTyre: { width: 0.17, length: 0.26 },
   // How much of the road the hardest slide covers, from 0 to 1.
   darkness: 1
+};
+
+// The paan stalls, small raised kiosks on the footpath. Their middle is `offset` metres from that of the
+// road, and `halfWidth` goes from the road to the shops. People are placed as at PEOPLE.stalls.
+export const PAAN_STALL = {
+  offset: 8,
+  halfWidth: 0.6,
+  halfLength: 0.78,
+  height: 2.5,
+  // How high the seller sits above the footpath.
+  floor: 0.42,
+  seller: { out: -0.22 },
+  customers: [{ along: 0.5, out: 0.98, turn: 0.25 }],
+  // Metres along the road that these keep free, so that an auto can stop at the kerb.
+  rooms: {
+    trees: 1.9,
+    lamps: 1.5,
+    stalls: 2.6,
+    hedges: 2.2,
+    parkedScooters: 2.4,
+    parkedCars: 4
+  }
 };
 
 // The light that open shops and the bulbs of stalls throw on the ground in the evening. Metres from

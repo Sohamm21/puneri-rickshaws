@@ -69,6 +69,12 @@ const HABITS = {
   phone: () => [0, 0, 0],
   perch: (time) => [LAP + 0.3 * getBump(time, 6, 0.4), LAP, lookAbout(time, 0.5)],
   sell: (time) => [getBump(time, 9, 0.5) * 1.1, 0, lookAbout(time, 0.6)],
+  // The hands of a paan seller are always busy above his counter.
+  paan: (time) => [
+    1.05 + 0.25 * getBump(time, 3, 0.7),
+    1.05 + 0.15 * getBump(time + 1, 4, 0.5),
+    lookAbout(time, 0.3)
+  ],
   sit: (time) => [LAP + 0.5 * getBump(time, 8, 0.4), LAP, lookAbout(time, 0.6)],
   browse: (time) => {
     const lifted = 1 + 0.55 * getBump(time, 8, 0.6);
@@ -77,8 +83,13 @@ const HABITS = {
 };
 const HOLDING = { chai: HOLDS.chai, phone: HOLDS.phone, browse: HOLDS.goods };
 
-// Somebody who stays at `place` { x, z, yaw }. `drop` is how many metres lower than standing they sit.
-function createBystander({ x, z, yaw }, { side, distance, does, drop = 0 }, random) {
+// Somebody who stays at `place` { x, z, yaw }. `drop` is how many metres lower than standing they sit,
+// and `lift` how far above the footpath.
+function createBystander(
+  { x, z, yaw },
+  { side, distance, does, drop = 0, lift = 0 },
+  random
+) {
   return {
     ...createLook(random),
     side,
@@ -92,7 +103,7 @@ function createBystander({ x, z, yaw }, { side, distance, does, drop = 0 }, rand
     run: 0,
     clock: random() * 60,
     pose: [drop, 0, 0, 0],
-    place: { x, y: STREET.footpathHeight, z, yaw }
+    place: { x, y: STREET.footpathHeight + lift, z, yaw }
   };
 }
 
@@ -160,10 +171,13 @@ export function createBystanders(map, paths, getClearOffset) {
   const random = createRandom(SEED);
   const groups = placeGroups(map, paths, getClearOffset, random);
   const atStalls = placeStallPeople(map).map((spot) => {
-    const { role, side, distance, isSitting } = spot;
-    const does = role === 'customer' ? 'browse' : isSitting ? 'sit' : 'sell';
+    const { role, side, distance, isSitting, lift, isAtPaan } = spot;
+    const sells = isAtPaan ? 'paan' : isSitting ? 'sit' : 'sell';
+    const buys = isAtPaan ? 'talk' : 'browse';
+    const does = role === 'customer' ? buys : sells;
     const drop = isSitting ? PEOPLE.stalls.stoolDrop : 0;
-    return createBystander(spot, { side, distance, does, drop }, random);
+    const person = createBystander(spot, { side, distance, does, drop, lift }, random);
+    return { ...person, isAtWork: does === 'paan' };
   });
   const bystanders = [...groups.people, ...atStalls];
 

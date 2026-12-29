@@ -44,7 +44,7 @@ describe('the way on the mini map', () => {
       way: { spot: spots[FIRST_DROP] }
     });
     match.receive({ trip: null });
-    expect(match.getPlaces()).toMatchObject({ drop: null, way: null });
+    expect(match.getPlaces()).toMatchObject({ drop: null, way: null, stalls: [] });
   });
 
   it('never leads to the drop-off of the trip before', () => {
@@ -60,6 +60,11 @@ describe('the way on the mini map', () => {
     match.receive({ trip: { to: FIRST_DROP } });
     match.move(spots[0], 1.01);
     match.stop();
-    expect(match.getPlaces()).toEqual({ passengers: [], drop: null, way: null });
+    expect(match.getPlaces()).toEqual({
+      passengers: [],
+      drop: null,
+      way: null,
+      stalls: []
+    });
   });
 });

@@ -83,7 +83,7 @@ const pick = (list, count, start) =>
 
 // Dresses `people`, listed in the order in which they stand along the road, so that nobody looks like
 // their neighbours. With `mayChangeKind` they also get another model. Nobody in a saree sits, because its
-// cloth cannot bend. Changes them and returns the list.
+// cloth cannot bend, and nobody with `isAtWork` wears a bag. Changes them and returns the list.
 export function spreadLooks(people, { mayChangeKind = false } = {}) {
   const counts = PERSON_KINDS.map(() => 0);
   let next = 0;
@@ -104,7 +104,7 @@ export function spreadLooks(people, { mayChangeKind = false } = {}) {
     person.shirt = pick(first, count, 0.05);
     if (second) person.second = pick(second, count, 0.4).getHex();
     // The second colour of a saree is its blouse, which nobody goes without.
-    person.isBare = isBare && !kind.isSaree;
+    person.isBare = (isBare || Boolean(person.isAtWork)) && !kind.isSaree;
     person.bag = 1 + (count % 9);
     if (kind.isWoman && mayChangeKind) person.height *= WOMAN_HEIGHT;
   }

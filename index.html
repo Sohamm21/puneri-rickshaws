@@ -35,10 +35,12 @@
     <link rel="stylesheet" href="/client/ui/touch.css" />
     <link rel="stylesheet" href="/client/ui/chat.css" />
     <link rel="stylesheet" href="/client/ui/settings.css" />
+    <link rel="stylesheet" href="/client/ui/gutka.css" />
   </head>
   <body>
     <div id="app"></div>
     <canvas id="soot" class="soot" aria-hidden="true" hidden></canvas>
+    <canvas id="gutka-stain" class="gutka-stain" aria-hidden="true" hidden></canvas>
 
     <main>
       <section id="home" class="landing" aria-labelledby="home-title">
@@ -372,6 +374,9 @@
         <div class="hud-line hud-score">
           <span id="hud-clock" class="hud-clock">5:00</span>
           <span id="hud-money" class="hud-money">₹0</span>
+          <span id="hud-gutka" class="hud-gutka" role="img" hidden>
+            <span></span><span></span><span></span>
+          </span>
         </div>
         <div class="hud-line" id="hud-trip" hidden>
           <span id="hud-fare"></span>
@@ -491,6 +496,10 @@
         </svg>
       </button>
     </div>
+
+    <button id="gutka-wipe" class="gutka-wipe" type="button" hidden>
+      <kbd>R</kbd> Wipe it off!
+    </button>
 
     <div id="driving-bar" class="driving-bar" hidden>
       <button id="leave-street" class="button" type="button">Leave</button>
@@ -674,6 +683,10 @@
             <div>
               <dt><kbd>Esc</kbd></dt>
               <dd>Settings</dd>
+            </div>
+            <div id="wipe-key" hidden>
+              <dt><kbd>R</kbd></dt>
+              <dd>Wipe gutka</dd>
             </div>
           </dl>
           <button id="settings-leave" class="button" type="button">Leave match</button>

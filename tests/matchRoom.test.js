@@ -7,6 +7,7 @@ import { createGameServer } from '../server/createGameServer.js';
 import {
   BACKFIRE,
   DUEL,
+  GUTKA,
   MATCH,
   MOVES,
   PLAYER_CRASH,
@@ -547,6 +548,43 @@ describe('match room', () => {
       );
       expect(bike.state.players.get(auto.sessionId).smokes).toBe(1);
       expect(bike.state.players.get(bike.sessionId).smokes).toBe(0);
+      await Promise.all([bike.leave(), auto.leave()]);
+    });
+
+    it('lets gutka hit a biker once for each spit, and leaves him alone after that', async () => {
+      const [bike, auto] = await startTeams();
+      const [rider, driver] = [follow(bike), follow(auto)];
+      await vi.waitFor(() => expect(driver.view.spits).toBe(GUTKA.spits));
+      const hits = () => rider.events.filter(({ type }) => type === 'spatOn');
+      const place = getPlace(bike, bike);
+      await pause(600);
+      const near = { ...place, x: place.x - 1.8 };
+      const from = getPlace(auto, auto);
+      for (let i = 1; i <= 10; i++) {
+        const x = lerp(from.x, near.x, i / 10);
+        const z = lerp(from.z, near.z, i / 10);
+        auto.send('move', packMove({ ...near, x, z }, i / 10));
+        await pause(100);
+      }
+      // Without a spit there is no hit, and a bike cannot spit at all.
+      auto.send('spitHit', bike.sessionId);
+      bike.send('spit');
+      auto.send('spit');
+      auto.send('spitHit', auto.sessionId);
+      auto.send('spitHit', bike.sessionId);
+      auto.send('spitHit', bike.sessionId);
+      await vi.waitFor(() => expect(hits()).toEqual([{ type: 'spatOn', mood: null }]));
+      await vi.waitFor(() =>
+        expect(driver.events.map(({ type }) => type)).toEqual(['spitHit'])
+      );
+      expect(bike.state.players.get(auto.sessionId).spits).toBe(1);
+      expect(auto.state.players.get(bike.sessionId).spits).toBe(0);
+      await pause(GUTKA.pause * 1000 + 100);
+      auto.send('spit');
+      auto.send('spitHit', bike.sessionId);
+      await vi.waitFor(() => expect(driver.view.spits).toBe(GUTKA.spits - 2));
+      await pause(200);
+      expect(hits()).toHaveLength(1);
       await Promise.all([bike.leave(), auto.leave()]);
     });
 

@@ -44,6 +44,7 @@ const CANCELLED = {
   late: ['Too slow! “I could have walked there twice.” No pay.'],
   knockdown: ['You ran somebody over! Passenger gone, no pay.'],
   smoke: ['One cloud too many! “I will smell like a silencer for a week.” No pay.'],
+  gutka: ['Gutka again! “This shirt was new. I’m getting off.” No pay.'],
   fall: ['Down you go! “I’ll walk, thanks.” No pay.'],
   time: ['Time’s up. The passenger on board pays nothing.']
 };
@@ -57,6 +58,14 @@ const SMOKE_HITS = [
   (name) => `${name} drives through your smoke. Beautiful.`,
   (name) => `Got ${name}! That auto needs a wash.`
 ];
+const SPAT_ON = 'Thoo! Gutka in your face.';
+const DISGUSTED = ' Your passenger is disgusted.';
+const SPIT_HITS = [
+  (name) => `Got ${name}! Right in the face.`,
+  (name) => `${name} is brown now. Sundar!`
+];
+const REFILLED = ['“Regular customer! Three more, bhau.”', 'Pocket full of gutka again.'];
+const NO_GUTKA = 'No gutka left! Stop at a paan stall, the green leaf on the map.';
 const TEAM_CLOSE = {
   own: { auto: 'One good fare and you win!', bike: 'One more trip and you win!' },
   other: {
@@ -126,11 +135,21 @@ function describeSmoke(mood) {
   return SMOKED + (mood < NEARLY_OFF ? ` ${LAST_WARNING}` : COUGHING);
 }
 
+// The same about gutka on the player's bike.
+function describeSpit(mood) {
+  if (mood === null) return SPAT_ON;
+  return SPAT_ON + (mood < NEARLY_OFF ? ` ${LAST_WARNING}` : DISGUSTED);
+}
+
 // The words for an event of shared/match/match.js.
 export function describeEvent({ type, kind, amount, mood, reason, name, team, isOwn }) {
   if (type === 'paid') return `₹${amount}. ${pick(NO_CHANGE)}`;
   if (type === 'cancelled') return pick(CANCELLED[reason]);
   if (type === 'smoked') return describeSmoke(mood);
+  if (type === 'spatOn') return describeSpit(mood);
+  if (type === 'spitHit') return pick(SPIT_HITS)(name);
+  if (type === 'refilled') return pick(REFILLED);
+  if (type === 'noGutka') return NO_GUTKA;
   if (type === 'left') return `${name} left the match.`;
   if (type === 'smokeHit') return pick(SMOKE_HITS)(name);
   if (type === 'teamClose') return TEAM_CLOSE[isOwn ? 'own' : 'other'][team];

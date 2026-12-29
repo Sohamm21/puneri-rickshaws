@@ -52,6 +52,13 @@ export const STALL_ZONES = [
   { side: 'east', from: 600, to: 625 }
 ];
 
+// The paan stalls, where an auto fills up its gutka: one on each side, about a third and two thirds
+// along the road, between the famous places and away from junctions, crossings and signals.
+export const PAAN_STALLS = [
+  { side: 'east', distance: 309.5 },
+  { side: 'west', distance: 546 }
+];
+
 // Hedges behind the kerb. Nobody parks beside them.
 export const HEDGE_ZONES = [
   { side: 'west', from: 180, to: 226 },

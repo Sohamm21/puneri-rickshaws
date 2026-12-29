@@ -5,11 +5,14 @@ import { carriesWoman } from './traffic/twoWheelerLooks.js';
 const REACH = 5;
 // A little wider than a body, because the stream is thin and hard to aim.
 const PERSON_SIZE = { halfWidth: 0.35, halfLength: 0.3 };
+// The vehicles of other players, up to the head of a rider and the roof of an auto.
+const RIVAL_HEIGHTS = { bike: 1.65, auto: 1.75 };
 
 // Finds everyone that gutka could land on, as boxes of
 // { x, z, yaw, halfWidth, halfLength, height, isWoman }. A vehicle counts as a woman if one is
-// riding it. `getPeopleNear` is the one from people.js.
-export function createSpitTargets(traffic, getPeopleNear) {
+// riding it. `getPeopleNear` is the one from people.js, and `getRivals` returns the other players as getBodies of
+// rivals/index.js does. Their targets also have a `rival`, which is their id.
+export function createSpitTargets(traffic, getPeopleNear, getRivals = () => []) {
   // Vehicles within reach of the place { x, z }.
   function getVehicles({ x, z }) {
     const targets = [];
@@ -25,9 +28,29 @@ export function createSpitTargets(traffic, getPeopleNear) {
     return targets;
   }
 
+  // Other players within reach, but not whoever lies on the road.
+  function getRivalTargets({ x, z }) {
+    return getRivals()
+      .filter(
+        ({ state, isLying }) =>
+          !isLying && Math.hypot(state.x - x, state.z - z) <= REACH + state.halfLength
+      )
+      .map(({ id, vehicle, state }) => ({
+        x: state.x,
+        z: state.z,
+        yaw: state.yaw,
+        halfWidth: state.halfWidth,
+        halfLength: state.halfLength,
+        height: RIVAL_HEIGHTS[vehicle],
+        isWoman: false,
+        rival: id
+      }));
+  }
+
   return function getTargets(place) {
     const people = getPeopleNear(place, REACH);
     return [
+      ...getRivalTargets(place),
       ...people.map((person) => ({ ...person, ...PERSON_SIZE })),
       ...getVehicles(place)
     ];

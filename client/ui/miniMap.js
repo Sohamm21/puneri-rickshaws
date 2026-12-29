@@ -23,6 +23,7 @@ const SIZES = {
   passenger: 7.5,
   farPassenger: 5.5,
   drop: 8,
+  stall: 7,
   rival: 5,
   arrow: 11,
   north: 7
@@ -30,6 +31,7 @@ const SIZES = {
 // The line to the drop-off, and the dark rim that sets it off from the roads.
 const WAY_WIDTH = 4.5;
 const WAY_RIM = 1.75;
+const STALL_COLOURS = { ground: '#1f7a3a', leaf: '#d8f5b0' };
 // Room between the edge and what sticks to it. North has the rim for itself.
 const EDGE_ROOM = 22;
 const NORTH_ROOM = 8;
@@ -146,6 +148,18 @@ export function createMiniMap() {
     context.stroke();
   }
 
+  // A paan leaf on green, where an auto driver gets gutka.
+  function drawStall({ x, y }, radius) {
+    drawDot({ x, y }, radius, STALL_COLOURS.ground);
+    const reach = radius * 0.62;
+    context.beginPath();
+    context.moveTo(x, y + reach);
+    context.bezierCurveTo(x - 1.5 * reach, y, x - reach, y - reach, x, y - reach * 0.55);
+    context.bezierCurveTo(x + reach, y - reach, x + 1.5 * reach, y, x, y + reach);
+    context.fillStyle = STALL_COLOURS.leaf;
+    context.fill();
+  }
+
   // `turn` is how far it points to the right of straight up.
   function drawArrow({ x, y }, radius, turn = 0) {
     context.save();
@@ -232,7 +246,7 @@ export function createMiniMap() {
   }
 
   // All roads with their names, everybody on them, and where the player is and looks.
-  function drawWhole(state, { passengers, drop }, radius) {
+  function drawWhole(state, { passengers, drop, stalls }, radius) {
     const { player, matrix, toMap } = createWholeView(
       state,
       bounds,
@@ -242,13 +256,14 @@ export function createMiniMap() {
     drawGround(matrix, radius, 1);
     drawLabels(context, labels, toMap, colours);
     for (const spot of passengers) drawPassenger(toMap(spot), SIZES.passenger);
+    for (const stall of stalls) drawStall(toMap(stall), SIZES.stall);
     for (const rival of rivals) drawDot(toMap(rival), SIZES.rival, rival.colour);
     if (drop) drawDrop(toMap(drop), SIZES.drop);
     drawArrow(player, SIZES.arrow, -state.yaw);
   }
 
   function draw(state, places) {
-    const { passengers, drop, way } = places;
+    const { passengers, drop, way, stalls } = places;
     showWay(way);
     const radius = size / 2;
     context.setTransform(ratio, 0, 0, ratio, radius * ratio, radius * ratio);
@@ -267,6 +282,7 @@ export function createMiniMap() {
     drawDot(north, SIZES.north * signs, colours.body);
     drawText('N', north, 1.7 * SIZES.north * signs, colours.chalk);
 
+    for (const stall of stalls) drawStall(place(stall), SIZES.stall * signs);
     for (const rival of rivals) drawDot(place(rival), SIZES.rival * signs, rival.colour);
     if (drop) drawDrop(place(drop), SIZES.drop * signs);
     drawArrow(player, SIZES.arrow * signs);
@@ -311,7 +327,7 @@ export function createMiniMap() {
       else showWhole(false);
     },
     // Call every frame with the driving state and the time in seconds. `getPlaces` returns the
-    // { passengers, drop, way } of matchControl.js, and is only asked when there is something to draw.
+    // { passengers, drop, way, stalls } of matchControl.js, and is only asked when there is something to draw.
     update(state, now, getPlaces) {
       if (size === 0 || now - drawnAt < PAUSE) return;
       drawnAt = now;

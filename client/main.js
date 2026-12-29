@@ -1,5 +1,6 @@
 import { DEFAULT_MODE, hasTeams } from '../shared/modes.js';
 import { PHASES } from '../shared/room.js';
+import { isEvening } from '../shared/timeOfDay.js';
 import { loadConsent, saveConsent } from './analytics/consent.js';
 import { getMatchEvent } from './analytics/matchEvents.js';
 import { createVisitCounter, isCountedPage } from './analytics/visitCounter.js';
@@ -17,6 +18,7 @@ import { createHornSound } from './audio/hornSound.js';
 import { createPotholeSound } from './audio/potholeSound.js';
 import { createRivalHorns } from './audio/rivalHorns.js';
 import { playSpitSound } from './audio/spitSound.js';
+import { playWipeSound } from './audio/wipeSound.js';
 import { createStartSound } from './audio/startSound.js';
 import { createPassengerCallSound } from './audio/passengerCallSound.js';
 import { createVictimSound } from './audio/victimSound.js';
@@ -46,6 +48,7 @@ import { createMiniMap } from './ui/miniMap.js';
 import { createResultScreen } from './ui/resultScreen.js';
 import { createSettingsPanel } from './ui/settingsPanel.js';
 import { createSoot } from './ui/soot.js';
+import { createGutkaStain } from './ui/gutkaStain.js';
 import { showStartupError } from './ui/startupError.js';
 import { findChatSound } from '../shared/chatSounds.js';
 import { RIVALS } from '../shared/config.js';
@@ -163,6 +166,7 @@ const chatMenu = createChatMenu({
 // Comes after the chat, which uses up the Esc key first.
 const settings = createSettingsPanel({ isAlone: () => room === null, onLeave: goHome });
 const soot = createSoot();
+const gutkaStain = createGutkaStain({ onWipe: playWipeSound });
 const match = createMatchControl({
   onQuote: (option) => room?.quote(option),
   onView(view) {
@@ -171,7 +175,8 @@ const match = createMatchControl({
     if (view && currentScreen === 'results') showResult(room?.describe() ?? null);
   },
   onAloneOver: () => showScreen('results'),
-  onSmoked: () => game?.feelSmoke()
+  onSmoked: () => game?.feelSmoke(),
+  onSpatOn: () => gutkaStain.start(isEvening(timeOfDay))
 });
 document.getElementById('leave-street').addEventListener('click', goHome);
 setLoudness(getLoudness(sound));
@@ -231,6 +236,7 @@ function showLoading(isLoading) {
   chatMenu.setVisible(isOnTheRoad);
   settings.setVisible(isOnTheRoad);
   if (isOnTheRoad) return;
+  gutkaStain.reset();
   chatSound.stop();
   chatNote.hide();
 }
@@ -286,6 +292,7 @@ function tellReady() {
 function showTrick() {
   const name = isOnBike() ? 'Bang!' : 'Spit';
   for (const note of trickNotes) note.textContent = name;
+  document.getElementById('wipe-key').hidden = !isOnBike();
   touchTrick.dataset.trick = isOnBike() ? 'bang' : 'spit';
   touchTrick.querySelector('span').textContent = name;
 }
@@ -466,7 +473,15 @@ startStreet({
   onRivalHorn: rivalHorns.play,
   onPassengerCall: passengerCallSound.play,
   onSoot: soot.show,
-  onSpit: playSpitSound,
+  canSpit: match.canSpit,
+  onSpit() {
+    playSpitSound();
+    room?.spit();
+  },
+  onRivalSpit: (distance) => playSpitSound(getFarShare(distance, RIVALS.spit)),
+  onSpitRival: (id) => room?.spitAt(id),
+  onWipe: gutkaStain.wipe,
+  onFrame: gutkaStain.update,
   onSpitHit: victimSound.play,
   onBackfire(heat) {
     backfireSound.play(heat);

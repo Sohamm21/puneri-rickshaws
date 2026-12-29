@@ -5,7 +5,8 @@ import { invertRanges, signedOffset } from '../../../shared/street/streetLayout.
 import { box, createInstances, mergeColoured } from '../../geometry.js';
 import { pole } from './pole.js';
 import { SIGN_ASPECT } from './signs.js';
-import { createStalls } from './stalls.js';
+import { createPaanStalls } from './paanStalls.js';
+import { createStallMaterial, createStalls } from './stalls.js';
 
 // Metres that the posts of a street sign reach above its middle.
 const POST_ABOVE_SIGN = 0.25;
@@ -103,11 +104,13 @@ function placeEdges({ road, layout, lanes, places }) {
 
 export function createFurniture(map) {
   const { bollards, barricades } = placeEdges(map);
+  const stallMaterial = createStallMaterial();
   const group = new THREE.Group();
   group.add(
     createInstances(createBollard(), bollards),
     createInstances(createBarricade(), barricades),
-    createStalls(map.layout.stalls),
+    createStalls(map.layout.stalls, stallMaterial),
+    createPaanStalls(map.paanStalls, stallMaterial),
     createRoadHoardings(map.road)
   );
   return group;

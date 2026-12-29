@@ -1,3 +1,4 @@
+import { GUTKA } from '../../shared/config.js';
 import { findKerbSpots } from '../../shared/match/kerbSpots.js';
 import { playMoneySound } from '../audio/moneySound.js';
 import { createMatchHud } from '../ui/matchHud.js';
@@ -13,8 +14,8 @@ const getNow = () => performance.now() / 1000;
 // Joins a match with what the player sees of it, whether the room server runs it or, for somebody
 // alone, this page. `onView` gets every new view, or null when there is no match any more, `onQuote`
 // the quote that a player in a room asks for, `onAloneOver` is called at the end of a match
-// alone, and `onSmoked` when the player's auto drives into the smoke of a bike.
-export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked }) {
+// alone, `onSmoked` when the player's auto drives into the smoke of a bike, and `onSpatOn` when gutka lands on their bike.
+export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onSpatOn }) {
   const hud = createMatchHud();
   const quotePanel = createQuotePanel({
     onQuote: (option) => (local ? local.quote(option) : onQuote(option)),
@@ -22,6 +23,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked }) {
   });
   let wayFinder = null;
   let spots = [];
+  let paanStalls = [];
   // The match that this page runs itself, or null in a room.
   let local = null;
   // What is known of the match, and when its clock was right.
@@ -36,6 +38,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked }) {
   // Call once the street is built.
   function prepare(map) {
     spots = findKerbSpots(map);
+    paanStalls = map.paanStalls;
     wayFinder = createWayFinder(map, spots);
   }
 
@@ -60,6 +63,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked }) {
     hud.tell(event);
     if (event.type === 'paid') playMoneySound();
     if (event.type === 'smoked') onSmoked();
+    if (event.type === 'spatOn') onSpatOn();
   }
 
   // Starts a match for somebody who drives alone.
@@ -89,9 +93,17 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked }) {
     onView(null);
   }
 
+  // Whether the player has gutka left, which is only counted in a match with teams. Says so if not.
+  function canSpit() {
+    if (view?.spits !== 0) return true;
+    hud.tell({ type: 'noGutka' });
+    return false;
+  }
+
   // What the mini map shows of the match: the places { x, z } of everybody the driver can
   // still pick up, where the
-  // passenger on board gets off, or null, and the way of wayFinder.js, or null.
+  // passenger on board gets off, or null, the way of wayFinder.js, or null, and the paan stalls for a driver who has
+  // less gutka than he can carry.
   function getPlaces() {
     const passengers = view?.passengers ?? [];
     return {
@@ -99,7 +111,8 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked }) {
         isLost ? [] : (spots[spot] ?? [])
       ),
       drop: spots[view?.trip?.to] ?? null,
-      way
+      way,
+      stalls: (view?.spits ?? GUTKA.spits) < GUTKA.spits ? paanStalls : []
     };
   }
 
@@ -124,6 +137,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked }) {
     tell,
     move,
     getPlaces,
+    canSpit,
     stop,
     setVisible(isVisible) {
       hud.setVisible(isVisible);

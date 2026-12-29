@@ -31,6 +31,22 @@ describe('who gutka can land on', () => {
     expect(createTargets({ isAway: true })).toHaveLength(0);
   });
 
+  it('includes other players, but not a biker who lies on the road', () => {
+    const traffic = { vehicles: [], getPlacement: () => null };
+    const state = { x: 2, z: 0, yaw: 0, halfWidth: 0.38, halfLength: 0.9 };
+    const rivals = [
+      { id: 'near', vehicle: 'bike', state, isLying: false },
+      { id: 'down', vehicle: 'bike', state, isLying: true },
+      { id: 'far', vehicle: 'bike', state: { ...state, x: 20 }, isLying: false }
+    ];
+    const targets = createSpitTargets(
+      traffic,
+      () => [],
+      () => rivals
+    )(HERE);
+    expect(targets.map(({ rival }) => rival)).toEqual(['near']);
+  });
+
   it('includes people on foot', () => {
     const woman = { x: 1, z: 0, yaw: 0, height: 1.7, isWoman: true };
     const [target] = createTargets({ isAway: true }, [woman]);

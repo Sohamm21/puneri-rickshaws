@@ -27,17 +27,21 @@ export function createMatchHud() {
   const message = find('hud-message');
   const showTeams = createTeamBoard();
   const showRanking = createRankingBoard();
+  const packets = [...find('hud-gutka').children];
   let messageTimer = null;
 
   // Shows a view of shared/match/match.js to the player `myId`.
   function show(view, myId) {
-    const { players, trip, teams } = view;
+    const { players, trip, teams, spits } = view;
     const me = players.find(({ id }) => id === myId);
     // With teams, bikers are not after the money.
     setText(
       find('hud-money'),
       teams && me ? describeOwnPart(me.vehicle, me) : `₹${me?.money ?? 0}`
     );
+    find('hud-gutka').hidden = spits === undefined;
+    find('hud-gutka').setAttribute('aria-label', `Gutka: ${spits}`);
+    packets.forEach((packet, i) => packet.classList.toggle('is-full', i < spits));
     showTeams(view, myId);
     showRanking(view, myId);
     find('hud-trip').hidden = !trip;

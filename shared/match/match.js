@@ -1,4 +1,4 @@
-import { BARGAIN, FARES, IGNITION, MATCH, PASSENGERS } from '../config.js';
+import { BARGAIN, FARES, GUTKA, IGNITION, MATCH, PASSENGERS } from '../config.js';
 import { createRandom } from '../random.js';
 import { getBids, makeMove, updateBargain } from './bargain.js';
 import { createFairSpots } from './fairSpots.js';
@@ -24,6 +24,7 @@ import {
   scarePassenger,
   shakePassenger,
   smokePassenger,
+  spitAtPassenger,
   updateTrip
 } from './trip.js';
 import { createTeamScore } from './teamScore.js';
@@ -60,6 +61,8 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
         trips: 0,
         refused: 0,
         potholes: 0,
+        // How often an auto driver can still spit. Only counted with teams.
+        spits: GUTKA.spits,
         trip: null,
         place: null,
         hasStopped: createStopWatch(),
@@ -177,6 +180,17 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     tell(driver.id, 'cancelled', { reason });
   }
 
+  // Lets an auto driver buy gutka who has run short of it and stops at a paan stall.
+  function refill(driver) {
+    if (!teams || driver.vehicle !== 'auto' || driver.spits === GUTKA.spits) return;
+    const isThere = map.paanStalls.some(
+      (stall) => getApart(driver.place, stall) <= GUTKA.refillReach
+    );
+    if (!isThere) return;
+    driver.spits = GUTKA.spits;
+    tell(driver.id, 'refilled');
+  }
+
   // Moves the clock on. Whoever still has somebody on board at the end is not paid for them.
   function countTime(dt) {
     const wasRush = timeLeft <= MATCH.rushLength;
@@ -207,6 +221,7 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     for (const driver of drivers.values()) {
       driver.place = places.get(driver.id) ?? null;
       const isStopped = driver.hasStopped(dt, driver.place);
+      if (isStopped) refill(driver);
       if (driver.trip) {
         const hasEnough = updateTrip(driver.trip, dt, !isStopped);
         const isThere =
@@ -260,6 +275,25 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     tell(id, 'smoked', { mood: trip && trip.mood });
     tell(by, 'smokeHit', { name: driver.name });
     if (hasEnough) cancel(driver, 'smoke');
+  }
+
+  // Uses up one spit of an auto driver. Returns whether he had any left. Without teams he never runs out.
+  function spit(id) {
+    const driver = drivers.get(id);
+    if (!driver || isOver() || driver.spits === 0) return false;
+    if (teams) driver.spits--;
+    return true;
+  }
+
+  // The gutka of the driver `by` landed on the bike of a driver, as already judged by somebody else.
+  function spitAt(id, by) {
+    const driver = drivers.get(id);
+    if (!driver || isOver()) return;
+    const { trip } = driver;
+    const hasEnough = trip !== null && spitAtPassenger(trip);
+    tell(id, 'spatOn', { mood: trip && trip.mood });
+    tell(by, 'spitHit', { name: driver.name });
+    if (hasEnough) cancel(driver, 'gutka');
   }
 
   // A driver crashed with a vehicle, as already judged by somebody else.
@@ -335,7 +369,7 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
 
   // Everything that the page of a driver may know. Places are numbers of kerbSpots.js.
   function getView(id) {
-    const trip = drivers.get(id)?.trip ?? null;
+    const { trip = null, vehicle: ownVehicle, spits } = drivers.get(id) ?? {};
     return {
       isOver: isOver(),
       timeLeft,
@@ -367,7 +401,8 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
         // Never 0 for somebody who is still on board.
         mood: Math.ceil(trip.mood)
       },
-      ...(teams && { teams: teams.getView() })
+      ...(teams && { teams: teams.getView() }),
+      ...(teams && ownVehicle === 'auto' && { spits })
     };
   }
 
@@ -379,6 +414,8 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     knockDown,
     fall,
     smoke,
+    spit,
+    spitAt,
     leave,
     takeEvents,
     getView,

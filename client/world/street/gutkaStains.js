@@ -12,6 +12,8 @@ const CELL_SIZE = 28;
 // Metres in front of the wall, so that the two do not flicker through each other.
 const OFF_WALL = 0.02;
 const KERB_FACE = { bottom: 0.035, top: 0.155 };
+// The others are measured from the road.
+const ON_FOOTPATH = ['lamp', 'board', 'ground'];
 const LAMP_WRAP = { radius: 0.125, reach: 1.1, bottom: 0.15, height: 0.5, pieces: 4 };
 
 // Rows of points that face +z, with a picture on them. `placeAt` turns a place on the stain, from
@@ -58,6 +60,11 @@ function createShape({ surface, size, shape, width, height, isCornerLeft }) {
   if (surface === 'kerb') {
     return createFlat(lerp(0.3, 0.6, size), KERB_FACE.bottom, KERB_FACE.top, findSpit);
   }
+  if (surface === 'board') return createFlat(0.8, 0.36, 1, findSpit);
+  if (surface === 'ground') {
+    const across = lerp(0.35, 0.6, size);
+    return createFlat(across, -across / 2, across / 2, findSpit).rotateX(-Math.PI / 2);
+  }
   const wide = lerp(0.5, 0.9, size);
   return createFlat(wide, 0, wide * 0.8, findSpit);
 }
@@ -71,7 +78,7 @@ export function createGutkaStains(map, buildings, fronts) {
     ...placeCornerStains(map, buildings, fronts)
   ]) {
     const { x, z, yaw, surface } = stain;
-    const bottom = surface === 'lamp' ? STREET.footpathHeight : 0;
+    const bottom = ON_FOOTPATH.includes(surface) ? STREET.footpathHeight : 0;
     const key = `${Math.floor(x / CELL_SIZE)},${Math.floor(z / CELL_SIZE)}`;
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(createShape(stain).rotateY(yaw).translate(x, bottom, z));

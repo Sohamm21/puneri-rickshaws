@@ -1,4 +1,4 @@
-import { GARBAGE, LITTER, STREET } from '../config.js';
+import { GARBAGE, LITTER, PAAN_STALL, STREET } from '../config.js';
 import { lerp } from '../math.js';
 import { createRandom } from '../random.js';
 import { createLitterRules } from './cleanPlaces.js';
@@ -210,7 +210,7 @@ export function placeLitter(map, garbage, snackShops = []) {
   return pieces;
 }
 
-// Gutka stains low on kerbs, lamp posts and lane walls, as { surface, x, z, yaw, size, shape }.
+// Gutka stains low on kerbs, lamp posts, lane walls and around paan stalls, as { surface, x, z, yaw, size, shape }.
 // `yaw` is where the stained side faces.
 export function placeStains(map) {
   const random = createRandom(LITTER.seed + 1);
@@ -248,6 +248,22 @@ export function placeStains(map) {
         const middle = { x: (x + nextX) / 2, z: (z + nextZ) / 2 };
         add('wall', middle, yaw);
       }
+    }
+  }
+  // Customers of a paan stall do not walk far: its side, the footpath beside it and the kerb in front.
+  const beside = PAAN_STALL.halfLength;
+  for (const { side, distance } of layout.paanStalls) {
+    const towardsRoad = side === 'east' ? -Math.PI / 2 : Math.PI / 2;
+    for (const [surface, along, offset] of [
+      ['board', -beside + 0.04, PAAN_STALL.offset - 0.1],
+      ['ground', -beside - 0.45, PAAN_STALL.offset - 0.2],
+      ['ground', -beside - 0.75, PAAN_STALL.offset + 0.35],
+      ['ground', beside + 0.4, PAAN_STALL.offset - 0.6],
+      ['kerb', -0.9, STREET.roadHalfWidth],
+      ['kerb', 0.35, STREET.roadHalfWidth]
+    ]) {
+      const place = road.at(distance + along, signedOffset(side, offset));
+      add(surface, place, place.yaw + (surface === 'kerb' ? towardsRoad : 0));
     }
   }
   return stains;

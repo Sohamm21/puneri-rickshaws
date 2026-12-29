@@ -33,6 +33,12 @@ const STALL = [
   { halfWidth: 0.14, halfLength: 1.1, across: -0.6, bottom: 1.2, top: 2.1 },
   { halfWidth: 0.9, halfLength: 1.3, bottom: 2.2, top: 2.4 }
 ];
+// The body of a paan stall, and its roof with the board on top.
+const PAAN = [
+  { halfWidth: 0.55, halfLength: 0.74, bottom: 0.3, top: 0.95 },
+  { halfWidth: 0.05, halfLength: 0.74, across: -0.55, top: 2.2 },
+  { halfWidth: 0.72, halfLength: 0.88, bottom: 2.2, top: 2.6 }
+];
 const HEDGE = [{ halfWidth: 0.3, halfLength: HEDGE_LENGTH / 2, top: 0.75 }];
 const POST = [{ halfWidth: 0.09, halfLength: 0.09, top: 5 }];
 const TRUNK_TOP = 3.6;
@@ -50,6 +56,11 @@ function placeBoxes(boxes, { x, z, yaw }, y) {
     z: z - sin * across - cos * along,
     yaw
   }));
+}
+
+// Turns something beside the main road to face it.
+function faceRoad({ side, yaw, ...place }) {
+  return { ...place, yaw: yaw + (side === 'east' ? Math.PI : 0) };
 }
 
 // The box around somebody at a `place` from people.js, who stands, falls or lies on the road.
@@ -93,10 +104,9 @@ export function createLampCasters(map, traffic, accidents, getPlacesNear) {
     }),
     ...[...layout.lamps, ...layout.signals].flatMap((post) => place(POST, post)),
     ...layout.hedges.flatMap((hedge) => place(HEDGE, hedge)),
-    ...layout.stalls.flatMap((stall) =>
-      // They all face the road.
-      place(STALL, { ...stall, yaw: stall.yaw + (stall.side === 'east' ? Math.PI : 0) })
-    )
+    // They all face the road.
+    ...layout.stalls.flatMap((stall) => place(STALL, faceRoad(stall))),
+    ...layout.paanStalls.flatMap((stall) => place(PAAN, faceRoad(stall)))
   ];
   const parkedCars = layout.parkedCars.map((car) => place(CAR, car));
   // The parked cars that were hit in this session, by their number.

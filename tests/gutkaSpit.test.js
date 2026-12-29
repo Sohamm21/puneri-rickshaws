@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGutkaSpit } from '../client/rickshaw/gutkaSpit.js';
+import { createGutkaSpit, getMouthPlace } from '../client/rickshaw/gutkaSpit.js';
 import { SPIT } from '../shared/config.js';
 import { createRandom } from '../shared/random.js';
 
@@ -92,6 +92,23 @@ describe('spitting gutka', () => {
     gutka.start();
     wait(gutka, 2);
     for (const { y } of gutka.stains) expect(y).toBe(0.15);
+  });
+
+  it('shows the gutka of another player, which hits nobody on this page', () => {
+    const box = { x: 1.9, z: 0, yaw: 0, halfWidth: 0.4, halfLength: 0.9, height: 1.6 };
+    const { gutka, onSpit, onHit } = create(undefined, [box]);
+    gutka.addForeign(() => ({ x: 0, y: 0, z: 0, yaw: 0, speed: 0 }));
+    wait(gutka, 2);
+    expect(gutka.stains).toHaveLength(SPIT.drops);
+    expect(onSpit).not.toHaveBeenCalled();
+    expect(onHit).not.toHaveBeenCalled();
+    expect(gutka.isBusy()).toBe(false);
+  });
+
+  it('knows the mouth on the right of an auto, whichever way it faces', () => {
+    const south = getMouthPlace({ x: 0, y: 0, z: 0, yaw: Math.PI });
+    expect(south.x).toBeCloseTo(-0.9);
+    expect(south.z).toBeCloseTo(0.4);
   });
 
   it('spits once at a time, however often the key is pressed', () => {

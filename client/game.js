@@ -93,6 +93,9 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // who drives alone, `onOwnCrash` gets how hard each of these accidents was, and `onOwnKnockdown` is
 // called for each person. `onFall` gets the side that the player's bike goes over to, 1 for right and -1 for
 // left, and `onRivalBang` how many metres away the silencer of another one bangs.
+// `canSpit` says whether an auto driver has gutka left, `onRivalSpit` gets how many metres away another one spits, and
+// `onSpitRival` the id of a player on whom the gutka landed. `onWipe` is called when a biker wants to wipe the view, and
+// `onFrame` with the seconds since the last frame.
 // `onSoot` gets every frame how much soot is on the picture, from 0 to 1. `onPothole` gets the number of a pothole that was hit hard. `timeOfDay` is one of shared/timeOfDay.js,
 // and `mapId` one of shared/maps/index.js, or nothing for the default map. `plate` is the number of the
 // player, as in shared/numberPlates.js.
@@ -125,6 +128,11 @@ export async function createGame(
     onRivalBang,
     onPassengerCall,
     onSoot,
+    canSpit,
+    onRivalSpit,
+    onSpitRival,
+    onWipe,
+    onFrame,
     onLoading
   }
 ) {
@@ -183,13 +191,17 @@ export async function createGame(
   const spawn = map.road.at(map.road.spawn);
   const gutka = createGutkaSpit(map.surfaceHeightAt, {
     onSpit,
-    onHit: onSpitHit,
-    getTargets: createSpitTargets(traffic, street.getPeopleNear)
+    onHit(target) {
+      onSpitHit(target);
+      if (target.rival) onSpitRival(target.rival);
+    },
+    getTargets: createSpitTargets(traffic, street.getPeopleNear, () => rivals.getBodies())
   });
   const spitView = createSpitView(gutka);
   const keyboard = createKeyboard({
     onHorn: honk,
     onTrick: doTrick,
+    onWipe,
     onView: changeView,
     onMap
   });
@@ -271,7 +283,11 @@ export async function createGame(
       onRivalBang(distance);
       spreadBang(state, pipeEnd);
     },
-    onSmoking: smoke.addWisps
+    onSmoking: smoke.addWisps,
+    onSpit({ getState, distance }) {
+      onRivalSpit(distance);
+      gutka.addForeign(getState);
+    }
   });
 
   // What the player drives, as in shared/vehicles.js.
@@ -459,8 +475,9 @@ export async function createGame(
 
   // What the driver does to annoy everybody: an auto driver spits, and a biker lets the silencer bang.
   function doTrick() {
-    if (ride.canSpit) gutka.start();
-    else if (!ride.ignition.isCranking() && !ride.fall.isDown() && ride.silencer.bang())
+    if (ride.canSpit) {
+      if (!gutka.isBusy() && canSpit()) gutka.start();
+    } else if (!ride.ignition.isCranking() && !ride.fall.isDown() && ride.silencer.bang())
       backfire();
   }
 
@@ -743,6 +760,7 @@ export async function createGame(
     const mouth = ride.canSpit ? ride.model.getMouth() : ride.model.getEyes();
     gutka.update(drawnState, mouth, frameTime);
     spitView.update();
+    onFrame(frameTime);
     showSmother(drawnState, frameTime);
     smoke.update(drawnState, frameTime, {
       cranking: ride.ignition.getSmoke(),

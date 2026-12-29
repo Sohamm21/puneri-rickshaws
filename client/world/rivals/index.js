@@ -16,12 +16,14 @@ import { createRivalModel } from './rivalModel.js';
 // The autos and bikes of the other players. `getRoadHeight(x, z)` is what they stand on, and `onHorn` is
 // called with { id, horn, distance } when one of them sounds theirs. `onBang` gets the { state, pipeEnd,
 // distance } of a bike whose silencer bangs, and `onSmoking` the driving state of an auto that drove into the smoke of
-// one, with the seconds since the last frame, for as long as it suffers. The rest is for riders who fall, as for thrownRiders.js.
+// one, with the seconds since the last frame, for as long as it suffers. `onSpit` gets { getState, distance } when the
+// driver of an auto spits, where the first returns how the auto is drawn. The rest is for riders who fall, as for thrownRiders.js.
 export function createRivals({
   getRoadHeight,
   onHorn,
   onBang,
   onSmoking,
+  onSpit,
   getGroundHeight,
   getFreeWay
 }) {
@@ -55,7 +57,7 @@ export function createRivals({
     return plates;
   }
 
-  function add(id, { name, colour, plate, vehicle, horns, bangs, falls, smokes }) {
+  function add(id, { name, colour, plate, vehicle, horns, bangs, falls, smokes, spits }) {
     const label = createNameLabel({ name, colour, vehicle });
     group.add(label.sprite);
     rivals.set(id, {
@@ -68,6 +70,7 @@ export function createRivals({
       bangs,
       falls,
       smokes,
+      spits,
       // Seconds that smoke still comes out of it.
       smokingFor: 0,
       // Seconds since their bike fell over.
@@ -121,6 +124,16 @@ export function createRivals({
     onBang({ state, pipeEnd: bike.getPipeEnd(), distance });
   }
 
+  // Lets the driver of an auto spit, if the counter has moved on.
+  function showSpit(rival, { spits }, viewer) {
+    if (spits === rival.spits) return;
+    rival.spits = spits;
+    const getState = () => rival.state;
+    const state = getState();
+    if (!state) return;
+    onSpit({ getState, distance: Math.hypot(state.x - viewer.x, state.z - viewer.z) });
+  }
+
   // Takes the latest news about everybody else, as listed by roomConnection.js and with the
   // colours of rivalColours.js. Whoever is not in
   // the list any more disappears. `now` is in seconds, and `viewer` is where the horns are heard.
@@ -134,6 +147,7 @@ export function createRivals({
       const state = unpackPlayer({ vehicle, ...move });
       rival.timeline.add(state, now);
       showBikeNews(rival, player, viewer);
+      showSpit(rival, player, viewer);
       if (player.smokes !== rival.smokes) rival.smokingFor = SMOKE.victim.time;
       rival.smokes = player.smokes;
       if (horns === rival.horns) continue;

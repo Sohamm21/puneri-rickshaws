@@ -118,6 +118,10 @@ html:not(.has-touch) :is(#leave-street, body:has(.settings:not([hidden])) .volum
   white-space: nowrap;
 }
 
+.settings-keys div[hidden] {
+  display: none;
+}
+
 /* The right column has only single keys. */
 .settings-keys div:nth-child(n + 8) {
   grid-template-columns: 2.3rem 1fr;

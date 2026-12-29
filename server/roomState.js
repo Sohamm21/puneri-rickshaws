@@ -26,7 +26,9 @@ export const PlayerState = schema({
   falls: t.uint8(),
   fallSide: t.int8(),
   // The same for an auto that drove into the smoke of a bike.
-  smokes: t.uint8()
+  smokes: t.uint8(),
+  // How often an auto driver has spat gutka.
+  spits: t.uint8()
 });
 
 // Colyseus sends changes to this to everybody in the room.

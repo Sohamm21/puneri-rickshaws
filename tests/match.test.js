@@ -3,6 +3,7 @@ import {
   BARGAIN,
   DUEL,
   FARES,
+  GUTKA,
   IGNITION,
   MATCH,
   PASSENGERS,
@@ -734,6 +735,38 @@ describe('a match of autos against bikes', () => {
     expect(smoked.map(({ mood }) => mood)).toEqual([null, 70, 40, 10, 0]);
     expect(game.getTypes('b')).toEqual(Array(5).fill('smokeHit'));
     expect(game.events.at(-1)).toMatchObject({ to: 'a', reason: 'smoke' });
+  });
+
+  it('counts the gutka of an auto, and fills it up at a paan stall', () => {
+    const game = startTeams();
+    expect(game.view('a').spits).toBe(GUTKA.spits);
+    expect(game.view('b')).not.toHaveProperty('spits');
+    for (let i = 0; i < GUTKA.spits; i++) expect(game.match.spit('a')).toBe(true);
+    expect(game.match.spit('a')).toBe(false);
+    game.wait(5);
+    expect(game.view('a').spits).toBe(0);
+    game.go('a', map.paanStalls[0]);
+    game.wait(2);
+    expect(game.view('a').spits).toBe(GUTKA.spits);
+    expect(game.getTypes('a')).toContain('refilled');
+  });
+
+  it('never runs out of gutka without teams', () => {
+    const game = start(['a', 'b']);
+    for (let i = 0; i < 9; i++) expect(game.match.spit('a')).toBe(true);
+    expect(game.view('a')).not.toHaveProperty('spits');
+  });
+
+  it('annoys the passenger of a bike with gutka, who gets off after enough of it', () => {
+    const game = startTeams(['bike', 'auto']);
+    pickUp(game);
+    game.match.spitAt('a', 'b');
+    expect(game.view().trip.mood).toBe(100 - PASSENGERS.mood.gutka);
+    for (let i = 0; i < 3; i++) game.match.spitAt('a', 'b');
+    expect(game.view().trip).toBeNull();
+    game.wait(STEP);
+    expect(game.getTypes('b')).toEqual(Array(4).fill('spitHit'));
+    expect(game.events.at(-1)).toMatchObject({ to: 'a', reason: 'gutka' });
   });
 });
 

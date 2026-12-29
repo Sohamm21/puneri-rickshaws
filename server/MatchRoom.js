@@ -27,6 +27,7 @@ import { packCrash, readCrash } from '../shared/traffic/crashMessage.js';
 import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
 import { letBang, letFall, letSmokeIn } from './bikeEvents.js';
 import { createDriver } from './driver.js';
+import { letSpit, letSpitHit } from './gutka.js';
 import { letPlayersCrash } from './playerCrashes.js';
 import { letShove } from './lyingBikes.js';
 import { createRoomMatch } from './roomMatch.js';
@@ -83,6 +84,8 @@ export class MatchRoom extends Room {
     this.onMessage('horn', (client) => this.soundHorn(client));
     this.onMessage('chatSound', (client, id) => this.playChatSound(client, id));
     this.onMessage('bang', (client) => letBang(this.getParts(client), getNow()));
+    this.onMessage('spit', (client) => letSpit(this.getParts(client), getNow()));
+    this.onMessage('spitHit', (client, id) => this.spitAt(client, id));
     this.onMessage('fall', (client, side) =>
       letFall(this.getParts(client), side, getNow())
     );
@@ -121,6 +124,7 @@ export class MatchRoom extends Room {
     player.bangs = 0;
     player.falls = 0;
     player.smokes = 0;
+    player.spits = 0;
     players.set(client.sessionId, player);
     this.updateHost();
   }
@@ -346,6 +350,13 @@ export class MatchRoom extends Room {
   // Tells a player that somebody else has crashed with them.
   crashWithPlayer(client, message) {
     this.tellOther(client, message, 'playerCrash', letPlayersCrash);
+  }
+
+  // The gutka of a player landed on the one with this `id`, as their own page saw it.
+  spitAt(client, id) {
+    const other = this.clients.find(({ sessionId }) => sessionId === id);
+    if (!other || other === client || !hasTeams(this.state.mode)) return;
+    letSpitHit(this.getParts(client), this.getParts(other), getNow());
   }
 
   // Tells a player whose bike lies on the road that somebody drove into it.

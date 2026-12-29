@@ -6,7 +6,7 @@ import { signedOffset } from './streetLayout.js';
 const SIDES = ['west', 'east'];
 const SEARCH_STEP = 0.5;
 // Metres along the road between a heap and other things on the footpath.
-const ROOM = { trees: 1.5, lamps: 1.1, signals: 2, stalls: 2.3 };
+const ROOM = { trees: 1.5, lamps: 1.1, signals: 2, stalls: 2.3, paanStalls: 3 };
 const MOUTH_ROOM = 1.2;
 const CROSSING_ROOM = 3.5;
 // Street name boards stand on two posts just before a lane.

@@ -1,9 +1,20 @@
 import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
+import { PAAN_DRAWINGS, PAAN_PICTURES } from './paanPictures.js';
 import { FONT } from './signAtlas.js';
+import {
+  drawFolds,
+  drawLines,
+  drawRing,
+  drawSpeckled,
+  fillAll,
+  fillArea,
+  fillOval,
+  pick
+} from './stallPainting.js';
 
 const SEED = 250;
-const SIZE = 1024;
+const SIZE = { width: 1024, height: 1536 };
 const GARMENT = { width: 128, height: 192 };
 
 // Where every picture is on the texture, as [x, y, width, height] in pixels from the top left.
@@ -41,7 +52,8 @@ export const STALL_PICTURES = {
   backpack: [128, 928, 128, 96],
   tote: [256, 928, 128, 96],
   belts: [384, 928, 128, 96],
-  trays: [512, 928, 384, 96]
+  trays: [512, 928, 384, 96],
+  ...PAAN_PICTURES
 };
 export const GARMENT_NAMES = Object.keys(garments);
 const DYES = [
@@ -56,75 +68,6 @@ const DYES = [
   '#cf7a52'
 ];
 
-const pick = (list, random) => list[Math.floor(random() * list.length)];
-
-function fillAll(context, colour, width, height) {
-  context.fillStyle = colour;
-  context.fillRect(0, 0, width, height);
-}
-
-// Fills a shape through points given as x, y, x, y and so on.
-function fillArea(context, colour, points) {
-  context.fillStyle = colour;
-  context.beginPath();
-  for (let i = 0; i < points.length; i += 2) context.lineTo(points[i], points[i + 1]);
-  context.fill();
-}
-
-function fillOval(context, colour, x, y, radiusX, radiusY = radiusX) {
-  context.fillStyle = colour;
-  context.beginPath();
-  context.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
-  context.fill();
-}
-
-function drawRing(context, colour, thickness, x, y, radiusX, radiusY = radiusX) {
-  context.strokeStyle = colour;
-  context.lineWidth = thickness;
-  context.beginPath();
-  context.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
-  context.stroke();
-}
-
-// Lines across, or from top to bottom if `isUpright`.
-function drawLines(
-  context,
-  width,
-  height,
-  spacing,
-  thickness,
-  colour,
-  isUpright = false
-) {
-  context.fillStyle = colour;
-  for (let at = 0; at < (isUpright ? width : height); at += spacing) {
-    if (isUpright) context.fillRect(at, 0, thickness, height);
-    else context.fillRect(0, at, width, thickness);
-  }
-}
-
-// Dark hollows and pale ridges that run down cloth, starting `from` pixels below its top.
-function drawFolds(
-  context,
-  width,
-  height,
-  count,
-  random,
-  { from = 0, strength = 0.28 } = {}
-) {
-  for (let i = 0; i < count; i++) {
-    const x = ((i + 0.2 + random() * 0.6) / count) * width;
-    const fold = context.createLinearGradient(x - 7, 0, x + 9, 0);
-    fold.addColorStop(0, 'rgba(0,0,0,0)');
-    fold.addColorStop(0.45, `rgba(0,0,0,${strength})`);
-    fold.addColorStop(0.6, `rgba(255,255,255,${strength * 0.6})`);
-    fold.addColorStop(1, 'rgba(255,255,255,0)');
-    context.fillStyle = fold;
-    const top = from + random() * height * 0.15;
-    context.fillRect(x - 7, top, 16, height - top);
-  }
-}
-
 // Small flowers all over.
 function drawPrint(context, width, height, spacing, colours, random) {
   for (let y = spacing / 2; y < height; y += spacing) {
@@ -138,15 +81,6 @@ function drawPrint(context, width, height, spacing, colours, random) {
         fillOval(context, colour, petalX, y + Math.sin(angle) * reach, spacing * 0.13);
       }
     }
-  }
-}
-
-// A plain ground with short dark and pale marks, as on wood, sacks and cardboard.
-function drawSpeckled(context, width, height, colour, random, count) {
-  fillAll(context, colour, width, height);
-  for (let i = 0; i < count; i++) {
-    context.fillStyle = random() < 0.5 ? 'rgba(0,0,0,0.13)' : 'rgba(255,240,210,0.13)';
-    context.fillRect(random() * width, random() * height, 3 + random() * 12, 1.5);
   }
 }
 
@@ -611,6 +545,7 @@ function drawBelts(context) {
 }
 
 const OTHERS = {
+  ...PAAN_DRAWINGS,
   jewellery: drawJewellery,
   sunglasses: drawSunglasses,
   phoneCovers: drawPhoneCovers,
@@ -651,7 +586,7 @@ function drawPicture(context, name, width, height, random) {
 // Everything that a stall is made of and sells, in one texture.
 export function createStallTexture() {
   const random = createRandom(SEED);
-  const texture = createCanvasTexture(SIZE, SIZE, (context) => {
+  const texture = createCanvasTexture(SIZE.width, SIZE.height, (context) => {
     for (const [name, [x, y, width, height]] of Object.entries(STALL_PICTURES)) {
       context.save();
       context.beginPath();
@@ -670,6 +605,9 @@ export function createStallTexture() {
 // the pictures beside it.
 export function findOnStall(name, across, up) {
   const [x, y, width, height] = STALL_PICTURES[name];
-  const inset = (value, size) => (value * (size - 4) + 2) / SIZE;
-  return [x / SIZE + inset(across, width), 1 - (y + height) / SIZE + inset(up, height)];
+  const inset = (value, size) => value * (size - 4) + 2;
+  return [
+    (x + inset(across, width)) / SIZE.width,
+    1 - (y + height - inset(up, height)) / SIZE.height
+  ];
 }

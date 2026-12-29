@@ -15,8 +15,8 @@ const BULB_TINT = [1.5, 1.4, 1.2];
 const LIGHT = { colour: [1, 0.62, 0.3], strength: 2.2 };
 const GLOW = { colour: 0xffb45e, size: 1.9, strength: 0.8 };
 
-// A bulb with its shade, holder and wire.
-export function createBulb() {
+// A bulb with its shade, holder and wire, which ends at `back`.
+export function createBulb(back = WIRE.back) {
   const { x, y, z, radius } = BULB;
   const bulb = paint(new THREE.SphereGeometry(radius, 6, 5), 'white');
   const { color } = bulb.attributes;
@@ -24,7 +24,7 @@ export function createBulb() {
   const shade = new THREE.CylinderGeometry(0.025, SHADE.radius, SHADE.height, 8, 1, true);
   const shadeY = y + radius * 0.6 + SHADE.height / 2;
   const holder = shadeY + SHADE.height / 2;
-  const [backX, backY, backZ] = WIRE.back;
+  const [backX, backY, backZ] = back;
   // It sags a bit on its way to the back.
   const middle = [(x + backX) / 2, WIRE.roof - 0.13, (z + backZ) / 2];
   const wire = (from, to) => createRod(from, to, WIRE.radius, WIRE.tint);

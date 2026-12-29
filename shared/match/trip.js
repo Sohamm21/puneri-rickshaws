@@ -57,6 +57,11 @@ export function smokePassenger(trip) {
   return lowerMood(trip, MOOD.smoke);
 }
 
+// An auto driver spat gutka at the bike.
+export function spitAtPassenger(trip) {
+  return lowerMood(trip, MOOD.gutka);
+}
+
 // The vehicle crashed with another one. `hardness` is from 0 to 1.
 export function scarePassenger(trip, hardness) {
   return lowerMood(trip, lerp(...MOOD.crash, clamp(hardness, 0, 1)));

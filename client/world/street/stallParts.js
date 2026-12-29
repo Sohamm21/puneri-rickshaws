@@ -23,12 +23,13 @@ export function paint(geometry, picture, tint = WHITE, { isTurned = false } = {}
 }
 
 // A sheet of cloth or board. `pointAt` turns a place on its picture, from 0 to 1 across and up, into
-// [x, y, z].
-export function createSheet(pointAt, columns, rows, picture, tint) {
+// [x, y, z]. A sheet can show only the top `share` of its picture.
+export function createSheet(pointAt, columns, rows, picture, tint, share = 1) {
   const steps = (count) => Array.from({ length: count + 1 }, (_, i) => i / count);
   const places = steps(rows).map((up) => steps(columns).map((across) => [across, up]));
   const sheet = loft(places.map((row) => row.map((place) => pointAt(...place))));
-  sheet.setAttribute('uv', new THREE.Float32BufferAttribute(places.flat(2), 2));
+  const uvs = places.flat().flatMap(([across, up]) => [across, 1 - (1 - up) * share]);
+  sheet.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   return paint(sheet, picture, tint);
 }
 

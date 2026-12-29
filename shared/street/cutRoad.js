@@ -19,7 +19,13 @@ function clipRanges(ranges, { from, to }) {
 export function cutPlaces(places, sideStreets, range) {
   const names = new Set(sideStreets.map(({ name }) => name));
   const cut = { ...places };
-  for (const kind of ['shops', 'billboards', 'roadBreakers', 'garbageHeaps'])
+  for (const kind of [
+    'shops',
+    'billboards',
+    'roadBreakers',
+    'garbageHeaps',
+    'paanStalls'
+  ])
     cut[kind] = places[kind].filter((place) => isWithin(place, range));
   for (const kind of ['campuses', 'stallZones', 'hedgeZones', 'carZones'])
     cut[kind] = clipRanges(places[kind], range);

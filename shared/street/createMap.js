@@ -18,6 +18,7 @@ const NO_PLACES = {
   billboards: [],
   campuses: [],
   stallZones: [],
+  paanStalls: [],
   hedgeZones: [],
   carZones: [],
   signals: [],
@@ -36,6 +37,7 @@ const MOVED_BY_ROUTES = [
   'trees',
   'lamps',
   'stalls',
+  'paanStalls',
   'parkedScooters',
   'parkedCars',
   'hedges',
@@ -170,6 +172,9 @@ export function createMap(definition) {
     lanes,
     kerbs,
     layout,
+    // Where an auto fills up its gutka, as { x, z, yaw, side, distance } of the middle of each stall. `yaw` is
+    // that of the road beside it.
+    paanStalls: layout.paanStalls,
     potholes,
     speedBreakers,
     trips: createTrips(trips, { id, road, lanes, network, speedBreakers }, tripLanes),

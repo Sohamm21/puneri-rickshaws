@@ -1,0 +1,86 @@
+/* Gutka on the view of a biker, over the street and below all that has to be read. */
+.gutka-stain {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: blur(0.6px) drop-shadow(0 1px 1px rgb(0 0 0 / 35%));
+  pointer-events: none;
+}
+
+.gutka-stain.is-dark {
+  filter: blur(0.6px) brightness(0.5);
+}
+
+.gutka-stain[hidden],
+.gutka-wipe[hidden] {
+  display: none;
+}
+
+.gutka-wipe {
+  position: fixed;
+  bottom: 24%;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 1rem;
+  border: 2px solid var(--hood);
+  border-radius: 0.5rem;
+  background: rgb(22 20 15 / 88%);
+  color: var(--chalk);
+  font: 700 1.1rem/1.2 var(--text-font);
+  cursor: pointer;
+  transform: translateX(-50%);
+  touch-action: none;
+}
+
+.gutka-wipe:active {
+  background: var(--hood);
+  color: var(--body);
+}
+
+.gutka-wipe kbd {
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.3rem;
+  background: var(--hood);
+  color: var(--body);
+  font: inherit;
+}
+
+/* Above the thumb that drives, which only has to go up a little. */
+.has-touch .gutka-wipe {
+  bottom: calc(
+    env(safe-area-inset-bottom) + 1.6rem + 2 * clamp(4rem, 20vmin, 5.25rem) + 1.5rem
+  );
+  left: calc(var(--thumb-room) + env(safe-area-inset-left));
+  padding: 0.8rem 1.2rem;
+  transform: none;
+}
+
+.has-touch .gutka-wipe kbd {
+  display: none;
+}
+
+/* The packets that an auto driver has left. */
+.hud-gutka {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.hud-gutka[hidden] {
+  display: none;
+}
+
+.hud-gutka span {
+  width: 0.7rem;
+  height: 1.05rem;
+  box-sizing: border-box;
+  border: 1.5px solid #c98a3c;
+  border-radius: 0.12rem;
+}
+
+.hud-gutka .is-full {
+  background: linear-gradient(#e6b35c 0 24%, #7a4e20 24% 100%);
+}
