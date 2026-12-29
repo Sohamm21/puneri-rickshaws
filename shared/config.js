@@ -93,6 +93,15 @@ export const PASSENGERS = {
   namedShare: 0.6,
   // Share of those who wait beside one of the smaller roads instead of the main road.
   sideRoadShare: 0.35,
+  // They call out to a free auto within `reach`, until it is near enough to talk. The same one calls again after
+  // `repeat` seconds, and two never closer together than `betweenTwo`.
+  calls: {
+    reach: 32,
+    talkingReach: 7,
+    repeat: 7,
+    betweenTwo: 2.5,
+    halfVolumeDistance: 14
+  },
 
   // Somebody who fell off a bike walks to the footpath, metres and metres a second. They go round
   // parked vehicles, looking for a gap of `enoughRoom` within `search` metres, up to `beforeParked`
@@ -630,40 +639,6 @@ export const PEOPLE = {
     horn: { reachAcross: 2, room: 0.15 },
     // The most of them that are drawn at the same time with one model.
     mostPerModel: 48
-  }
-};
-
-// Animals that never move from their place. Metres, with `offset` from the middle of the road, and `room`
-// to the middle of other things. `size` is what a rickshaw can run into.
-export const ANIMALS = {
-  viewDistance: 70,
-  dog: {
-    count: 6,
-    offset: 8.6,
-    search: 80,
-    room: {
-      end: 8,
-      opening: 2,
-      crossing: 4,
-      spot: 2.2,
-      person: 1.6,
-      thing: 1.6,
-      stall: 2.4
-    },
-    size: { halfWidth: 0.28, halfLength: 0.38, height: 0.8 },
-    // Seconds for which a horn within `hornReach` metres keeps a head up, and how fast it goes up.
-    alertTime: 4,
-    hornReach: 18,
-    headRate: 1.6
-  },
-  cow: {
-    offset: 5.45,
-    fromSpawn: 30,
-    leastLane: 30,
-    fromEnd: 2.4,
-    fromWall: 1.5,
-    room: { opening: 3, crossing: 9, spot: 4.5, parked: 2.6 },
-    size: { halfWidth: 0.36, halfLength: 1.15, height: 1.4 }
   }
 };
 

@@ -156,17 +156,22 @@ export function mergeParts(materials, parts) {
   return group;
 }
 
-// Merging needs the same attributes everywhere, so geometries without `axle` get zeros if any
-// other one has it. Those are the parts of a vehicle that do not turn.
-function fillInAxles(geometries) {
-  if (!geometries.some(({ attributes }) => attributes.axle)) return geometries;
-  for (const geometry of geometries) {
-    if (geometry.attributes.axle) continue;
-    const { count } = geometry.attributes.position;
-    geometry.setAttribute(
-      'axle',
-      new THREE.BufferAttribute(new Float32Array(count * 2), 2)
-    );
+// What only some parts of a model have: `axle` for wheels that turn, and `carUv` for a place in a picture.
+const OPTIONAL_ATTRIBUTES = ['axle', 'carUv'];
+
+// Merging needs the same attributes everywhere, so geometries without an optional one get zeros if any other one has
+// it.
+function fillInAttributes(geometries) {
+  for (const name of OPTIONAL_ATTRIBUTES) {
+    if (!geometries.some(({ attributes }) => attributes[name])) continue;
+    for (const geometry of geometries) {
+      if (geometry.attributes[name]) continue;
+      const { count } = geometry.attributes.position;
+      geometry.setAttribute(
+        name,
+        new THREE.BufferAttribute(new Float32Array(count * 2), 2)
+      );
+    }
   }
   return geometries;
 }
@@ -199,7 +204,7 @@ export function mergeColoured(colours, parts, roughness = 0.85) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
   if (isMixed) useFinishes(material);
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(mergeGeometries(fillInAxles(geometries)), material));
+  group.add(new THREE.Mesh(mergeGeometries(fillInAttributes(geometries)), material));
   return group;
 }
 

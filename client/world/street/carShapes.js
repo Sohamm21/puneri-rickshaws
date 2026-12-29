@@ -1,118 +1,196 @@
-// Outlines of the ordinary cars seen on Indian streets, in metres, nose towards -z. None copies a
-// real model. `plan` is the half width and `deck` the height below the windows, both along z.
+// The body types seen on Indian streets, in metres, nose towards -z. None copies a real model.
+//
+// `outlines` are the car seen from above at one height after the other, from the sill to the roof:
+// [height, front, rear, half width, length of the front corners, length of the rear corners].
+//
+// `sides` has the heights of the two folds along the doors, each at the front and at the rear wheel.
+// `depth` is how far the upper one stands out. `strip` is a rubber strip, and `chrome` the trim below the windows.
+//
+// carFronts.js and carRears.js have what is on the nose and the tail.
 export const CAR_SHAPES = {
+  // Small and rounded, with lamps swept back over the wings.
   hatchback: {
-    front: -1.84,
-    rear: 1.84,
     axles: [-1.18, 1.2],
-    wheelRadius: 0.29,
-    tailLean: 0.12,
-    plan: [
-      [-1.84, 0.7],
-      [-1.4, 0.8],
-      [-0.9, 0.82],
-      [1.1, 0.82],
-      [1.5, 0.8],
-      [1.84, 0.74]
+    wheelRadius: 0.3,
+    sill: 0.2,
+    archTop: 0.76,
+    outlines: [
+      [0.2, -1.74, 1.74, 0.77, 0.32, 0.28],
+      [0.32, -1.82, 1.83, 0.8, 0.32, 0.28],
+      [0.48, -1.84, 1.84, 0.815, 0.33, 0.28],
+      [0.64, -1.82, 1.82, 0.815, 0.34, 0.28],
+      [0.76, -1.75, 1.79, 0.822, 0.36, 0.28],
+      [0.85, -1.56, 1.77, 0.818, 0.38, 0.28],
+      [0.92, -1.26, 1.76, 0.796, 0.36, 0.28],
+      [0.965, -0.98, 1.74, 0.76, 0.3, 0.28],
+      [1.1, -0.78, 1.66, 0.715, 0.27, 0.27],
+      [1.28, -0.51, 1.51, 0.655, 0.27, 0.26],
+      [1.42, -0.28, 1.34, 0.595, 0.27, 0.26],
+      [1.465, -0.12, 1.24, 0.54, 0.26, 0.26],
+      [1.49, 0.06, 1.06, 0.42, 0.24, 0.24],
+      [1.502, 0.3, 0.9, 0.22, 0.14, 0.14],
+      [1.504, 0.58, 0.62, 0.01, 0.01, 0.01]
     ],
-    deck: [
-      [-1.84, 0.74],
-      [-1.5, 0.85],
-      [-1.02, 0.94],
-      [0, 0.95],
-      [1.84, 0.94]
-    ],
-    windows: { front: -1.02, rear: 1.72, y: 0.94 },
-    roof: { front: -0.34, rear: 1.4, y: 1.5 },
-    grille: { halfWidth: 0.34, y: [0.56, 0.63] },
-    headlamp: { x: [0.42, 0.7], y: [0.57, 0.71] },
-    tailLamp: { x: [0.52, 0.72], y: [0.66, 0.92] },
-    bumperTop: 0.52
+    sides: { crease: [0.8, 0.86], depth: 0.014, lower: [0.36, 0.46] },
+    belt: 0.985,
+    glassTop: 1.4,
+    sideGlass: { post: 0.18, rearBottom: 1.17, rearTop: 0.92 },
+    rearGlass: { from: 1.05, to: 1.37, column: 0.66 },
+    spoiler: 0.1
   },
-  sedan: {
-    front: -1.92,
-    rear: 1.92,
-    axles: [-1.24, 1.2],
-    wheelRadius: 0.29,
-    tailLean: 0.3,
-    plan: [
-      [-1.92, 0.7],
-      [-1.45, 0.8],
-      [-0.9, 0.82],
-      [1.1, 0.82],
-      [1.55, 0.79],
-      [1.92, 0.73]
+  // Lower and sharper, with a wide dark mouth and a dark band between the tail lamps.
+  sharpHatchback: {
+    axles: [-1.22, 1.22],
+    wheelRadius: 0.31,
+    sill: 0.19,
+    archTop: 0.76,
+    outlines: [
+      [0.19, -1.8, 1.76, 0.785, 0.32, 0.26],
+      [0.3, -1.88, 1.86, 0.81, 0.31, 0.26],
+      [0.46, -1.89, 1.88, 0.81, 0.31, 0.26],
+      [0.62, -1.88, 1.85, 0.805, 0.31, 0.26],
+      [0.76, -1.82, 1.83, 0.828, 0.32, 0.26],
+      [0.83, -1.62, 1.82, 0.825, 0.34, 0.26],
+      [0.89, -1.32, 1.8, 0.796, 0.33, 0.26],
+      [0.935, -1.04, 1.77, 0.76, 0.29, 0.26],
+      [1.07, -0.81, 1.68, 0.715, 0.26, 0.25],
+      [1.25, -0.5, 1.5, 0.655, 0.26, 0.25],
+      [1.39, -0.23, 1.32, 0.595, 0.26, 0.25],
+      [1.435, -0.07, 1.22, 0.54, 0.25, 0.25],
+      [1.46, 0.1, 1.05, 0.42, 0.24, 0.24],
+      [1.472, 0.3, 0.88, 0.22, 0.14, 0.14],
+      [1.474, 0.57, 0.61, 0.01, 0.01, 0.01]
     ],
-    deck: [
-      [-1.92, 0.72],
-      [-1.55, 0.83],
-      [-1.06, 0.92],
-      [0, 0.93],
-      [1.45, 1.0],
-      [1.92, 0.98]
-    ],
-    windows: { front: -1.06, rear: 1.4, y: 0.92 },
-    roof: { front: -0.36, rear: 0.82, y: 1.46 },
-    grille: { halfWidth: 0.38, y: [0.52, 0.62] },
-    headlamp: { x: [0.44, 0.7], y: [0.56, 0.69] },
-    tailLamp: { x: [0.4, 0.72], y: [0.72, 0.87] },
-    bumperTop: 0.52
+    sides: { crease: [0.76, 0.87], depth: 0.02, lower: [0.33, 0.48] },
+    belt: 0.955,
+    glassTop: 1.37,
+    sideGlass: { post: 0.16, rearBottom: 1.24, rearTop: 0.88 },
+    rearGlass: { from: 1.06, to: 1.34, column: 0.7 },
+    spoiler: 0.15,
+    hasDarkSpoiler: true
   },
-  // The small white saloon that most city taxis are: tall and round, with a stubby boot. Its nose
-  // and tail are in taxiDetails.js.
-  taxi: {
-    front: -1.9,
-    rear: 1.88,
-    axles: [-1.2, 1.2],
+  // Narrow, upright and boxy, with tall lamps beside a big back window.
+  tallHatchback: {
+    axles: [-1.17, 1.2],
     wheelRadius: 0.29,
-    tailLean: 0.2,
-    plan: [
-      [-1.9, 0.7],
-      [-1.45, 0.8],
-      [-0.9, 0.82],
-      [1.1, 0.82],
-      [1.5, 0.8],
-      [1.88, 0.74]
+    sill: 0.21,
+    archTop: 0.78,
+    outlines: [
+      [0.21, -1.74, 1.72, 0.755, 0.3, 0.24],
+      [0.33, -1.8, 1.8, 0.785, 0.3, 0.24],
+      [0.5, -1.81, 1.81, 0.8, 0.3, 0.24],
+      [0.68, -1.8, 1.79, 0.8, 0.31, 0.24],
+      [0.82, -1.74, 1.77, 0.802, 0.32, 0.24],
+      [0.91, -1.57, 1.765, 0.8, 0.33, 0.24],
+      [0.98, -1.32, 1.76, 0.785, 0.31, 0.24],
+      [1.02, -1.1, 1.75, 0.76, 0.27, 0.24],
+      [1.17, -0.92, 1.73, 0.73, 0.25, 0.23],
+      [1.37, -0.67, 1.69, 0.69, 0.25, 0.22],
+      [1.54, -0.45, 1.63, 0.645, 0.25, 0.22],
+      [1.595, -0.28, 1.54, 0.59, 0.24, 0.22],
+      [1.622, -0.08, 1.36, 0.46, 0.22, 0.22],
+      [1.634, 0.2, 1.02, 0.24, 0.14, 0.14],
+      [1.636, 0.57, 0.61, 0.01, 0.01, 0.01]
     ],
-    deck: [
-      [-1.9, 0.77],
-      [-1.55, 0.88],
-      [-1.08, 0.96],
-      [0, 0.96],
-      [1.35, 1.03],
-      [1.88, 1.0]
-    ],
-    windows: { front: -1.08, rear: 1.42, y: 0.95 },
-    roof: { front: -0.38, rear: 0.86, y: 1.52 },
-    isTaxi: true
+    sides: { crease: [0.86, 0.9], depth: 0.012, lower: [0.4, 0.44], strip: 0.6 },
+    belt: 1.04,
+    glassTop: 1.52,
+    sideGlass: { post: 0.12, rearBottom: 1.44, rearTop: 1.36 },
+    rearGlass: { from: 1.09, to: 1.5, column: 0.62 },
+    spoiler: 0.08
   },
+  // Tall, with a flat nose, rails on the roof and dark plastic along the bottom.
   suv: {
-    front: -1.9,
-    rear: 1.9,
     axles: [-1.2, 1.22],
-    wheelRadius: 0.33,
-    tailLean: 0.08,
-    plan: [
-      [-1.9, 0.74],
-      [-1.45, 0.82],
-      [-0.9, 0.83],
-      [1.1, 0.83],
-      [1.5, 0.82],
-      [1.9, 0.77]
+    wheelRadius: 0.335,
+    sill: 0.25,
+    archTop: 0.84,
+    outlines: [
+      [0.25, -1.78, 1.78, 0.785, 0.31, 0.26],
+      [0.38, -1.88, 1.88, 0.815, 0.3, 0.26],
+      [0.56, -1.9, 1.9, 0.822, 0.3, 0.26],
+      [0.74, -1.89, 1.87, 0.822, 0.3, 0.26],
+      [0.9, -1.84, 1.85, 0.828, 0.31, 0.26],
+      [0.98, -1.64, 1.84, 0.826, 0.33, 0.26],
+      [1.03, -1.32, 1.83, 0.806, 0.32, 0.26],
+      [1.065, -1.04, 1.82, 0.775, 0.28, 0.26],
+      [1.2, -0.85, 1.77, 0.735, 0.26, 0.25],
+      [1.38, -0.6, 1.69, 0.685, 0.26, 0.24],
+      [1.54, -0.36, 1.58, 0.63, 0.26, 0.24],
+      [1.59, -0.2, 1.48, 0.575, 0.25, 0.24],
+      [1.615, 0, 1.3, 0.45, 0.24, 0.24],
+      [1.627, 0.24, 1.0, 0.24, 0.14, 0.14],
+      [1.629, 0.6, 0.64, 0.01, 0.01, 0.01]
     ],
-    deck: [
-      [-1.9, 0.88],
-      [-1.55, 0.99],
-      [-1.02, 1.06],
-      [0, 1.07],
-      [1.9, 1.06]
-    ],
-    windows: { front: -1.02, rear: 1.82, y: 1.06 },
-    roof: { front: -0.4, rear: 1.6, y: 1.64 },
-    grille: { halfWidth: 0.38, y: [0.62, 0.78] },
-    headlamp: { x: [0.46, 0.73], y: [0.66, 0.79] },
-    tailLamp: { x: [0.54, 0.74], y: [0.76, 1.02] },
-    bumperTop: 0.56,
+    sides: { crease: [0.88, 0.96], depth: 0.02, lower: [0.52, 0.6] },
+    belt: 1.085,
+    glassTop: 1.51,
+    sideGlass: { post: 0.16, rearBottom: 1.3, rearTop: 1.08 },
+    rearGlass: { from: 1.14, to: 1.49, column: 0.66 },
+    spoiler: 0.12,
+    cladding: 0.4,
     hasRoofRails: true
+  },
+  // Tall and round, with a stubby boot. Many taxis are like this.
+  compactSedan: {
+    axles: [-1.2, 1.18],
+    wheelRadius: 0.295,
+    sill: 0.2,
+    archTop: 0.76,
+    outlines: [
+      [0.2, -1.78, 1.78, 0.77, 0.32, 0.28],
+      [0.32, -1.86, 1.87, 0.8, 0.32, 0.28],
+      [0.48, -1.88, 1.89, 0.814, 0.32, 0.28],
+      [0.64, -1.86, 1.88, 0.814, 0.33, 0.28],
+      [0.76, -1.79, 1.87, 0.82, 0.35, 0.28],
+      [0.85, -1.59, 1.87, 0.816, 0.37, 0.28],
+      [0.92, -1.28, 1.86, 0.8, 0.35, 0.28],
+      [0.975, -1.0, 1.82, 0.77, 0.3, 0.28],
+      [1.04, -0.9, 1.6, 0.742, 0.27, 0.26],
+      [1.08, -0.84, 1.33, 0.725, 0.27, 0.26],
+      [1.27, -0.55, 1.13, 0.66, 0.27, 0.26],
+      [1.43, -0.28, 0.88, 0.595, 0.27, 0.26],
+      [1.475, -0.13, 0.76, 0.54, 0.26, 0.25],
+      [1.5, 0.04, 0.6, 0.42, 0.22, 0.22],
+      [1.512, 0.18, 0.46, 0.22, 0.12, 0.12],
+      [1.514, 0.3, 0.34, 0.01, 0.01, 0.01]
+    ],
+    hasBoot: true,
+    sides: { crease: [0.8, 0.88], depth: 0.014, lower: [0.38, 0.44], chrome: true },
+    belt: 0.995,
+    glassTop: 1.41,
+    sideGlass: { post: 0.14, rearBottom: 1.04, rearTop: 0.68 },
+    rearGlass: { from: 1.145, to: 1.4, column: 0.72 }
+  },
+  // Lower and longer, with a real boot.
+  sedan: {
+    axles: [-1.25, 1.2],
+    wheelRadius: 0.305,
+    sill: 0.19,
+    archTop: 0.75,
+    outlines: [
+      [0.19, -1.82, 1.8, 0.785, 0.31, 0.27],
+      [0.31, -1.9, 1.89, 0.812, 0.31, 0.27],
+      [0.46, -1.91, 1.91, 0.822, 0.31, 0.27],
+      [0.62, -1.89, 1.9, 0.815, 0.32, 0.27],
+      [0.75, -1.82, 1.89, 0.826, 0.34, 0.27],
+      [0.82, -1.62, 1.89, 0.822, 0.35, 0.27],
+      [0.88, -1.32, 1.88, 0.8, 0.34, 0.27],
+      [0.93, -1.04, 1.84, 0.77, 0.3, 0.27],
+      [0.985, -0.95, 1.6, 0.742, 0.27, 0.26],
+      [1.02, -0.88, 1.24, 0.725, 0.27, 0.26],
+      [1.22, -0.55, 0.98, 0.655, 0.27, 0.26],
+      [1.375, -0.25, 0.68, 0.59, 0.27, 0.26],
+      [1.42, -0.1, 0.56, 0.53, 0.26, 0.25],
+      [1.445, 0.04, 0.44, 0.41, 0.18, 0.18],
+      [1.455, 0.13, 0.33, 0.21, 0.09, 0.09],
+      [1.457, 0.21, 0.25, 0.01, 0.01, 0.01]
+    ],
+    hasBoot: true,
+    sides: { crease: [0.75, 0.84], depth: 0.019, lower: [0.34, 0.44], chrome: true },
+    belt: 0.955,
+    glassTop: 1.355,
+    sideGlass: { post: 0.1, rearBottom: 0.95, rearTop: 0.5 },
+    rearGlass: { from: 1.085, to: 1.34, column: 0.72 }
   }
 };

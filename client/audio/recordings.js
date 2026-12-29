@@ -19,22 +19,23 @@ export function createRecordings(folder, parts) {
   }
 
   // Starts a recording and returns a function that cuts it short. `share` is how loud it is, from
-  // 0 to 1.
-  async function play(name, share = 1) {
+  // 0 to 1, `rate` how fast and high, and `output` where it goes instead of straight to the player.
+  async function play(name, share = 1, { rate = 1, output = getAudioOutput() } = {}) {
     const recording = await load(name);
     const context = getAudioContext();
     const { from, to } = parts[name];
     const volume = parts[name].volume * share;
     const now = context.currentTime;
-    const end = now + to - from;
+    const end = now + (to - from) / rate;
     const loudness = context.createGain();
     loudness.gain.setValueAtTime(volume, now);
     // The cut may fall in the middle of a sound, which would click.
     loudness.gain.setValueAtTime(volume, end - FADE);
     loudness.gain.linearRampToValueAtTime(0, end);
-    loudness.connect(getAudioOutput());
+    loudness.connect(output);
     const source = context.createBufferSource();
     source.buffer = recording;
+    source.playbackRate.value = rate;
     source.connect(loudness);
     source.start(now, from, to - from);
     return () => source.stop();

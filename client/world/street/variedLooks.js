@@ -103,7 +103,8 @@ export function spreadLooks(people, { mayChangeKind = false } = {}) {
     const count = counts[number]++;
     person.shirt = pick(first, count, 0.05);
     if (second) person.second = pick(second, count, 0.4).getHex();
-    person.isBare = isBare;
+    // The second colour of a saree is its blouse, which nobody goes without.
+    person.isBare = isBare && !kind.isSaree;
     person.bag = 1 + (count % 9);
     if (kind.isWoman && mayChangeKind) person.height *= WOMAN_HEIGHT;
   }

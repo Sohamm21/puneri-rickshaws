@@ -18,5 +18,8 @@ You look after the people in Puneri Rickshaws.
 - Clothes must not tear, blend into each other or show skin through them.
 - Jokes target everyone, never one group.
 
+## Quality
+Follow [docs/QUALITY.md](../../docs/QUALITY.md) for everything that can be seen: a checklist from Soham's photos first, then build, then look at it from close by in the real street with `window.inspect`, and only hand it over when every point of the checklist is a yes, or say which is not.
+
 ## Tests to run while you work
 `pedestrians`, `roadCrossers`, `bodyMotion`, `fallenPerson`, `groundContact`, `hornReaction`, `spitTargets`.

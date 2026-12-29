@@ -10,6 +10,7 @@ import { createPotholeSound } from './audio/potholeSound.js';
 import { createRivalHorns } from './audio/rivalHorns.js';
 import { playSpitSound } from './audio/spitSound.js';
 import { createStartSound } from './audio/startSound.js';
+import { createPassengerCallSound } from './audio/passengerCallSound.js';
 import { createVictimSound } from './audio/victimSound.js';
 import { createMatchControl } from './match/matchControl.js';
 import { getInvitedCode, showCodeInAddress } from './network/inviteLink.js';
@@ -49,6 +50,7 @@ const startSound = createStartSound();
 const engineSound = createEngineSound();
 const skidSound = createSkidSound();
 const victimSound = createVictimSound();
+const passengerCallSound = createPassengerCallSound();
 const crashSound = createCrashSound();
 const accidentSound = createAccidentSound();
 const potholeSound = createPotholeSound();
@@ -200,6 +202,7 @@ function startGame() {
     startSound.play();
     hornSound.prepare(player.horn);
     victimSound.prepare();
+    passengerCallSound.prepare();
     crashSound.prepare();
     accidentSound.prepare();
     potholeSound.prepare();
@@ -335,6 +338,7 @@ startStreet({
     miniMap.update(state, now, match.getPlaces);
   },
   onRivalHorn: rivalHorns.play,
+  onPassengerCall: passengerCallSound.play,
   onSpit: playSpitSound,
   onSpitHit: victimSound.play,
   onScooterKnock: crashSound.play,

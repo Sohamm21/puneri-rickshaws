@@ -42,6 +42,11 @@ function createStander() {
   };
 }
 
+// Whether somebody stands at the kerb and would still come along.
+function isWaiting({ passenger, isLeaving, isLost, walk }) {
+  return passenger !== null && !isLeaving && !isLost && !walk;
+}
+
 // The passengers who wait at the kerb, the signs above them, and the marker where the own passenger
 // wants to get off.
 export function createPassengerView(map) {
@@ -65,6 +70,18 @@ export function createPassengerView(map) {
   group.add(markers.group, destination.group);
   const everyone = Object.values(standers).flat();
   let waveTime = 0;
+
+  // Everybody who waits for this driver, as { id, isWoman, x, z }.
+  function getWaiting() {
+    return Object.entries(standers).flatMap(([kind, people]) =>
+      people.filter(isWaiting).map(({ passenger, placement: { x, z } }) => ({
+        id: passenger,
+        isWoman: Boolean(PASSENGER_LOOKS[kind].isWoman),
+        x,
+        z
+      }))
+    );
+  }
 
   // Lets somebody stand at their spot, always looking the same for the same passenger.
   function place(stander, { id, spot, isLost }) {
@@ -172,17 +189,22 @@ export function createPassengerView(map) {
         Object.assign(stander, { passenger: null, walk: null });
     }
     for (const crowd of crowds) crowd.update(camera.position);
-    const waiting = everyone.filter(
-      ({ passenger, isLeaving, isLost, walk }) =>
-        passenger !== null && !isLeaving && !isLost && !walk
-    );
     markers.update(
-      waiting.map(({ placement }) => placement),
+      everyone.filter(isWaiting).map(({ placement }) => placement),
       camera,
       screenHeight
     );
     destination.update(camera);
   }
 
-  return { group, show, takeFromKerb, isAtSpot, walkAway, update, getFootprints };
+  return {
+    group,
+    show,
+    getWaiting,
+    takeFromKerb,
+    isAtSpot,
+    walkAway,
+    update,
+    getFootprints
+  };
 }

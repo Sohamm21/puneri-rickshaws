@@ -5,7 +5,8 @@ import { getSignal } from '../../../shared/traffic/givingWay.js';
 import { getCrossfall } from '../../../shared/street/roadSurface.js';
 import { clamp } from '../../../shared/math.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
-import { createCar, createDistantCar } from '../street/carModel.js';
+import { DRIVING_CAR_LOOKS } from '../street/carLooks.js';
+import { createCarLevels } from '../street/carModel.js';
 import { createVariants } from '../street/variants.js';
 import { enableShadows } from '../sun.js';
 import { createBus } from './busModel.js';
@@ -13,7 +14,8 @@ import { createBusPaint } from './busPaint.js';
 import { createDrivingLights } from './drivingLights.js';
 import { createIndicatorLights } from './indicatorLights.js';
 import { makeWheelsRoll } from './rollingWheels.js';
-import { createTempo } from './tempoModel.js';
+import { TEMPO_LOOKS } from './tempoLooks.js';
+import { createTempoLevels } from './tempoModel.js';
 import { BIKE_TAXIS, DELIVERIES, SCOOTERS } from './twoWheelerLooks.js';
 import { createRiddenTwoWheeler } from './twoWheelerModel.js';
 import { createVehicleBounce } from './vehicleBounce.js';
@@ -24,17 +26,6 @@ const MAX_LEAN = 0.25;
 // because they pass each other between two pictures.
 const FASTEST_WHEELS = 4;
 
-const CARS = [
-  { shape: 'hatchback', colour: 0xdddcd6, steering: 0 },
-  { shape: 'suv', colour: 0x8e9397, steering: 0 },
-  { shape: 'sedan', colour: 0x2b2f34, steering: 0 },
-  { shape: 'hatchback', colour: 0x74191c, steering: 0 },
-  { shape: 'taxi', colour: 0xe6e6e1, steering: 0 }
-];
-const TEMPOS = [
-  { colour: 0xd8d5c8, seed: 4 },
-  { colour: 0xc08a1e, seed: 9 }
-];
 const BUSES = [
   { route: '98', name: 'SHIVAJINAGAR', marathi: 'शिवाजीनगर' },
   { route: '42', name: 'NIGDI', marathi: 'निगडी' }
@@ -53,20 +44,8 @@ const LEVELS = {
   scooter: { looks: SCOOTERS, create: createTwoWheelerLevels },
   delivery: { looks: DELIVERIES, create: createTwoWheelerLevels },
   bikeTaxi: { looks: BIKE_TAXIS, create: createTwoWheelerLevels },
-  car: {
-    looks: CARS,
-    create: (look) => [
-      { model: createCar(look), upTo: 60 },
-      { model: createDistantCar(look) }
-    ]
-  },
-  tempo: {
-    looks: TEMPOS,
-    create: (look) => [
-      { model: createTempo(look), upTo: 45 },
-      { model: createTempo(look, false) }
-    ]
-  },
+  car: { looks: DRIVING_CAR_LOOKS, create: createCarLevels },
+  tempo: { looks: TEMPO_LOOKS, create: createTempoLevels },
   bus: {
     looks: BUSES,
     create: (look) => {

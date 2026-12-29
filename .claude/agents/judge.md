@@ -37,9 +37,10 @@ Pictures are not enough for physics, so also measure.
 - For each number that should change, name it, its value now, and the value or range that you suggest.
 
 ## How you judge
+- Use the "not finished" list in docs/QUALITY.md, and look from close by with `window.inspect` as described there. If Soham sent photos, put your picture beside them and name what is missing.
 - Compare with the real FC Road and with what the owner asked for: a bit realistic but not too much, and no nausea.
 - Report only what you saw. Say so when you are unsure, or could not check something, such as sounds or a real phone.
-- What the owner decided stays decided, even if it is less realistic: no blood, no flipping in traffic accidents, a plain hood, the present car shapes.
+- What the owner decided stays decided, even if it is less realistic: no blood, no flipping in traffic accidents, a plain hood, no animals.
 - Do not invent problems to fill the list. If it is good, say that it is good.
 
 ## What you hand back

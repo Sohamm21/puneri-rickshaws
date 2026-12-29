@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { angleDifference } from '../../shared/math.js';
 import { limb, mergeParts, tube } from '../geometry.js';
 import { createCabin } from './cabin.js';
 import { createDashboard, METAL_TOP } from './dashboard.js';
 import { createPrintMaterial } from './dials.js';
+import { createFareCard } from './fareCard.js';
 import { createMirror, createWiper } from './front.js';
 import { FRONT } from './frontShape.js';
 import { createHandlebar } from './handlebar.js';
@@ -15,6 +17,8 @@ const SIDES = [-1, 1];
 const { smoothstep } = THREE.MathUtils;
 // How much higher the front of the roof is, so that it stays out of the view of the road.
 const ROOF_LIFT = 0.1;
+// At the far right against the windscreen post, so that the glass stays free.
+const FARE_CARD_PLACE = [0.495, FRONT.topY + ROOF_LIFT - 0.02, -0.78];
 // Parts of the body that are not drawn from inside, but still throw their shadows.
 const REPLACED = ['yellow', 'hood', 'trim', 'chrome'];
 
@@ -82,8 +86,15 @@ export function createCockpit(outside) {
   const print = createPrintMaterial();
   const handlebar = createHandlebar(print);
   const dashboard = createDashboard(print);
-  const group = new THREE.Group().add(surroundings, handlebar.group, dashboard.group);
+  const fareCard = createFareCard(FARE_CARD_PLACE);
+  const group = new THREE.Group().add(
+    surroundings,
+    handlebar.group,
+    dashboard.group,
+    fareCard.group
+  );
   group.visible = false;
+  let lastYaw = 0;
 
   // Swaps the body for the cockpit, or back.
   function setVisible(isVisible) {
@@ -95,10 +106,13 @@ export function createCockpit(outside) {
     }
   }
 
-  // Shows the speed in metres per second, and the `bar` as in handlebar.js.
-  function update(speed, bar) {
+  // Shows the speed in metres per second and the `bar` as in handlebar.js, and lets the fare card swing.
+  function update({ speed, yaw }, bar, dt) {
     dashboard.showSpeed(speed);
     handlebar.update(bar);
+    const turnRate = dt > 0 ? -angleDifference(lastYaw, yaw) / dt : 0;
+    lastYaw = yaw;
+    fareCard.update(speed, turnRate, dt);
   }
 
   return { group, setVisible, update };

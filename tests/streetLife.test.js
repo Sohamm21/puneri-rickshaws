@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { createAnimals } from '../client/world/street/animals.js';
 import { createBystanders } from '../client/world/street/bystanders.js';
 import {
   createPedestrians,
   findWalkingPaths,
   getClearOffset
 } from '../client/world/street/pedestrians.js';
-import { createDistantModels, PERSON_KINDS } from '../client/world/street/personModel.js';
+import {
+  createDistantModels,
+  createPersonModel,
+  PERSON_KINDS
+} from '../client/world/street/personModel.js';
 import { spreadLooks } from '../client/world/street/variedLooks.js';
+import { SURFACES } from '../client/world/street/clothShader.js';
 import { pickVariant } from '../client/world/street/variants.js';
-import { ANIMALS, STREET, TRAFFIC } from '../shared/config.js';
 import { loadMap } from '../shared/maps/index.js';
 import { findKerbSpots } from '../shared/match/kerbSpots.js';
-import { createRoadCrossers } from '../shared/people/roadCrossers.js';
-import { placeAnimals } from '../shared/street/animals.js';
 import { placeStallPeople } from '../shared/street/stallPeople.js';
 
 const map = loadMap();
@@ -21,7 +22,6 @@ const { road, layout } = map;
 const paths = findWalkingPaths(map, map.buildings);
 const clear = (side, distance) => getClearOffset(map, map.buildings, side, distance);
 const { bystanders, scooters } = createBystanders(map, paths, clear);
-const animals = placeAnimals(map);
 const spots = findKerbSpots(map);
 const getAway = (one, other) => Math.hypot(one.x - other.x, one.z - other.z);
 const getNearest = (place, others) =>
@@ -86,59 +86,36 @@ describe('people who stay in one place', () => {
   });
 });
 
-describe('animals', () => {
-  const { dogs, cows } = animals;
+// The heights of what somebody of a kind goes without if they have no bag, stole or cap, like `isLeftOut` in
+// walkCycle.js, but without the bag.
+function getLeftOutHeights(kind) {
+  const { position, surface, limb } = createPersonModel(kind, { isDetailed: true })
+    .geometry.attributes;
+  const heights = [];
+  for (let i = 0; i < position.count; i++) {
+    const isStill = limb.getX(i) === 0 && limb.getW(i) === 0;
+    if (isStill && surface.getX(i) === SURFACES.second) heights.push(position.getY(i));
+  }
+  return heights;
+}
 
-  it('are there, in the same places for everybody', () => {
-    expect(dogs.length).toBeGreaterThan(3);
-    expect(cows.length).toBeGreaterThan(0);
-    expect(placeAnimals(loadMap())).toEqual(animals);
-  });
-
-  it('sleep on the footpath, away from passengers and people', () => {
-    for (const dog of dogs) {
-      const offset = Math.abs(road.nearest(dog.x, dog.z).offset);
-      expect(offset).toBeGreaterThan(STREET.roadHalfWidth + 0.4);
-      expect(offset).toBeLessThan(STREET.boundaryOffset);
-      expect(getNearest(dog, spots)).toBeGreaterThan(1.5);
-      expect(
-        getNearest(
-          dog,
-          bystanders.map(({ place }) => place)
-        )
-      ).toBeGreaterThan(1);
+describe('people without a bag, stole or cap', () => {
+  it('never include a woman in a saree, who would lose her blouse', () => {
+    const everyone = Array.from({ length: 200 }, (_, i) => ({
+      look: (i % 20) / 20,
+      pattern: ((i * 7) % 100) / 100,
+      height: 1
+    }));
+    const bare = spreadLooks(everyone).filter(({ isBare }) => isBare);
+    expect(bare.length).toBeGreaterThan(20);
+    for (const { look } of bare) {
+      expect(pickVariant(PERSON_KINDS, look).isSaree).toBeFalsy();
     }
   });
 
-  it('stand where neither traffic, parked vehicles nor passengers are', () => {
-    const parked = [...layout.parkedCars, ...layout.parkedScooters];
-    const { crossers } = createRoadCrossers(road, layout, map.crossings);
-    for (const cow of cows) {
-      expect(getNearest(cow, parked)).toBeGreaterThan(2);
-      expect(getNearest(cow, spots)).toBeGreaterThan(4);
-      if (cow.side === null) continue;
-      const inner = ANIMALS.cow.offset - ANIMALS.cow.size.halfWidth;
-      expect(inner).toBeGreaterThan(TRAFFIC.halfWidth + 1);
-      for (const { home } of crossers) {
-        expect(Math.abs(home - cow.distance)).toBeGreaterThan(1.5);
-      }
-    }
-  });
-
-  it('look up at a horn only if they are dogs near it', () => {
-    const { update, honk, getLifted, group } = createAnimals(animals);
-    update(dogs[1], 13);
-    for (let i = 0; i < 40; i++) update(dogs[1], 0.05);
-    honk(dogs[1]);
-    for (let i = 0; i < 20; i++) update(dogs[1], 0.05);
-    expect(getLifted()[1]).toBe(1);
-    expect(group.children[0].count).toBeGreaterThan(0);
-    // One draw call each for bodies and heads.
-    expect(group.children.length).toBe(4);
-    const triangles = group.children.map(
-      ({ geometry }) => geometry.attributes.position.count / 3
-    );
-    expect(triangles.reduce((sum, count) => sum + count)).toBeLessThan(3200);
+  it('keep everything else they wear', () => {
+    const others = PERSON_KINDS.filter(({ isSaree, dupatta }) => !isSaree && !dupatta);
+    for (const kind of others) expect(getLeftOutHeights(kind)).toEqual([]);
   });
 });
 

@@ -35,6 +35,8 @@ function createAuto() {
     fall: NEVER_FALLS,
     thrown: NOBODY_THROWN,
     canSpit: true,
+    // Passengers call out to it.
+    isCalled: true,
     // Its old engine smokes, and that of a bike does not.
     hasSmoke: true,
     chaseView: CAMERA,
@@ -55,6 +57,7 @@ function createBike(surroundings) {
     fall,
     thrown: createThrownRiders({ ...surroundings, rider, seat: model.passenger }),
     canSpit: false,
+    isCalled: false,
     hasSmoke: false,
     chaseView: { ...CAMERA, ...BIKE.camera },
     driverView: { ...DRIVER_CAMERA, ...BIKE.driverCamera },

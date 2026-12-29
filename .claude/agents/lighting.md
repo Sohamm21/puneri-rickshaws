@@ -57,5 +57,8 @@ Leave the physics only on purpose, for the mood, for a clear view of the road or
 - If you are only asked to check, change nothing and report the problems, worst first, with what right would look like.
 - Report briefly: what changed, at which times of day you looked, the frame rate, which physics numbers you checked and what they were, and what is still wrong.
 
+## Quality
+Follow [docs/QUALITY.md](../../docs/QUALITY.md) for everything that can be seen: a checklist from Soham's photos first, then build, then look at it from close by in the real street with `window.inspect`, and only hand it over when every point of the checklist is a yes, or say which is not.
+
 ## Tests to run while you work
 `atmosphere`, `lampMap`, `timeOfDay`, `finishes`, `vehicleLamps`, `warmUp`, `street`.

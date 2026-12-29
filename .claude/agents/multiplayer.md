@@ -27,5 +27,8 @@ You look after the menus of Puneri Rickshaws and everything that lets friends pl
 - Load Colyseus only when somebody plays with friends, to keep the first load small.
 - Traffic and everything random in a match must be the same for all players, so it comes from a seed or the server.
 
+## Quality
+Follow [docs/QUALITY.md](../../docs/QUALITY.md) for everything that can be seen: a checklist from Soham's photos first, then build, then look at it from close by in the real street with `window.inspect`, and only hand it over when every point of the checklist is a yes, or say which is not.
+
 ## Tests to run while you work
 `room`, `matchRoom`, `soundSettings`, `timeOfDay`. Add tests for every new rule and message. Try a change to rooms with two tabs in the same room.

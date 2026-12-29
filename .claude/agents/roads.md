@@ -18,5 +18,8 @@ You look after the roads in Puneri Rickshaws.
 - Shader changes go through `client/shaderChanges.js`. Weathering comes before scans, and scans before splats.
 - Downloading new textures needs the owner's permission. The first load stays under 15 MB.
 
+## Quality
+Follow [docs/QUALITY.md](../../docs/QUALITY.md) for everything that can be seen: a checklist from Soham's photos first, then build, then look at it from close by in the real street with `window.inspect`, and only hand it over when every point of the checklist is a yes, or say which is not.
+
 ## Tests to run while you work
 `fcRoad`, `potholes`, `groundMix`, `scans`, `street`.

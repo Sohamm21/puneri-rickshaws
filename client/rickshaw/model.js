@@ -91,7 +91,7 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
       const barTurn = state.steer * HANDLEBAR.turn + bar.turn;
       driver.setHold({ ...HANDLEBAR, y: HANDLEBAR.y + bar.lift }, barTurn);
       driver.setThumb(reach);
-      cockpit.update(state.speed, { barTurn, barLift: bar.lift, press });
+      cockpit.update(state, { barTurn, barLift: bar.lift, press }, dt);
     }
     root.position.set(state.x, state.y, state.z);
     root.rotation.set(0, state.yaw, state.crossfall);

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { createRoadCrossers } from '../../../shared/people/roadCrossers.js';
 import { SHOP_LIGHT, STREET } from '../../../shared/config.js';
-import { placeAnimals } from '../../../shared/street/animals.js';
 import { placeGarbage } from '../../../shared/street/garbage.js';
 import { createClearDistance, getSquare } from '../../../shared/street/outlines.js';
 import { signedOffset, TREE_TRUNK_RADIUS } from '../../../shared/street/streetLayout.js';
@@ -13,8 +12,8 @@ import { createRoutesView } from '../routes/index.js';
 import { applyScans } from '../scans.js';
 import { applySplats } from '../splatting.js';
 import { enableShadows } from '../sun.js';
+import { prepareTempoPicture } from '../traffic/tempoPicture.js';
 import { weatherGroup } from '../weathering.js';
-import { createAnimals } from './animals.js';
 import { createBillboards } from './billboards.js';
 import { prepareBoardPictures } from './boardPictures.js';
 import { createBuildings, findOpenFronts, planBuildings } from './buildings.js';
@@ -37,6 +36,7 @@ import { createLandmarks } from './landmarks.js';
 import { createLeafTexture } from './leafTextures.js';
 import { createLitter, getDrawnHeight } from './litter.js';
 import { createLitterBins } from './litterBins.js';
+import { prepareCarPictures } from './carPicture.js';
 import { createCarView } from './parkedCarView.js';
 import { createScooterView } from './parkedScooterView.js';
 import { createPeople } from './people.js';
@@ -185,7 +185,9 @@ export async function createStreet(
   );
   const signals = createSignals(layout.signals);
   const scooters = createScooterView([...layout.parkedScooters, ...people.scooters]);
-  const animals = createAnimals(placeAnimals(map));
+  await prepareCarPictures(pause);
+  // The traffic is made after the street, all at once, and then finds this ready.
+  await prepareTempoPicture(pause);
   const cars = createCarView(layout.parkedCars);
   const parked = keepDark(new THREE.Group().add(scooters.group, cars.group));
   const lamps = createLamps(layout.lamps);
@@ -226,7 +228,6 @@ export async function createStreet(
     signals.group,
     weatherGroup(parked, VEHICLE_WEAR),
     people.group,
-    animals.group,
     createWires(road),
     litter.group,
     createGutkaStains(map, plans, [...ordinaryShops, ...findOpenFronts(plans)]),
@@ -259,13 +260,11 @@ export async function createStreet(
     group: street,
     update(viewer, dt, vehicles = []) {
       people.update(viewer, dt, vehicles);
-      animals.update(viewer, dt);
       litter.update(viewer, dt, vehicles);
       updateBreeze(dt);
     },
     honk(rickshaw) {
       people.honk(rickshaw);
-      animals.honk(rickshaw);
     },
     lampHeads: lamps.heads,
     getPeopleNear: people.getPeopleNear,

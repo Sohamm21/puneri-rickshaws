@@ -19,5 +19,8 @@ You look after everything that stands beside the road in Puneri Rickshaws.
 - Everything must look right by day, at golden hour and at blue hour. What glows at night goes through `client/world/nightfall.js`.
 - Merge or instance what repeats. The street test allows 400,000 triangles in view.
 
+## Quality
+Follow [docs/QUALITY.md](../../docs/QUALITY.md) for everything that can be seen: a checklist from Soham's photos first, then build, then look at it from close by in the real street with `window.inspect`, and only hand it over when every point of the checklist is a yes, or say which is not.
+
 ## Tests to run while you work
 `street`, `fcRoad`, `footprint`, `streetColliders`.

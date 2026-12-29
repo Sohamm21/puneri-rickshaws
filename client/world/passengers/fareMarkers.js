@@ -8,6 +8,9 @@ const HEIGHT = 2.1;
 // How big a sign is in metres near by, and the least in pixels from far away.
 const SIZE = { metres: 0.75, leastPixels: 26 };
 const FURTHEST = 320;
+// Only what is closer to the eye than this hides a sign: the cabin around the driver, in metres.
+const CABIN_DEPTH = 1.5;
+const PROJECTION = 'gl_Position = projectionMatrix * mvPosition;';
 
 // A rupee sign on a yellow disc, with a point below it.
 function drawSign(context) {
@@ -33,17 +36,27 @@ function drawSign(context) {
   context.fillText('₹', middle, 58);
 }
 
+// Gives every sign the depth of something just outside the cabin, wherever it stands.
+function placeBehindCabin(shader) {
+  shader.vertexShader = shader.vertexShader.replace(
+    PROJECTION,
+    `${PROJECTION}
+    vec4 outsideCabin = projectionMatrix * vec4(0.0, 0.0, -${CABIN_DEPTH.toFixed(2)}, 1.0);
+    gl_Position.z = outsideCabin.z / outsideCabin.w * gl_Position.w;`
+  );
+}
+
 // Signs above up to `count` waiting passengers. They show through trees and vehicles, because a driver
-// has to find passengers from far away.
+// has to find passengers from far away, but not through the driver's own cabin.
 export function createFareMarkers(count) {
   const material = new THREE.SpriteMaterial({
     map: createCanvasTexture(PICTURE_SIZE, PICTURE_SIZE, drawSign),
     transparent: true,
-    depthTest: false,
     depthWrite: false,
     toneMapped: false,
     fog: false
   });
+  material.onBeforeCompile = placeBehindCabin;
   const group = new THREE.Group();
   const sprites = Array.from({ length: count }, () => {
     const sprite = new THREE.Sprite(material);

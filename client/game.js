@@ -44,6 +44,7 @@ import { createMenuCamera } from './world/menuCamera.js';
 import { createParkedCars } from './world/parkedCars.js';
 import { createParkedScooters } from './world/parkedScooters.js';
 import { findWayRound } from './world/passengers/boarding.js';
+import { createPassengerCalls } from './world/passengers/calls.js';
 import { createPassengerView } from './world/passengers/index.js';
 import { createTransfer } from './world/passengers/transfer.js';
 import { createPhysicsWorld } from './world/physics.js';
@@ -75,7 +76,8 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // driver wants to see the full map or close it, and `onSkid` gets how much the tyres slide, from 0 to 1, and
 // the speed. `onMove` gets the driving state and the time in
 // seconds every frame while somebody drives, and `onRivalHorn` the { id, horn, distance } of another
-// player's horn. `onSharedCrash` gets the numbers of crashMessage.js for each accident with the
+// player's horn. `onPassengerCall` gets whoever calls out to the driver, as in passengers/calls.js.
+// `onSharedCrash` gets the numbers of crashMessage.js for each accident with the
 // traffic of a room, and `onSharedKnockdown` those of knockdownMessage.js. For the match of somebody
 // who drives alone, `onOwnCrash` gets how hard each of these accidents was, and `onOwnKnockdown` is
 // called for each person, and `onFall` when a bike goes over. `onPothole` gets the number of a pothole that was hit hard. `timeOfDay` is one of shared/timeOfDay.js,
@@ -103,6 +105,7 @@ export async function createGame(
     onSkid,
     onMove,
     onRivalHorn,
+    onPassengerCall,
     onLoading
   }
 ) {
@@ -202,6 +205,7 @@ export async function createGame(
   const driverCamera = createDriverCamera(camera);
   const menuCamera = createMenuCamera(camera);
   const passengers = createPassengerView(map);
+  const passengerCalls = createPassengerCalls(onPassengerCall);
   const transfer = createTransfer({
     getGroundHeight,
     onOff: (person, vehicle) =>
@@ -237,6 +241,8 @@ export async function createGame(
   const seenVehicles = new Set([DEFAULT_VEHICLE]);
   // The kind of vehicle that was asked for last.
   let wantedVehicle = DEFAULT_VEHICLE;
+  // The camera of inspector.js, only while building the game.
+  let inspector = null;
   // The time of day that was asked for last, which is shown as soon as it is ready.
   let wantedTime = timeOfDay;
 
@@ -351,6 +357,7 @@ export async function createGame(
       ride.model.setPassenger(null);
     }
     shownTrip = trip;
+    if (!view) passengerCalls.reset();
     passengers.show(view);
   }
 
@@ -607,6 +614,9 @@ export async function createGame(
     }
     rivals?.draw(camera, window.innerHeight);
     passengers.update(camera, window.innerHeight, frameTime);
+    // Nobody calls an auto that has somebody on board.
+    if (isDriving && ride.isCalled && !shownTrip)
+      passengerCalls.update(passengers.getWaiting(), visibleState, frameTime);
     sun.follow(visibleState);
     street.update(visibleState, frameTime, [
       ...traffic.getMainRoadTraffic(),
@@ -627,8 +637,15 @@ export async function createGame(
     lampShadows.update(renderer, camera, (place, reach) =>
       lampCasters.getMovingNear(place, reach, visibleState, progress)
     );
+    inspector?.update();
     renderer.render(scene, camera);
   });
+
+  // Lets whoever builds the game look at things from close by. Not in the published page.
+  if (import.meta.env.DEV) {
+    const { createInspector } = await import('./inspector.js');
+    inspector = createInspector({ camera, renderer, map, traffic, onLook: putBack });
+  }
 
   // Puts the rickshaw at { x, z, yaw } without sliding there.
   function putBack(place) {

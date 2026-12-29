@@ -2,23 +2,11 @@ import * as THREE from 'three';
 import { STREET } from '../../../shared/config.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
 import { createIndicatorLights } from '../traffic/indicatorLights.js';
-import { createCar, createDistantCar } from './carModel.js';
+import { PARKED_CAR_LOOKS } from './carLooks.js';
+import { createCarLevels } from './carModel.js';
 import { letBodyRock } from './rockingBody.js';
 import { createVariants } from './variants.js';
 
-// Mostly white and silver, as on any Indian street.
-const CARS = [
-  { shape: 'hatchback', colour: 0xdddcd6, steering: 0 },
-  { shape: 'suv', colour: 0xe2e1dc, steering: 0.35 },
-  { shape: 'sedan', colour: 0x9ba0a4, steering: 0 },
-  { shape: 'hatchback', colour: 0x74191c, steering: -0.4 },
-  { shape: 'sedan', colour: 0xd8d7d0, steering: 0.2 },
-  { shape: 'suv', colour: 0x2b2f34, steering: 0 },
-  { shape: 'hatchback', colour: 0x2f5377, steering: 0.4 },
-  { shape: 'hatchback', colour: 0x83888c, steering: 0 },
-  { shape: 'taxi', colour: 0xe6e6e1, steering: 0.15 }
-];
-const CAR_DETAIL_DISTANCE = 60;
 // Distance between the left and right wheels.
 const CAR_TRACK = 1.4;
 // Hazard lights are only drawn for this many cars at once.
@@ -43,17 +31,11 @@ export function createCarView(parkedCars) {
   const hazardLights = createIndicatorLights(MOST_ALARMED * LIGHTS_PER_CAR);
   const group = new THREE.Group();
   group.add(
-    ...createVariants(CARS, cars, (look, placements) => {
-      const nearModel = letBodyRock(createCar(look));
-      const instances = createDetailedInstances(
-        [
-          { model: nearModel, upTo: CAR_DETAIL_DISTANCE },
-          { model: letBodyRock(createDistantCar(look)) }
-        ],
-        placements,
-        { isRocking: true }
-      );
-      const { indicators } = nearModel.userData;
+    ...createVariants(PARKED_CAR_LOOKS, cars, (look, placements) => {
+      const levels = createCarLevels(look);
+      for (const { model } of levels) letBodyRock(model);
+      const instances = createDetailedInstances(levels, placements, { isRocking: true });
+      const { indicators } = levels[0].model.userData;
       placements.forEach(
         ({ index }, i) => (copies[index] = { instances, i, indicators })
       );

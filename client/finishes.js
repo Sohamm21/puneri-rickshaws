@@ -4,12 +4,18 @@ import { changeShader } from './shaderChanges.js';
 
 // How the parts of a model reflect light, by the name of the part, as [roughness, metalness].
 // Roughness goes from 0 for a mirror to 1 for chalk, and metalness is 1 for bare metal. Lamps have a
-// third number, which is how bright they shine at night.
+// third number, which is how bright they shine at night. Below 0 it is how much clear lacquer lies on
+// top, which mirrors the sky above metal flakes.
 const FINISHES = {
   body: [0.3, 0],
+  paint: [0.1, 0],
+  metallicPaint: [0.4, 0.55, -1],
+  plastic: [0.7, 0],
+  lampGlass: [0.05, 0.4],
   gloss: [0.09, 0],
   glass: [0.06, 0],
   chrome: [0.14, 1],
+  mirror: [0.03, 1],
   steel: [0.38, 0.9],
   silver: [0.42, 0.85],
   metal: [0.42, 0.85],
@@ -39,6 +45,19 @@ const FINISHES = {
 export function hasFinishes(names) {
   return names.some((name) => name in FINISHES);
 }
+
+// Mirrors the surroundings in the lacquer, more so at a flat angle.
+const LACQUER = /* glsl */ `
+#include <lights_fragment_end>
+#if defined(USE_ENVMAP) && defined(STANDARD)
+if (lacquer > 0.0) {
+  float facing = saturate(dot(geometryNormal, geometryViewDir));
+  float mirrored = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
+  reflectedLight.indirectSpecular +=
+    lacquer * mirrored * getIBLRadiance(geometryViewDir, geometryNormal, 0.05);
+}
+#endif
+`;
 
 // Gives every point of a part its finish. Parts that are not listed are plain, with `roughness`.
 export function setFinish(geometry, name, roughness) {
@@ -70,11 +89,12 @@ export function useFinishes(material) {
       )
       .replace(
         '#include <metalnessmap_fragment>',
-        '#include <metalnessmap_fragment>\nmetalnessFactor = vFinish.y;'
+        '#include <metalnessmap_fragment>\nmetalnessFactor = vFinish.y;\nfloat lacquer = max(-vFinish.z, 0.0);'
       )
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vFinish.z * nightfall;'
-      );
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * max(vFinish.z, 0.0) * nightfall;'
+      )
+      .replace('#include <lights_fragment_end>', LACQUER);
   });
 }

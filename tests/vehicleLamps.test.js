@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createCar } from '../client/world/street/carModel.js';
 import { createScooter } from '../client/world/street/scooterModel.js';
 import { createMotorbike } from '../client/world/street/motorbikeModel.js';
+import { TEMPO_LOOKS } from '../client/world/traffic/tempoLooks.js';
 import { createTempo } from '../client/world/traffic/tempoModel.js';
 import { TRAFFIC } from '../shared/config.js';
 
@@ -22,8 +23,13 @@ describe('vehicle lamps', () => {
     ['car', () => createCar({ shape: 'hatchback', colour: 0, steering: 0 })],
     ['car', () => createCar({ shape: 'suv', colour: 0, steering: 0 })],
     ['car', () => createCar({ shape: 'sedan', colour: 0, steering: 0 })],
-    ['car', () => createCar({ shape: 'taxi', colour: 0, steering: 0 })],
-    ['tempo', () => createTempo({ colour: 0, seed: 4 }, false)]
+    ['car', () => createCar({ shape: 'sharpHatchback', colour: 0, steering: 0 })],
+    ['car', () => createCar({ shape: 'tallHatchback', colour: 0, steering: 0 })],
+    [
+      'car',
+      () => createCar({ shape: 'compactSedan', isTaxi: true, colour: 0, steering: 0 })
+    ],
+    ['tempo', () => createTempo(TEMPO_LOOKS[0], 'middle')]
   ])('blink at all four corners of a %s', (kind, create) => {
     const { halfWidth, halfLength } = TRAFFIC.kinds[kind];
     const lamps = create().userData.indicators;
@@ -42,8 +48,11 @@ describe('vehicle lamps', () => {
     ['scooter', () => createScooter({ colour: 0, steering: 0 })],
     ['delivery', () => createMotorbike({ colour: 0, steering: 0 })],
     ['car', () => createCar({ shape: 'hatchback', colour: 0, steering: 0 })],
-    ['taxi', () => createCar({ shape: 'taxi', colour: 0, steering: 0 })],
-    ['tempo', () => createTempo({ colour: 0, seed: 4 }, false)]
+    [
+      'taxi',
+      () => createCar({ shape: 'compactSedan', isTaxi: true, colour: 0, steering: 0 })
+    ],
+    ['tempo', () => createTempo(TEMPO_LOOKS[0], 'middle')]
   ])('are white ahead and red behind on a %s, two at most', (kind, create) => {
     const { front, rear } = create().userData.lights;
     for (const [lamps, end] of [
