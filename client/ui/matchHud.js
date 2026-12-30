@@ -1,5 +1,7 @@
 import { MATCH } from '../../shared/config.js';
 import { setText } from './boardParts.js';
+import { formatTime } from './formatTime.js';
+import { createGoalBoard } from './goalBoard.js';
 import { describeEvent } from './matchLines.js';
 import { createRankingBoard } from './rankingBoard.js';
 import { createTeamBoard } from './teamBoard.js';
@@ -14,12 +16,6 @@ const FACES = [
 ];
 const find = (id) => document.getElementById(id);
 
-// Seconds as they stand on the clock.
-export function formatTime(seconds) {
-  const whole = Math.max(0, Math.ceil(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-}
-
 // What a driver sees of the match: the clock, the money, the passenger on board, who is ahead and
 // short messages. Where to go is on the mini map.
 export function createMatchHud() {
@@ -27,6 +23,7 @@ export function createMatchHud() {
   const message = find('hud-message');
   const showTeams = createTeamBoard();
   const showRanking = createRankingBoard();
+  const showGoal = createGoalBoard();
   const packets = [...find('hud-gutka').children];
   let messageTimer = null;
 
@@ -44,6 +41,7 @@ export function createMatchHud() {
     packets.forEach((packet, i) => packet.classList.toggle('is-full', i < spits));
     showTeams(view, myId);
     showRanking(view, myId);
+    showGoal(view);
     find('hud-trip').hidden = !trip;
     if (!trip) return;
     setText(find('hud-fare'), `₹${trip.amount}`);
@@ -53,9 +51,9 @@ export function createMatchHud() {
     find('hud-mood-bar').style.width = `${trip.mood}%`;
   }
 
-  // Shows the clock, which stands still until every engine runs.
-  function update(timeLeft) {
-    setText(find('hud-clock'), formatTime(Math.min(timeLeft, MATCH.length)));
+  // Shows the clock of a match that lasts `length` seconds. It stands still until every engine runs.
+  function update(timeLeft, length = MATCH.length) {
+    setText(find('hud-clock'), formatTime(Math.min(timeLeft, length)));
     hud.classList.toggle('is-rush', timeLeft <= MATCH.rushLength);
   }
 

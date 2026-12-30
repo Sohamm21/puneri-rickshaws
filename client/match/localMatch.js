@@ -1,3 +1,4 @@
+import { drawGoal } from '../../shared/match/goal.js';
 import { createMatch } from '../../shared/match/match.js';
 
 const ID = 'me';
@@ -5,10 +6,14 @@ const ID = 'me';
 const STEP = 0.1;
 
 // The match of somebody who drives alone, which this page runs itself with the same rules as the room
-// server. `onNews` gets the view of the match and `onEvent` its events, as from roomConnection.js.
-export function createLocalMatch(map, name, { onNews, onEvent }) {
+// server, and with a random goal for the `vehicle`. `onNews` gets the view of the match and `onEvent` its events, as from roomConnection.js.
+export function createLocalMatch(map, { name, vehicle }, { onNews, onEvent }) {
   const seed = Math.floor(Math.random() * 2 ** 31);
-  const match = createMatch(map, { seed, players: [{ id: ID, name }] });
+  const match = createMatch(map, {
+    seed,
+    players: [{ id: ID, name }],
+    goal: drawGoal(Math.random, vehicle)
+  });
   let waiting = 0;
   let lastTime = null;
 

@@ -3,6 +3,7 @@ import { createRandom } from '../random.js';
 import { getBids, makeMove, updateBargain } from './bargain.js';
 import { createFairSpots } from './fairSpots.js';
 import { getDemand, getQuotes } from './fares.js';
+import { createGoalScore } from './goal.js';
 import { findKerbSpots } from './kerbSpots.js';
 import { createPotholeCheck } from './potholeHits.js';
 import { rankPlayers } from './ranking.js';
@@ -36,8 +37,10 @@ const getApart = (one, other) => Math.hypot(one.x - other.x, one.z - other.z);
 // One match: its clock, passengers, trips and money. The server runs it
 // for a room, and the page itself for somebody who drives alone. `players` are { id, name }, and the
 // same `seed` brings the same passengers. The most money wins, unless `hasTeams` is set: then the teams of
-// teamScore.js play, and each player also has a `vehicle`.
-export function createMatch(map, { seed, players, hasTeams = false }) {
+// teamScore.js play, and each player also has a `vehicle`. Somebody alone can have a `goal` of goal.js, which also says
+// how long the match lasts, and ends it once it is reached.
+export function createMatch(map, { seed, players, hasTeams = false, goal = null }) {
+  const length = goal?.length ?? MATCH.length;
   const spots = findKerbSpots(map);
   const random = createRandom(seed);
   const getTripMetres = createTripMetres(map);
@@ -71,14 +74,17 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     ])
   );
   const teams = hasTeams ? createTeamScore(players) : null;
+  const goalScore = goal ? createGoalScore(goal) : null;
   let events = [];
   // More than the clock shows while the engines are still starting, so that nobody loses time to that.
-  let timeLeft = MATCH.length + IGNITION.length;
+  let timeLeft = length + IGNITION.length;
   waiting.fill(drivers.size);
 
-  const isOver = () => timeLeft <= 0 || Boolean(teams?.isOver());
+  const isOver = () =>
+    timeLeft <= 0 || Boolean(teams?.isOver()) || Boolean(goalScore?.isReached());
   // Something to tell the driver `to`, or everybody if that is null.
   const tell = (to, type, details = {}) => events.push({ to, type, ...details });
+  if (goal) tell(null, 'goalSet', { goal });
 
   function turnDown(passenger, driver) {
     if (endTalk(passenger, driver.id)) driver.refused++;
@@ -209,6 +215,13 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     }
   }
 
+  // Counts how far the driver alone is on the way to the goal, and lets them know when they are nearly there.
+  function countGoal() {
+    if (!goalScore) return;
+    for (const driver of drivers.values())
+      if (goalScore.update(driver)) tell(driver.id, 'goalClose', { goal });
+  }
+
   // Goes on by `dt` seconds. `places` is a Map of where every driver is, as { x, z } by their id.
   // Whoever is not in it has lost the connection.
   function update(dt, places) {
@@ -239,6 +252,7 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
     }
     waiting.update(dt, [...places.values()], [...drivers.keys()]);
     countTeams();
+    countGoal();
   }
 
   // A driver asks for the quote numbered `answer` of FARES.quotes, or makes a move of bargain.js. Anything may come in
@@ -258,7 +272,7 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
   function hitPothole(id, index) {
     const driver = drivers.get(id);
     if (!driver || isOver()) return;
-    if (!driver.isNewPothole(index, driver.place, MATCH.length - timeLeft)) return;
+    if (!driver.isNewPothole(index, driver.place, length - timeLeft)) return;
     driver.potholes++;
     const { trip } = driver;
     if (!trip) return;
@@ -402,6 +416,7 @@ export function createMatch(map, { seed, players, hasTeams = false }) {
         mood: Math.ceil(trip.mood)
       },
       ...(teams && { teams: teams.getView() }),
+      ...(goalScore && { goal: goalScore.getView(timeLeft) }),
       ...(teams && ownVehicle === 'auto' && { spits })
     };
   }

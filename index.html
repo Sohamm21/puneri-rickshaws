@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#e9503a" />
+    <meta name="theme-color" content="#cfe0e6" />
     <meta
       name="description"
       content="Race your friends as rickshawalas on FC Road, Pune. Free in the browser, on mobile and PC."
@@ -178,7 +178,7 @@
         <div class="panel">
           <div class="driver">
             <div class="driver-name">
-              <label class="field-label" for="player-name">Your name</label>
+              <label class="hidden-text" for="player-name">Your name</label>
               <input
                 id="player-name"
                 class="text-input"
@@ -192,7 +192,7 @@
               <p id="name-error" class="problem" role="alert"></p>
             </div>
             <div class="driver-plate">
-              <label class="field-label" for="player-plate">Your number plate</label>
+              <label class="hidden-text" for="player-plate">Your number plate</label>
               <div class="plate-field">
                 <span aria-hidden="true">MH 12</span>
                 <input
@@ -206,11 +206,11 @@
               </div>
             </div>
             <fieldset class="choice-set">
-              <legend class="field-label">Your horn</legend>
+              <legend class="hidden-text">Your horn</legend>
               <div id="horns" class="choices"></div>
             </fieldset>
             <fieldset class="choice-set">
-              <legend class="field-label">Time of day</legend>
+              <legend class="hidden-text">Time of day</legend>
               <div id="times" class="choices"></div>
             </fieldset>
           </div>
@@ -240,10 +240,10 @@
             </button>
           </div>
           <fieldset class="choice-set practice">
-            <legend class="field-label">Or practice alone</legend>
+            <legend>or practise alone</legend>
             <div class="practice-row">
               <div id="vehicles" class="choices"></div>
-              <button id="drive-alone" class="button" type="button">Drive</button>
+              <button id="drive-alone" class="button" type="button">Beat a target</button>
             </div>
           </fieldset>
         </div>
@@ -402,6 +402,20 @@
       </section>
       <section id="hud-ranking" class="hud-board hud-ranking" aria-label="Ranking" hidden>
         <ol></ol>
+      </section>
+      <section id="hud-goal" class="hud-board hud-goal" aria-label="Your target" hidden>
+        <p class="board-headline">
+          <span>Target</span>
+          <strong id="goal-target"></strong>
+        </p>
+        <div class="goal-track">
+          <div class="board-bar"><span id="goal-bar"></span></div>
+          <span id="goal-pace" class="goal-pace"></span>
+        </div>
+        <p class="goal-notes">
+          <strong id="goal-words" class="goal-words"></strong>
+          <span id="goal-missing"></span>
+        </p>
       </section>
     </div>
 

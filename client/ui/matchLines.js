@@ -1,3 +1,5 @@
+import { describeGoal } from './goalLines.js';
+
 // What passengers are called on the screen.
 export const KIND_NAMES = {
   kaku: 'Kaku',
@@ -73,6 +75,10 @@ const TEAM_CLOSE = {
     bike: 'The Bikes are one trip away from winning!'
   }
 };
+const GOAL_CLOSE = {
+  money: 'One good fare and you have it!',
+  trips: 'One more trip and you have it!'
+};
 const NO_CHANGE = ['Sutte nahit!', 'Keep the change? Obviously.', 'Next!'];
 const RESULTS = {
   won: [
@@ -142,7 +148,19 @@ function describeSpit(mood) {
 }
 
 // The words for an event of shared/match/match.js.
-export function describeEvent({ type, kind, amount, mood, reason, name, team, isOwn }) {
+export function describeEvent({
+  type,
+  kind,
+  amount,
+  mood,
+  reason,
+  name,
+  team,
+  isOwn,
+  goal
+}) {
+  if (type === 'goalSet') return `Your target: ${describeGoal(goal)}. Chala!`;
+  if (type === 'goalClose') return GOAL_CLOSE[goal.kind];
   if (type === 'paid') return `₹${amount}. ${pick(NO_CHANGE)}`;
   if (type === 'cancelled') return pick(CANCELLED[reason]);
   if (type === 'smoked') return describeSmoke(mood);
@@ -158,8 +176,8 @@ export function describeEvent({ type, kind, amount, mood, reason, name, team, is
   return pick(LINES[type][kind] ?? LINES[type]);
 }
 
-// A line below the final ranking, for a player who has { money, rank }.
-export function describeResult({ money, rank }) {
+// A line below the final ranking, for a player who has earned `money` and has won or not.
+export function describeResult(money, hasWon) {
   if (money === 0) return pick(RESULTS.nothing);
-  return pick(rank === 1 ? RESULTS.won : RESULTS.lost);
+  return pick(hasWon ? RESULTS.won : RESULTS.lost);
 }

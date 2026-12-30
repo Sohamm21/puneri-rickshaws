@@ -106,7 +106,10 @@ const home = createHomeScreen({
   player,
   timeChoice: times.choice,
   invitedTo: getInvitedCode(),
-  onHorn: (horn) => hornSound.play(horn, { isInterrupting: true }),
+  onHorn(horn) {
+    hornSound.play(horn, { isInterrupting: true });
+    volumeControl.remind();
+  },
   onTimeChoice(choice) {
     times = { ...times, choice };
     showNextTime();
@@ -182,7 +185,7 @@ document.getElementById('leave-street').addEventListener('click', goHome);
 setLoudness(getLoudness(sound));
 // The page opens on the home screen without showScreen.
 homeMusic.setPlaying(true);
-createVolumeControl({
+const volumeControl = createVolumeControl({
   sound,
   onChange(changed) {
     setLoudness(getLoudness(changed));
@@ -222,7 +225,10 @@ function showScreen(name) {
 
 // Shows who made how much. `state` is the room, or null for somebody alone.
 function showResult(state) {
-  results.show(match.getPlayers(), state?.myId ?? 'me', match.getTeams());
+  results.show(match.getPlayers(), state?.myId ?? 'me', {
+    teams: match.getTeams(),
+    goal: match.getGoal()
+  });
   results.showRoom(state);
 }
 
@@ -318,7 +324,7 @@ function startGame() {
   game.shareStreet(isDriving && place !== null);
   game.setDriving(isDriving, place);
   // In a room the server runs the match.
-  if (isDriving && !room) match.startAlone(game.map, player.name);
+  if (isDriving && !room) match.startAlone(game.map, player);
   else if (!isDriving) game.showMatch(null);
 }
 

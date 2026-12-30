@@ -104,8 +104,9 @@ function summarizeRanking(players, me, myId) {
 
 // Sums up a match for the player `myId`: who won and what that means for them, the two `teams` with the winner first,
 // their own `place`, `money` and `trips`, the `best` players, and everybody in `groups`. `players` are in the order
-// of shared/match/ranking.js and `teams` are those of a view of shared/match/match.js, or null.
-export function summarizeResult(players, teams, myId) {
+// of shared/match/ranking.js and `teams` are those of a view of shared/match/match.js, or null. Somebody alone has a
+// `goalResult` of goalLines.js.
+export function summarizeResult(players, teams, myId, goalResult = null) {
   const me = players.find(({ id }) => id === myId);
   const own = { money: formatMoney(me?.money ?? 0), trips: formatTrips(me?.trips ?? 0) };
   if (teams?.result && me) return { ...summarizeTeams(players, teams, myId), ...own };
@@ -118,5 +119,10 @@ export function summarizeResult(players, teams, myId) {
     best: [],
     groups: []
   };
-  return { ...nobody, title: 'Time is up', ...own };
+  return {
+    ...nobody,
+    title: goalResult?.title ?? 'Time is up',
+    ...own,
+    outcome: goalResult?.reason ?? ''
+  };
 }

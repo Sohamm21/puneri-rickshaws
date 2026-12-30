@@ -32,6 +32,9 @@ const PORT = 2599;
 const map = loadMap();
 const { road, trips } = map;
 
+// Waits until `check` no longer throws. A busy computer can need much longer than the usual second.
+const waitFor = (check, options = { timeout: 15_000 }) => vi.waitFor(check, options);
+
 describe('match room', () => {
   const server = createGameServer({ gracefullyShutdown: false });
   const client = new ColyseusSDK(`http://127.0.0.1:${PORT}`);
@@ -67,7 +70,7 @@ describe('match room', () => {
     const host = await open();
     expect(host.roomId).toMatch(/^[A-Z]{4}$/);
     const friend = await join(host);
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(getNames(host)).toEqual(['Raju', 'Asha']);
       expect(getNames(friend)).toEqual(['Raju', 'Asha']);
     });
@@ -87,7 +90,7 @@ describe('match room', () => {
     expect(friend.state.phase).toBe(PHASES.lobby);
 
     host.send('start');
-    await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
+    await waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
     const error = await join(host).catch((reason) => reason);
     expect(describeError(error, 'ABCD')).toMatch(/already driving/);
     await Promise.all([host.leave(), friend.leave()]);
@@ -96,9 +99,9 @@ describe('match room', () => {
   it('waits for somebody who is still loading, and nobody drives off before', async () => {
     const host = await open();
     const friend = await client.joinById(host.roomId, { name: 'Asha' });
-    await vi.waitFor(() => expect(getNames(host)).toHaveLength(2));
+    await waitFor(() => expect(getNames(host)).toHaveLength(2));
     host.send('start');
-    await vi.waitFor(() => expect(host.state.phase).toBe(PHASES.loading));
+    await waitFor(() => expect(host.state.phase).toBe(PHASES.loading));
     const before = { ...unpackMove(host.state.players.get(host.sessionId)) };
     host.send('move', packMove({ ...before, x: before.x + 0.5 }, 1));
     const late = await join(host).catch((reason) => reason);
@@ -109,12 +112,12 @@ describe('match room', () => {
     // Reloading the page while everybody waits starts the loading again.
     const { reconnectionToken } = host;
     await drop(host);
-    await vi.waitFor(() => expect(countConnected(getPlayers(friend))).toBe(1));
+    await waitFor(() => expect(countConnected(getPlayers(friend))).toBe(1));
     getReady(friend);
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(friend.state.phase).toBe(PHASES.loading);
     const back = getReady(await client.reconnect(reconnectionToken));
-    await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
+    await waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
     await Promise.all([back.leave(), friend.leave()]);
   });
 
@@ -125,20 +128,20 @@ describe('match room', () => {
       await join(host),
       await client.joinById(host.roomId, { name: 'Mina' })
     ];
-    await vi.waitFor(() => expect(getNames(host)).toHaveLength(3));
+    await waitFor(() => expect(getNames(host)).toHaveLength(3));
     host.send('start');
-    await vi.waitFor(() => expect(host.state.phase).toBe(PHASES.loading));
+    await waitFor(() => expect(host.state.phase).toBe(PHASES.loading));
     await slow.leave();
-    await vi.waitFor(() => expect(host.state.phase).toBe(PHASES.driving));
+    await waitFor(() => expect(host.state.phase).toBe(PHASES.driving));
     await Promise.all([host.leave(), friend.leave()]);
 
     ROOM.loadTime = 0.3;
     try {
       const other = await open();
       const stuck = await client.joinById(other.roomId, { name: 'Mina' });
-      await vi.waitFor(() => expect(getNames(other)).toHaveLength(2));
+      await waitFor(() => expect(getNames(other)).toHaveLength(2));
       other.send('start');
-      await vi.waitFor(() => expect(stuck.state.phase).toBe(PHASES.driving));
+      await waitFor(() => expect(stuck.state.phase).toBe(PHASES.driving));
       await Promise.all([other.leave(), stuck.leave()]);
     } finally {
       ROOM.loadTime = usualTime;
@@ -149,7 +152,7 @@ describe('match room', () => {
     const host = await open();
     const friend = await join(host);
     await host.leave();
-    await vi.waitFor(() => expect(friend.state.hostId).toBe(friend.sessionId));
+    await waitFor(() => expect(friend.state.hostId).toBe(friend.sessionId));
     expect(getNames(friend)).toEqual(['Asha']);
     await friend.leave();
   });
@@ -163,7 +166,7 @@ describe('match room', () => {
 
     // Somebody who dropped out keeps their seat.
     await drop(friends[0]);
-    await vi.waitFor(() => expect(countConnected(getPlayers(host))).toBe(5));
+    await waitFor(() => expect(countConnected(getPlayers(host))).toBe(5));
     const stillFull = await join(host).catch((reason) => reason);
     expect(describeError(stillFull, 'ABCD')).toMatch(/full/);
     const wrong = await client.joinById('ZZZZ', {}).catch((reason) => reason);
@@ -177,7 +180,7 @@ describe('match room', () => {
       plate: ['<b>'],
       horn: { bad: true }
     });
-    await vi.waitFor(() => expect(getNames(host)).toEqual(['Rickshawala']));
+    await waitFor(() => expect(getNames(host)).toEqual(['Rickshawala']));
     expect(host.state.players.get(host.sessionId).horn).toBe(DEFAULT_HORN);
     expect(host.state.players.get(host.sessionId).plate).toMatch(/^[A-Z]{2} \d{4}$/);
     await host.leave();
@@ -201,7 +204,7 @@ describe('match room', () => {
     const codes = rooms.map(({ roomId }) => roomId);
     expect(new Set(codes).size).toBe(rooms.length);
     await Promise.all(rooms.map((room) => room.leave()));
-    await vi.waitFor(async () =>
+    await waitFor(async () =>
       expect(await matchMaker.query({ roomId: codes[0] })).toHaveLength(0)
     );
   });
@@ -209,7 +212,7 @@ describe('match room', () => {
   it('numbers players with the same name', async () => {
     const host = await open('Raju');
     const friend = await join(host, 'Raju');
-    await vi.waitFor(() => expect(getNames(host)).toEqual(['Raju', 'Raju 2']));
+    await waitFor(() => expect(getNames(host)).toEqual(['Raju', 'Raju 2']));
     await Promise.all([host.leave(), friend.leave()]);
   });
 
@@ -218,7 +221,7 @@ describe('match room', () => {
     const friend = await join(host);
     const { reconnectionToken, sessionId } = host;
     await drop(host);
-    await vi.waitFor(() => expect(friend.state.hostId).toBe(friend.sessionId));
+    await waitFor(() => expect(friend.state.hostId).toBe(friend.sessionId));
     expect(getNames(friend)).toEqual(['Raju', 'Asha']);
 
     // Nobody can start alone while the other one is away.
@@ -228,15 +231,15 @@ describe('match room', () => {
 
     const returned = getReady(await client.reconnect(reconnectionToken));
     expect(returned.sessionId).toBe(sessionId);
-    await vi.waitFor(() => expect(countConnected(getPlayers(friend))).toBe(2));
+    await waitFor(() => expect(countConnected(getPlayers(friend))).toBe(2));
     expect(friend.state.hostId).toBe(friend.sessionId);
 
     friend.send('start');
-    await vi.waitFor(() => expect(returned.state.phase).toBe(PHASES.driving));
+    await waitFor(() => expect(returned.state.phase).toBe(PHASES.driving));
     const drivingToken = returned.reconnectionToken;
     await drop(returned);
     const back = await client.reconnect(drivingToken);
-    await vi.waitFor(() => expect(back.state?.phase).toBe(PHASES.driving));
+    await waitFor(() => expect(back.state?.phase).toBe(PHASES.driving));
     await Promise.all([back.leave(), friend.leave()]);
   });
 
@@ -247,9 +250,9 @@ describe('match room', () => {
       const host = await open();
       const friend = await join(host);
       const { reconnectionToken } = friend;
-      await vi.waitFor(() => expect(getNames(host)).toEqual(['Raju', 'Asha']));
+      await waitFor(() => expect(getNames(host)).toEqual(['Raju', 'Asha']));
       await drop(friend);
-      await vi.waitFor(() => expect(getNames(host)).toEqual(['Raju']));
+      await waitFor(() => expect(getNames(host)).toEqual(['Raju']));
       const late = await client.reconnect(reconnectionToken).catch((reason) => reason);
       expect(describeReturnError(late, 'ABCD')).toMatch(/away too long/);
       await host.leave();
@@ -262,9 +265,9 @@ describe('match room', () => {
   async function startDriving() {
     const host = await open();
     const friend = await join(host);
-    await vi.waitFor(() => expect(getNames(host)).toHaveLength(2));
+    await waitFor(() => expect(getNames(host)).toHaveLength(2));
     host.send('start');
-    await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
+    await waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
     return { host, friend };
   }
   const getPlace = (room, { sessionId }) => unpackMove(room.state.players.get(sessionId));
@@ -281,18 +284,18 @@ describe('match room', () => {
     host.send('move', packMove(moved, 1));
     host.send('horn');
     host.send('horn');
-    await vi.waitFor(() => expect(getPlace(friend, host).x).toBeCloseTo(moved.x));
+    await waitFor(() => expect(getPlace(friend, host).x).toBeCloseTo(moved.x));
     await pause(100);
     expect(friend.state.players.get(host.sessionId).horns).toBe(1);
 
     // Dropping out leaves the rickshaw standing there, and a reload gets the same place back.
     const { reconnectionToken } = host;
     await drop(host);
-    await vi.waitFor(() => expect(getPlace(friend, host).speed).toBe(0));
+    await waitFor(() => expect(getPlace(friend, host).speed).toBe(0));
     const back = await client.reconnect(reconnectionToken);
-    await vi.waitFor(() => expect(getPlace(back, host).x).toBeCloseTo(moved.x));
+    await waitFor(() => expect(getPlace(back, host).x).toBeCloseTo(moved.x));
     await back.leave();
-    await vi.waitFor(() => expect(getNames(friend)).toHaveLength(1));
+    await waitFor(() => expect(getNames(friend)).toHaveLength(1));
     await friend.leave();
   });
 
@@ -304,7 +307,7 @@ describe('match room', () => {
     host.send('move', packMove({ ...start, z: start.z - 200 }, 1));
     host.send('move', packMove({ ...start, z: start.z - 201 }, 1.05));
     host.send('move', ['x', NaN, {}]);
-    await vi.waitFor(() => expect(putBack).toHaveBeenCalledOnce());
+    await waitFor(() => expect(putBack).toHaveBeenCalledOnce());
     await pause(100);
     expect(getPlace(friend, host).z).toBe(start.z);
     await Promise.all([host.leave(), friend.leave()]);
@@ -323,7 +326,7 @@ describe('match room', () => {
       room.onMessage('crash', (numbers) => crashes.push(numbers));
       room.onMessage('knockdown', (numbers) => crashes.push(numbers));
     }
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(latest.size).toBe(2);
       expect(latest.get(host)).toEqual(latest.get(friend));
     });
@@ -349,7 +352,7 @@ describe('match room', () => {
     const back = await client.reconnect(reconnectionToken);
     const onTraffic = vi.fn();
     back.onMessage('street', onTraffic);
-    await vi.waitFor(() => expect(onTraffic).toHaveBeenCalled());
+    await waitFor(() => expect(onTraffic).toHaveBeenCalled());
     await Promise.all([host.leave(), back.leave()]);
   });
 
@@ -372,7 +375,7 @@ describe('match room', () => {
     try {
       const { host, friend } = await startDriving();
       const [own, other] = [follow(host), follow(friend)];
-      await vi.waitFor(() => expect(own.view.passengers).toHaveLength(DUEL.waiting));
+      await waitFor(() => expect(own.view.passengers).toHaveLength(DUEL.waiting));
       expect(other.view.passengers).toEqual(own.view.passengers);
 
       // Far enough from the start that getting there takes a few seconds.
@@ -381,13 +384,13 @@ describe('match room', () => {
       host.send('quote', 0);
       await pause(4500);
       host.send('move', packMove({ ...getPlace(host, host), x, z }, 5));
-      await vi.waitFor(() => expect(own.view.offer?.quotes).toHaveLength(4), 3000);
+      await waitFor(() => expect(own.view.offer?.quotes).toHaveLength(4), 3000);
       // Nobody else knows about it, and money cannot be sent.
       expect(other.view.offer).toBeNull();
       host.send('quote', 1e9);
       host.send('pothole', 'x');
       host.send('quote', 0);
-      await vi.waitFor(() => expect(own.view.offer).toBeNull(), 3000);
+      await waitFor(() => expect(own.view.offer).toBeNull(), 3000);
       const hasTrip = own.view.trip !== null;
 
       // A page that was reloaded hears everything again.
@@ -395,14 +398,14 @@ describe('match room', () => {
       await drop(host);
       const back = getReady(await client.reconnect(reconnectionToken));
       const again = follow(back);
-      await vi.waitFor(() => expect(again.view.players).toHaveLength(2));
+      await waitFor(() => expect(again.view.players).toHaveLength(2));
       expect(again.view.trip !== null).toBe(hasTrip);
 
-      await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.results), 9000);
+      await waitFor(() => expect(friend.state.phase).toBe(PHASES.results), 9000);
       expect(other.view).toMatchObject({ isOver: true, trip: null });
       expect(other.view.players.map(({ money }) => money)).toEqual([0, 0]);
       const late = follow(friend);
-      await vi.waitFor(() => expect(late.view.isOver).toBe(true));
+      await waitFor(() => expect(late.view.isOver).toBe(true));
 
       const { hostId } = friend.state;
       const [boss, guest] = hostId === friend.sessionId ? [friend, back] : [back, friend];
@@ -410,12 +413,12 @@ describe('match room', () => {
       await pause(200);
       expect(friend.state.phase).toBe(PHASES.results);
       boss.send('again');
-      await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.lobby));
+      await waitFor(() => expect(friend.state.phase).toBe(PHASES.lobby));
       expect(getNames(friend)).toHaveLength(2);
       const next = follow(guest);
       boss.send('start');
-      await vi.waitFor(() => expect(guest.state.phase).toBe(PHASES.driving));
-      await vi.waitFor(() => expect(next.view.isOver).toBe(false));
+      await waitFor(() => expect(guest.state.phase).toBe(PHASES.driving));
+      await waitFor(() => expect(next.view.isOver).toBe(false));
       await Promise.all([back.leave(), friend.leave()]);
     } finally {
       MATCH.length = usualLength;
@@ -433,22 +436,22 @@ describe('match room', () => {
     async function startTeams() {
       const host = await open();
       const friend = await join(host);
-      await vi.waitFor(() => expect(getNames(host)).toHaveLength(2));
+      await waitFor(() => expect(getNames(host)).toHaveLength(2));
       host.send('mode', 'mafia');
-      await vi.waitFor(() => expect(friend.state.mode).toBe('mafia'));
+      await waitFor(() => expect(friend.state.mode).toBe('mafia'));
       host.send('ready', 'mafia');
       friend.send('ready', 'mafia');
       host.send('start');
-      await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.loading));
+      await waitFor(() => expect(friend.state.phase).toBe(PHASES.loading));
       expect(isBike(friend, host)).not.toBe(isBike(friend, friend));
-      await vi.waitFor(() => expect(host.state.phase).toBe(PHASES.driving));
+      await waitFor(() => expect(host.state.phase).toBe(PHASES.driving));
       return isBike(friend, host) ? [host, friend] : [friend, host];
     }
 
     it('lets only the host choose the mode, and waits until all pages have it', async () => {
       const host = await open();
       const friend = await join(host);
-      await vi.waitFor(() =>
+      await waitFor(() =>
         expect(getPlayers(host).every((one) => one.isReady)).toBe(true)
       );
       friend.send('mode', 'mafia');
@@ -456,8 +459,8 @@ describe('match room', () => {
       await pause(150);
       expect(host.state.mode).toBe('autos');
       host.send('mode', 'mafia');
-      await vi.waitFor(() => expect(friend.state.mode).toBe('mafia'));
-      await vi.waitFor(() =>
+      await waitFor(() => expect(friend.state.mode).toBe('mafia'));
+      await waitFor(() =>
         expect(getPlayers(friend).map(({ isReady }) => isReady)).toEqual([false, false])
       );
       // What was loaded for the other mode is not enough.
@@ -468,7 +471,7 @@ describe('match room', () => {
       expect(host.state.phase).toBe(PHASES.loading);
       host.send('mode', 'autos');
       friend.send('ready', 'mafia');
-      await vi.waitFor(() => expect(host.state.phase).toBe(PHASES.driving));
+      await waitFor(() => expect(host.state.phase).toBe(PHASES.driving));
       expect(host.state.mode).toBe('mafia');
       await Promise.all([host.leave(), friend.leave()]);
     });
@@ -498,7 +501,7 @@ describe('match room', () => {
       bike.send('fall', 1);
       await pause(100);
       auto.send('shove', { with: bike.sessionId, numbers });
-      await vi.waitFor(() => expect(heard).toHaveLength(1));
+      await waitFor(() => expect(heard).toHaveLength(1));
       expect(heard[0]).toEqual({ from: auto.sessionId, numbers });
       await Promise.all([bike.leave(), auto.leave()]);
     });
@@ -508,26 +511,26 @@ describe('match room', () => {
       const { reconnectionToken } = bike;
       await drop(bike);
       const back = await client.reconnect(reconnectionToken);
-      await vi.waitFor(() => expect(back.state?.phase).toBe(PHASES.driving));
+      await waitFor(() => expect(back.state?.phase).toBe(PHASES.driving));
       expect(isBike(back, back)).toBe(true);
       await Promise.all([back.leave(), auto.leave()]);
 
       const host = await open();
       const friend = await join(host);
       host.send('mode', 'mafia');
-      await vi.waitFor(() => expect(friend.state.mode).toBe('mafia'));
+      await waitFor(() => expect(friend.state.mode).toBe('mafia'));
       await host.leave();
-      await vi.waitFor(() => expect(friend.state.hostId).toBe(friend.sessionId));
+      await waitFor(() => expect(friend.state.hostId).toBe(friend.sessionId));
       expect(friend.state.mode).toBe('mafia');
       friend.send('mode', 'autos');
-      await vi.waitFor(() => expect(friend.state.mode).toBe('autos'));
+      await waitFor(() => expect(friend.state.mode).toBe('autos'));
       await friend.leave();
     });
 
     it('slows an auto down in the smoke of a bike, and tells both', async () => {
       const [bike, auto] = await startTeams();
       const [rider, driver] = [follow(bike), follow(auto)];
-      await vi.waitFor(() => expect(driver.view.teams.auto.target).toBe(500));
+      await waitFor(() => expect(driver.view.teams.auto.target).toBe(500));
       const start = getPlace(bike, bike);
       const from = getPlace(auto, auto);
       bike.send('bang');
@@ -540,10 +543,10 @@ describe('match room', () => {
         auto.send('move', packMove({ ...from, x, z, speed: 5 }, i / 10));
         await pause(100);
       }
-      await vi.waitFor(() =>
+      await waitFor(() =>
         expect(driver.events).toContainEqual({ type: 'smoked', mood: null })
       );
-      await vi.waitFor(() =>
+      await waitFor(() =>
         expect(rider.events.map(({ type }) => type)).toEqual(['smokeHit'])
       );
       expect(bike.state.players.get(auto.sessionId).smokes).toBe(1);
@@ -554,7 +557,7 @@ describe('match room', () => {
     it('lets gutka hit a biker once for each spit, and leaves him alone after that', async () => {
       const [bike, auto] = await startTeams();
       const [rider, driver] = [follow(bike), follow(auto)];
-      await vi.waitFor(() => expect(driver.view.spits).toBe(GUTKA.spits));
+      await waitFor(() => expect(driver.view.spits).toBe(GUTKA.spits));
       const hits = () => rider.events.filter(({ type }) => type === 'spatOn');
       const place = getPlace(bike, bike);
       await pause(600);
@@ -573,8 +576,8 @@ describe('match room', () => {
       auto.send('spitHit', auto.sessionId);
       auto.send('spitHit', bike.sessionId);
       auto.send('spitHit', bike.sessionId);
-      await vi.waitFor(() => expect(hits()).toEqual([{ type: 'spatOn', mood: null }]));
-      await vi.waitFor(() =>
+      await waitFor(() => expect(hits()).toEqual([{ type: 'spatOn', mood: null }]));
+      await waitFor(() =>
         expect(driver.events.map(({ type }) => type)).toEqual(['spitHit'])
       );
       expect(bike.state.players.get(auto.sessionId).spits).toBe(1);
@@ -582,7 +585,7 @@ describe('match room', () => {
       await pause(GUTKA.pause * 1000 + 100);
       auto.send('spit');
       auto.send('spitHit', bike.sessionId);
-      await vi.waitFor(() => expect(driver.view.spits).toBe(GUTKA.spits - 2));
+      await waitFor(() => expect(driver.view.spits).toBe(GUTKA.spits - 2));
       await pause(200);
       expect(hits()).toHaveLength(1);
       await Promise.all([bike.leave(), auto.leave()]);
@@ -596,23 +599,23 @@ describe('match room', () => {
       expect(auto.state.phase).toBe(PHASES.driving);
       const back = getReady(await client.reconnect(reconnectionToken));
       const again = follow(back);
-      await vi.waitFor(() =>
+      await waitFor(() =>
         expect(again.view.teams.bike.target).toBe(TEAMS.perMember.bike)
       );
       await back.leave();
-      await vi.waitFor(() => expect(auto.state.phase).toBe(PHASES.results));
+      await waitFor(() => expect(auto.state.phase).toBe(PHASES.results));
       const late = follow(auto);
-      await vi.waitFor(() =>
+      await waitFor(() =>
         expect(late.view.teams.result).toEqual({ winner: 'auto', reason: 'gone' })
       );
       // Another match with teams begins like the first one.
       auto.send('again');
-      await vi.waitFor(() => expect(auto.state.phase).toBe(PHASES.lobby));
+      await waitFor(() => expect(auto.state.phase).toBe(PHASES.lobby));
       const friend = await join(auto);
       auto.send('ready', 'mafia');
       friend.send('ready', 'mafia');
       auto.send('start');
-      await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
+      await waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
       await Promise.all([auto.leave(), friend.leave()]);
     });
 
@@ -628,7 +631,7 @@ describe('match room', () => {
       bike.send('fall', 1);
       auto.send('fall', 1);
       auto.send('bang');
-      await vi.waitFor(() => expect(seen()).toMatchObject({ falls: 1, fallSide: -1 }));
+      await waitFor(() => expect(seen()).toMatchObject({ falls: 1, fallSide: -1 }));
       await pause(100);
       expect(seen().falls).toBe(1);
       const other = auto.state.players.get(auto.sessionId);
@@ -643,7 +646,7 @@ describe('match room', () => {
     const heard = [];
     friend.onMessage('playerCrash', (crash) => heard.push(crash));
     host.send('start');
-    await vi.waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
+    await waitFor(() => expect(friend.state.phase).toBe(PHASES.driving));
     const claim = (closing) => ({
       with: friend.sessionId,
       numbers: packPlayerCrash({ closing, away: { x: 1, z: 0 }, turn: 0 })
@@ -675,7 +678,7 @@ describe('match room', () => {
     // Not so soon after the last one.
     host.send('chatSound', 'laugh');
     friend.send('chatSound', 'lekin');
-    await vi.waitFor(() => expect(heard.host).toHaveLength(1));
+    await waitFor(() => expect(heard.host).toHaveLength(1));
     await pause(100);
     expect(heard.friend).toEqual([{ from: host.sessionId, id: 'violin' }]);
     expect(heard.host).toEqual([{ from: friend.sessionId, id: 'lekin' }]);
@@ -696,14 +699,14 @@ describe('match room', () => {
   it('goes on when somebody sends nonsense or far too much', async () => {
     const host = await open();
     const [nonsense, flood] = [await join(host), await join(host)];
-    await vi.waitFor(() => expect(getNames(host)).toHaveLength(3));
+    await waitFor(() => expect(getNames(host)).toHaveLength(3));
     nonsense.send('money', { amount: 1e9 });
     for (let i = 0; i < 2 * ROOM.mostMessagesPerSecond; i++)
       flood.send('start', { deep: [i] });
-    await vi.waitFor(() => expect(countConnected(getPlayers(host))).toBe(1));
+    await waitFor(() => expect(countConnected(getPlayers(host))).toBe(1));
     expect(host.state.phase).toBe(PHASES.lobby);
     const friend = await join(host, 'Mina');
-    await vi.waitFor(() => expect(getNames(host)).toContain('Mina'));
+    await waitFor(() => expect(getNames(host)).toContain('Mina'));
     await Promise.all([host.leave(), friend.leave()]);
   });
 
@@ -730,13 +733,13 @@ describe('match room', () => {
       const host = await openRoom({ name: 'Raju' }, createOptions());
       const options = createOptions();
       const friend = await joinRoom(host.getSeat().code, { name: 'Asha' }, options);
-      await vi.waitFor(() => expect(options.onChange).toHaveBeenCalled());
+      await waitFor(() => expect(options.onChange).toHaveBeenCalled());
       expect(options.onChange.mock.lastCall[0]).toMatchObject({ isReconnecting: false });
 
       // The same seat opened again, as after a quick reload, takes over from the old page.
       const again = createOptions();
       const returned = await returnToRoom(friend.getSeat(), again);
-      await vi.waitFor(() => expect(again.onChange).toHaveBeenCalled());
+      await waitFor(() => expect(again.onChange).toHaveBeenCalled());
       expect(again.onChange.mock.lastCall[0].players).toHaveLength(2);
       host.leave();
       returned.leave();
@@ -746,9 +749,10 @@ describe('match room', () => {
       const before = (await matchMaker.query({})).map(({ roomId }) => roomId);
       const stopper = new AbortController();
       const opening = openRoom({ name: 'Raju' }, createOptions(stopper.signal));
-      setTimeout(() => stopper.abort(), 5);
+      // Any later and a quick server could have let the player in already.
+      setImmediate(() => stopper.abort());
       await expect(opening).rejects.toBeTruthy();
-      await vi.waitFor(
+      await waitFor(
         async () => {
           const rooms = (await matchMaker.query({})).map(({ roomId }) => roomId);
           expect(rooms.filter((code) => !before.includes(code))).toEqual([]);

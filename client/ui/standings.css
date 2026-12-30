@@ -219,6 +219,48 @@
   display: none;
 }
 
+/* The target of somebody alone. The mark on the bar is where they should be by now. */
+.hud-goal {
+  --goal: #9be28a;
+}
+
+.hud-goal.is-behind {
+  --goal: var(--problem);
+}
+
+.hud-goal .board-headline {
+  border-bottom: 0;
+}
+
+.goal-track {
+  position: relative;
+  margin: 0.15rem 0.6rem 0;
+  color: var(--hood);
+}
+
+.goal-pace {
+  position: absolute;
+  top: -0.2rem;
+  width: 3px;
+  height: 0.85rem;
+  border-radius: 2px;
+  background: var(--goal);
+  transform: translateX(-50%);
+}
+
+.goal-notes {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.3rem 0.6rem 0.35rem;
+  white-space: nowrap;
+}
+
+.goal-words {
+  color: var(--goal);
+}
+
 /* Phones have no room for the whole team, so only the player's own line stays. */
 @media ((orientation: portrait) and (width <= 40rem)) or ((orientation: landscape) and (height <= 34rem)) {
   .hud-board {

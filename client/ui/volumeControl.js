@@ -1,5 +1,7 @@
 import { isSilent, toggleMute } from '../soundSettings.js';
 
+const BLINK = { duration: 300, iterations: 3 };
+
 // Whether a key press belongs to a field that is being typed in.
 function isTyping({ target }) {
   return target instanceof HTMLInputElement && target.type !== 'range';
@@ -7,7 +9,7 @@ function isTyping({ target }) {
 
 // The speaker buttons and their sliders: one in the corner of the screen and one in the settings, which always
 // show the same. N does the same as the button. `onChange`
-// gets { level, isMuted } after every change.
+// gets { level, isMuted } after every change. Returns { remind }.
 export function createVolumeControl({ sound, onChange }) {
   const buttons = [...document.querySelectorAll('.mute')];
   const sliders = [...document.querySelectorAll('.volume-slider')];
@@ -48,4 +50,12 @@ export function createVolumeControl({ sound, onChange }) {
     change(toggleMute(current));
   });
   show();
+
+  return {
+    // Lets the speaker buttons blink if nothing can be heard, for somebody who expects a sound now.
+    remind() {
+      if (!isSilent(current)) return;
+      for (const button of buttons) button.animate([{}, { opacity: 0.2 }, {}], BLINK);
+    }
+  };
 }

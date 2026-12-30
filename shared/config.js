@@ -60,6 +60,21 @@ export const TEAMS = {
   closeLeft: { auto: 90, bike: 1 }
 };
 
+// The random target of somebody who practises alone. A good driver just about gets there: played through by a simple
+// driver, 5 minutes bring an auto about 500 rupees or 5 trips, and a bike 600 or 6.
+export const GOAL = {
+  minutes: [3, 4, 5],
+  perMinute: { money: { auto: 95, bike: 115 }, trips: { auto: 1, bike: 1.2 } },
+  // The target is this many times what the numbers above come to.
+  difficulty: { from: 0.85, to: 1.1 },
+  // Targets are multiples of these.
+  steps: { money: 10, trips: 1 },
+  // Seconds until the first passenger can have paid. Nobody is behind before that.
+  firstTrip: 45,
+  // The driver hears that he is nearly there when no more than this is missing.
+  closeLeft: { money: 90, trips: 1 }
+};
+
 // What a trip costs, in rupees. The street is short, so a kilometre of the game has fewer metres.
 export const FARES = {
   base: 30,

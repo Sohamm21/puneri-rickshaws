@@ -11,11 +11,11 @@ const TIME_CHOICES = [
   { id: RANDOM_TIME, name: 'Random' },
   { id: 'day', name: 'Day' },
   { id: 'golden', name: 'Golden' },
-  { id: 'blue', name: 'Blue' }
+  { id: 'blue', name: 'Blue hour' }
 ];
 
 // What phones paint around the page: the sky of the drawing here, and black in the game.
-const BAR_COLOURS = { home: '#e9503a', game: '#16140f' };
+const BAR_COLOURS = { home: '#cfe0e6', game: '#16140f' };
 
 const find = (id) => document.getElementById(id);
 
@@ -52,6 +52,7 @@ export function createHomeScreen({
   const nameInput = find('player-name');
   const plateInput = find('player-plate');
   const codeInput = find('room-code');
+  const joinForm = find('join-form');
   const nameError = find('name-error');
   const roomError = find('room-error');
   const waitNote = find('room-wait');
@@ -98,6 +99,12 @@ export function createHomeScreen({
     return plateInput.value;
   }
 
+  // Makes joining the main button once a whole code is there.
+  function showWhetherReady() {
+    joinForm.classList.toggle('is-ready', codeInput.value.length === ROOM.codeLength);
+  }
+  showWhetherReady();
+
   // Puts a message under the field it is about, and takes the player there.
   function showProblem(output, input, message) {
     output.textContent = message;
@@ -134,9 +141,14 @@ export function createHomeScreen({
   );
   codeInput.addEventListener('input', () => {
     codeInput.value = cleanCode(codeInput.value);
+    showWhetherReady();
     showProblem(roomError, codeInput, '');
   });
   nameInput.addEventListener('input', () => showProblem(nameError, nameInput, ''));
+  // Some keyboards on phones ignore the longest length while they suggest words.
+  nameInput.addEventListener('change', () => {
+    nameInput.value = cleanName(nameInput.value);
+  });
   plateInput.addEventListener('change', tidyPlate);
 
   find('open-room').addEventListener('click', () => {
@@ -148,7 +160,7 @@ export function createHomeScreen({
     clearProblems();
     onAlone({ name: cleanName(nameInput.value), ...getChoices() });
   });
-  find('join-form').addEventListener('submit', (event) => {
+  joinForm.addEventListener('submit', (event) => {
     event.preventDefault();
     const chosen = readPlayer();
     if (!chosen) return;

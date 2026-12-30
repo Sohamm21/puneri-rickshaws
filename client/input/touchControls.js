@@ -42,12 +42,18 @@ function createPads(box) {
     box.addEventListener(type, letGo);
   }
 
+  // Lets go of all pads.
+  function release() {
+    held.clear();
+    show();
+  }
+  // Not every phone says that the touch ended when a call or another app comes in front.
+  window.addEventListener('blur', release);
+  document.addEventListener('visibilitychange', release);
+
   return {
     getHeld: () => [...held.values()].map((pad) => pad.dataset.pad),
-    release() {
-      held.clear();
-      show();
-    }
+    release
   };
 }
 

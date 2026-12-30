@@ -10,9 +10,8 @@
 
 .landing {
   --ink: #1a0b16;
-  --plum: #38122f;
-  --cream: #ffefcb;
-  --red: #d8323c;
+  --cream: #fbf4e4;
+  --enamel: #1f4e79;
   --edge: clamp(1rem, 3.5vw, 4rem);
   --marathi-font: 'Khand', var(--text-font);
 
@@ -23,7 +22,7 @@
   row-gap: clamp(0.8rem, 3vh, 1.6rem);
   box-sizing: border-box;
   overflow: hidden auto;
-  background: #2f1233;
+  background: #4b4e53;
   color: var(--cream);
   color-scheme: dark;
   font: 1rem/1.4 var(--text-font);
@@ -169,11 +168,11 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0.5rem 0.8rem 0.55rem;
-  border: 3px solid var(--red);
+  border: 3px solid var(--enamel);
   border-radius: 0.3rem;
   outline: 4px solid var(--cream);
   background: var(--cream);
-  box-shadow: 0.4rem 0.5rem 0 4px rgb(26 11 22 / 55%);
+  box-shadow: 0 0.3rem 0.9rem 4px rgb(20 26 30 / 35%);
   color: var(--ink);
   font: 700 1.15rem/1.25 var(--marathi-font);
   text-align: center;
@@ -181,7 +180,7 @@
 
 .pati strong {
   display: block;
-  color: #b3202c;
+  color: var(--enamel);
   font-size: 1.35em;
   font-weight: 700;
   white-space: nowrap;
@@ -241,9 +240,7 @@
   border: 0.045em solid var(--ink);
   border-radius: 0.13em;
   background: var(--ink);
-  box-shadow:
-    0.05em 0.07em 0 var(--red),
-    0.08em 0.11em 0 var(--ink);
+  box-shadow: 0 0.08em 0.25em rgb(26 11 22 / 40%);
   color: var(--ink);
   font: 400 min(8.2vw, 15vh) / 1 var(--sign-font);
   transform: rotate(-3deg);
@@ -277,71 +274,80 @@
   word-spacing: 0.15em;
 }
 
-/* One painted board with everything to choose, outlined like the drawing. */
+/* The card with everything to choose, in the colours of the number plate and the rickshaw: a black body with a yellow
+   edge, one yellow button for what most players came for, and white ones for the rest. */
 .panel {
+  --yellow: #ffc52e;
+  --text: #fbf7ec;
+  --dim: #b3aa9b;
+  --fill: #35312d;
+  --fill-strong: #57514a;
+  --control: 2.75rem;
+
   position: relative;
   grid-area: 2 / 1;
   align-self: start;
   display: grid;
-  gap: 0.9rem;
+  gap: 1rem;
   margin-left: var(--edge);
-  padding: 1.7rem 1.2rem 1.1rem;
-  border: 4px solid var(--ink);
-  border-radius: 0.9rem;
-  background:
-    repeating-linear-gradient(90deg, #ffc52e 0 2rem, var(--ink) 2rem 4rem) 0 0 / 100%
-      0.6rem no-repeat,
-    var(--cream);
-  box-shadow: 0.5rem 0.55rem 0 rgb(26 11 22 / 60%);
-  color: var(--ink);
-  color-scheme: light;
+  padding: 1.75rem 1.4rem 1.4rem;
+  border-radius: 1.1rem;
+  background: linear-gradient(var(--yellow) 0.35rem, #1b1918 0.35rem);
+  box-shadow: 0 1rem 2.5rem rgb(20 20 20 / 40%);
+  color: var(--text);
+  color-scheme: dark;
+}
+
+.landing .driver,
+.landing .rooms {
+  display: grid;
+  gap: 0.6rem;
 }
 
 .landing .driver {
-  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem 0.7rem;
 }
 
-.landing .text-input::placeholder {
-  color: #96705f;
-  font-weight: 600;
+.landing :is(.text-input, .meter, .plate-field) {
+  box-sizing: border-box;
+  height: var(--control);
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--fill);
+  box-shadow: none;
+  color: var(--text);
+  font: 600 1rem/1 var(--text-font);
+}
+
+.landing :is(.text-input, .meter)::placeholder {
+  color: var(--dim);
+  font-weight: 400;
+  letter-spacing: 0;
   opacity: 1;
 }
 
-.landing .field-label {
-  margin-bottom: 0.2rem;
-  color: #7a4a3c;
-  font-size: 0.8125rem;
-  font-weight: 700;
+/* A name of only wide letters ends in dots instead of half a letter. */
+.landing .text-input {
+  padding: 0 2.1rem 0 0.8rem;
+  background: var(--fill) url('./landing/icon-pencil.svg') right 0.7rem center / 1rem
+    no-repeat;
+  text-overflow: ellipsis;
 }
 
-.landing .text-input,
-.landing .meter {
-  height: 2.75rem;
-  border: 3px solid var(--ink);
-  border-radius: 0.5rem;
-  background: #fffaf0;
-  box-shadow: none;
-  color: var(--ink);
-  font: 700 1.05rem/1 var(--text-font);
-}
-
-/* Yellow, like the plate that it becomes on the street. */
-.plate-field {
+/* As high as the field. Browsers do not make the line of an input any lower than its letters, so a smaller one would
+   leave the two parts at different heights. */
+.landing .plate-field {
   display: flex;
   gap: 0.35em;
   align-items: baseline;
-  box-sizing: border-box;
-  height: 2.75rem;
-  padding: 0 0.6rem;
-  border: 3px solid var(--ink);
-  border-radius: 0.5rem;
-  background: #ffc52e;
-  /* As high as the field. Browsers do not make the line of an input any lower than its letters, so a
-     smaller one would leave the two parts at different heights. */
-  font: 700 1.05rem / calc(2.75rem - 6px) var(--text-font);
+  padding: 0 0.8rem;
+  line-height: var(--control);
   white-space: nowrap;
+}
+
+/* This part stays the same for everybody. */
+.plate-field span {
+  color: var(--dim);
 }
 
 .plate-field input {
@@ -356,110 +362,112 @@
   text-transform: uppercase;
 }
 
-.landing .plate-field:focus-within {
-  outline: 3px solid var(--red);
-  outline-offset: 2px;
-}
-
-.landing .rooms {
-  display: grid;
-  gap: 0.6rem;
-}
-
 .landing .button {
-  min-height: 2.75rem;
-  border: 3px solid var(--ink);
-  border-radius: 0.5rem;
-  background: var(--ink);
-  color: var(--cream);
-  font-size: 1.05rem;
+  min-height: var(--control);
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--text);
+  color: #1b1918;
+  font-size: 1rem;
+  font-weight: 600;
+  transition: background 0.15s;
 }
 
 .landing .button:hover:enabled {
-  background: #4a1b3d;
+  background: #fff;
+}
+
+.landing .button.is-main,
+.landing .join.is-ready .button:enabled {
+  background: var(--yellow);
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .landing .button.is-main {
-  min-height: 3.6rem;
-  background: #ffc52e;
-  box-shadow: 0 0.3rem 0 var(--ink);
-  color: var(--ink);
-  font: 400 1.9rem/1 var(--sign-font);
+  min-height: 3.25rem;
+  font: 400 1.7rem/1 var(--sign-font);
   letter-spacing: 0.03em;
 }
 
-.landing .button.is-main:hover:enabled {
+.landing :is(.button.is-main, .join.is-ready .button):hover:enabled {
   background: #ffd766;
 }
 
-.landing .button.is-main:active:enabled {
-  box-shadow: none;
-  transform: translateY(0.3rem);
+/* Whoever came with a code wants to join, not to open another room. */
+.landing .rooms:has(.join.is-ready) .button.is-main:enabled {
+  background: var(--text);
+  color: #1b1918;
 }
 
-/* The code and its button are one thing. */
+.landing .button:active:enabled {
+  transform: scale(0.98);
+}
+
 .landing .join {
   display: grid;
-  grid-template-columns: 1fr 6.5rem;
-  margin: 0.2rem 0 0;
-}
-
-.landing .join .meter {
-  min-width: 0;
-  border-right: 0;
-  border-radius: 0.5rem 0 0 0.5rem;
-  letter-spacing: 0.3em;
-  text-align: left;
-}
-
-.landing .meter::placeholder {
-  color: #96705f;
-  font-weight: 600;
-  letter-spacing: 0;
-  opacity: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  margin: 0;
 }
 
 .landing .join .button {
-  border-radius: 0 0.5rem 0.5rem 0;
+  min-width: 5.5rem;
 }
 
-.landing .practice {
-  padding-top: 0.7rem;
-  border-top: 3px dashed #d9b98c;
+.landing .meter {
+  min-width: 0;
+  padding: 0 0.8rem;
+  letter-spacing: 0.25em;
+  text-align: left;
 }
 
-/* A floating legend sits below the dashes instead of on them. */
+/* The words stand in the middle of a thin line. */
 .landing .practice legend {
-  float: left;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  margin: 0 0 0.7rem;
   padding: 0;
+  color: var(--dim);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.landing .practice legend::before,
+.landing .practice legend::after {
+  flex: 1;
+  height: 1px;
+  background: rgb(251 247 236 / 18%);
+  content: '';
 }
 
 .practice-row {
   display: grid;
-  clear: both;
-  grid-template-columns: 1fr 6.5rem;
-  gap: 0.7rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
 }
 
 /* The vehicles, and a horn or time between its two arrows, are each one strip. */
 .landing .choices {
+  position: relative;
   display: grid;
   gap: 0;
+  box-sizing: border-box;
   /* As high as the choices that the script puts in, so nothing below moves when they come. */
-  min-height: 2.4rem;
-  overflow: hidden;
-  border: 3px solid var(--ink);
-  border-radius: 0.5rem;
-  background: #fffaf0;
+  height: var(--control);
+  border-radius: 0.6rem;
+  background: var(--fill);
 }
 
 .landing #vehicles {
   grid-template-columns: 1fr 1fr;
+  padding: 0.2rem;
 }
 
 .landing .choices.is-stepper {
-  position: relative;
-  grid-template-columns: 2.1rem 1fr 2.1rem;
+  grid-template-columns: 1.9rem minmax(0, 1fr) 1.9rem;
 }
 
 .landing .choice {
@@ -468,25 +476,60 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-height: 2.4rem;
+  min-height: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: 0.45rem;
   background: none;
-  color: var(--ink);
-  font-size: 0.95rem;
-  font-weight: 700;
+  color: var(--dim);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.landing .is-stepper .choice {
+  color: var(--text);
 }
 
 .landing #vehicles .choice:has(:checked) {
-  background: #ffc52e;
+  background: var(--fill-strong);
+  color: var(--text);
+}
+
+.landing .choice::before {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  background: var(--dim);
+  content: '';
+  mask: var(--icon) center / contain no-repeat;
 }
 
 .landing #vehicles .choice::before {
-  width: 1.7rem;
-  height: 1.275rem;
-  background: currentcolor;
-  content: '';
-  mask: var(--icon) center / contain no-repeat;
+  width: 1.5rem;
+}
+
+.landing #vehicles .choice:has(:checked)::before {
+  background: var(--yellow);
+}
+
+.landing #horns {
+  --icon: url('./landing/icon-horn.svg');
+}
+
+.landing .choice:has([value='random']) {
+  --icon: url('./landing/icon-random.svg');
+}
+
+.landing .choice:has([value='day']) {
+  --icon: url('./landing/icon-sun.svg');
+}
+
+.landing .choice:has([value='golden']) {
+  --icon: url('./landing/icon-sunset.svg');
+}
+
+.landing .choice:has([value='blue']) {
+  --icon: url('./landing/icon-moon.svg');
 }
 
 .landing .choice:has([value='auto']) {
@@ -505,24 +548,37 @@
 }
 
 .stepper-arrow {
+  position: relative;
   padding: 0 0 0.2rem;
   border: 0;
-  background: var(--ink);
-  color: #ffc52e;
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--yellow);
   cursor: pointer;
-  font: 700 1.6rem/1 var(--text-font);
+  font: 400 1.6rem/1 var(--text-font);
 }
 
 .stepper-arrow:hover {
-  background: #4a1b3d;
+  background: var(--fill-strong);
 }
 
-/* Fading a button would make its letters hard to read. */
-.landing .button:disabled,
-.stepper-arrow:disabled {
-  background: #b99a86;
+/* A thumb may land a little beside the arrow. */
+.stepper-arrow::after {
+  position: absolute;
+  inset: 0 -0.3rem;
+  content: '';
+}
+
+.landing .button:disabled {
+  background: var(--fill);
+  color: var(--dim);
   cursor: default;
   opacity: 1;
+}
+
+.stepper-arrow:disabled {
+  color: var(--dim);
+  cursor: default;
 }
 
 /* While waiting for a room only the wait matters. */
@@ -533,43 +589,36 @@
 .landing .problem,
 .landing .wait {
   margin: 0;
-  color: #a81f2a;
-  font-weight: 700;
+  color: #ff9b80;
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 
 .landing .wait {
-  color: var(--ink);
+  color: var(--text);
 }
 
-.landing :focus-visible:not(.choice input, .plate-field input) {
-  outline: 3px solid var(--red);
-  outline-offset: 2px;
+/* Messages that say nothing yet take no room, but screen readers still know them. */
+.panel :is(.problem, .wait):empty {
+  position: absolute;
 }
 
+.landing :focus-visible:not(.choice input, .plate-field input, .stepper-arrow),
+.landing .plate-field:focus-within,
 .landing .choices:has(:focus-visible) {
-  outline: 3px solid var(--red);
-  outline-offset: 2px;
+  outline: 2px solid var(--yellow, #ffc52e);
+  outline-offset: 1px;
 }
 
 /* Low windows: everything a little closer together. */
 @media (orientation: landscape) and (height <= 46rem) {
   .panel {
-    gap: 0.6rem;
-    padding: 1.3rem 1rem 0.8rem;
-  }
-
-  .landing .driver,
-  .landing .rooms {
-    gap: 0.4rem 0.6rem;
+    gap: 0.75rem;
+    padding: 1.4rem 1.1rem 1.1rem;
   }
 
   .landing .button.is-main {
     min-height: 3rem;
-    font-size: 1.6rem;
-  }
-
-  .landing .practice {
-    padding-top: 0.4rem;
   }
 }
 
@@ -577,36 +626,20 @@
 @media (orientation: landscape) and (height <= 34rem) {
   .landing {
     --edge: max(0.8rem, env(safe-area-inset-left));
+    /* The board itself. The notch beside it comes on top, or it would squeeze what is on the board. */
+    --board: clamp(21rem, 42vw, 24rem);
 
-    grid-template: auto 1fr / 20.5rem 1fr;
+    grid-template: auto 1fr / calc(var(--edge) + var(--board)) 1fr;
   }
 
   .panel {
     grid-area: 1 / 1 / 3 / 2;
     align-self: center;
-    gap: 0.45rem;
+    /* Where it is higher than the screen, its top must stay in reach. Older browsers skip this line. */
+    align-self: safe center;
+    gap: 0.7rem;
     margin-block: 0.5rem;
-    padding: 1rem 0.8rem 0.6rem;
-  }
-
-  .panel .field-label {
-    margin-bottom: 0;
-    font-size: 0.75rem;
-  }
-
-  /* These two fields speak for themselves, which saves a line. Screen readers still get their labels. */
-  .panel :is(.driver-name, .driver-plate) .field-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .plate-field {
-    padding: 0 0.4rem;
-    /* An iPhone zooms in on fields with smaller letters. */
-    font-size: 1rem;
+    padding: 1.15rem 0.9rem 0.9rem;
   }
 
   .lockup {
@@ -621,7 +654,8 @@
   .poster-rickshaw {
     right: 2vw;
     bottom: 0.8rem;
-    width: min(54vw, 98vh);
+    /* Beside the board, not behind it. */
+    width: min(54vw, 98vh, 98vw - var(--edge) - var(--board) - 1rem);
   }
 
   .pati {
@@ -633,8 +667,8 @@
    without scrolling, so the board is low and the rickshaw takes what is left. */
 @media (orientation: portrait) {
   .landing {
-    --sky: #e9503a;
-    --ground: #75304a;
+    --sky: #cfe0e6;
+    --ground: #aaa294;
     --edge: max(0.8rem, env(safe-area-inset-left));
     --bottom: calc(0.9rem + env(safe-area-inset-bottom));
     /* The board with the room below it. */
@@ -645,6 +679,12 @@
     /* An iPhone paints the bars around the page in the colours that it finds at its edges: this one
        at the top, and that of the strip at the bottom. */
     background: var(--sky);
+  }
+
+  /* On the pale sky. */
+  body:has(.landing:not([hidden])) .map-credit {
+    color: var(--body);
+    text-shadow: none;
   }
 
   .ground-edge {
@@ -670,47 +710,10 @@
     grid-area: 3 / 1;
     justify-self: center;
     box-sizing: border-box;
-    gap: 0.55rem;
+    gap: 0.85rem;
     width: min(28rem, 100% - 2 * var(--edge));
     margin: 0 0 var(--bottom);
-    padding: 1.2rem 0.9rem 0.75rem;
-  }
-
-  .panel .field-label {
-    margin-bottom: 0.1rem;
-  }
-
-  /* These two fields speak for themselves, which saves a line. Screen readers still get their labels. */
-  .panel :is(.driver-name, .driver-plate) .field-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .landing .driver,
-  .landing .rooms {
-    gap: 0.5rem 0.6rem;
-  }
-
-  .landing .join {
-    margin: 0;
-  }
-
-  .landing .button.is-main {
-    min-height: 3.1rem;
-    margin-bottom: 0.3rem;
-    font-size: 1.7rem;
-  }
-
-  .landing .practice {
-    padding-top: 0.45rem;
-  }
-
-  /* Messages that say nothing yet take no room, but screen readers still know them. */
-  .panel :is(.problem, .wait):empty {
-    position: absolute;
+    padding: 1.35rem 1.1rem 1.1rem;
   }
 
   /* The picture ends behind the board, and there the other one goes on with the same street. Both are
@@ -753,17 +756,31 @@
   }
 }
 
-/* The narrowest phones, where the number would hardly fit. */
-@media (width <= 22rem) {
-  .plate-field {
-    gap: 0.2em;
-    padding: 0 0.2rem;
+/* Narrow phones: closer together, and the words matter more than the pictures beside them. */
+@media (width <= 25rem), (orientation: landscape) and (height <= 34rem) {
+  .landing .plate-field {
+    gap: 0.25em;
+    padding: 0 0.5rem;
+  }
+
+  .landing .choices.is-stepper {
+    grid-template-columns: 1.6rem minmax(0, 1fr) 1.6rem;
   }
 }
 
-@media (width <= 20.5rem) {
-  .plate-field {
-    font-size: 0.85rem;
+@media (width <= 22rem) {
+  .landing .plate-field {
+    gap: 0.2em;
+    padding: 0 0.4rem;
+    font-size: 0.9rem;
+  }
+
+  .landing .choices:is(.is-stepper, #vehicles) .choice::before {
+    display: none;
+  }
+
+  .landing .button:not(.is-main) {
+    padding-inline: 0.8rem;
   }
 }
 
@@ -773,7 +790,7 @@
     animation: none !important;
   }
 
-  .landing .button.is-main:active:enabled {
+  .landing .button:active:enabled {
     transform: none;
   }
 }

@@ -101,9 +101,9 @@ export function createPhoneResult({ onAgain, onLeave }) {
       if (isVisible && screen.hidden) showPage('summary');
       screen.hidden = !isVisible;
     },
-    // Shows the same as the result screen, with its joke as `line`.
-    show(players, myId, teams, line) {
-      const result = summarizeResult(players, teams, myId);
+    // Shows the same as the result screen, with its joke as `line`. `goalResult` is that of goalLines.js.
+    show(players, myId, { teams = null, goalResult = null, line }) {
+      const result = summarizeResult(players, teams, myId, goalResult);
       screen.dataset.winner = result.winner ?? '';
       find('phone-title').textContent = result.title;
       find('phone-outcome').textContent = result.outcome;

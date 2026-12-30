@@ -1,3 +1,4 @@
+import { describeGoalResult } from './goalLines.js';
 import { describeResult } from './matchLines.js';
 import { createPhoneResult } from './phoneResult.js';
 import { describeWinner } from './resultSummary.js';
@@ -47,6 +48,14 @@ function createTeamRows(players, teams, myId) {
   ]);
 }
 
+// The title without teams: whether somebody alone reached the goal, or who made the most.
+function describeTitle(players, myId, goalResult) {
+  if (goalResult) return goalResult.title;
+  return players.length === 1
+    ? `You made ₹${players[0].money}`
+    : describeWinner(players, myId);
+}
+
 // Who made how much, once the time is up: a table, or the few words of phoneResult.js on a phone. `onAgain` and `onLeave` are called for its buttons.
 export function createResultScreen({ onAgain, onLeave }) {
   const screen = find('results');
@@ -61,27 +70,28 @@ export function createResultScreen({ onAgain, onLeave }) {
       phone.setVisible(isVisible);
     },
     // Shows the ranking of shared/match/match.js to the player `myId`, or with `teams` which of them won.
-    show(players, myId, teams = null) {
+    // Somebody alone sees how far they got with the `goal`, as { goal, timeLeft }.
+    show(players, myId, { teams = null, goal = null } = {}) {
       const me = players.find(({ id }) => id === myId);
       const isTeamResult = Boolean(teams?.result);
-      find('results-reason').hidden = !isTeamResult;
+      const goalResult = goal && describeGoalResult(goal.goal, goal.timeLeft);
+      find('results-reason').hidden = !isTeamResult && !goalResult;
       if (isTeamResult) {
         const { title, reason, line } = describeTeamResult(teams, me?.vehicle);
         find('results-title').textContent = title;
         find('results-reason').textContent = reason;
         find('results-rows').replaceChildren(...createTeamRows(players, teams, myId));
         find('results-line').textContent = line;
-        phone.show(players, myId, teams, line);
+        phone.show(players, myId, { teams, line });
         return;
       }
-      const line = me ? describeResult(me) : '';
-      find('results-title').textContent =
-        players.length === 1
-          ? `You made ₹${players[0].money}`
-          : describeWinner(players, myId);
+      const hasWon = goalResult ? goalResult.isReached : me?.rank === 1;
+      const line = me ? describeResult(me.money, hasWon) : '';
+      find('results-title').textContent = describeTitle(players, myId, goalResult);
+      find('results-reason').textContent = goalResult?.reason ?? '';
       find('results-rows').replaceChildren(...players.map((one) => createRow(one, myId)));
       find('results-line').textContent = line;
-      phone.show(players, myId, null, line);
+      phone.show(players, myId, { goalResult, line });
     },
     // Says who can start the next match. `room` is as in roomConnection.js, or null alone.
     showRoom(room) {

@@ -66,11 +66,11 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
     if (event.type === 'spatOn') onSpatOn();
   }
 
-  // Starts a match for somebody who drives alone.
-  function startAlone(map, name) {
+  // Starts a match for somebody who drives alone, a `player` with { name, vehicle }.
+  function startAlone(map, player) {
     stop();
     myId = 'me';
-    local = createLocalMatch(map, name, {
+    local = createLocalMatch(map, player, {
       onNews(news) {
         receive(news);
         if (news.isOver) onAloneOver(news);
@@ -122,7 +122,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
     if (!view?.players || !wayFinder) return;
     if (now - hudAt >= HUD_PAUSE) {
       hudAt = now;
-      hud.update(view.timeLeft - (getNow() - heardAt));
+      hud.update(view.timeLeft - (getNow() - heardAt), view.goal?.length);
     }
     if (now - wayAt < WAY_PAUSE) return;
     wayAt = now;
@@ -147,6 +147,8 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
     getPlayers: () => view?.players ?? [],
     // The score of both teams, or null in a match without them.
     getTeams: () => view?.teams ?? null,
+    // How far somebody alone got with their goal and what the clock shows, as { goal, timeLeft }, or null in a room.
+    getGoal: () => (view?.goal ? { goal: view.goal, timeLeft: view.timeLeft } : null),
     // What happens to somebody who drives alone. In a room the server knows it by itself.
     crash: (hardness) => local?.crash(hardness),
     knockDown: () => local?.knockDown(),
