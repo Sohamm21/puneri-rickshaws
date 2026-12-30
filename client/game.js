@@ -323,6 +323,8 @@ export async function createGame(
   let inspector = null;
   // The time of day that was asked for last, which is shown as soon as it is ready.
   let wantedTime = timeOfDay;
+  // Settles once it is shown.
+  let timeReady = Promise.resolve();
 
   // Changes the light and what is lit, with the sky from prepareTimeOfDay.
   function showTimeOfDay(name, background) {
@@ -340,12 +342,23 @@ export async function createGame(
   await warmUpSlowly(renderer, scene, camera, (share) => onLoading(0.8 + 0.2 * share));
 
   // Goes on with the old time of day until everything for the new one is ready, so that nothing stops.
-  async function setTimeOfDay(name) {
+  function setTimeOfDay(name) {
     if (name === wantedTime) return;
     wantedTime = name;
+    // Without its sky the old time of day stays, and driving is still possible.
+    timeReady = changeTimeOfDay(name).catch((error) =>
+      console.error(`The sky of "${name}" did not load:`, error)
+    );
+  }
+
+  // Loads the sky of a time of day and shows it, unless another one has been chosen meanwhile.
+  async function changeTimeOfDay(name) {
     const background = await sky.prepareTimeOfDay(name);
     // By now another one may have been chosen.
-    if (wantedTime === name && shownTime !== name) showTimeOfDay(name, background);
+    if (wantedTime !== name || shownTime === name) return;
+    showTimeOfDay(name, background);
+    // The last picture still has the old light, and the loading screen may go before the next one.
+    if (!isCovered) renderer.render(scene, camera);
   }
 
   // Builds a vehicle for the player when it is first needed.
@@ -453,12 +466,14 @@ export async function createGame(
     passengers.show(view);
   }
 
-  // Gets everything ready that the player needs: their vehicle, and in a room the other players. With
+  // Gets everything ready that the player needs: the time of day, their vehicle, and in a room the other players. With
   // `hasBikes` anybody in the room may get a bike in a moment, and `looks` are what the players have chosen. Does nothing more if that has been done.
   async function prepare({ vehicle, hasRivals, hasBikes, looks }) {
     if (hasBikes) await buildVehicle('bike');
     if (hasRivals) await rivals.prepare({ hasBikes, looks });
     await setVehicle(vehicle);
+    // Nobody should see the light change once the loading screen is gone.
+    await timeReady;
   }
 
   // How it moved over the ground just before the last hit, and where it faced when it last fell.
