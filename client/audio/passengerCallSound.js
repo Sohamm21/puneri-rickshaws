@@ -2,8 +2,7 @@ import { createRandom } from '../../shared/random.js';
 import { getAudioContext, getAudioOutput } from './audioContext.js';
 import { createRecordings } from './recordings.js';
 
-// How passengers call an auto. Like the shouts of victimSound.js these files are not in git, and without them
-// everybody stays silent.
+// How passengers call an auto.
 const CALLS = {
   'rickshaw-woman': { from: 0, to: 1.3, volume: 1.4 },
   'rickshaw-man': { from: 0, to: 0.95, volume: 1.2 }

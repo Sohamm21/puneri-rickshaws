@@ -73,5 +73,5 @@ Google Analytics counts visits, rooms opened, and matches started and finished (
 
 ## Good to know
 
-- The voices are clips without a known licence. They are not in git, so they are silent online. All horns are free to use, says Soham (29 December 2026).
+- All horns are free to use, says Soham (29 December 2026), and so are the four voices in `public/sounds/voices/` (30 December 2026).
 - When the trial of Google Cloud ends, the server stops. Nothing is stored on it, so it can move anywhere that runs a Dockerfile.

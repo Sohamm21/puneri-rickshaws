@@ -1,8 +1,7 @@
 import { getAudioContext } from './audioContext.js';
 import { createRecordings } from './recordings.js';
 
-// What people shout when gutka lands on them. The files are not in git, because their
-// licences are unknown. Without them they stay silent.
+// What people shout when gutka lands on them.
 const SHOUTS = {
   oye: { from: 0.85, to: 2.9, volume: 0.7 },
   murkh: { from: 0, to: 3.5, volume: 1.2 }
