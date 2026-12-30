@@ -33,6 +33,7 @@ Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to th
 - **Done, fare talk:** the words while a fare is settled are one conversation (`client/ui/fareTalk.js`): each line answers the price before it, and drivers speak too. Messages about a lost passenger say first what happened.
 - **Done, brake lights:** the lamp glass of autos and bikes lights up with the pedal, and on rivals by their speed.
 - **Done, billboards:** drawn as printed, worn flex on steel frames (`client/world/street/billboardPictures.js`), because Soham found flat boards too cartoonish.
+- **Done, how to play:** the rules of both modes and the controls in one dialog (`client/ui/howToPlay.js`), opened from the landing page, the lobby and the settings while driving. The texts take their numbers from the config (`howToPlayTexts.js`). Touch screens have no button for it while driving. Not yet tried on a phone.
 - **In progress:** the match itself. Clock, passengers, fares, money and result work in rooms, tried with several pages on one computer; no full match with real people yet.
 - **Not built:** stealing, cops. Never tried on real phones or mobile data. People on the footpath and knocked-over parked vehicles differ per page.
 

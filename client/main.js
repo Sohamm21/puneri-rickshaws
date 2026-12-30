@@ -42,6 +42,7 @@ import { createRivalColours } from './rivalColours.js';
 import { createConsentPopup } from './ui/consentPopup.js';
 import { showFullScreenTip } from './ui/fullScreenTip.js';
 import { createHomeScreen } from './ui/homeScreen.js';
+import { createHowToPlay } from './ui/howToPlay.js';
 import { createLoadingScreen } from './ui/loadingScreen.js';
 import { createLobbyScreen } from './ui/lobbyScreen.js';
 import { createMiniMap } from './ui/miniMap.js';
@@ -182,6 +183,8 @@ const chatMenu = createChatMenu({
 });
 // Comes after the chat, which uses up the Esc key first.
 const settings = createSettingsPanel({ isAlone: () => room === null, onLeave: goHome });
+// Practising alone has the rules of the default mode.
+const howToPlay = createHowToPlay({ getMode: () => roomState?.mode ?? DEFAULT_MODE });
 const soot = createSoot();
 const gutkaStain = createGutkaStain({ onWipe: playWipeSound });
 const match = createMatchControl({
@@ -226,6 +229,8 @@ function showScreen(name) {
   const event = getMatchEvent(currentScreen, name, roomState);
   if (event) visitCounter.count(event.name, event.details);
   currentScreen = name;
+  // Nobody misses the start because of the rules, but they can be read while the street loads.
+  if (name !== 'loading') howToPlay.close();
   home.setVisible(name === 'home');
   homeMusic.setPlaying(name === 'home');
   lobby.setVisible(name === 'lobby');

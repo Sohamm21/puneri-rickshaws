@@ -37,6 +37,7 @@
     <link rel="stylesheet" href="/client/ui/chat.css" />
     <link rel="stylesheet" href="/client/ui/settings.css" />
     <link rel="stylesheet" href="/client/ui/gutka.css" />
+    <link rel="stylesheet" href="/client/ui/howToPlay.css" />
   </head>
   <body>
     <div id="app"></div>
@@ -242,6 +243,7 @@
             <div id="times" class="choices"></div>
           </fieldset>
         </div>
+        <button id="home-how" class="button open-how" type="button">How to play</button>
         <button id="consent-reopen" class="consent-reopen" type="button" hidden>
           Cookies
         </button>
@@ -349,7 +351,10 @@
               <legend id="mode-title" class="field-label"></legend>
               <div id="modes" class="choices"></div>
             </fieldset>
-            <p id="mode-note" class="note" role="status"></p>
+            <p class="note">
+              <span id="mode-note" role="status"></span>
+              <button class="link-button open-how" type="button">How to play</button>
+            </p>
           </div>
           <div class="lobby-actions">
             <p id="lobby-status" role="status"></p>
@@ -795,7 +800,10 @@
               <dd>Wipe gutka</dd>
             </div>
           </dl>
-          <button id="settings-leave" class="button" type="button">Leave match</button>
+          <div class="settings-ways">
+            <button class="button open-how" type="button">How to play</button>
+            <button id="settings-leave" class="button" type="button">Leave match</button>
+          </div>
           <div
             id="settings-ask"
             class="settings-ask"
@@ -838,6 +846,28 @@
         </svg>
       </button>
     </div>
+
+    <dialog
+      id="how-to-play"
+      class="how"
+      data-page="steps"
+      aria-labelledby="how-to-play-title"
+    >
+      <header class="how-top">
+        <h2 id="how-to-play-title" tabindex="-1" autofocus>How to play</h2>
+        <fieldset class="choice-set">
+          <legend class="hidden-text">Show</legend>
+          <div id="how-tabs" class="choices is-tabs"></div>
+        </fieldset>
+        <button id="how-close" type="button" aria-label="Close">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 3l10 10M13 3L3 13" />
+          </svg>
+        </button>
+      </header>
+      <div id="how-parts" class="how-parts"></div>
+      <button id="how-next" class="button" type="button"></button>
+    </dialog>
 
     <dialog id="consent" class="popup" aria-labelledby="consent-title">
       <h2 id="consent-title" tabindex="-1" autofocus>Allow cookies?</h2>

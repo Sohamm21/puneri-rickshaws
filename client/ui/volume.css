@@ -102,6 +102,14 @@
   display: none;
 }
 
+/* Small windows on a computer have no room for it beside the name of the game either. */
+@media (orientation: portrait) and (width <= 40rem),
+  (orientation: landscape) and (height <= 34rem) {
+  .volume .volume-slider {
+    display: none;
+  }
+}
+
 /* The map credit is in the same corner here. */
 @media (orientation: portrait) and (width <= 40rem) {
   .volume {

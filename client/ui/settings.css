@@ -136,7 +136,8 @@ html:not(.has-touch) :is(#leave-street, body:has(.settings:not([hidden])) .volum
   margin: 0;
 }
 
-.settings-keys kbd {
+.settings-keys kbd,
+.how kbd {
   display: grid;
   flex: 0 1 auto;
   place-items: center;
@@ -152,7 +153,18 @@ html:not(.has-touch) :is(#leave-street, body:has(.settings:not([hidden])) .volum
   white-space: nowrap;
 }
 
-/* The question takes the place of the button, so a double click does not answer it. */
+.settings-ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+/* Only the question matters then. */
+.settings-ways:has(#settings-leave[hidden]) {
+  display: none;
+}
+
+/* The question takes the place of the buttons, so a double click does not answer it. */
 .settings-ask {
   display: grid;
   grid-template-columns: 1fr 1fr;

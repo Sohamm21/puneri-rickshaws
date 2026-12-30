@@ -14,7 +14,18 @@
     'Arial Narrow', sans-serif;
   --text-font: 'Nirmala UI', 'Noto Sans', 'Kohinoor Devanagari', system-ui, sans-serif;
 
-  /* Type and distances of the landing page and the garage. Each size is 8/7 of the one before, the title four steps up,
+  /* The cards of the landing page, the garage and "How to play": the black, yellow and white of the number plate. */
+  --surface: #1b1918;
+  --yellow: #ffc52e;
+  --text: #fbf7ec;
+  --dim: #b3aa9b;
+  /* On a light field. */
+  --field-dim: #6b6358;
+  --fill: #35312d;
+  --fill-strong: #57514a;
+  --control: 2.75rem;
+
+  /* Type and distances of the same. Each size is 8/7 of the one before, the title four steps up,
      and there is nothing in between. */
   /* What explains something else: labels, counters, notes, the names below small pictures. */
   --type-small: 0.875rem;
@@ -191,6 +202,19 @@
 
 .mode .note {
   margin-top: 0.5rem;
+}
+
+/* In the line of the text, but as easy to hit as any other button. */
+.mode .link-button {
+  position: relative;
+  min-height: 0;
+  font-size: inherit;
+}
+
+.mode .link-button::after {
+  position: absolute;
+  inset: -0.75rem;
+  content: '';
 }
 
 /* The others in the room only see what the host chose. */

@@ -40,7 +40,8 @@
   grid-area: vehicles;
 }
 
-.landing #garage-close {
+.landing #garage-close,
+#how-close {
   grid-area: close;
   display: grid;
   place-items: center;
@@ -55,11 +56,11 @@
   color: var(--dim);
 }
 
-.landing #garage-close:is(:hover, :active) {
+:is(.landing #garage-close, #how-close):is(:hover, :active) {
   color: var(--text);
 }
 
-#garage-close svg {
+:is(#garage-close, #how-close) svg {
   width: 1rem;
   fill: none;
   stroke: currentcolor;
@@ -67,7 +68,7 @@
   stroke-linecap: round;
 }
 
-.garage-top h2 {
+:is(.garage-top, .how-top) h2 {
   grid-area: title;
   align-self: center;
   margin: var(--space-3) 0 0;

@@ -14,16 +14,6 @@
   --enamel: #1f4e79;
   --edge: clamp(1rem, 3.5vw, 4rem);
   --marathi-font: 'Khand', var(--text-font);
-  /* The cards of the menu: the black, yellow and white of the number plate. */
-  --surface: #1b1918;
-  --yellow: #ffc52e;
-  --text: #fbf7ec;
-  --dim: #b3aa9b;
-  /* On a light field. */
-  --field-dim: #6b6358;
-  --fill: #35312d;
-  --fill-strong: #57514a;
-  --control: 2.75rem;
 
   position: fixed;
   inset: 0;
@@ -458,7 +448,7 @@
 }
 
 /* Everything to press has an edge, and only one thing at a time is yellow. */
-.landing .button {
+:is(.landing, .how) .button {
   min-height: var(--control);
   border: 1.5px solid var(--dim);
   border-radius: 0.6rem;
@@ -469,28 +459,29 @@
   transition: background-color 0.15s;
 }
 
-.landing .button:hover:enabled {
+:is(.landing, .how) .button:hover:enabled {
   border-color: var(--text);
   background-color: var(--fill);
 }
 
-.landing .button:active:enabled {
+:is(.landing, .how) .button:active:enabled {
   background-color: var(--fill-strong);
   transform: scale(0.98);
 }
 
-.landing .button.is-main,
+:is(.landing, .how) .button.is-main,
 .landing .join.is-ready .button:enabled {
   border-color: var(--yellow);
   background: var(--yellow);
   color: var(--surface);
 }
 
-.landing .button.is-main {
+:is(.landing, .how) .button.is-main {
   min-height: 3rem;
 }
 
-.landing :is(.button.is-main, .join.is-ready .button):is(:hover, :active):enabled {
+:is(.landing, .how)
+  :is(.button.is-main, .join.is-ready .button):is(:hover, :active):enabled {
   border-color: #ffd766;
   background: #ffd766;
 }
@@ -580,13 +571,13 @@
   height: 1px;
 }
 
-.landing :is(#times, .is-tabs) .choice:not(:has(:checked)):hover {
+:is(.landing, .how) :is(#times, .is-tabs) .choice:not(:has(:checked)):hover {
   background: rgb(251 247 236 / 10%);
   color: var(--text);
 }
 
 /* Tabs, and a horn between its two arrows, are each one strip. */
-.landing .choices {
+:is(.landing, .how) .choices {
   position: relative;
   display: grid;
   gap: 0;
@@ -597,7 +588,7 @@
   background: var(--fill);
 }
 
-.landing .is-tabs {
+:is(.landing, .how) .is-tabs {
   grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -608,7 +599,7 @@
   grid-template-columns: 1.9rem minmax(0, 1fr) 1.9rem;
 }
 
-.landing .choice {
+:is(.landing, .how) .choice {
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -625,11 +616,11 @@
 }
 
 /* A finger may also land on the edge of the strip. */
-.landing :is(#times, .is-tabs) .choice {
+:is(.landing, .how) :is(#times, .is-tabs) .choice {
   position: relative;
 }
 
-.landing :is(#times, .is-tabs) .choice::after {
+:is(.landing, .how) :is(#times, .is-tabs) .choice::after {
   position: absolute;
   inset: calc(-1 * var(--space-1)) 0;
   content: '';
@@ -639,7 +630,7 @@
   color: var(--text);
 }
 
-.landing .is-tabs .choice:has(:checked) {
+:is(.landing, .how) .is-tabs .choice:has(:checked) {
   background: var(--fill-strong);
   color: var(--text);
 }
@@ -822,11 +813,16 @@
 
   .lockup {
     grid-area: 1 / 2;
-    padding: 1.2rem 0 0 1.5rem;
+    padding: 1.2rem 0 0 var(--space-3);
   }
 
   .plate {
-    font-size: min(7.6vw, 15vh);
+    /* Clear of what stands beside it in the corner. */
+    font-size: min(
+      7.6vw,
+      15vh,
+      (100vw - var(--edge) - var(--board) - 11.5rem - env(safe-area-inset-right)) / 3.35
+    );
   }
 
   .poster-rickshaw {

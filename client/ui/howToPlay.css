@@ -1,0 +1,402 @@
+/* "How to play": the rules and the controls, in the colours and with the controls of the landing page. */
+.how {
+  box-sizing: border-box;
+  width: min(52rem, 100vw - 4rem);
+  max-width: none;
+  max-height: none;
+  /* The top stays where it is, however high the open part is. The highest one is in the middle. */
+  margin-top: clamp(1rem, (100dvh - 32rem) / 2, 9rem);
+  padding: 0 var(--space-5) var(--space-5);
+  overflow: hidden;
+  border: 0;
+  border-radius: 1.1rem;
+  background: linear-gradient(var(--yellow) 0.35rem, var(--surface) 0.35rem);
+  box-shadow: 0 1rem 2.5rem rgb(20 20 20 / 40%);
+  color: var(--text);
+  color-scheme: dark;
+  font: var(--type-normal) / var(--line-height) var(--text-font);
+}
+
+/* A closed dialog has to stay hidden. */
+.how[open] {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.how::backdrop {
+  background: rgb(20 20 20 / 60%);
+}
+
+.how-top {
+  display: grid;
+  grid-template:
+    'title close' auto
+    'tabs tabs' auto / 1fr auto;
+  row-gap: var(--space-3);
+}
+
+.how-top .choice-set {
+  grid-area: tabs;
+}
+
+.how-top h2 {
+  outline: none;
+}
+
+/* Each as wide as its own name, with the same room around all of them. */
+.how .is-tabs {
+  grid-auto-columns: auto;
+}
+
+.how .choice {
+  padding-inline: var(--space-3);
+}
+
+.how .choice:has(:checked)::before {
+  position: absolute;
+  inset: auto var(--space-3) 0.2rem;
+  width: auto;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--yellow);
+  content: '';
+}
+
+/* Only for the keyboard, and around the chosen one. */
+.how.has-keys .choice:has(:focus-visible) {
+  outline: 2px solid var(--yellow);
+  outline-offset: 0;
+}
+
+#how-close {
+  cursor: pointer;
+}
+
+.how-part {
+  display: grid;
+  align-content: start;
+}
+
+.how-part:not(.is-shown) {
+  display: none;
+}
+
+.how-part.is-rules {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
+}
+
+.how :is(h3, p, ol, dl, dd) {
+  margin: 0;
+}
+
+.how-goal {
+  grid-column: 1 / -1;
+}
+
+.how h3 {
+  font: inherit;
+  font-weight: var(--weight-strong);
+}
+
+.how-rule p {
+  color: var(--dim);
+  font-size: var(--type-small);
+}
+
+.how :is(.how-steps, .how-notes) {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.how-steps {
+  padding-left: 1.5rem;
+}
+
+.how-steps ::marker {
+  color: var(--yellow);
+  font-weight: var(--weight-strong);
+}
+
+/* The signs of the mini map between the words. */
+.how-sign {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+}
+
+.how-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
+}
+
+.how-touch .how-controls {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(4, auto);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-5);
+}
+
+.has-touch .how-keys,
+html:not(.has-touch) .how-touch {
+  display: none;
+}
+
+/* The words on the left and what to press on the right, with a thin line that leads from one to the other. */
+.how-controls div {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.5rem;
+  border-bottom: 1px solid var(--fill);
+}
+
+.how-controls dt {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.how-touch .how-controls div {
+  min-height: 2.875rem;
+}
+
+/* The buttons as they stand on the road, only smaller. */
+.how-button {
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: 2.375rem;
+  height: 2.375rem;
+  border: 1.5px solid var(--dim);
+  border-radius: 50%;
+}
+
+.how-button:is(.is-view, .is-chat) {
+  border-radius: 0.4rem;
+}
+
+.how-button svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.how-button :is(.is-solid, .is-spit, .is-bang),
+.how-button:is(.is-forward, .is-back, .is-left, .is-right, .is-spit, .is-bang) svg {
+  fill: currentcolor;
+  stroke: none;
+}
+
+/* A big screen has everything beside each other. */
+.how #how-next {
+  display: none;
+}
+
+.how button:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 1px;
+}
+
+/* Phones: it fills the screen, with the steps first and the notes after them. */
+@media (orientation: portrait) and (width <= 48rem), (width < 30rem), (height <= 34rem) {
+  .how {
+    --side: max(var(--space-4), env(safe-area-inset-left), env(safe-area-inset-right));
+
+    width: 100vw;
+    height: 100dvh;
+    margin: 0;
+    padding: 0 var(--side) calc(var(--space-3) + env(safe-area-inset-bottom));
+    border-radius: 0;
+  }
+
+  .how[open] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: var(--space-4);
+  }
+
+  .how-top > * {
+    margin-top: max(var(--space-3), env(safe-area-inset-top) + var(--space-2));
+  }
+
+  .how-top .choice-set {
+    margin-top: 0;
+  }
+
+  /* Only a page that the bars of a browser make very low needs to be moved. */
+  .how-parts {
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .how-part.is-rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .how[data-page='steps'] .how-notes,
+  .how[data-page='notes'] :is(.how-goal, .how-steps) {
+    display: none;
+  }
+
+  .how #how-next:not([hidden]) {
+    display: block;
+    width: 100%;
+  }
+}
+
+/* Upright there is one column. */
+@media (orientation: portrait) and (width <= 48rem), (width < 30rem) {
+  .how :is(.how-steps, .how-notes) {
+    gap: var(--space-4);
+  }
+
+  .how-keys,
+  .how-touch .how-controls {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On the smallest phones a name takes two lines, instead of touching the next one. */
+  .how .choice {
+    padding-inline: var(--space-2);
+    font-size: var(--type-small);
+    line-height: 1.15;
+    white-space: normal;
+  }
+
+  .how .choice:has(:checked)::before {
+    inset-inline: var(--space-2);
+    bottom: 0;
+  }
+}
+
+/* Small ones. */
+@media (orientation: portrait) and (height <= 36rem) {
+  .how[open],
+  .how :is(.how-steps, .how-notes, .how-keys) {
+    gap: var(--space-2);
+  }
+}
+
+/* Held sideways everything is low and wide. */
+@media (orientation: landscape) and (width >= 30rem) and (height <= 34rem) {
+  .how[open] {
+    gap: var(--space-3);
+  }
+
+  .how-top {
+    grid-template: 'title tabs close' auto / auto minmax(0, 1fr) auto;
+    column-gap: var(--space-5);
+  }
+
+  .how-top .choice-set {
+    margin-top: max(var(--space-3), env(safe-area-inset-top) + var(--space-2));
+  }
+
+  .how-part.is-rules {
+    gap: var(--space-3);
+  }
+
+  .how-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 3rem;
+  }
+
+  .how-notes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-5);
+  }
+
+  .how #how-next {
+    min-height: var(--control);
+  }
+}
+
+/* An iPhone held sideways with the bars of its browser. */
+@media (orientation: landscape) and (height <= 21rem) {
+  .how[open] {
+    gap: var(--space-2);
+    /* There are no Marathi letters in it. */
+    line-height: 1.35;
+  }
+
+  .how-part.is-rules,
+  .how-steps,
+  .how-notes {
+    row-gap: var(--space-1);
+  }
+}
+
+/* The way in from the landing page: a small pair with the speaker, so that the card stays the main thing. */
+.landing #home-how,
+body:has(.landing:not([hidden])) .volume {
+  border: 0;
+  border-radius: 0.4rem;
+  background: rgb(22 20 15 / 80%);
+}
+
+body:has(.landing:not([hidden])) :is(.volume, .volume .mute, .volume .volume-slider) {
+  height: 2.25rem;
+}
+
+body:has(.landing:not([hidden])) .volume .mute {
+  position: relative;
+  width: 2.25rem;
+}
+
+body:has(.landing:not([hidden])) .volume .mute svg {
+  width: 1.3rem;
+}
+
+.landing #home-how {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  /* The speaker with its slider, and a gap. */
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 10.6rem);
+  height: 2.25rem;
+  min-height: 0;
+  padding: 0 0.625rem;
+  color: var(--chalk);
+  font-size: var(--type-small);
+  line-height: 1;
+}
+
+.landing #home-how:hover:enabled {
+  background: rgb(22 20 15 / 80%);
+  color: var(--hood);
+}
+
+/* A finger needs more room than the eye. The two never overlap. */
+.landing #home-how::after,
+body:has(.landing:not([hidden])) .volume .mute::after {
+  position: absolute;
+  inset: -0.25rem;
+  content: '';
+}
+
+.has-touch .landing #home-how {
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 2.75rem);
+}
+
+/* The speaker has no slider there, see volume.css. */
+@media (orientation: portrait) and (width <= 40rem),
+  (orientation: landscape) and (height <= 34rem) {
+  .landing #home-how {
+    right: calc(max(0.75rem, env(safe-area-inset-right)) + 2.75rem);
+  }
+}
+
+@media (orientation: portrait) and (width <= 40rem) {
+  .landing #home-how {
+    top: max(1.6rem, env(safe-area-inset-top));
+  }
+}
