@@ -1,13 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" stroke="#1a0b16" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-<path d="M12 100Q14 74 36 70H60Q82 74 84 100Z" fill="#ef6b3b"/>
-<path d="M22 86 28 80M38 90 43 84M60 92 66 86M72 84 77 80" stroke="#ffefcb" fill="none"/>
-<path d="M38 60H58V71Q48 80 38 71Z" fill="#d99a72"/>
-<path d="M29 40Q30 26 48 25T67 40Q67 68 48 69T29 40Z" fill="#efb48c"/>
-<path d="M10 34Q48 22 86 34 82 41 48 37 14 41 10 34Z" fill="#fcc32e"/>
-<path d="M28 29Q28 8 48 8T68 29Q48 23 28 29Z" fill="#fcc32e"/>
-<path d="M28 27Q48 21 68 27V31Q48 25 28 31Z" fill="#d8323c"/>
-<path d="M31 43H46L44 53H35ZM50 43H65L61 53H52Z" fill="#24566b"/>
-<path d="M39 59Q48 68 57 59Z" fill="#fff"/>
-<path d="M34 72 42 86M62 72 54 86" fill="none"/>
-<rect x="37" y="82" width="22" height="16" rx="3" fill="#2b1a22"/><circle cx="48" cy="90" r="5" fill="#8fc6d8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+<!-- A tourist with a straw hat, sunglasses and a camera -->
+<circle cx="48" cy="48" r="48" fill="#b4ccd5"/>
+<path d="M14 82Q20 72 38 69H58Q76 72 82 82 68 96 48 96T14 82Z" fill="#b9684a"/>
+<path d="M39 58H57V70Q48 79 39 70Z" fill="#c48a66"/>
+<path d="M31 40Q31 28 48 27T65 40Q65 66 48 67T31 40Z" fill="#e2ab86"/>
+<path d="M56 28Q65 31 65 40 65 66 48 67 58 60 57 44Z" fill="#d0966f"/>
+<path d="M30 32Q30 11 48 11T66 32Q48 27 30 32Z" fill="#dcc48c"/>
+<path d="M52 11Q66 13 66 32 60 30 56 29.500 58 18 52 11Z" fill="#c9ae74"/>
+<path d="M30 26Q48 21 66 26V33Q48 28 30 33Z" fill="#6b4a3a"/>
+<path d="M13 37Q30 28 48 28T83 37Q66 40 48 37 30 40 13 37Z" fill="#dcc48c"/>
+<path d="M13 37Q30 36 48 34T83 37Q66 40 48 37 30 40 13 37Z" fill="#b89c63"/>
+<path d="M33 43H46Q46 52 39.500 52T33 43ZM50 43H63Q63 52 56.500 52T50 43Z" fill="#2c3338"/>
+<path d="M45 44H51" stroke="#2c3338" stroke-width="2"/>
+<path d="M48 49 46 55H50" fill="none" stroke="#b27a56" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M41 58.500Q48 60 55 58.500 53 64 48 64T41 58.500Z" fill="#fbf7ec"/>
+<path d="M35 71 42 84M61 71 54 84" stroke="#3a302c" stroke-width="2.500"/>
+<rect x="36" y="80" width="24" height="15" rx="2.500" fill="#33302e"/><circle cx="48" cy="87.500" r="5" fill="#6f8a96"/><circle cx="48" cy="87.500" r="2.500" fill="#2c3338"/>
 </svg>

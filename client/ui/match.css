@@ -117,6 +117,37 @@
   background: var(--problem);
 }
 
+/* The last seconds of a match in a room, above the vehicle and in front of the sky and the far road. */
+.countdown {
+  position: fixed;
+  top: 24%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  margin: 0;
+  color: var(--chalk);
+  text-align: center;
+  text-shadow: 0 0.1rem 0.6rem rgb(0 0 0 / 65%);
+  transform: translateX(-50%);
+}
+
+.countdown[hidden] {
+  display: none;
+}
+
+.countdown strong {
+  font: 400 clamp(4.5rem, 20vh, 9rem) / 1 var(--sign-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.countdown span {
+  font-size: clamp(1.1rem, 3.5vh, 1.6rem);
+}
+
+.countdown.is-last strong {
+  color: var(--hood);
+}
+
 /* Who made how much, on larger screens. For phones see phoneResult.css. */
 .results-table {
   width: 100%;

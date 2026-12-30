@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { getNightfallFor } from './world/nightfall.js';
 import { changeShader } from './shaderChanges.js';
 
+// How bright tail lamps shine at night. No other part has the same number, so brakeGlass.js knows them by it.
+export const TAIL_LAMP_GLOW = 2.5;
+
 // How the parts of a model reflect light, by the name of the part, as [roughness, metalness].
 // Roughness goes from 0 for a mirror to 1 for chalk, and metalness is 1 for bare metal. Lamps have a
 // third number, which is how bright they shine at night. Below 0 it is how much clear lacquer lies on
@@ -32,7 +35,7 @@ const FINISHES = {
   black: [0.6, 0],
   plate: [0.45, 0],
   lamp: [0.1, 0, 3],
-  tailLamp: [0.14, 0, 2.5],
+  tailLamp: [0.14, 0, TAIL_LAMP_GLOW],
   streetLight: [0.3, 0, 3],
   bulb: [0.3, 0, 3],
   indicator: [0.14, 0],

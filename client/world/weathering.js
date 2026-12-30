@@ -117,6 +117,12 @@ const FRAGMENT_NORMAL = /* glsl */ `
 
 let noiseTexture = null;
 
+// The noise that all worn surfaces share.
+export function getWeatherNoise() {
+  noiseTexture ??= createNoiseTexture();
+  return noiseTexture;
+}
+
 // Adds stains, streaks, grain and small bumps to a material, so plain colours stop looking like
 // plastic. `clouds` is how much of the large soft blotches upright faces get, from 0 to 1.
 // `movesWithObject` fixes the pattern to the model, for things that drive around.
@@ -124,9 +130,8 @@ export function weatherMaterial(
   material,
   { grime = 0.6, splash = 0.5, bump = 0.012, clouds = 1, movesWithObject = false } = {}
 ) {
-  noiseTexture ??= createNoiseTexture();
   const uniforms = {
-    weatherNoise: { value: noiseTexture },
+    weatherNoise: { value: getWeatherNoise() },
     weatherGrime: { value: grime },
     weatherSplash: { value: splash },
     weatherBump: { value: bump },

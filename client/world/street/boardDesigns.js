@@ -21,12 +21,12 @@ const PICTURE_PLACES = ['right', 'left', 'both', 'right', 'none'];
 const SMALL_TEXTS = [
   'Since 1987',
   'आमची कुठेही शाखा नाही',
-  'Exchange nahi, refund nahi',
-  'एकदा या, परत याल',
-  'Fixed rate. Bargaining nahi.',
-  'दुपारी १ ते ४ बंद',
-  'Wholesale & Retail',
-  'उधार बंद आहे',
+  'बदलून मिळणार नाही, स्वभावही',
+  'फुकट सल्ला मिळत नाही',
+  'घासाघीस घरी करावी',
+  'दुपारी १ ते ४ झोप',
+  'नुसते बघायचे पैसे पडतील',
+  'उधार उद्या मिळेल',
   'Estd. 1974'
 ];
 const ICONS = {

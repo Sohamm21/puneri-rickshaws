@@ -92,6 +92,18 @@ describe('the bike of a rival', () => {
     expect(findShown('returningRider')).toBeNull();
   });
 
+  it('gets another body and helmet with its look', () => {
+    const news = { bangs: 1, falls: 1, fallSide: 1 };
+    const getShape = () => findShown('frontSuspension').children[0].geometry;
+    const classic = getShape();
+    run(0.2, { ...news, look: { auto: 'classic', bike: 'electric' } });
+    expect(getShape()).not.toBe(classic);
+    run(0.2, { ...news, look: { auto: 'classic', bike: 'classic' } });
+    expect(getShape()).toBe(classic);
+    expect(rivals.prepareLook({ bike: 'royal' })).toBe(true);
+    expect(rivals.prepareLook({ bike: 'royal' })).toBe(false);
+  });
+
   it('is gone when its player leaves', () => {
     rivals.receive([], now, { x: 0, z: 0 });
     rivals.draw(camera, 800, STEP);

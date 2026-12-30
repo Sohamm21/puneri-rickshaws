@@ -52,6 +52,7 @@ import { createGutkaStain } from './ui/gutkaStain.js';
 import { showStartupError } from './ui/startupError.js';
 import { findChatSound } from '../shared/chatSounds.js';
 import { RIVALS } from '../shared/config.js';
+import { cleanLook } from '../shared/looks.js';
 import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
 import { createVolumeControl } from './ui/volumeControl.js';
 
@@ -62,6 +63,8 @@ const SCREENS = {
   [PHASES.driving]: 'driving',
   [PHASES.results]: 'results'
 };
+// Milliseconds without another change on the home screen before the vehicles on the street are painted.
+const PAINT_PAUSE = 300;
 const container = document.getElementById('app');
 const drivingBar = document.getElementById('driving-bar');
 const ignitionNote = document.getElementById('ignition');
@@ -94,6 +97,8 @@ let place = null;
 let waiting = null;
 let times = loadTimes();
 let timeOfDay = null;
+// Paints the vehicles a moment after the last change on the home screen.
+let paintTimer = null;
 // Set once the street is built, which takes a moment.
 let game = null;
 let currentScreen = 'home';
@@ -107,6 +112,7 @@ const home = createHomeScreen({
   timeChoice: times.choice,
   invitedTo: getInvitedCode(),
   onHorn(horn) {
+    remember({ horn });
     hornSound.play(horn, { isInterrupting: true });
     volumeControl.remind();
   },
@@ -115,14 +121,21 @@ const home = createHomeScreen({
     showNextTime();
   },
   onVehicleChoice(vehicle) {
-    remember({ ...player, vehicle });
+    remember({ vehicle });
     updateGame();
+  },
+  // Any of the choices about the player, as soon as it changes. A text comes with every key, and painting it on the
+  // vehicles each time would stutter.
+  onChange(chosen) {
+    remember(chosen);
+    clearTimeout(paintTimer);
+    paintTimer = setTimeout(paintVehicles, PAINT_PAUSE);
   },
   // The room gets the time of day that its host sees.
   onOpen(chosen) {
     enterFullScreen();
     remember(chosen);
-    enterRoom((options) => openRoom({ ...chosen, timeOfDay }, options), {
+    enterRoom((options) => openRoom({ ...player, timeOfDay }, options), {
       message: 'Opening your room…',
       explain: describeError,
       onEntered: () => visitCounter.count('room_opened')
@@ -131,7 +144,7 @@ const home = createHomeScreen({
   onJoin(code, chosen) {
     enterFullScreen();
     remember(chosen);
-    enterRoom((options) => joinRoom(code, chosen, options), {
+    enterRoom((options) => joinRoom(code, player, options), {
       message: `Joining room ${code}…`,
       explain: (error) => describeError(error, code)
     });
@@ -140,6 +153,7 @@ const home = createHomeScreen({
   onAlone(chosen) {
     enterFullScreen();
     remember(chosen);
+    paintVehicles();
     showScreen('driving');
   }
 });
@@ -259,6 +273,12 @@ function getVehicle() {
   return me?.vehicle ?? DEFAULT_VEHICLE;
 }
 
+// How the player's vehicles look. In a room it is what the others see, even if another tab has saved something else.
+function getLook() {
+  const me = roomState?.players.find(({ id }) => id === roomState.myId);
+  return me?.look ?? player.look;
+}
+
 const isOnBike = () => getVehicle() === 'bike';
 
 // Gets the player's vehicle ready, and in a room all that its mode needs, which the room is then told.
@@ -267,7 +287,8 @@ async function prepareGame() {
   await game.prepare({
     vehicle: getVehicle(),
     hasRivals: mode !== null,
-    hasBikes: hasTeams(mode)
+    hasBikes: hasTeams(mode),
+    looks: (roomState?.players ?? []).map(({ look }) => look)
   });
   if (mode === null) return;
   readyModes.add(mode);
@@ -328,10 +349,19 @@ function startGame() {
   else if (!isDriving) game.showMatch(null);
 }
 
+// Keeps what the player has chosen for now and for the next visit. `chosen` has any of the choices of
+// playerSettings.js.
 function remember(chosen) {
-  player = chosen;
+  player = { ...player, ...chosen };
+  player.look = cleanLook(player.look);
   savePlayer(player);
+}
+
+// Shows the plate and the look of now on the player's vehicles, once there is a street.
+function paintVehicles() {
+  clearTimeout(paintTimer);
   game?.setPlate(player.plate);
+  game?.setLook(getLook());
 }
 
 // Changes how late it is on the street, now or once it is built.
@@ -369,6 +399,7 @@ function goHome() {
   room = null;
   roomState = null;
   place = null;
+  paintVehicles();
   loading.showRoom(null);
   match.stop();
   showRivals([]);
@@ -380,7 +411,9 @@ function goHome() {
 
 function handleRoomChange(state, ownPlace) {
   const isNewMode = state.mode !== roomState?.mode;
+  const hasJustEntered = roomState === null;
   roomState = state;
+  if (hasJustEntered) paintVehicles();
   place = ownPlace;
   match.enterRoom(state.myId);
   lobby.show(state);
@@ -455,7 +488,11 @@ function returnAfterReload() {
 // it is so big that the menu would have to wait for it.
 async function startStreet(listeners) {
   const { createGame } = await import('./game.js');
-  return createGame(container, { timeOfDay, plate: player.plate }, listeners);
+  return createGame(
+    container,
+    { timeOfDay, plate: player.plate, look: getLook() },
+    listeners
+  );
 }
 
 watchTouch();
@@ -526,7 +563,7 @@ startStreet({
     miniMap.prepare(game.map);
     // Somebody may have joined a room while the street was being built.
     game.setTimeOfDay(timeOfDay);
-    game.setPlate(player.plate);
+    paintVehicles();
     updateGame();
   })
   .catch((error) => {

@@ -389,5 +389,5 @@ export function createDashboard(print) {
     needle.rotation.z = getNeedleTurn(speed);
   }
 
-  return { group, showSpeed };
+  return { group, painted: group.children[0], showSpeed };
 }

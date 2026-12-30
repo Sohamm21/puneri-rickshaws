@@ -1,22 +1,28 @@
-/* The board on which a driver and a passenger settle the fare, in the look of the landing page. */
+/* The board on which a driver and a passenger settle the fare, in the colours of the landing page. It reads from top to
+   bottom: who wants to go where, the lowest price, what the passenger says, and what the player can answer. Only what
+   can be pressed now is yellow. */
 .quote {
-  --ink: #1a0b16;
-  --cream: #ffefcb;
-  --red: #d8323c;
+  --surface: rgb(27 25 24 / 94%);
+  --yellow: #ffc52e;
+  --text: #fbf7ec;
+  --dim: #b3aa9b;
+  --fill: #35312d;
+  --sum: 1.3rem;
 
   position: fixed;
   bottom: max(1.2rem, env(safe-area-inset-bottom));
   left: 50%;
+  display: grid;
+  gap: var(--space-2);
   box-sizing: border-box;
   width: min(35rem, 94vw);
-  padding: 1.05rem 0.9rem 0.9rem;
-  border: 3px solid var(--ink);
-  border-radius: 0.8rem;
-  background: var(--cream);
-  box-shadow: 0 0.4rem 0 rgb(26 11 22 / 55%);
-  color: var(--ink);
-  font: 600 1rem/1.25 var(--text-font);
-  animation: quote-in 0.22s ease-out;
+  padding: var(--space-4) var(--space-3) var(--space-3);
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--text);
+  font: var(--weight-normal) var(--type-normal) / 1.25 var(--text-font);
+  animation: quote-in 0.18s ease-out;
   transform: translateX(-50%);
 }
 
@@ -24,157 +30,176 @@
   margin: 0;
 }
 
-/* The stripes of a kerb along the top, which run out with the time. */
+/* Runs out along the top edge. */
 .quote-clock {
   position: absolute;
   inset: 0 0 auto;
-  height: 0.5rem;
-  overflow: hidden;
-  border-radius: 0.5rem 0.5rem 0 0;
-  background: var(--ink);
+  height: 0.35rem;
+  background: var(--fill);
 }
 
 .quote-clock div {
   height: 100%;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--hood) 0 1.6rem,
-    var(--red) 1.6rem 3.2rem
-  );
+  background: var(--text);
   transform-origin: left;
 }
 
-.quote-passenger {
-  display: grid;
-  grid-template-columns: 4.6rem 1fr;
-  gap: 0.2rem 1.1rem;
-  align-items: center;
-  margin-bottom: 0.75rem;
-}
-
-.quote-face {
-  box-sizing: border-box;
-  grid-row: span 2;
-  width: 4.6rem;
-  height: 4.6rem;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
-  background: #f59a4a;
+/* Somebody else has to answer, so the player's own time is not running out. */
+.quote:not(:has(.quote-button:enabled:not([hidden]))) .quote-clock div {
+  background: var(--dim);
 }
 
 .quote-trip {
   display: flex;
-  gap: 0.6rem;
-  align-items: baseline;
+  gap: var(--space-3);
   justify-content: space-between;
+  font-weight: var(--weight-strong);
 }
 
-.quote-way {
-  font-size: 0.875rem;
+.quote-trip span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* What the passenger says, with a tip towards the face. */
-.quote-words {
-  position: relative;
-  padding: 0.45rem 0.7rem;
-  border: 2px solid var(--ink);
-  border-radius: 0.6rem;
-  background: #fff;
-  font-size: 1.0625rem;
+.quote-way {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 
-.quote-words::before {
-  position: absolute;
-  top: 0.55rem;
-  left: -0.5rem;
-  width: 0.75rem;
-  height: 0.75rem;
-  border: solid var(--ink);
-  border-width: 0 0 2px 2px;
-  background: #fff;
+/* The lowest price while drivers bargain, and what its driver says with it. */
+.quote-price {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border-radius: 0.45rem;
+  background: var(--fill);
+}
+
+.quote-price strong {
+  font-size: var(--sum);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-strong);
+}
+
+/* Who is speaking, beside the face. */
+.quote-passenger b {
+  font-weight: var(--weight-strong);
+}
+
+/* A long name leaves room for the words. */
+.quote-price b {
+  max-width: 10.5rem;
+  overflow: hidden;
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quote-price span {
+  overflow: hidden;
+  font-size: var(--type-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The player is the cheapest: a white plate with a tick, where the price of somebody else is dark. */
+.quote-price.is-own {
+  background: var(--text);
+  color: #1b1918;
+}
+
+/* A tick, so that it does not take the colour to see what is one's own. */
+.quote-price.is-own b::after,
+.quote-button.is-chosen strong::after {
+  display: inline-block;
+  width: 0.3em;
+  height: 0.6em;
+  margin-left: 0.5em;
+  border: solid currentcolor;
+  border-width: 0 0.14em 0.14em 0;
   content: '';
-  transform: rotate(45deg);
+  transform: translateY(-0.12em) rotate(42deg);
 }
 
-/* The lowest price while drivers bargain, in green for whoever asks for it. */
-.quote .quote-price {
-  margin-bottom: 0.6rem;
-  padding: 0.2rem 0.7rem;
-  border-radius: 0.4rem;
-  background: var(--red);
-  color: #fff;
-  font: 400 1.5rem/1.2 var(--sign-font);
-  text-align: center;
+/* Always as high as two lines, so that nothing moves when the words change. */
+.quote-passenger {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 2.5rem;
 }
 
-.quote .quote-price.is-own {
-  background: #1f7a3d;
+.quote-face {
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
 .quote-buttons {
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
-/* A ticket for each fare, from fair to shameless. */
 .quote-button {
-  --ticket: #ffd45e;
-
   position: relative;
   display: grid;
+  place-content: center;
   justify-items: center;
-  align-content: center;
-  min-height: 4.1rem;
-  padding: 0.3rem 0.2rem;
-  border: 3px solid var(--ink);
-  border-radius: 0.5rem;
-  background: var(--ticket);
-  box-shadow: 0 0.25rem 0 var(--ink);
-  color: var(--ink);
+  height: 3.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.45rem;
+  background: var(--yellow);
+  color: #1b1918;
   cursor: pointer;
-  font: 600 0.8125rem/1.2 var(--text-font);
+  font: var(--weight-strong) var(--type-small) / 1.2 var(--text-font);
   touch-action: manipulation;
-}
-
-.quote-button[hidden] {
-  display: none;
-}
-
-.quote-button:nth-child(2) {
-  --ticket: #fcb52e;
-}
-
-.quote-button:nth-child(3) {
-  --ticket: #f98a3c;
-}
-
-.quote-button:nth-child(4) {
-  --ticket: #f2654b;
-}
-
-.quote-button:hover:enabled {
-  filter: brightness(1.08);
+  white-space: nowrap;
 }
 
 .quote-button strong {
-  font: 400 1.9rem/1 var(--sign-font);
-  letter-spacing: 0.02em;
+  font-size: var(--sum);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-strong);
+  line-height: 1.15;
 }
 
 .quote-button kbd {
   position: absolute;
-  top: 0.2rem;
-  left: 0.3rem;
-  font: 700 0.75rem/1 var(--text-font);
+  top: 0.3rem;
+  left: 0.45rem;
+  font: var(--weight-normal) var(--type-small) / 1 var(--text-font);
+}
+
+/* The way out is weaker than the two prices beside it. */
+.quote-button.is-way-out:enabled {
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--dim);
+  color: var(--text);
+}
+
+.quote-button.is-way-out strong {
+  font-size: var(--type-normal);
+}
+
+.quote-button:hover:enabled {
+  filter: brightness(1.12);
+}
+
+.quote-button:active:enabled {
+  transform: scale(0.98);
 }
 
 .quote-button:disabled {
-  box-shadow: none;
+  background: var(--fill);
+  color: var(--dim);
   cursor: default;
-  opacity: 0.35;
 }
 
 .quote-button.is-refused strong {
@@ -182,8 +207,8 @@
 }
 
 .quote-button.is-chosen {
-  opacity: 1;
-  transform: translateY(0.25rem);
+  background: var(--yellow);
+  color: #1b1918;
 }
 
 /* The keys would lie below the fares. */
@@ -194,7 +219,7 @@ body:has(.quote:not([hidden])) .keys {
 @keyframes quote-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 1.5rem);
+    transform: translate(-50%, 0.75rem);
   }
 }
 
@@ -209,23 +234,51 @@ body:has(.quote:not([hidden])) .keys {
   display: none;
 }
 
+/* Too narrow for a name and its words in one line. */
+@media (width <= 56rem) {
+  .quote-price {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-block: var(--space-1);
+  }
+
+  .quote-price strong {
+    grid-row: span 2;
+  }
+
+  .quote-price b {
+    max-width: none;
+    font-size: var(--type-small);
+  }
+}
+
 /* Phones held sideways have little height. */
 @media (orientation: landscape) and (height <= 34rem) {
   .quote {
-    font-size: 0.875rem;
+    --sum: 1.1rem;
+
+    gap: 0.35rem;
+    padding: 0.7rem var(--space-2) var(--space-2);
+    font-size: var(--type-small);
   }
 
   .quote-passenger {
-    margin-bottom: 0.4rem;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: var(--space-2);
+    min-height: 2.25rem;
   }
 
-  .quote .quote-price {
-    margin-bottom: 0.4rem;
-    font-size: 1.2rem;
+  .quote-face {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .quote-price {
+    padding: 0.1rem var(--space-2);
+    line-height: 1.2;
   }
 
   .quote-button {
-    min-height: 3.2rem;
+    height: 2.75rem;
   }
 }
 

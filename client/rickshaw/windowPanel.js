@@ -62,7 +62,7 @@ function getMiddle(outline) {
 }
 
 // The same outline made larger by `width` on every side, or smaller if it is negative.
-function growOutline(outline, width) {
+export function growOutline(outline, width) {
   const { x, y, halfWidth, halfHeight } = getMiddle(outline);
   return outline.map(([across, up]) => [
     x + (across - x) * (1 + width / halfWidth),

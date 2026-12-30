@@ -16,7 +16,7 @@ export const TANK = createHull(
   ],
   0.72
 );
-const SEAT = createHull(
+export const SEAT = createHull(
   [
     [0.02, 0.06, 0.785, 0.835],
     [0.1, 0.105, 0.775, 0.838],
@@ -29,7 +29,7 @@ const SEAT = createHull(
   ],
   0.55
 );
-const TAIL = createHull(
+export const TAIL = createHull(
   [
     [0.26, 0.125, 0.66, 0.78],
     [0.5, 0.13, 0.715, 0.815],
@@ -119,7 +119,7 @@ export function createSeatAndTail() {
 }
 
 // Panel below the seat that hides the battery.
-function createSidePanel(side) {
+export function createSidePanel(side, lift = 0) {
   const panel = createHull(
     [
       [0.045, 0.085, 0.6, 0.78],
@@ -130,7 +130,7 @@ function createSidePanel(side) {
     ],
     0.45
   );
-  return createPatch(panel, { across: [side * 0.3, side], steps: [6, 8] });
+  return createPatch(panel, { across: [side * 0.3, side], steps: [6, 8], lift });
 }
 
 // Rail round the back of the seat for the passenger to hold.

@@ -33,7 +33,7 @@ function createPressedPanel(side, { front, back, topY }, getBottom, [columns, ro
 }
 
 // Lower side beside the back seat, cut out over the wheel, with ribs pressed into it.
-function createPassengerPanel(side) {
+export function createPassengerPanel(side) {
   const getBottom = (z) => {
     const height = Math.sqrt(Math.max(0, ARCH_RADIUS ** 2 - (z - REAR_WHEEL_Z) ** 2));
     return Math.max(PANEL.floorY, height > 0 ? RICKSHAW.wheelRadius + height : 0);

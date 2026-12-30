@@ -19,6 +19,7 @@ import { placeGarbage } from '../shared/street/garbage.js';
 import { getPotholeDepth } from '../shared/street/potholes.js';
 import { getBreakerHeight } from '../shared/street/speedBreakers.js';
 import { getDirections } from '../shared/traffic/impact.js';
+import { isBrakePressed } from '../shared/traffic/brakeLight.js';
 import { packCrash } from '../shared/traffic/crashMessage.js';
 import { getTrafficBytes } from '../shared/traffic/snapshot.js';
 import { createFixedTimestep } from './fixedTimestep.js';
@@ -98,10 +99,10 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // `onFrame` with the seconds since the last frame.
 // `onSoot` gets every frame how much soot is on the picture, from 0 to 1. `onPothole` gets the number of a pothole that was hit hard. `timeOfDay` is one of shared/timeOfDay.js,
 // and `mapId` one of shared/maps/index.js, or nothing for the default map. `plate` is the number of the
-// player, as in shared/numberPlates.js.
+// player, as in shared/numberPlates.js, and `look` how their vehicles look, as in shared/looks.js.
 export async function createGame(
   container,
-  { mapId, timeOfDay, plate },
+  { mapId, timeOfDay, plate, look },
   {
     onHorn,
     onSpit,
@@ -366,6 +367,7 @@ export async function createGame(
     });
     const { model, thrown } = rides[kind];
     model.setPlate(plate);
+    model.setLook(look);
     scene.add(model.root);
     if (thrown.group) scene.add(thrown.group);
     return rides[kind];
@@ -452,10 +454,10 @@ export async function createGame(
   }
 
   // Gets everything ready that the player needs: their vehicle, and in a room the other players. With
-  // `hasBikes` anybody in the room may get a bike in a moment. Does nothing more if that has been done.
-  async function prepare({ vehicle, hasRivals, hasBikes }) {
+  // `hasBikes` anybody in the room may get a bike in a moment, and `looks` are what the players have chosen. Does nothing more if that has been done.
+  async function prepare({ vehicle, hasRivals, hasBikes, looks }) {
     if (hasBikes) await buildVehicle('bike');
-    if (hasRivals) await rivals.prepare({ hasBikes });
+    if (hasRivals) await rivals.prepare({ hasBikes, looks });
     await setVehicle(vehicle);
   }
 
@@ -750,7 +752,10 @@ export async function createGame(
     const skid = isDriving && !ride.fall.isDown() ? visibleState.skid : 0;
     skidMarks.update(getSkidWheels(visibleState, ride.numbers), skid, frameTime);
     const bump = ride.suspension.read(progress);
-    const drawnState = ride.applyRideHeight(visibleState, frameTime);
+    const drawnState = {
+      ...ride.applyRideHeight(visibleState, frameTime),
+      isBraking: isBrakePressed(readControls(), visibleState.speed)
+    };
     const bar = ride.handlebarShake.read(progress);
     const pose = ride.fall.read(progress);
     ride.draw(drawnState, { bump, bar, pose, spitLean: gutka.getLean() }, frameTime);
@@ -872,10 +877,17 @@ export async function createGame(
     for (const { model } of Object.values(rides)) model.setPlate(plate);
   }
 
+  // Gives the vehicles of the player another look, as in shared/looks.js.
+  function setLook(chosen) {
+    look = chosen;
+    for (const { model } of Object.values(rides)) model.setLook(look);
+  }
+
   return {
     map,
     showMatch,
     setPlate,
+    setLook,
     setDriving,
     prepare,
     setTimeOfDay,

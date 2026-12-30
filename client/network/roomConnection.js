@@ -1,4 +1,5 @@
 import { ROOM } from '../../shared/config.js';
+import { cleanLook } from '../../shared/looks.js';
 import { cleanMode } from '../../shared/modes.js';
 import { unpackMove } from '../../shared/moves.js';
 import { PHASES } from '../../shared/room.js';
@@ -18,6 +19,17 @@ function getServerAddress() {
   );
 }
 
+// The looks that were read already, by what the server sent. Everybody keeps theirs, and positions come too often to
+// clean them each time.
+const cleanLooks = new WeakMap();
+
+// The look of a player in the room, as in shared/looks.js. An older server sends none.
+function readLook({ look }) {
+  if (!look) return cleanLook(null);
+  if (!cleanLooks.has(look)) cleanLooks.set(look, cleanLook(look));
+  return cleanLooks.get(look);
+}
+
 // Plain copy of the room for the screens, so they do not depend on Colyseus.
 function describeRoom(room) {
   const { phase, hostId, timeOfDay, mode, players } = room.state;
@@ -31,7 +43,15 @@ function describeRoom(room) {
     isReconnecting: room.reconnection.isReconnecting,
     players: [...players.entries()].map(([id, player]) => {
       const { name, horn, vehicle, isConnected, isReady } = player;
-      return { id, name, horn, vehicle: cleanVehicle(vehicle), isConnected, isReady };
+      return {
+        id,
+        name,
+        horn,
+        vehicle: cleanVehicle(vehicle),
+        look: readLook(player),
+        isConnected,
+        isReady
+      };
     })
   };
 }
@@ -56,6 +76,7 @@ function listRivals({ state, sessionId }) {
         id,
         name,
         plate,
+        look: readLook(player),
         vehicle: cleanVehicle(player.vehicle),
         horn,
         horns,
@@ -267,7 +288,7 @@ async function enterRoom(enter, { signal, onSlow, ...handlers }) {
   }
 }
 
-// Opens a new room with this player as its host. `player` is { name, plate, horn, timeOfDay }.
+// Opens a new room with this player as its host. `player` is { name, plate, horn, look, timeOfDay }.
 export function openRoom(player, options) {
   return enterRoom((client) => client.create(ROOM_TYPE, player), options);
 }

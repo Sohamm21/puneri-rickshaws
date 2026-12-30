@@ -461,15 +461,16 @@ function drawRear(context) {
     top: 250,
     radius: 9
   });
-  // "Pune city bus. Have patience, the bus will come."
-  writeText(context, 'पुणे शहर बस  •  धीर धरा, बस येईल', {
+  // "Do not come so close, we do not know each other."
+  writeText(context, 'एवढे जवळ येऊ नका, ओळख नाही', {
     x: middle,
     height: 164,
     size: 11,
     maxWidth: 190,
     colour: COLOUR.white
   });
-  // Every bus carries an advertisement here. This one is still for rent.
+  // Every bus carries an advertisement here. This one is honest: "The next bus will be empty. We have been saying so for
+  // twenty years."
   fillArea(context, {
     left: 10,
     right: END_WIDTH - 10,
@@ -477,18 +478,17 @@ function drawRear(context) {
     top: 150,
     colour: COLOUR.white
   });
-  writeText(context, 'THIS SPACE IS EMPTY', {
+  writeText(context, 'मागची बस रिकामी येत आहे', {
     x: middle,
     height: 137,
-    size: 16,
+    size: 19,
     maxWidth: 200,
     colour: '#1d4f8c'
   });
-  // "This space is empty, the bus is not."
-  writeText(context, 'ही जागा रिकामी आहे, बस नाही', {
+  writeText(context, '(वीस वर्षे हेच सांगतोय)', {
     x: middle,
-    height: 117,
-    size: 14,
+    height: 116,
+    size: 17,
     maxWidth: 200,
     colour: COLOUR.red
   });

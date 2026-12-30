@@ -28,9 +28,9 @@ const COLOURS = {
 const ROUGHNESS = 0.62;
 const SIGN = { width: 1.3, height: 0.95, y: 1.45, back: -0.42 };
 const SIGN_LINES = [
-  { text: 'कचरा टाकू नये', y: 88, size: 82 },
-  { text: 'Do not throw', y: 200, size: 64 },
-  { text: 'garbage here', y: 286, size: 64 }
+  { text: 'कचऱ्याने', y: 98, size: 82 },
+  { text: 'कचरा', y: 197, size: 82 },
+  { text: 'टाकू नये', y: 292, size: 82 }
 ];
 const BIN = { width: 0.62, depth: 0.56, height: 0.92, x: -0.5, z: -0.12 };
 

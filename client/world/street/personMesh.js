@@ -89,9 +89,19 @@ function paint(geometry, colour) {
 // Joins all parts of a person into one shape. Triangles share their corners, so a crowd costs the
 // graphics card only a few thousand points each.
 export function mergePerson(parts, colours) {
+  // Where each colour lies in the shape, for recolour.js.
+  const ranges = [];
+  let start = 0;
   const geometries = Object.entries(parts).flatMap(([name, shapes]) => {
     const colour = new THREE.Color(colours[name]);
-    return shapes.map((shape) => paint(shape, colour));
+    return shapes.map((shape) => {
+      const { count } = shape.attributes.position;
+      ranges.push({ name, start, count, colour: colours[name] });
+      start += count;
+      return paint(shape, colour);
+    });
   });
-  return mergeGeometries(geometries);
+  const merged = mergeGeometries(geometries);
+  merged.userData.ranges = ranges;
+  return merged;
 }

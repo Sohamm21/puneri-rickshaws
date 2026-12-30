@@ -242,5 +242,5 @@ export function createHandlebar(print) {
     hornCap.position.z = -HORN.travel * press;
   }
 
-  return { group, update };
+  return { group, painted: group.children[0], update };
 }

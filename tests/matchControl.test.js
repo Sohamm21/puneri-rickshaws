@@ -3,10 +3,12 @@ import { createMatchControl } from '../client/match/matchControl.js';
 import { loadMap } from '../shared/maps/index.js';
 import { findKerbSpots } from '../shared/match/kerbSpots.js';
 
-// What the player sees needs a page, and is not looked at here.
+// What the player sees and hears needs a page, and is not looked at here.
+const { count, playTick } = vi.hoisted(() => ({ count: vi.fn(), playTick: vi.fn() }));
 vi.mock('../client/ui/matchHud.js', () => ({
-  createMatchHud: () => ({ show() {}, update() {}, tell() {} })
+  createMatchHud: () => ({ show() {}, update() {}, tell() {}, count })
 }));
+vi.mock('../client/audio/tickSound.js', () => ({ playTick }));
 vi.mock('../client/ui/quotePanel.js', () => ({
   createQuotePanel: () => ({ show() {} })
 }));
@@ -66,5 +68,38 @@ describe('the way on the mini map', () => {
       way: null,
       stalls: []
     });
+  });
+});
+
+describe('the last seconds in a room', () => {
+  let match;
+  // Shows the clock with so many seconds left.
+  function showClock(timeLeft, now) {
+    match.receive({ players: [], timeLeft });
+    match.move(spots[0], now);
+  }
+  beforeEach(() => {
+    count.mockClear();
+    playTick.mockClear();
+    match = createMatchControl({ onView() {} });
+    match.prepare(map);
+  });
+
+  it('are announced at 30 without a tick, and tick from 10 on', () => {
+    showClock(30, 1);
+    expect(count).toHaveBeenLastCalledWith({ warning: 30 });
+    expect(playTick).not.toHaveBeenCalled();
+    showClock(10, 2);
+    expect(count).toHaveBeenLastCalledWith({ count: 10 });
+    expect(playTick).toHaveBeenLastCalledWith(false);
+    showClock(3, 3);
+    expect(playTick).toHaveBeenLastCalledWith(true);
+  });
+
+  it('are quiet once a team has won', () => {
+    match.receive({ players: [], timeLeft: 8, isOver: true });
+    match.move(spots[0], 1);
+    expect(count).not.toHaveBeenCalled();
+    expect(playTick).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 import { Matrix4, Object3D } from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AUTO_LOOKS } from '../shared/looks.js';
 import { createRivalModel } from '../client/world/rivals/rivalModel.js';
 
 const context = new Proxy(
@@ -56,6 +57,35 @@ describe('rival rickshaws', () => {
     }
     model.show([]);
     expect(getMeshes().every(({ count, visible }) => count === 0 && !visible)).toBe(true);
+  });
+
+  it('draws every look once it is prepared, and builds it only once', () => {
+    for (const { id } of AUTO_LOOKS) {
+      expect(model.prepare(id)).toBe(id !== 'classic');
+      expect(model.prepare(id)).toBe(false);
+      model.show([{ ...STANDING, look: id }]);
+      const shown = getMeshes().filter(({ visible }) => visible);
+      expect(countTriangles(shown)).toBeLessThan(31000);
+      for (const { geometry } of shown)
+        expect(geometry.attributes.position.array.every(Number.isFinite)).toBe(true);
+    }
+    model.show([]);
+  });
+
+  it('lights the tail lamps of those who brake, and of nobody else', () => {
+    model.show([
+      { ...STANDING, x: 5, isBraking: true },
+      { ...STANDING, x: -5, isBraking: false }
+    ]);
+    const bodies = getMeshes().filter(
+      ({ geometry, visible }) => visible && geometry.attributes.braking
+    );
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const { geometry, count } of bodies) {
+      const lit = [...geometry.attributes.braking.array.slice(0, count)];
+      expect(lit).toEqual(lit.map((_, i) => (i < count / 2 ? 1 : 0)));
+    }
+    model.show([]);
   });
 
   it('takes the number plates along', () => {

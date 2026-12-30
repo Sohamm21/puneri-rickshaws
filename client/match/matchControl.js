@@ -1,8 +1,10 @@
-import { GUTKA } from '../../shared/config.js';
+import { GUTKA, MATCH } from '../../shared/config.js';
 import { findKerbSpots } from '../../shared/match/kerbSpots.js';
 import { playMoneySound } from '../audio/moneySound.js';
+import { playTick } from '../audio/tickSound.js';
 import { createMatchHud } from '../ui/matchHud.js';
 import { createQuotePanel } from '../ui/quotePanel.js';
+import { createCountdown } from './countdown.js';
 import { createLocalMatch } from './localMatch.js';
 import { createWayFinder } from './wayFinder.js';
 
@@ -17,6 +19,7 @@ const getNow = () => performance.now() / 1000;
 // alone, `onSmoked` when the player's auto drives into the smoke of a bike, and `onSpatOn` when gutka lands on their bike.
 export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onSpatOn }) {
   const hud = createMatchHud();
+  const countdown = createCountdown();
   const quotePanel = createQuotePanel({
     onQuote: (option) => (local ? local.quote(option) : onQuote(option)),
     getName: (spot) => wayFinder?.getName(spot) ?? null
@@ -60,7 +63,8 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
   }
 
   function tell(event) {
-    hud.tell(event);
+    // The passenger says it on the board with the fares.
+    if (event.type !== 'tooHigh') hud.tell(event);
     if (event.type === 'paid') playMoneySound();
     if (event.type === 'smoked') onSmoked();
     if (event.type === 'spatOn') onSpatOn();
@@ -116,13 +120,23 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
     };
   }
 
+  // Shows the clock. The last seconds tick, and in a room they also stand large over the street.
+  function showClock() {
+    const timeLeft = view.timeLeft - (getNow() - heardAt);
+    hud.update(timeLeft, view.goal?.length);
+    const news = view.isOver ? null : countdown.read(timeLeft);
+    if (!news) return;
+    if (news.count) playTick(news.count <= MATCH.countdown.lastTicks);
+    if (!local) hud.count(news);
+  }
+
   // Call every frame with the driving state and the time in seconds.
   function move(state, now) {
     local?.move(state, now);
     if (!view?.players || !wayFinder) return;
     if (now - hudAt >= HUD_PAUSE) {
       hudAt = now;
-      hud.update(view.timeLeft - (getNow() - heardAt), view.goal?.length);
+      showClock();
     }
     if (now - wayAt < WAY_PAUSE) return;
     wayAt = now;

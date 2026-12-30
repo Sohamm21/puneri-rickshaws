@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="/client/ui/styles.css" />
     <link rel="stylesheet" href="/client/ui/menu.css" />
     <link rel="stylesheet" href="/client/ui/landing.css" />
+    <link rel="stylesheet" href="/client/ui/garage.css" />
     <link rel="stylesheet" href="/client/ui/popup.css" />
     <link rel="stylesheet" href="/client/ui/consent.css" />
     <link rel="stylesheet" href="/client/ui/loading.css" />
@@ -177,11 +178,15 @@
         </header>
         <div class="panel">
           <div class="driver">
-            <div class="driver-name">
+            <button id="open-garage" class="garage-button" type="button">
+              <span id="garage-picture" class="garage-picture"></span>
+              <span class="garage-word">Garage</span>
+            </button>
+            <div class="driver-lines">
               <label class="hidden-text" for="player-name">Your name</label>
               <input
                 id="player-name"
-                class="text-input"
+                class="name-field"
                 type="text"
                 autocomplete="nickname"
                 placeholder="Your name"
@@ -189,9 +194,123 @@
                 spellcheck="false"
                 aria-describedby="name-error"
               />
-              <p id="name-error" class="problem" role="alert"></p>
+              <button id="open-plate" class="button" type="button">
+                <span class="hidden-text">Your number plate</span>
+                <span id="garage-plate"></span>
+              </button>
             </div>
-            <div class="driver-plate">
+            <p id="name-error" class="problem" role="alert"></p>
+          </div>
+          <div class="rooms">
+            <button id="open-room" class="button is-main" type="button">
+              Create room
+            </button>
+            <form id="join-form" class="join">
+              <label for="room-code"
+                >Have a code?<span class="hidden-text">
+                  Type your friend’s room code</span
+                ></label
+              >
+              <input
+                id="room-code"
+                class="meter"
+                type="text"
+                placeholder="____"
+                autocomplete="off"
+                autocapitalize="characters"
+                enterkeyhint="go"
+                spellcheck="false"
+                aria-describedby="room-error"
+              />
+              <button class="button" type="submit">Join</button>
+            </form>
+            <p id="room-error" class="problem" role="alert"></p>
+            <p id="room-wait" class="wait" role="status"></p>
+            <button id="stop-waiting" class="button" type="button" hidden>
+              Stop waiting
+            </button>
+          </div>
+          <div class="alone">
+            <button id="drive-alone" class="button" type="button">Practice alone</button>
+            <fieldset class="choice-set">
+              <legend class="hidden-text">Practice with</legend>
+              <div id="alone-vehicles" class="choices is-tabs"></div>
+            </fieldset>
+          </div>
+          <fieldset class="choice-set time">
+            <legend class="hidden-text">Time of day</legend>
+            <div id="times" class="choices"></div>
+          </fieldset>
+        </div>
+        <button id="consent-reopen" class="consent-reopen" type="button" hidden>
+          Cookies
+        </button>
+        <dialog id="garage" class="garage" aria-labelledby="garage-title">
+          <header class="garage-top">
+            <h2 id="garage-title">Garage</h2>
+            <fieldset class="choice-set">
+              <legend class="hidden-text">Vehicle</legend>
+              <div id="garage-vehicles" class="choices is-tabs"></div>
+            </fieldset>
+            <button id="garage-close" class="button" type="button" aria-label="Close">
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 3l10 10M13 3L3 13" />
+              </svg>
+            </button>
+          </header>
+          <div id="garage-view" class="garage-view">
+            <div id="garage-loader" class="garage-loader" aria-hidden="true"></div>
+            <p id="garage-note" role="status"></p>
+          </div>
+          <p class="garage-tip">
+            Bike vs Auto Mafia picks your side, so choose both. Only the looks change, not
+            the speed.
+          </p>
+          <div class="garage-choices">
+            <fieldset class="choice-set">
+              <legend class="hidden-text">Look</legend>
+              <div id="garage-autos" class="looks"></div>
+              <div id="garage-bikes" class="looks" hidden></div>
+            </fieldset>
+            <div id="garage-text" class="garage-text">
+              <div class="back-text">
+                <label for="back-text"
+                  >Big text<span class="hidden-text"> on the back</span></label
+                >
+                <input
+                  id="back-text"
+                  type="text"
+                  autocomplete="off"
+                  enterkeyhint="done"
+                  placeholder="Across the back"
+                  spellcheck="false"
+                  aria-describedby="back-text-left"
+                />
+                <span id="back-text-left" class="back-text-left"></span>
+              </div>
+              <fieldset class="choice-set">
+                <legend class="hidden-text">How the text runs</legend>
+                <div id="text-styles" class="choices is-tabs"></div>
+              </fieldset>
+              <div class="back-text">
+                <label for="bottom-text"
+                  >Small text<span class="hidden-text"> below the window</span></label
+                >
+                <input
+                  id="bottom-text"
+                  type="text"
+                  autocomplete="off"
+                  enterkeyhint="done"
+                  placeholder="Below the window"
+                  spellcheck="false"
+                  aria-describedby="bottom-text-left"
+                />
+                <span id="bottom-text-left" class="back-text-left"></span>
+              </div>
+            </div>
+          </div>
+          <div class="garage-extras">
+            <div>
               <label class="hidden-text" for="player-plate">Your number plate</label>
               <div class="plate-field">
                 <span aria-hidden="true">MH 12</span>
@@ -209,47 +328,9 @@
               <legend class="hidden-text">Your horn</legend>
               <div id="horns" class="choices"></div>
             </fieldset>
-            <fieldset class="choice-set">
-              <legend class="hidden-text">Time of day</legend>
-              <div id="times" class="choices"></div>
-            </fieldset>
           </div>
-          <div class="rooms">
-            <button id="open-room" class="button is-main" type="button">
-              Create room
-            </button>
-            <form id="join-form" class="join">
-              <label class="hidden-text" for="room-code">Room code from a friend</label>
-              <input
-                id="room-code"
-                class="meter"
-                type="text"
-                autocomplete="off"
-                autocapitalize="characters"
-                enterkeyhint="go"
-                spellcheck="false"
-                placeholder="Room code"
-                aria-describedby="room-error"
-              />
-              <button class="button" type="submit">Join</button>
-            </form>
-            <p id="room-error" class="problem" role="alert"></p>
-            <p id="room-wait" class="wait" role="status"></p>
-            <button id="stop-waiting" class="button" type="button" hidden>
-              Stop waiting
-            </button>
-          </div>
-          <fieldset class="choice-set practice">
-            <legend>or practise alone</legend>
-            <div class="practice-row">
-              <div id="vehicles" class="choices"></div>
-              <button id="drive-alone" class="button" type="button">Beat a target</button>
-            </div>
-          </fieldset>
-        </div>
-        <button id="consent-reopen" class="consent-reopen" type="button" hidden>
-          Cookies
-        </button>
+          <button id="garage-done" class="button is-main" type="button">Done</button>
+        </dialog>
       </section>
 
       <section id="lobby" class="board" aria-labelledby="lobby-title" hidden>
@@ -397,6 +478,10 @@
           <span id="chat-note-sound"></span>
         </p>
       </div>
+      <p id="countdown" class="countdown" role="status" hidden>
+        <strong id="countdown-number"></strong>
+        <span id="countdown-words"></span>
+      </p>
       <section id="hud-teams" class="hud-board" aria-label="Teams" hidden>
         <ol></ol>
       </section>
@@ -429,15 +514,22 @@
 
     <div id="quote" class="quote" role="group" aria-labelledby="quote-text" hidden>
       <div class="quote-clock"><div id="quote-time"></div></div>
+      <p class="quote-trip">
+        <span id="quote-text"></span>
+        <span id="quote-way" class="quote-way"></span>
+      </p>
+      <p id="quote-price" class="quote-price" aria-live="polite" hidden>
+        <strong id="quote-sum"></strong>
+        <b id="quote-driver"></b>
+        <span id="quote-driver-words"></span>
+      </p>
       <div class="quote-passenger">
         <img id="quote-face" class="quote-face" alt="" />
-        <p class="quote-trip">
-          <span id="quote-text"></span>
-          <span id="quote-way" class="quote-way"></span>
+        <p aria-live="polite">
+          <b id="quote-speaker"></b>
+          <span id="quote-words"></span>
         </p>
-        <p id="quote-words" class="quote-words" aria-live="polite"></p>
       </div>
-      <p id="quote-price" class="quote-price" aria-live="polite" hidden></p>
       <div id="quote-buttons" class="quote-buttons"></div>
     </div>
 

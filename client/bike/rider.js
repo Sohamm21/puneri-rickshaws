@@ -6,8 +6,10 @@ import {
 } from '../rickshaw/seatedSkin.js';
 import { dressMaterial } from '../world/street/clothShader.js';
 import { createSeatedPose, getPointInHand, poseArm } from '../world/street/personPose.js';
+import { recolour } from '../recolour.js';
+import { getRiderPaint } from './bikePaints.js';
 import { getHornTouch } from './handlebar.js';
-import { HEADLESS_LOOK, RIDER_LOOK } from './looks.js';
+import { dressInPaint, HEADLESS_LOOK, RIDER_LOOK } from './looks.js';
 import { GRIP, RIDER_PEG, STEERING } from './measures.js';
 import { createLegs, tieLegs } from './riderLegs.js';
 import { getSteeringTurn } from './steering.js';
@@ -100,6 +102,7 @@ export function createRider(detail) {
     ownBody.visible = false;
   }
 
+  let shownPaint = getRiderPaint('classic');
   let steer = null;
   // How far he has sunk and moved on the seat: for the view from his eyes, and to reach the road.
   const sunk = new THREE.Vector3();
@@ -202,6 +205,14 @@ export function createRider(detail) {
     bones.seat.position.copy(slide);
   }
 
+  // Another helmet and collar, with the colours of getRiderPaint.
+  function setPaint(paint) {
+    shownPaint = paint;
+    for (const { geometry } of [body, ownBody].filter(Boolean))
+      recolour(geometry, dressInPaint(paint));
+  }
+
+  setPaint(shownPaint);
   setSteer(0);
   setFeet(null);
   return {
@@ -209,6 +220,9 @@ export function createRider(detail) {
     body,
     ownBody,
     eyes,
+    setPaint,
+    // For the body that takes over from him when he falls.
+    getPaint: () => shownPaint,
     setSteer,
     setLean,
     setShift,

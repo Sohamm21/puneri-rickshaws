@@ -4,7 +4,7 @@ const PLACE = 0.44;
 const BOLTS = 7;
 
 // Round lid on top of the tank with a ring of bolts and the flap of its lock. `tank` is the surface.
-export function createFillerCap(tank) {
+export function createFillerCap(tank, segments = 32) {
   const [, top, z] = tank(0, PLACE);
   // Drums lie along x, so they are turned to stand on the tank.
   const place = (geometry, right = 0, back = 0) =>
@@ -21,8 +21,8 @@ export function createFillerCap(tank) {
     );
   });
   return {
-    metalDark: [place(createDrum(0.054, -0.02, 0.0045, 32, 0.002))],
-    gloss: [place(createDrum(0.036, 0, 0.0085, 28, 0.002))],
+    metalDark: [place(createDrum(0.054, -0.02, 0.0045, segments, 0.002))],
+    gloss: [place(createDrum(0.036, 0, 0.0085, segments - 4, 0.002))],
     black: [place(createDrum(0.02, 0, 0.0135, 6, 0.002), 0, 0.004)],
     steel: bolts
   };

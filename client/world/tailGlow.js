@@ -1,34 +1,48 @@
 import { VEHICLE_LIGHTS } from '../../shared/config.js';
-import { createBrakeLight } from '../../shared/traffic/brakeLight.js';
+import { lerp } from '../../shared/math.js';
 import { createGlowPoints } from './glowPoints.js';
 
 const { tail: TAIL, own: OWN } = VEHICLE_LIGHTS;
 
-// The glow of the tail lamps of the player's own vehicle at `lamps`, a list of { x, y, z } on the model, when
-// it gets dark. Brighter while it brakes or stands. Add `points` to what the lamps are fixed to.
-export function createTailGlow(lamps) {
-  const glow = createGlowPoints({
-    count: lamps.length,
+// The soft red shine round `count` tail lamps that are close to the camera.
+export const createTailHalo = (count) =>
+  createGlowPoints({
+    count,
     colour: TAIL.brakeColour,
     size: OWN.size,
     isHalo: true,
     isAdded: true
   });
-  glow.show(lamps);
-  const readBrake = createBrakeLight();
+
+// How strong that shine is, by how dark it is from 0 to 1. By day only braking shows.
+export const getHaloStrength = (nightfall, isBraking) =>
+  isBraking ? lerp(OWN.brakingByDay, OWN.braking, nightfall) : nightfall * OWN.driving;
+
+// The glow of the tail lamps of one vehicle at `lamps`, a list of { x, y, z } on the model: faint when it gets
+// dark, and stronger while it brakes. Add `points` to what the lamps are fixed to. The glass is in brakeGlass.js.
+export function createTailGlow(lamps) {
+  const halo = createTailHalo(lamps.length);
+  halo.show(lamps);
   let nightfall = 0;
+  let isBraking = false;
+
+  function show() {
+    const strength = getHaloStrength(nightfall, isBraking);
+    halo.setStrength(strength);
+    halo.points.visible = strength > 0;
+  }
 
   // From 0 by day to 1 at night.
   function setNightfall(amount) {
     nightfall = amount;
-    glow.points.visible = amount > 0;
+    show();
   }
 
-  function update(speed, dt) {
-    const isBraking = readBrake(speed, dt);
-    glow.setStrength(nightfall * (isBraking ? OWN.braking : OWN.driving));
+  function setBraking(isOn) {
+    isBraking = isOn;
+    show();
   }
 
-  setNightfall(0);
-  return { points: glow.points, setNightfall, update };
+  show();
+  return { points: halo.points, setNightfall, setBraking };
 }

@@ -233,3 +233,55 @@ export function addHelmet(shape, { isOpen, hasStripe, hasStrap }) {
   else if (shape.isDetailed) addSideFlash(shape, detail.patch);
   if (hasStrap && shape.isDetailed) addStrap(shape);
 }
+
+// A band of `colour` along the lower edge of an open helmet, from ear to ear round the back.
+export function addHelmetRim(shape, colour) {
+  const reach = 112;
+  addPatch(shape, colour, {
+    middle: 180,
+    reach,
+    lift: 0.003,
+    steps: 10,
+    getHeights(share) {
+      const edge = getOpenEdge((180 + share * reach) * DEGREE);
+      return [edge + 0.002, edge + 0.021];
+    }
+  });
+}
+
+// Flowers of five petals in `colour`, painted on both sides of a helmet.
+export function addHelmetFlowers({ add }, colour) {
+  // [degrees from the middle of the face, height, metres that a petal is long]
+  const places = [
+    [98, 1.655, 0.03],
+    [126, 1.615, 0.024],
+    [128, 1.7, 0.021]
+  ];
+  // [share of its length, half its width as a share of that]
+  const outline = [
+    [0.12, 0.05],
+    [0.62, 0.3],
+    [1, 0.03]
+  ];
+  for (const side of SIDES) {
+    for (const [degrees, height, length] of places) {
+      for (let petal = 0; petal < 5; petal++) {
+        const turn = (petal / 5) * Math.PI * 2 + degrees;
+        const rows = outline.map(([along, width]) =>
+          [-1, 0, 1].map((edge) => {
+            const across =
+              (Math.cos(turn) * along - Math.sin(turn) * edge * width) * length;
+            const up = (Math.sin(turn) * along + Math.cos(turn) * edge * width) * length;
+            // The shell is about 0.13 m from its middle.
+            return getShellPoint(
+              side * (degrees * DEGREE + across / 0.13),
+              height + up,
+              0.0025
+            );
+          })
+        );
+        add(colour, sculpt(rows, { isClosed: false }));
+      }
+    }
+  }
+}

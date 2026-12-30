@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createBrakeLight } from '../shared/traffic/brakeLight.js';
+import { getHaloStrength } from '../client/world/tailGlow.js';
+import { createBrakeLight, isBrakePressed } from '../shared/traffic/brakeLight.js';
 
 const dt = 1 / 60;
 
@@ -28,5 +29,33 @@ describe('a brake light', () => {
     expect(isOn[0]).toBe(true);
     expect(isOn.at(-1)).toBe(false);
     expect(changes).toHaveLength(1);
+  });
+});
+
+describe('the brake pedal', () => {
+  const press = (controls, speed) =>
+    isBrakePressed({ throttle: 0, brake: 0, steer: 0, ...controls }, speed);
+
+  it('counts while driving forward, and the handbrake while standing too', () => {
+    expect(press({ throttle: -1 }, 9)).toBe(true);
+    expect(press({ brake: 1 }, 9)).toBe(true);
+    expect(press({ brake: 1 }, 0)).toBe(true);
+  });
+
+  it('does not count for rolling, speeding up, going back or lying on the road', () => {
+    expect(press({}, 9)).toBe(false);
+    expect(press({}, 0)).toBe(false);
+    expect(press({ throttle: 1 }, 9)).toBe(false);
+    expect(press({ throttle: -1 }, -3)).toBe(false);
+    expect(press({ brake: 1, isSliding: true }, 9)).toBe(false);
+  });
+});
+
+describe('the shine round a tail lamp', () => {
+  it('is there by day only while braking, and stronger at night', () => {
+    expect(getHaloStrength(0, false)).toBe(0);
+    expect(getHaloStrength(0, true)).toBeGreaterThan(0);
+    expect(getHaloStrength(1, true)).toBeGreaterThan(getHaloStrength(0, true));
+    expect(getHaloStrength(1, true)).toBeGreaterThan(2 * getHaloStrength(1, false));
   });
 });

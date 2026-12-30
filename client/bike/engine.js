@@ -4,15 +4,16 @@ import { SILENCER_END } from './measures.js';
 import { createBlock, createDrum, createPipe, SIDES } from './shapes.js';
 
 // Leaning a little forward, like the cylinder it stands for.
-const CYLINDER = { lean: 0.28, y: 0.4, z: -0.13, fins: 8 };
+const CYLINDER = { y: 0.4, z: -0.13 };
+const CLASSIC = { lean: 0.28, fins: 8, girth: 1 };
 
 // Moves a part that was made standing on y = 0 onto the crankcase.
-const onCrankcase = (geometry) =>
-  geometry.rotateX(-CYLINDER.lean).translate(0, CYLINDER.y, CYLINDER.z);
+const onCrankcase = (geometry, { lean, girth }) =>
+  geometry.scale(girth, 1, girth).rotateX(-lean).translate(0, CYLINDER.y, CYLINDER.z);
 
 // Cooling fins round the cylinder, with its head and the cover of the valves on top.
-function createCylinder() {
-  const { fins } = CYLINDER;
+function createCylinder({ fins }) {
+  const gap = 0.196 / fins;
   return {
     metalDark: [
       box(0.105, 0.2, 0.115, 0, 0.12, 0),
@@ -20,8 +21,8 @@ function createCylinder() {
     ],
     engine: [
       ...Array.from({ length: fins }, (_, i) => {
-        const size = i > 4 ? 0.02 : 0;
-        return box(0.165 + size, 0.007, 0.17 + size, 0, 0.045 + i * 0.0245, 0);
+        const size = i > fins / 2 ? 0.02 : 0;
+        return box(0.165 + size, 0.007, 0.17 + size, 0, 0.045 + i * gap, 0);
       }),
       box(0.12, 0.02, 0.14, 0, 0.245, 0)
     ],
@@ -53,10 +54,12 @@ function createCover(side, { y, z, radius, out }) {
   };
 }
 
-// Crankcase, cylinder, carburettor and the pedal for the gears.
-export function createEngine() {
-  const cylinder = createCylinder();
-  Object.values(cylinder).flat().forEach(onCrankcase);
+// Crankcase, cylinder, carburettor and the pedal for the gears. The cylinder leans forward by `lean` radians and is `girth` times as
+// thick as the classic one.
+export function createEngine(shape = {}) {
+  const own = { ...CLASSIC, ...shape };
+  const cylinder = createCylinder(own);
+  for (const part of Object.values(cylinder).flat()) onCrankcase(part, own);
   return [
     cylinder,
     createCover(1, { y: 0.325, z: -0.06, radius: 0.098, out: 0.125 }),
@@ -107,7 +110,7 @@ export function createEngine() {
 }
 
 // Something round about the line of the silencer, from an `outline` of [radius, metres along].
-function turnOnPipe(outline, segments) {
+export function turnOnPipe(outline, segments) {
   return new THREE.LatheGeometry(
     outline.map(([radius, along]) => new THREE.Vector2(radius, along)),
     segments
@@ -130,20 +133,21 @@ export function createSilencerSleeve() {
   );
 }
 
+const SILENCER = [
+  [0.016, 0],
+  [0.034, 0.05],
+  [0.045, 0.085],
+  [0.047, 0.1],
+  [0.047, 0.45],
+  [0.043, 0.475],
+  [0.026, 0.48],
+  [0.024, 0.45],
+  [0, 0.45]
+];
+
 // Pipe that bends down from the front of the cylinder and runs back under the engine to the
-// silencer on the right.
-export function createExhaust() {
-  const silencer = [
-    [0.016, 0],
-    [0.034, 0.05],
-    [0.045, 0.085],
-    [0.047, 0.1],
-    [0.047, 0.45],
-    [0.043, 0.475],
-    [0.026, 0.48],
-    [0.024, 0.45],
-    [0, 0.45]
-  ];
+// silencer on the right, whose `outline` is that of turnOnPipe. All of them end at SILENCER_END.
+export function createExhaust(silencer = SILENCER) {
   return {
     silencer: [
       createPipe(

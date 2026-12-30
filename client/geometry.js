@@ -182,6 +182,9 @@ function fillInAttributes(geometries) {
 // chrome, shine like the real thing, and `roughness` is for all the others.
 export function mergeColoured(colours, parts, roughness = 0.85) {
   const isMixed = hasFinishes(Object.keys(colours));
+  // Where each part lies in the mesh, for recolour.js.
+  const ranges = [];
+  let start = 0;
   const geometries = Object.entries(colours).flatMap(([name, value]) => {
     const colour = new THREE.Color(value);
     const shaded = new THREE.Color();
@@ -190,6 +193,8 @@ export function mergeColoured(colours, parts, roughness = 0.85) {
       .map((geometry) => {
         const mergeable = toMergeable(geometry);
         const { count } = mergeable.attributes.position;
+        ranges.push({ name, start, count, colour: value });
+        start += count;
         const values = new Float32Array(count * 3);
         const { shade } = mergeable.attributes;
         for (let i = 0; i < count; i++) {
@@ -203,8 +208,10 @@ export function mergeColoured(colours, parts, roughness = 0.85) {
   });
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
   if (isMixed) useFinishes(material);
+  const merged = mergeGeometries(fillInAttributes(geometries));
+  merged.userData.ranges = ranges;
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(mergeGeometries(fillInAttributes(geometries)), material));
+  group.add(new THREE.Mesh(merged, material));
   return group;
 }
 

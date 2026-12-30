@@ -1,10 +1,21 @@
 import { schema, t } from '@colyseus/schema';
 
+// The look of a player's vehicles, as in shared/looks.js.
+export const LookState = schema({
+  auto: t.string(),
+  bike: t.string(),
+  text: t.string(),
+  textStyle: t.string(),
+  bottomText: t.string()
+});
+
 // What every player in a room can see about one of them.
 export const PlayerState = schema({
   name: t.string(),
   // The number of shared/numberPlates.js on their vehicle.
   plate: t.string(),
+  // Chosen before they came in, and the same until they leave.
+  look: t.ref(LookState),
   horn: t.string(),
   // One of shared/vehicles.js, drawn anew for each match.
   vehicle: t.string(),

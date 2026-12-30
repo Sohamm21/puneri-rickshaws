@@ -1,5 +1,6 @@
 import { MATCH } from '../../shared/config.js';
 import { setText } from './boardParts.js';
+import { createCountdownOverlay } from './countdownOverlay.js';
 import { formatTime } from './formatTime.js';
 import { createGoalBoard } from './goalBoard.js';
 import { describeEvent } from './matchLines.js';
@@ -25,6 +26,7 @@ export function createMatchHud() {
   const showRanking = createRankingBoard();
   const showGoal = createGoalBoard();
   const packets = [...find('hud-gutka').children];
+  const countdown = createCountdownOverlay();
   let messageTimer = null;
 
   // Shows a view of shared/match/match.js to the player `myId`.
@@ -69,9 +71,10 @@ export function createMatchHud() {
   function setVisible(isVisible) {
     hud.hidden = !isVisible;
     if (isVisible) return;
+    countdown.hide();
     message.hidden = true;
     clearTimeout(messageTimer);
   }
 
-  return { show, update, tell, setVisible };
+  return { show, update, tell, count: countdown.show, setVisible };
 }

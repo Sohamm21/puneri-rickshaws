@@ -2,6 +2,7 @@ import { matchMaker, Room, ServerError } from '@colyseus/core';
 import { ROOM, STREET_SHARING } from '../shared/config.js';
 import { findChatSound } from '../shared/chatSounds.js';
 import { cleanHorn } from '../shared/horns.js';
+import { cleanLook } from '../shared/looks.js';
 import { cleanPlate, makePlate } from '../shared/numberPlates.js';
 import { loadMap } from '../shared/maps/index.js';
 import { cleanMode, DEFAULT_MODE, hasTeams, isMode } from '../shared/modes.js';
@@ -32,7 +33,7 @@ import { letPlayersCrash } from './playerCrashes.js';
 import { letShove } from './lyingBikes.js';
 import { createRoomMatch } from './roomMatch.js';
 import { releaseCode, reserveCode } from './roomCodes.js';
-import { PlayerState, RoomState } from './roomState.js';
+import { LookState, PlayerState, RoomState } from './roomState.js';
 import { createRoomStreet } from './roomStreet.js';
 
 const DEFAULT_NAME = 'Rickshawala';
@@ -116,6 +117,8 @@ export class MatchRoom extends Room {
     const player = new PlayerState();
     player.name = makeNameUnique(cleanName(options?.name) || DEFAULT_NAME, takenNames);
     player.plate = cleanPlate(options?.plate) || makePlate();
+    // Pages from before there were looks send none, and get the usual one.
+    player.look = new LookState().assign(cleanLook(options?.look));
     player.horn = cleanHorn(options?.horn);
     player.isConnected = true;
     player.isReady = false;

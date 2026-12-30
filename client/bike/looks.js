@@ -2,6 +2,7 @@ import { lerp } from '../../shared/math.js';
 import { getTorsoPoint } from '../world/street/bodyShape.js';
 import { PERSON_COLOURS } from '../world/street/personMesh.js';
 import { sculpt } from '../world/street/roundedShape.js';
+import { addHelmetFlowers, addHelmetRim } from '../world/traffic/helmet.js';
 import { describeRider } from '../world/traffic/riderModel.js';
 
 const YELLOW = 0xf2ab05;
@@ -37,7 +38,11 @@ function dress(look) {
       ...kind,
       addHeadwear(shape) {
         addHeadwear(shape);
-        if (shape.isDetailed) shape.add('collarEdge', createCollarEdge(shape));
+        if (!shape.isDetailed) return;
+        shape.add('collarEdge', createCollarEdge(shape));
+        // Only some looks show these, see dressInPaint.
+        addHelmetRim(shape, 'helmetRim');
+        addHelmetFlowers(shape, 'helmetFlower');
       }
     },
     colours: {
@@ -45,10 +50,22 @@ function dress(look) {
       ...kind.colours,
       denim: 0x3f5474,
       dyed: look.shirt,
-      collarEdge: YELLOW
+      collarEdge: YELLOW,
+      helmetRim: YELLOW,
+      helmetFlower: YELLOW
     }
   };
 }
+
+// The helmet and collar of getRiderPaint, for recolour.js.
+export const dressInPaint = ({ helmet, piping, stripe, rim, flower }) => ({
+  helmet: { colour: helmet },
+  collarEdge: { colour: piping },
+  // The band over the top.
+  lenses: stripe ? { colour: stripe } : {},
+  helmetRim: rim ? { colour: rim } : { isHidden: true },
+  helmetFlower: flower ? { colour: flower } : { isHidden: true }
+});
 
 export const RIDER_LOOK = dress(RIDER);
 // The rider without a head, for a camera in its place.

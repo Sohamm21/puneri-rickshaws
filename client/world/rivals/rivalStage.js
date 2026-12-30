@@ -1,3 +1,4 @@
+import { pause } from '../../pause.js';
 import { prepareShaders, warmUp } from '../warmUp.js';
 import { createRivals } from './index.js';
 
@@ -31,12 +32,22 @@ export function createRivalStage({ renderer, scene, camera, getNightfall, ...opt
     rivals.setNightfall(getNightfall());
   }
 
-  // Gets the autos of the others ready, and with `hasBikes` their bikes as well. Does nothing more if that has
-  // been done.
-  async function prepare({ hasBikes }) {
+  // Builds what the looks of the others need one by one, so that nothing stops when somebody drives up.
+  async function addLooks(looks) {
+    for (const look of looks) {
+      const isNew = rivals.prepareLook(look);
+      await pause();
+      if (isNew) await prepareGroup(rivals.group);
+    }
+  }
+
+  // Gets the autos of the others ready, and with `hasBikes` their bikes as well. `looks` are those of shared/looks.js that
+  // the others have chosen. Does nothing more if that has been done.
+  async function prepare({ hasBikes, looks = [] }) {
     autosReady ??= addAutos();
     if (hasBikes) bikesReady ??= addBikes();
     await Promise.all([autosReady, bikesReady]);
+    await addLooks(looks);
   }
 
   // Shows the other players as listed by roomConnection.js, or nobody. `viewer` is where they are heard.

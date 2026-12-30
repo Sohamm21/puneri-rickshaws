@@ -17,13 +17,26 @@ export function drawText(context, text, { x, y, size, maxWidth, colour }) {
   context.fillText(text, x, y, maxWidth);
 }
 
-function getKey({ name, colour }) {
-  return `${name}|${colour}`;
+// A sign with a `design` always has a picture of its own.
+function getKey({ name, colour, distance, design }) {
+  return design ? `${design}|${distance}` : `${name}|${colour}`;
 }
 
 // Draws every sign into one shared texture, so all of them cost a single draw call. Signs with
-// the same name and colour share one picture. Each sign needs name, colour, x, y, z, yaw, width.
-export function createSignAtlas(signs, { columns, cellWidth, cellHeight, draw }) {
+// the same name and colour share one picture. Each sign needs name, colour, x, y, z, yaw, width. `glow` is how much a
+// board shines by day, and `nightGlow` how many times as much at night.
+export function createSignAtlas(
+  signs,
+  {
+    columns,
+    cellWidth,
+    cellHeight,
+    draw,
+    glow = 0.2,
+    nightGlow = SIGN_GLOW,
+    roughness = 0.6
+  }
+) {
   const pictures = [...new Map(signs.map((sign) => [getKey(sign), sign])).values()];
   const cells = new Map(pictures.map((sign, i) => [getKey(sign), i]));
   const rows = Math.ceil(pictures.length / columns);
@@ -32,7 +45,11 @@ export function createSignAtlas(signs, { columns, cellWidth, cellHeight, draw })
     pictures.forEach((sign, i) => {
       context.save();
       context.translate((i % columns) * cellWidth, Math.floor(i / columns) * cellHeight);
-      context.fillStyle = sign.colour;
+      // Nothing reaches into the picture beside it.
+      context.beginPath();
+      context.rect(0, 0, cellWidth, cellHeight);
+      context.clip();
+      context.fillStyle = sign.colour ?? '#ffffff';
       context.fillRect(0, 0, cellWidth, cellHeight);
       draw(context, sign);
       context.restore();
@@ -60,10 +77,10 @@ export function createSignAtlas(signs, { columns, cellWidth, cellHeight, draw })
   });
   const material = new THREE.MeshStandardMaterial({
     map,
-    roughness: 0.6,
+    roughness,
     emissive: 0xffffff,
     emissiveMap: map,
-    emissiveIntensity: 0.2
+    emissiveIntensity: glow
   });
-  return new THREE.Mesh(mergeGeometries(planes), glowAtNight(material, SIGN_GLOW));
+  return new THREE.Mesh(mergeGeometries(planes), glowAtNight(material, nightGlow));
 }

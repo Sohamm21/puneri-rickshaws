@@ -15,15 +15,29 @@ export async function createRivalBikes(most, surroundings) {
   // Which bike each player has, by their id. It stays the same one, because it remembers its fall.
   const taken = new Map();
 
-  // The bike of the player `id` with their number `plate`, or undefined if there are none left.
-  function get(id, plate) {
+  // The bike of the player `id` with their number `plate` and `look`, or undefined if there are none left.
+  function get(id, { plate, look }) {
     if (!taken.has(id) && free.length > 0) {
       const bike = free.pop();
       bike.setPlate(plate);
+      bike.setLook(look);
       taken.set(id, bike);
     }
     return taken.get(id);
   }
+
+  const seen = new Set(['classic']);
+
+  // Builds what a look needs before a bike with it drives up, on one that nobody has. Returns whether that was new.
+  function prepare(look) {
+    if (seen.has(look.bike) || free.length === 0) return false;
+    seen.add(look.bike);
+    free.at(-1).setLook(look);
+    return true;
+  }
+
+  // Gives the bike of a player another look, if they have one.
+  const dress = (id, look) => taken.get(id)?.setLook(look);
 
   // Takes away the bike of somebody who left.
   function release(id) {
@@ -42,5 +56,5 @@ export async function createRivalBikes(most, surroundings) {
   const getPeopleOnRoad = () =>
     [...taken.values()].flatMap((bike) => bike.getPeopleOnRoad());
 
-  return { group, get, release, getPeopleOnRoad, setNightfall };
+  return { group, get, prepare, dress, release, getPeopleOnRoad, setNightfall };
 }

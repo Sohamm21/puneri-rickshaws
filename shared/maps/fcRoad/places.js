@@ -22,16 +22,17 @@ export const SHOPS = [
   { distance: 721, side: 'east', name: 'Starbucks', marathi: 'स्टारबक्स', colour: '#0b5a3c', stock: 'dining' }
 ];
 
-// Our own jokes. The road is full of hoardings, but no real advert is copied.
+// Our own patya: a rule or an offer first, and the sting in the last line. The road is full of hoardings, but no real
+// advert is copied. `design` is a layout of client/world/street/billboardPictures.js.
 export const BILLBOARDS = [
-  { distance: 186, side: 'east', marathi: 'दुपारी १ ते ४ बंद', name: 'Closed 1 to 4. Do not ask why.', colour: '#5b2a86' },
-  { distance: 212, side: 'east', marathi: 'पत्ता विचारू नये', name: 'We also do not know the way.', colour: '#7a3414' },
-  { distance: 214, side: 'west', marathi: 'घर घ्या, पार्किंग शोधा', name: '2 BHK. Parking not included.', colour: '#46307c' },
-  { distance: 330, side: 'east', marathi: 'सहल: कात्रज ते कात्रज', name: 'Holiday package. Traffic included.', colour: '#ece8dd', textColour: '#5a2a80' },
-  { distance: 412, side: 'west', marathi: 'पोस्टर लावू नये', name: 'This poster says no posters.', colour: '#e6e2d8', textColour: '#a3201a' },
-  { distance: 466, side: 'east', marathi: 'कोंडी? चहा घ्या.', name: 'Stuck in traffic? Have chai.', colour: '#167a86' },
-  { distance: 650, side: 'west', marathi: 'सात दिवसांत इंग्लिश', name: 'Learn English in 7 days. Fees first.', colour: '#b0261f' },
-  { distance: 806, side: 'east', marathi: 'हॉर्न वाजवून काय मिळाले?', name: 'You honked. Now what?', colour: '#1c4a86' }
+  { distance: 186, side: 'east', lines: ['पार्किंग विचारू नये', 'पुण्यात जागा', 'फक्त मनात असते'], design: 'notice', band: '#7a221b', paper: '#e6dfcf' },
+  { distance: 212, side: 'east', lines: ['पत्ता सांगितला जाईल', 'बरोबर असेलच', 'असे नाही'], design: 'notice', band: '#1f3d5c', paper: '#dfe0da' },
+  { distance: 214, side: 'west', lines: ['2 BHK फक्त ९९ लाखांत', 'पाणी नाही, पार्किंग नाही', 'शेजारी फुकट'], design: 'builder' },
+  { distance: 330, side: 'east', lines: ['हेल्मेट घाला', 'डोकं नसलं तरी', 'केस वाचतील'], design: 'advice', picture: 'helmet' },
+  { distance: 412, side: 'west', lines: ['येथे पोस्टर लावू नये', 'नाहीतर तुमचाच फोटो', '"हरवले आहेत" म्हणून लावू'], design: 'notice', band: '#2f4a34', paper: '#e3d9b8' },
+  { distance: 466, side: 'east', lines: ['सिग्नल लाल आहे', 'हॉर्न वाजवून', 'तो हिरवा होत नाही'], design: 'advice', picture: 'signal' },
+  { distance: 650, side: 'west', lines: ['वधू पाहिजे', 'मुलगा पुण्याचा आहे', 'बाकी अपेक्षा ठेवू नये'], design: 'marriage' },
+  { distance: 806, side: 'east', lines: ['एवढी घाई आहे?', 'मग काल', 'निघायचं होतं'], design: 'road' }
 ];
 
 // Campus grounds with old trees instead of shops. Real institutions keep their names. One with

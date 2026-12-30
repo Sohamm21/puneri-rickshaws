@@ -1,4 +1,6 @@
 import { BIKE } from '../../shared/config.js';
+import { recolour } from '../recolour.js';
+import { dressInPaint } from './looks.js';
 import { easeBetween, smoothingFactor } from '../../shared/math.js';
 import { isSliding, stopSliding } from '../../shared/people/fallenPerson.js';
 import { createRemount, createSteps, fromPlace } from './remount.js';
@@ -46,6 +48,7 @@ export function createReturningRider({
 
   // Starts at the seat, which is `seatBack` metres behind the middle of the bike.
   function start(seatBack) {
+    recolour(body.mesh.geometry, dressInPaint(rider.getPaint()));
     remount.reset();
     walkRound.reset();
     isWalking = false;

@@ -14,6 +14,16 @@
   --enamel: #1f4e79;
   --edge: clamp(1rem, 3.5vw, 4rem);
   --marathi-font: 'Khand', var(--text-font);
+  /* The cards of the menu: the black, yellow and white of the number plate. */
+  --surface: #1b1918;
+  --yellow: #ffc52e;
+  --text: #fbf7ec;
+  --dim: #b3aa9b;
+  /* On a light field. */
+  --field-dim: #6b6358;
+  --fill: #35312d;
+  --fill-strong: #57514a;
+  --control: 2.75rem;
 
   position: fixed;
   inset: 0;
@@ -25,7 +35,7 @@
   background: #4b4e53;
   color: var(--cream);
   color-scheme: dark;
-  font: 1rem/1.4 var(--text-font);
+  font: var(--type-normal) / var(--line-height) var(--text-font);
 }
 
 .poster {
@@ -277,61 +287,146 @@
 /* The card with everything to choose, in the colours of the number plate and the rickshaw: a black body with a yellow
    edge, one yellow button for what most players came for, and white ones for the rest. */
 .panel {
-  --yellow: #ffc52e;
-  --text: #fbf7ec;
-  --dim: #b3aa9b;
-  --fill: #35312d;
-  --fill-strong: #57514a;
-  --control: 2.75rem;
-
   position: relative;
   grid-area: 2 / 1;
   align-self: start;
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   margin-left: var(--edge);
-  padding: 1.75rem 1.4rem 1.4rem;
+  padding: 1.75rem var(--space-5) var(--space-5);
   border-radius: 1.1rem;
-  background: linear-gradient(var(--yellow) 0.35rem, #1b1918 0.35rem);
+  background: linear-gradient(var(--yellow) 0.35rem, var(--surface) 0.35rem);
   box-shadow: 0 1rem 2.5rem rgb(20 20 20 / 40%);
   color: var(--text);
   color-scheme: dark;
 }
 
-.landing .driver,
+/* Who is playing, like the card of a driver: the vehicle, the name and the number. */
+.landing .driver {
+  display: grid;
+  grid-template-columns: 8.25rem minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+}
+
+.driver .problem {
+  grid-column: 1 / -1;
+}
+
+/* The way to the garage: the player's own vehicle, with the word on a white strip. */
+.garage-button {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 5.75rem;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #b4ccd5;
+  color: var(--surface);
+  cursor: pointer;
+  font: var(--weight-strong) var(--type-normal) / 1.9rem var(--text-font);
+}
+
+.garage-picture .look-picture {
+  height: 100%;
+  background: none;
+}
+
+.garage-word {
+  background: var(--text);
+  transition: background 0.15s;
+}
+
+/* An arrow, because the garage opens on top of the page. */
+.garage-word::after {
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-left: 0.5rem;
+  border: solid currentcolor;
+  border-width: 2px 2px 0 0;
+  content: '';
+  transform: translateY(-0.1rem) rotate(45deg);
+}
+
+.garage-button:hover:enabled .garage-word {
+  background: #fff;
+}
+
+.garage-button:active:enabled {
+  transform: scale(0.98);
+}
+
+.garage-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.driver-lines {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Opens the garage at the plate, which the pencil says. */
+.landing #open-plate {
+  min-width: 0;
+  padding: 0 2rem 0 var(--space-3);
+  overflow: hidden;
+  background: url('./landing/icon-pencil.svg') right var(--space-3) center / 1rem
+    no-repeat;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
 .landing .rooms {
   display: grid;
-  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
 }
 
-.landing .driver {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* What the player waits for stands beside the button that ends it. */
+.landing .rooms > :not(.wait, #stop-waiting) {
+  grid-column: 1 / -1;
 }
 
-.landing :is(.text-input, .meter, .plate-field) {
+/* Whatever can be written in is light, so that nobody takes it for a button or a label. */
+.landing :is(.name-field, .meter, .plate-field, .back-text) {
   box-sizing: border-box;
+  min-width: 0;
   height: var(--control);
   border: 0;
   border-radius: 0.6rem;
-  background: var(--fill);
+  background: var(--text);
   box-shadow: none;
-  color: var(--text);
-  font: 600 1rem/1 var(--text-font);
+  color: var(--surface);
+  color-scheme: light;
+  cursor: text;
+  font: var(--weight-strong) var(--type-normal) / 1 var(--text-font);
 }
 
-.landing :is(.text-input, .meter)::placeholder {
-  color: var(--dim);
-  font-weight: 400;
-  letter-spacing: 0;
+.landing .name-field {
+  width: 100%;
+  height: auto;
+  padding: 0 var(--space-3);
+  text-overflow: ellipsis;
+}
+
+.landing :is(.name-field, .back-text input)::placeholder {
+  color: var(--field-dim);
+  font-weight: var(--weight-normal);
   opacity: 1;
 }
 
-/* A name of only wide letters ends in dots instead of half a letter. */
-.landing .text-input {
-  padding: 0 2.1rem 0 0.8rem;
-  background: var(--fill) url('./landing/icon-pencil.svg') right 0.7rem center / 1rem
-    no-repeat;
-  text-overflow: ellipsis;
+.landing :is(.name-field, .meter):hover:enabled,
+.landing :is(.plate-field, .back-text):hover {
+  background-color: #fff;
+}
+
+.landing :is(.name-field, .meter):disabled {
+  background-color: var(--dim);
 }
 
 /* As high as the field. Browsers do not make the line of an input any lower than its letters, so a smaller one would
@@ -340,14 +435,14 @@
   display: flex;
   gap: 0.35em;
   align-items: baseline;
-  padding: 0 0.8rem;
+  padding: 0 var(--space-3);
   line-height: var(--control);
   white-space: nowrap;
 }
 
 /* This part stays the same for everybody. */
 .plate-field span {
-  color: var(--dim);
+  color: var(--field-dim);
 }
 
 .plate-field input {
@@ -362,94 +457,135 @@
   text-transform: uppercase;
 }
 
+/* Everything to press has an edge, and only one thing at a time is yellow. */
 .landing .button {
   min-height: var(--control);
-  border: 0;
+  border: 1.5px solid var(--dim);
   border-radius: 0.6rem;
-  background: var(--text);
-  color: #1b1918;
-  font-size: 1rem;
-  font-weight: 600;
-  transition: background 0.15s;
+  background: none;
+  color: var(--text);
+  font-size: var(--type-normal);
+  font-weight: var(--weight-strong);
+  transition: background-color 0.15s;
 }
 
 .landing .button:hover:enabled {
-  background: #fff;
+  border-color: var(--text);
+  background-color: var(--fill);
+}
+
+.landing .button:active:enabled {
+  background-color: var(--fill-strong);
+  transform: scale(0.98);
 }
 
 .landing .button.is-main,
 .landing .join.is-ready .button:enabled {
+  border-color: var(--yellow);
   background: var(--yellow);
-  color: var(--ink);
-  font-weight: 700;
+  color: var(--surface);
 }
 
 .landing .button.is-main {
-  min-height: 3.25rem;
-  font: 400 1.7rem/1 var(--sign-font);
-  letter-spacing: 0.03em;
+  min-height: 3rem;
 }
 
-.landing :is(.button.is-main, .join.is-ready .button):hover:enabled {
+.landing :is(.button.is-main, .join.is-ready .button):is(:hover, :active):enabled {
+  border-color: #ffd766;
   background: #ffd766;
 }
 
 /* Whoever came with a code wants to join, not to open another room. */
 .landing .rooms:has(.join.is-ready) .button.is-main:enabled {
-  background: var(--text);
-  color: #1b1918;
+  border-color: var(--dim);
+  background: none;
+  color: var(--text);
 }
 
-.landing .button:active:enabled {
-  transform: scale(0.98);
+.landing .rooms:has(.join.is-ready) .button.is-main:hover:enabled {
+  border-color: var(--text);
+  background: var(--fill);
 }
 
+/* Practising, and beside it with what. */
+.landing .alone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem;
+  gap: var(--space-2);
+}
+
+/* The question, the field and its button. */
 .landing .join {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr) 7rem 5rem;
+  gap: var(--space-2);
+  align-items: center;
   margin: 0;
+  font-size: var(--type-small);
+}
+
+/* Not while typing, or the field would jump away. */
+.landing .join.is-invited {
+  order: -1;
 }
 
 .landing .join .button {
-  min-width: 5.5rem;
+  padding-inline: 0;
+}
+
+/* One line for each letter of the code, with a gap between them. */
+.landing .meter::placeholder {
+  color: var(--field-dim);
+  font-weight: var(--weight-normal);
+  letter-spacing: 0.4em;
 }
 
 .landing .meter {
-  min-width: 0;
-  padding: 0 0.8rem;
-  letter-spacing: 0.25em;
-  text-align: left;
-}
-
-/* The words stand in the middle of a thin line. */
-.landing .practice legend {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
+  display: block;
   width: 100%;
-  margin: 0 0 0.7rem;
-  padding: 0;
-  color: var(--dim);
-  font-size: 0.875rem;
-  font-weight: 400;
+  padding: 0 var(--space-3);
+  letter-spacing: 0.15em;
+  text-align: left;
+  text-shadow: none;
 }
 
-.landing .practice legend::before,
-.landing .practice legend::after {
-  flex: 1;
+/* All times in words, because nobody has to guess those. Below everything else, because it matters least. */
+.landing #times {
+  display: flex;
+  padding: var(--space-1);
+}
+
+.landing #times .choice {
+  flex: auto;
+}
+
+.landing #times .choice:has(:checked) {
+  background: var(--fill-strong);
+  color: var(--text);
+}
+
+.landing #times .choice:has(:checked)::before {
+  background: var(--yellow);
+}
+
+.landing #times .choice:not(:has(:checked))::before {
+  display: none;
+}
+
+/* Two icons that nobody mixes up. Screen readers know them by name. */
+#alone-vehicles span {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
   height: 1px;
-  background: rgb(251 247 236 / 18%);
-  content: '';
 }
 
-.practice-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.6rem;
+.landing :is(#times, .is-tabs) .choice:not(:has(:checked)):hover {
+  background: rgb(251 247 236 / 10%);
+  color: var(--text);
 }
 
-/* The vehicles, and a horn or time between its two arrows, are each one strip. */
+/* Tabs, and a horn between its two arrows, are each one strip. */
 .landing .choices {
   position: relative;
   display: grid;
@@ -461,9 +597,11 @@
   background: var(--fill);
 }
 
-.landing #vehicles {
-  grid-template-columns: 1fr 1fr;
-  padding: 0.2rem;
+.landing .is-tabs {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: var(--space-1);
 }
 
 .landing .choices.is-stepper {
@@ -472,7 +610,7 @@
 
 .landing .choice {
   display: flex;
-  gap: 0.4rem;
+  gap: var(--space-2);
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
@@ -481,16 +619,27 @@
   border-radius: 0.45rem;
   background: none;
   color: var(--dim);
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: var(--type-normal);
+  font-weight: var(--weight-strong);
   white-space: nowrap;
+}
+
+/* A finger may also land on the edge of the strip. */
+.landing :is(#times, .is-tabs) .choice {
+  position: relative;
+}
+
+.landing :is(#times, .is-tabs) .choice::after {
+  position: absolute;
+  inset: calc(-1 * var(--space-1)) 0;
+  content: '';
 }
 
 .landing .is-stepper .choice {
   color: var(--text);
 }
 
-.landing #vehicles .choice:has(:checked) {
+.landing .is-tabs .choice:has(:checked) {
   background: var(--fill-strong);
   color: var(--text);
 }
@@ -504,11 +653,11 @@
   mask: var(--icon) center / contain no-repeat;
 }
 
-.landing #vehicles .choice::before {
+.landing :is(#garage-vehicles, #alone-vehicles) .choice::before {
   width: 1.5rem;
 }
 
-.landing #vehicles .choice:has(:checked)::before {
+.landing .is-tabs .choice:has(:checked)::before {
   background: var(--yellow);
 }
 
@@ -555,7 +704,7 @@
   background: none;
   color: var(--yellow);
   cursor: pointer;
-  font: 400 1.6rem/1 var(--text-font);
+  font: var(--weight-normal) var(--type-title) / 1 var(--text-font);
 }
 
 .stepper-arrow:hover {
@@ -570,6 +719,7 @@
 }
 
 .landing .button:disabled {
+  border-color: transparent;
   background: var(--fill);
   color: var(--dim);
   cursor: default;
@@ -582,7 +732,7 @@
 }
 
 /* While waiting for a room only the wait matters. */
-.panel:has(#stop-waiting:not([hidden])) .practice {
+.panel:has(#stop-waiting:not([hidden])) :is(.time, .alone) {
   display: none;
 }
 
@@ -590,8 +740,8 @@
 .landing .wait {
   margin: 0;
   color: #ff9b80;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: var(--type-normal);
+  font-weight: var(--weight-strong);
 }
 
 .landing .wait {
@@ -603,22 +753,24 @@
   position: absolute;
 }
 
-.landing :focus-visible:not(.choice input, .plate-field input, .stepper-arrow),
-.landing .plate-field:focus-within,
+.landing
+  :focus-visible:not(.choice input, .plate-field input, .back-text input, .stepper-arrow),
+.landing :is(.plate-field, .back-text):focus-within,
 .landing .choices:has(:focus-visible) {
   outline: 2px solid var(--yellow, #ffc52e);
   outline-offset: 1px;
 }
 
+/* The strip shows the focus already. */
+.landing .choices .choice:has(:focus-visible) {
+  outline: none;
+}
+
 /* Low windows: everything a little closer together. */
 @media (orientation: landscape) and (height <= 46rem) {
   .panel {
-    gap: 0.75rem;
-    padding: 1.4rem 1.1rem 1.1rem;
-  }
-
-  .landing .button.is-main {
-    min-height: 3rem;
+    gap: var(--space-3);
+    padding: 1.1rem var(--space-4) var(--space-4);
   }
 }
 
@@ -637,9 +789,35 @@
     align-self: center;
     /* Where it is higher than the screen, its top must stay in reach. Older browsers skip this line. */
     align-self: safe center;
-    gap: 0.7rem;
-    margin-block: 0.5rem;
-    padding: 1.15rem 0.9rem 0.9rem;
+    margin-block: var(--space-2);
+    padding: 1.1rem var(--space-3) var(--space-3);
+  }
+
+  .landing .button.is-main {
+    min-height: var(--control);
+  }
+
+  /* There is no room for another line, so a message stands beside the card, level with its field. */
+  .landing :is(.driver, .rooms) {
+    position: relative;
+  }
+
+  .landing .problem:not(:empty) {
+    position: absolute;
+    bottom: 0;
+    left: calc(100% + var(--space-3) + var(--space-2));
+    z-index: 1;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - var(--edge) - var(--board) - 2 * var(--space-3));
+    padding: var(--space-2) var(--space-3);
+    border-radius: 0.6rem;
+    background: var(--surface);
+  }
+
+  .landing #name-error:not(:empty) {
+    top: 0;
+    bottom: auto;
   }
 
   .lockup {
@@ -710,10 +888,10 @@
     grid-area: 3 / 1;
     justify-self: center;
     box-sizing: border-box;
-    gap: 0.85rem;
+    gap: var(--space-3);
     width: min(28rem, 100% - 2 * var(--edge));
     margin: 0 0 var(--bottom);
-    padding: 1.35rem 1.1rem 1.1rem;
+    padding: 1.3rem var(--space-4) var(--space-4);
   }
 
   /* The picture ends behind the board, and there the other one goes on with the same street. Both are
@@ -760,7 +938,7 @@
 @media (width <= 25rem), (orientation: landscape) and (height <= 34rem) {
   .landing .plate-field {
     gap: 0.25em;
-    padding: 0 0.5rem;
+    padding: 0 var(--space-2);
   }
 
   .landing .choices.is-stepper {
@@ -768,19 +946,43 @@
   }
 }
 
-@media (width <= 22rem) {
-  .landing .plate-field {
-    gap: 0.2em;
-    padding: 0 0.4rem;
-    font-size: 0.9rem;
+/* Both number plates in full. */
+@media (width <= 25rem) {
+  .landing .driver {
+    grid-template-columns: 7rem minmax(0, 1fr);
   }
 
-  .landing .choices:is(.is-stepper, #vehicles) .choice::before {
+  .landing #open-plate {
+    padding-right: 1.75rem;
+    background-position-x: right var(--space-2);
+  }
+}
+
+@media (width <= 22rem) {
+  .landing .driver {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+
+  .landing .plate-field {
+    padding: 0 0.4rem;
+  }
+
+  .landing :is(.is-stepper, #garage-vehicles) .choice::before {
     display: none;
   }
 
   .landing .button:not(.is-main) {
     padding-inline: 0.8rem;
+  }
+}
+
+/* An iPhone held sideways with the bars of its browser. */
+@media (orientation: landscape) and (height <= 22rem) {
+  .panel {
+    gap: var(--space-2);
+    margin-block: var(--space-1);
+    padding: 0.85rem var(--space-3) var(--space-2);
   }
 }
 

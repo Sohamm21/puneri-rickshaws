@@ -50,9 +50,10 @@ function finish(passenger) {
 }
 
 // Moves it on by `dt` seconds. Returns the drivers who are out of it now, as { gaveUp, undercut }: those who said
-// nothing in time, and those who could not go any lower.
+// nothing in time, and those who could not go any lower. `price` is then the one that nobody could beat, as
+// { leader, amount }.
 export function updateBargain(passenger, dt) {
-  const out = { gaveUp: [], undercut: [] };
+  const out = { gaveUp: [], undercut: [], price: null };
   const open = listOpen(passenger);
   if (!passenger.bargain) {
     start(passenger, open);
@@ -67,6 +68,7 @@ export function updateBargain(passenger, dt) {
     return out;
   }
   if (bargain.amount <= getFloor(bargain)) {
+    out.price = { leader: bargain.leader, amount: bargain.amount };
     out.undercut = open.map(([id]) => id).filter((id) => id !== bargain.leader);
     for (const id of out.undercut) closeForGood(passenger, id);
     finish(passenger);

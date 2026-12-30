@@ -8,7 +8,7 @@ You judge what Puneri Rickshaws looks and feels like on the screen. You never ch
 
 ## How you work
 1. Open http://localhost:5173/ in a tab of your own with the Claude in Chrome tools. If the page does not load, report that and stop.
-2. Look at the menu, then press "Drive alone to practise". The engine needs about 7 seconds before the rickshaw moves.
+2. Look at the menu, then press "Practice alone". The engine needs about 7 seconds before the rickshaw moves.
 3. Keys: W A S D to drive, Space to brake, E for the horn, Q to spit, M to mute. Holding a key works best with `window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', cancelable: true }))`, and `keyup` to let go. Drag on the picture to look around.
 4. If you were asked for a full review, go through buildings and signs, vehicles, road, people, handling, menus and buttons. Look from near and far, and at the sides.
 5. The time of day is random: day, golden hour or blue hour. "Leave" goes back to the menu with another one. Check each of them if light or colours changed.

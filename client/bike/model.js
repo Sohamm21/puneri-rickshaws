@@ -2,13 +2,10 @@ import * as THREE from 'three';
 import { BIKE } from '../../shared/config.js';
 import { createHornPress } from '../rickshaw/hornPress.js';
 import { createContactShadow, drapeShadow } from '../world/contactShadow.js';
-import { createGrabRail, createSeatAndTail, createTank, TANK } from './bodywork.js';
 import { createBackfire } from './backfire.js';
+import { getBikeShapes, SECTIONS } from './bodies/index.js';
 import { createDisplay } from './display.js';
-import { createCrashGuard, createEngine, createExhaust } from './engine.js';
 import { createFeet, isOnPegs } from './feet.js';
-import { createFillerCap } from './fillerCap.js';
-import { createFrame, createRearEnd, createShocks } from './frame.js';
 import { createCloseHandlebar, createHornButton } from './handlebar.js';
 import { createHeadlamp } from './headlamp.js';
 import { createTailGlow } from '../world/tailGlow.js';
@@ -24,17 +21,18 @@ import {
   TAIL_LAMP
 } from './measures.js';
 import { createPainter } from './paint.js';
+import { getBikePaint, getRiderPaint } from './bikePaints.js';
 import { createPassengerSeat } from './passenger.js';
 import { createRider, RIDER_VIEW_PITCH } from './rider.js';
-import { createOutsideGrips, createSteering } from './steering.js';
-import {
-  createFrontWheel,
-  createLowerFork,
-  createRearWheel,
-  createSwingarm
-} from './wheels.js';
+import { createSkinMaterial } from '../paintings/sheet.js';
+import { getBlankTexture } from '../canvasTexture.js';
 
 const NO_BUMP = { lift: 0, pitch: 0, roll: 0, wheels: { front: 0, rear: 0 } };
+// Drawn for a look without a picture, so that the shader is there before one is needed.
+const NO_ART = new THREE.BufferGeometry().setAttribute(
+  'position',
+  new THREE.BufferAttribute(new Float32Array(9), 3)
+);
 const FORK = new THREE.Vector3(0, Math.cos(STEERING.rake), Math.sin(STEERING.rake));
 
 // A group that turns about a point, whose children are still placed from the middle of the bike.
@@ -81,7 +79,12 @@ function findRoad({ x = 0, y = 0, z = 0, yaw = 0, crossfall = 0, surfaceHeightAt
 export function createBikeModel({ riderDetail = 'close', getGroundHeight = null } = {}) {
   const isClose = riderDetail === 'close';
   const paint = createPainter();
-  const labels = createLabels('');
+  const classic = getBikeShapes('classic');
+  // One mesh for each part that moves by itself.
+  const sections = Object.fromEntries(
+    SECTIONS.map((name) => [name, paint.wrap(classic[name])])
+  );
+  const labels = createLabels('', classic.labels);
   const rider = createRider(riderDetail);
   const passenger = isClose ? createPassengerSeat('near') : null;
   const hornPress = createHornPress();
@@ -91,49 +94,32 @@ export function createBikeModel({ riderDetail = 'close', getGroundHeight = null 
   const tailGlow = createTailGlow([TAIL_LAMP]);
   const backfire = createBackfire();
 
-  const frontWheel = createRollingWheel(
-    'frontWheel',
-    paint(...createFrontWheel()),
-    FRONT_AXLE
-  );
-  const rearWheel = createRollingWheel(
-    'rearWheel',
-    paint(...createRearWheel()),
-    REAR_AXLE
-  );
-  const frontSuspension = new THREE.Group().add(paint(createLowerFork()), frontWheel);
+  const frontWheel = createRollingWheel('frontWheel', sections.frontWheel, FRONT_AXLE);
+  const rearWheel = createRollingWheel('rearWheel', sections.rearWheel, REAR_AXLE);
+  const frontSuspension = new THREE.Group().add(sections.lowerFork, frontWheel);
   frontSuspension.name = 'frontSuspension';
   const swingarm = createHinge('swingarm', SWINGARM_PIVOT);
-  swingarm.content.add(paint(createSwingarm()), rearWheel);
+  swingarm.content.add(sections.swingarm, rearWheel);
 
   const steering = createSteeringHinge();
-  const outsideGrips = paint(...createOutsideGrips());
   steering.content.add(
-    paint(...createSteering()),
+    sections.steering,
     labels.steering,
     headlamp.group,
-    outsideGrips,
+    sections.outsideGrips,
     frontSuspension
   );
   const cockpit = isClose ? createCockpit(paint) : null;
   if (cockpit) steering.content.add(cockpit.group);
 
-  const bodywork = paint(
-    createTank(),
-    createFillerCap(TANK),
-    createSeatAndTail(),
-    createGrabRail(),
-    ...createEngine(),
-    createExhaust(),
-    createCrashGuard(),
-    createFrame(),
-    createShocks(),
-    createRearEnd()
-  );
+  // What is painted on some bikes, over the tank.
+  const art = new THREE.Mesh(NO_ART, createSkinMaterial());
+  art.receiveShadow = true;
 
   // Leans about the line on the road between the wheels.
   const chassis = new THREE.Group().add(
-    bodywork,
+    sections.bodywork,
+    art,
     labels.body,
     swingarm.hinge,
     steering.hinge,
@@ -151,10 +137,11 @@ export function createBikeModel({ riderDetail = 'close', getGroundHeight = null 
   root.add(shadow, suspension);
 
   let isInside = false;
+  let shownLook = 'classic';
   const eyesPlace = new THREE.Vector3();
 
   // `state` is { x, y, z, yaw, crossfall, speed, steer, lean }: `steer` from -1 to 1 turns left, `lean`
-  // is in radians to the right, and `gear` and `fuel` are optional. `bump` is how far the bike and
+  // is in radians to the right, and `gear`, `fuel` and `isBraking` are optional. `bump` is how far the bike and
   // both wheels are lifted, in metres and radians, and `heat` that of its silencer.
   function update(state, { bump = NO_BUMP, heat = 0 } = {}, dt = 0) {
     const {
@@ -165,7 +152,8 @@ export function createBikeModel({ riderDetail = 'close', getGroundHeight = null 
       crossfall = 0,
       speed = 0,
       steer = 0,
-      lean = 0
+      lean = 0,
+      isBraking = false
     } = state;
     root.position.set(x, y, z);
     root.rotation.set(0, yaw, crossfall);
@@ -173,7 +161,8 @@ export function createBikeModel({ riderDetail = 'close', getGroundHeight = null 
     suspension.position.y = bump.lift;
     suspension.rotation.set(bump.pitch, 0, bump.roll);
     chassis.rotation.z = -lean;
-    tailGlow.update(speed, dt);
+    paint.brakeGlass.setLit(isBraking);
+    tailGlow.setBraking(isBraking);
     backfire.update(heat, dt);
     const angle = steer * STEERING.turn;
     steering.turning.rotation.y = angle;
@@ -209,7 +198,7 @@ export function createBikeModel({ riderDetail = 'close', getGroundHeight = null 
     // The hand on his shoulder would be right before his eyes.
     passenger.root.visible = !isInside;
     cockpit.group.visible = isInside;
-    outsideGrips.visible = !isInside;
+    sections.outsideGrips.visible = !isInside;
   }
 
   // Where the rider looks from, in the world.
@@ -223,6 +212,31 @@ export function createBikeModel({ riderDetail = 'close', getGroundHeight = null 
     return chassis.localToWorld(new THREE.Vector3(x, y, z));
   }
 
+  // Puts the lamps where they are on a body.
+  function placeLamps({ headlamp: front, tailLamp }) {
+    headlamp.setPlace(front);
+    paint.brakeGlass.setMiddle(tailLamp);
+    tailGlow.points.position.set(0, tailLamp.y - TAIL_LAMP.y, tailLamp.z - TAIL_LAMP.z);
+  }
+
+  // Gives it a look of shared/looks.js: its body, paint and words, and the helmet of its rider.
+  function setLook({ bike }) {
+    if (bike === shownLook) return;
+    shownLook = bike;
+    const shapes = getBikeShapes(bike);
+    for (const name of SECTIONS) sections[name].geometry = shapes[name];
+    art.geometry = shapes.art?.shape ?? NO_ART;
+    art.material.map = shapes.art?.picture ?? getBlankTexture();
+    labels.setShapes(shapes.labels);
+    placeLamps(shapes);
+    // What only the rider sees is his own.
+    paint.repaint(getBikePaint(bike));
+    const riderPaint = getRiderPaint(bike);
+    labels.setLook(bike);
+    rider.setPaint(riderPaint);
+    cockpit?.display.setPaint(riderPaint);
+  }
+
   // Lights its lamps, from 0 by day to 1 at night.
   function setNightfall(amount) {
     headlamp.setNightfall(amount);
@@ -232,6 +246,8 @@ export function createBikeModel({ riderDetail = 'close', getGroundHeight = null 
   return {
     root,
     chassis,
+    // The soft one on the road below it.
+    shadow,
     wheels: [frontWheel, rearWheel],
     rider,
     passenger,
@@ -247,6 +263,7 @@ export function createBikeModel({ riderDetail = 'close', getGroundHeight = null 
     setPassenger: passenger?.show,
     // Paints a number of shared/numberPlates.js on its plates.
     setPlate: labels.setPlate,
+    setLook,
     setNightfall
   };
 }

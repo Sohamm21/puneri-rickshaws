@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getGear } from '../client/bike/display.js';
 import { GRIP, PASSENGER_PEG, RIDER_PEG } from '../client/bike/measures.js';
 import { createBikeModel } from '../client/bike/model.js';
+import { BIKE_LOOKS } from '../shared/looks.js';
 
 const FOLDER = new URL('../client/bike/', import.meta.url);
 const context = new Proxy(
@@ -125,6 +126,30 @@ describe('bike taxi', () => {
     expect(other.triangles).toBeLessThanOrEqual(outside.triangles);
   });
 
+  it.each(BIKE_LOOKS.map(({ id }) => id))(
+    'is no dearer as %s, and stands on the same wheels',
+    (id) => {
+      const classic = countDrawn(bike);
+      const other = createBikeModel();
+      other.setLook({ bike: id });
+      const drawn = countDrawn(other);
+      expect(drawn.triangles).toBeLessThanOrEqual(classic.triangles * 1.05);
+      expect(drawn.calls).toBeLessThanOrEqual(12);
+      other.root.updateMatrixWorld(true);
+      for (const wheel of other.wheels)
+        expect(new Box3().setFromObject(wheel, true).min.y).toBeCloseTo(0, 2);
+      other.root.traverseVisible(({ isMesh, geometry }) => {
+        if (!isMesh) return;
+        const { position } = geometry.attributes;
+        expect(position.array.every(Number.isFinite)).toBe(true);
+      });
+      other.showFromInside(true);
+      other.setLook({ bike: 'classic' });
+      other.showFromInside(false);
+      expect(countDrawn(other)).toEqual(classic);
+    }
+  );
+
   it('rolls its wheels forwards and leans to the right', () => {
     const before = bike.wheels[0].rotation.x;
     bike.update({ speed: 3, lean: 0.3 }, {}, 0.1);
@@ -162,7 +187,8 @@ describe('bike taxi', () => {
     const isBrand = names.map((name) =>
       name.replace(/./g, (letter) => String.fromCharCode(letter.charCodeAt(0) - 1))
     );
-    for (const file of readdirSync(FOLDER)) {
+    const files = readdirSync(FOLDER, { recursive: true });
+    for (const file of files.filter((name) => name.endsWith('.js'))) {
       const words = readFileSync(new URL(file, FOLDER), 'utf8').toLowerCase();
       for (const name of isBrand) expect(words).not.toMatch(new RegExp(`\\b${name}\\b`));
     }

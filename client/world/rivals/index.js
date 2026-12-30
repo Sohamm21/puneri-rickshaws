@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { BIKE, RIVALS, ROOM, SMOKE } from '../../../shared/config.js';
 import { unpackPlayer } from '../../../shared/moves.js';
 import { countBikes } from '../../../shared/teams.js';
+import { cleanLook } from '../../../shared/looks.js';
 import { getLyingFootprint, isFlat } from '../../../shared/lyingBike.js';
+import { createBrakeLight } from '../../../shared/traffic/brakeLight.js';
 import { getVehicleNumbers } from '../../../shared/vehicles.js';
 import { createMoveTimeline } from '../../network/moveTimeline.js';
+import { createBackText } from '../../rickshaw/backText.js';
 import { createNumberPlates } from '../../rickshaw/numberPlates.js';
 import { createRideHeight } from '../../rickshaw/rideHeight.js';
 import { createLead } from './lead.js';
@@ -46,15 +49,44 @@ export function createRivals({
     bikes = built;
   }
 
-  // The plates of an auto. They are placed by rivalModel.js, which draws the autos themselves.
-  function addPlates(plate) {
+  // The plates of an auto and the text on its back. They are placed by rivalModel.js, which draws the autos themselves.
+  function addSigns(plate) {
     const plates = createNumberPlates(plate);
-    plates.mesh.matrixAutoUpdate = false;
-    // The shape does not say where it is, so it would be hidden at the wrong time.
-    plates.mesh.frustumCulled = false;
-    plates.mesh.visible = false;
-    group.add(plates.mesh);
-    return plates;
+    const text = createBackText();
+    const root = new THREE.Group().add(plates.mesh, text.mesh);
+    root.matrixAutoUpdate = false;
+    root.visible = false;
+    // Their shapes do not say where they are, so they would be hidden at the wrong time.
+    for (const { mesh } of [plates, text]) mesh.frustumCulled = false;
+    group.add(root);
+    return {
+      root,
+      setLook(look) {
+        plates.setLook(look);
+        text.setLook(look);
+      },
+      dispose() {
+        plates.dispose();
+        text.dispose();
+      }
+    };
+  }
+
+  // Gives a rival the look that they have chosen, if it is another one than before.
+  function dress(id, rival, look) {
+    if (rival.sentLook === look && rival.look) return;
+    rival.sentLook = look;
+    rival.look = cleanLook(look);
+    rival.signs?.setLook(rival.look);
+    if (rival.signs) autos.prepare(rival.look.auto);
+    bikes?.dress(id, rival.look);
+  }
+
+  // Builds what a look of shared/looks.js needs before it is first seen. Returns whether something was new.
+  function prepareLook(look) {
+    const chosen = cleanLook(look);
+    const isNewAuto = autos.prepare(chosen.auto);
+    return bikes?.prepare(chosen) || isNewAuto;
   }
 
   function add(id, { name, colour, plate, vehicle, horns, bangs, falls, smokes, spits }) {
@@ -64,7 +96,10 @@ export function createRivals({
       label,
       plate,
       // On a bike they are part of its labels.
-      plates: vehicle === 'bike' ? null : addPlates(plate),
+      signs: vehicle === 'bike' ? null : addSigns(plate),
+      // As it came, to see whether it is another one, and tidied up. See dress.
+      sentLook: null,
+      look: null,
       vehicle,
       horns,
       bangs,
@@ -82,6 +117,8 @@ export function createRivals({
       timeline: createMoveTimeline(),
       lead: createLead(),
       bumps: createRivalBumps(vehicle),
+      // Nobody sends their pedals, so it is guessed from the speed.
+      readBrake: createBrakeLight(),
       applyRideHeight: createRideHeight(getRoadHeight, getVehicleNumbers(vehicle)),
       travelled: 0,
       state: null
@@ -89,11 +126,11 @@ export function createRivals({
   }
 
   function remove(id) {
-    const { label, plates } = rivals.get(id);
+    const { label, signs } = rivals.get(id);
     group.remove(label.sprite);
     label.dispose();
-    if (plates) group.remove(plates.mesh);
-    plates?.dispose();
+    if (signs) group.remove(signs.root);
+    signs?.dispose();
     bikes?.release(id);
     rivals.delete(id);
   }
@@ -105,8 +142,7 @@ export function createRivals({
     if (rival.nextFall.left > 0) return;
     const { side } = rival.nextFall;
     Object.assign(rival, { nextFall: null, sinceFall: 0, fallSide: side });
-    if (rival.vehicle === 'bike')
-      bikes?.get(id, rival.plate)?.fallOver(rival.state, side);
+    if (rival.vehicle === 'bike') bikes?.get(id, rival)?.fallOver(rival.state, side);
   }
 
   // Lets the bike of a rival bang, or notes that it fell, if one of the counters has moved on. `viewer` hears it.
@@ -117,7 +153,7 @@ export function createRivals({
     const { state } = rival;
     // Everybody is drawn a moment late, and the news of a fall is not.
     if (hasFallen) rival.nextFall = { side: fallSide, left: rival.lead.getBehind() };
-    const bike = state && rival.vehicle === 'bike' ? bikes?.get(id, rival.plate) : null;
+    const bike = state && rival.vehicle === 'bike' ? bikes?.get(id, rival) : null;
     if (!bike || !hasBanged) return;
     bike.bang();
     const distance = Math.hypot(state.x - viewer.x, state.z - viewer.z);
@@ -144,6 +180,7 @@ export function createRivals({
       const { id, horn, horns, vehicle, move } = player;
       if (!rivals.has(id)) add(id, player);
       const rival = rivals.get(id);
+      dress(id, rival, player.look);
       const state = unpackPlayer({ vehicle, ...move });
       rival.timeline.add(state, now);
       showBikeNews(rival, player, viewer);
@@ -187,6 +224,7 @@ export function createRivals({
       const isDown = rival.sinceFall < BIKE.fall.downTime;
       const bump = rival.bumps.update(state, isDown ? [] : allLying, dt);
       rival.state.bump = isDown ? null : bump;
+      rival.state.isBraking = rival.readBrake(heard.speed, dt) && !isDown;
       showFall(id, rival, dt);
       if (rival.smokingFor <= 0) continue;
       rival.smokingFor -= dt;
@@ -233,20 +271,21 @@ export function createRivals({
   function draw(camera, screenHeight, dt) {
     const { x, z } = camera.position;
     const shownAutos = [];
-    const shownPlates = [];
-    for (const [id, { label, plate, plates, vehicle, state }] of rivals) {
+    const shownSigns = [];
+    for (const [id, rival] of rivals) {
+      const { label, signs, vehicle, state, look } = rival;
       if (!state) continue;
       label.update(state, camera, screenHeight);
       const distance = Math.hypot(state.x - x, state.z - z);
       if (vehicle === 'bike')
-        bikes?.get(id, plate)?.update(state, distance, dt, getBoxes(id));
-      if (!plates) continue;
-      plates.mesh.visible = distance < RIVALS.viewDistance;
-      if (!plates.mesh.visible) continue;
-      shownAutos.push(state);
-      shownPlates.push(plates.mesh);
+        bikes?.get(id, rival)?.update(state, distance, dt, getBoxes(id));
+      if (!signs) continue;
+      signs.root.visible = distance < RIVALS.viewDistance;
+      if (!signs.root.visible) continue;
+      shownAutos.push({ ...state, look: look.auto });
+      shownSigns.push(signs.root);
     }
-    autos.show(shownAutos, shownPlates);
+    autos.show(shownAutos, shownSigns);
   }
 
   function setNightfall(amount) {
@@ -257,6 +296,7 @@ export function createRivals({
   return {
     group,
     addBikes,
+    prepareLook,
     receive,
     update,
     getStates,

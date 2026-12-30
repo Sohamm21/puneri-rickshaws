@@ -1,13 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" stroke="#1a0b16" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-<circle cx="48" cy="17" r="10" fill="#8d8792"/>
-<path d="M12 100Q14 72 36 68H60Q82 72 84 100Z" fill="#1f7a63"/>
-<path d="M34 69 58 100H84Q83 76 62 68L48 82Z" fill="#d8323c"/>
-<path d="M38 60H58V70Q48 79 38 70Z" fill="#b06f48"/>
-<path d="M22 46Q20 18 48 18T74 46Q74 56 70 60H26Q22 56 22 46Z" fill="#8d8792"/>
-<path d="M29 42Q30 32 48 27 66 32 67 42 67 66 48 68 29 66 29 42Z" fill="#c98558"/>
-<circle cx="48" cy="35" r="2.600" fill="#d8323c" stroke="none"/>
-<circle cx="39" cy="46" r="7" fill="#ffefcb"/><circle cx="57" cy="46" r="7" fill="#ffefcb"/>
-<path d="M46 46H50M32 45 27 43M64 45 69 43" fill="none"/>
-<circle cx="40" cy="47" r="1.800" fill="#1a0b16"/><circle cx="58" cy="47" r="1.800" fill="#1a0b16"/>
-<path d="M33 37 43 39M63 37 53 39M42 60Q48 56 54 60" fill="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+<!-- A kaku with grey hair in a bun, glasses and a green sari -->
+<circle cx="48" cy="48" r="48" fill="#b4ccd5"/>
+<circle cx="48" cy="14" r="9" fill="#77727a"/>
+<path d="M14 82Q20 71 38 68H58Q76 71 82 82 68 96 48 96T14 82Z" fill="#2f6b5a"/>
+<path d="M39 58H57V69Q48 78 39 69Z" fill="#96603f"/>
+<path d="M57 67Q72 70 82 82 74 91 61 94 46 84 36 69L39 67Q48 80 57 67Z" fill="#8c3b45"/>
+<path d="M36 69Q46 84 61 94L58 95Q43 86 33 70Z" fill="#c9a154"/>
+<path d="M25 44Q23 16 48 16T71 44Q71 53 67 58H29Q25 53 25 44Z" fill="#8a858d"/>
+<path d="M31 42Q32 31 48 25 64 31 65 42 65 66 48 67 31 66 31 42Z" fill="#bb7f56"/>
+<path d="M48 25Q64 31 65 42 65 66 48 67 58 60 57 44 56 32 48 25Z" fill="#a86d47"/>
+<circle cx="48" cy="34" r="2" fill="#8c2f35"/>
+<path d="M35 38Q39 36 44 38M52 38Q57 36 61 38" fill="none" stroke="#5d5860" stroke-width="2" stroke-linecap="round"/>
+<circle cx="40" cy="45" r="1.900" fill="#2b2220"/><circle cx="56" cy="45" r="1.900" fill="#2b2220"/>
+<path d="M33.500 45a6.500 6 0 0 1 13 0 6.500 6 0 0 1-13 0M49.500 45a6.500 6 0 0 1 13 0 6.500 6 0 0 1-13 0M46.500 44H49.500" fill="none" stroke="#3a302c" stroke-width="1.500"/>
+<path d="M48 46 46 53H50" fill="none" stroke="#8a5535" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M42 59.500Q48 57.500 54 59.500" fill="none" stroke="#7a3f35" stroke-width="2" stroke-linecap="round"/>
 </svg>

@@ -11,6 +11,18 @@ export function createCanvasTexture(width, height, draw) {
   return texture;
 }
 
+let blank = null;
+
+// Stands in for a picture that comes later. A material without any would need another shader then, which stops the page.
+export function getBlankTexture() {
+  if (!blank) {
+    blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    blank.colorSpace = THREE.SRGBColorSpace;
+    blank.needsUpdate = true;
+  }
+  return blank;
+}
+
 // A picture that can be painted again when what it shows changes. `draw` gets the context and `content`, and
 // so does each later `repaint(content)`, which does nothing if it is the same as before.
 export function createRepaintable(width, height, draw, content) {

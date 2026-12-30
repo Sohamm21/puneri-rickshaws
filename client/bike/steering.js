@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { disc } from '../geometry.js';
 import { createPlate, placeParts } from '../rickshaw/mouldings.js';
-import { createCowl } from './bodywork.js';
 import { FRONT_AXLE, GRIP, STEERING } from './measures.js';
 import { createDrum, createPipe, SIDES } from './shapes.js';
 import { createUpperFork } from './wheels.js';
@@ -98,30 +97,38 @@ function createYoke() {
   return placeParts(plate, [0, 0.985, -0.402], STEERING.rake - Math.PI / 2);
 }
 
-// Everything that turns with the handlebar and is seen from outside and by the rider.
-export function createSteering() {
-  const indicator = (side) =>
-    new THREE.CapsuleGeometry(0.022, 0.05, 4, 10)
-      .rotateZ(Math.PI / 2)
-      .scale(1, 1, 1.1)
-      .translate(side * 0.2, 0.93, -0.53);
+// The indicators beside the headlamp, on their stalks. `roundness` is that of the ends of a capsule.
+export function createFrontIndicators(roundness = 4) {
+  return {
+    black: SIDES.map((side) =>
+      createPipe(
+        [
+          [side * 0.12, 0.93, -0.5],
+          [side * 0.19, 0.93, -0.53]
+        ],
+        0.009
+      )
+    ),
+    indicator: SIDES.map((side) =>
+      new THREE.CapsuleGeometry(0.022, 0.05, roundness, 10)
+        .rotateZ(Math.PI / 2)
+        .scale(1, 1, 1.1)
+        .translate(side * 0.2, 0.93, -0.53)
+    )
+  };
+}
+
+// The handlebar with its mirrors, the same on every bike, because the hands of the rider are on it.
+export function createBarAndMirrors() {
+  return [...SIDES.map(createMirror), createYoke(), { black: createBar() }];
+}
+
+// What holds the front of a motorbike. `cover` is that of createUpperFork.
+export function createFork(cover) {
   return [
-    createUpperFork(),
-    createCowl(),
-    ...SIDES.map(createMirror),
-    createYoke(),
+    createUpperFork(cover),
     {
       black: [
-        ...createBar(),
-        ...SIDES.map((side) =>
-          createPipe(
-            [
-              [side * 0.12, 0.93, -0.5],
-              [side * 0.19, 0.93, -0.53]
-            ],
-            0.009
-          )
-        ),
         // Hose from the brake lever to the caliper.
         createPipe(
           [
@@ -134,8 +141,7 @@ export function createSteering() {
           0.0045,
           { sides: 6 }
         )
-      ],
-      indicator: SIDES.map(indicator)
+      ]
     }
   ];
 }

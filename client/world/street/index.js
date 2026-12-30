@@ -5,6 +5,7 @@ import { placeGarbage } from '../../../shared/street/garbage.js';
 import { createClearDistance, getSquare } from '../../../shared/street/outlines.js';
 import { signedOffset, TREE_TRUNK_RADIUS } from '../../../shared/street/streetLayout.js';
 import { getMapModels } from '../../maps/index.js';
+import { loadSignFont } from '../../signwriting.js';
 import { pause } from '../../pause.js';
 import { placeShopLight } from '../lampLight.js';
 import { keepDark } from '../nightfall.js';
@@ -158,7 +159,7 @@ export async function createStreet(
   const streetSigns = [...createStreetSigns(map), ...createEndSigns(road)];
   const famousShops = placeFamousShops(plans, map);
   const ordinaryShops = placeOrdinaryShops(plans, map, famousShops);
-  await prepareBoardPictures();
+  await Promise.all([prepareBoardPictures(), loadSignFont()]);
   const shops = createShops([
     ...famousShops.filter(({ hasOwnBuilding }) => !hasOwnBuilding),
     ...ordinaryShops
@@ -217,7 +218,7 @@ export async function createStreet(
     weatherGroup(structures, WALL_WEAR),
     weatherGroup(landmarks.group, CLEAN_WALL_WEAR),
     weatherGroup(createArchGates(map, models.gates), CLEAN_WALL_WEAR),
-    createBillboards(map),
+    weatherGroup(createBillboards(map), PATI_WEAR),
     weatherGroup(createTrees(map, leafTexture), BARK_WEAR),
     createHedges(map, layout.hedges, landmarks.hedges, leafTexture),
     createLanePoles(lanes),

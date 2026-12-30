@@ -30,7 +30,7 @@ export const FRONT_PLATE = {
   radius: 0.01
 };
 
-const WINDSCREEN = roundedOutline({
+export const WINDSCREEN = roundedOutline({
   up: 1.29,
   halfWidth: 0.485,
   halfHeight: 0.23,

@@ -16,7 +16,7 @@ export const PHASES = {
 export const ROOM_ERRORS = { driving: 4301, noFreeCode: 4302 };
 
 // Tidies a name that somebody typed. Returns an empty string if nothing is left to see.
-export function cleanName(text) {
+export function cleanName(text, maxLength = ROOM.maxNameLength) {
   if (typeof text !== 'string') return '';
   const tidy = text
     // Hidden characters could break the list of players. Joiners stay, Marathi needs them.
@@ -24,7 +24,7 @@ export function cleanName(text) {
     .replace(BLANK_LETTERS, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  const name = [...tidy].slice(0, ROOM.maxNameLength).join('').trim();
+  const name = [...tidy].slice(0, maxLength).join('').trim();
   return /[\p{L}\p{N}\p{P}\p{S}]/u.test(name) ? name : '';
 }
 

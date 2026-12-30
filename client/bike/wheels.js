@@ -10,6 +10,7 @@ import {
 import { createDrum, createMudguard, createPipe, SIDES, spin } from './shapes.js';
 
 const SPOKES = 6;
+const WIRES = 28;
 const FRONT = { halfWidth: 0.043, segments: 32 };
 const REAR = { halfWidth: 0.055, segments: 32 };
 const FORK_X = 0.088;
@@ -31,8 +32,41 @@ function createSpokePair(turn) {
   });
 }
 
-// Tyre on a black alloy rim with a yellow line, around x = 0, y = 0, z = 0.
-function createWheel({ halfWidth, segments }) {
+// Thin wires that cross each other between the hub and the rim, on both sides.
+function createWires() {
+  return Array.from({ length: WIRES }, (_, i) => {
+    const side = i % 2 ? 1 : -1;
+    const lean = i % 4 < 2 ? 0.55 : -0.55;
+    const from = new THREE.Vector3(side * 0.034, 0.045, 0);
+    const to = new THREE.Vector3(side * 0.006, 0.216, 0);
+    from.applyAxisAngle(new THREE.Vector3(1, 0, 0), lean);
+    const [start, end] = [from, to].map((point) =>
+      point
+        .applyAxisAngle(new THREE.Vector3(1, 0, 0), (i / WIRES) * Math.PI * 2)
+        .toArray()
+    );
+    return createPipe([start, end], 0.0021, { sides: 3 });
+  });
+}
+
+// What is between the rim and the hub, for each kind of wheel.
+const MIDDLES = {
+  cast: () =>
+    Array.from({ length: SPOKES }, (_, i) =>
+      createSpokePair((i / SPOKES) * Math.PI * 2)
+    ).flat(),
+  wire: createWires,
+  // Five broad blades, as scooters have.
+  blades: () =>
+    Array.from({ length: 5 }, (_, i) =>
+      box(0.034, 0.18, 0.052, 0, 0.125, 0)
+        .applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0.35, 0, 0))
+        .rotateX((i / 5) * Math.PI * 2)
+    )
+};
+
+// Tyre on an alloy rim with a painted line, around x = 0, y = 0, z = 0. `middle` is one of MIDDLES.
+function createWheel({ halfWidth, segments, middle }) {
   const both = (half) => [
     ...half.map(([radius, x]) => [radius, -x]),
     ...half.map(([radius, x]) => [radius, x]).reverse()
@@ -70,17 +104,23 @@ function createWheel({ halfWidth, segments }) {
         ],
         segments
       ),
-      ...Array.from({ length: SPOKES }, (_, i) =>
-        createSpokePair((i / SPOKES) * Math.PI * 2)
-      ).flat(),
+      ...MIDDLES[middle](),
       createDrum(0.05, -0.045, 0.045, 16)
     ],
     body: SIDES.map(line)
   };
 }
 
-// Front wheel with its brake disc, which has a ring of holes, on the right.
-export function createFrontWheel() {
+// Front wheel, whose `middle` is one of MIDDLES. Its brake is a disc with a ring of holes on the right, or an old drum.
+export function createFrontWheel(middle = 'cast', hasDrum = false) {
+  if (hasDrum)
+    return [
+      createWheel({ ...FRONT, middle }),
+      {
+        metalDark: [createDrum(0.082, 0.02, 0.066, 20)],
+        steel: [createDrum(0.05, 0.066, 0.07, 14)]
+      }
+    ];
   const holes = Array.from({ length: 14 }, (_, i) => {
     const angle = (i / 14) * Math.PI * 2;
     const radius = i % 2 ? 0.108 : 0.096;
@@ -91,7 +131,7 @@ export function createFrontWheel() {
     );
   });
   return [
-    createWheel(FRONT),
+    createWheel({ ...FRONT, middle }),
     {
       steel: [
         spin(
@@ -116,9 +156,9 @@ export function createFrontWheel() {
 }
 
 // Rear wheel with the drum of its brake and the sprocket of the chain.
-export function createRearWheel() {
+export function createRearWheel(middle = 'cast') {
   return [
-    createWheel(REAR),
+    createWheel({ ...REAR, middle }),
     {
       metalDark: [createDrum(0.078, 0.02, 0.068, 20), createDrum(0.07, -0.07, -0.055, 18)]
     }
@@ -126,13 +166,22 @@ export function createRearWheel() {
 }
 
 // A point of the fork `up` metres above the axle, `x` from the middle.
-function onFork(x, up) {
+export function onFork(x, up) {
   const { rake } = STEERING;
   return [x, FRONT_AXLE.y + up * Math.cos(rake), FRONT_AXLE.z + up * Math.sin(rake)];
 }
 
-// What springs up and down with the front wheel: the lower fork legs, mudguard and brake caliper.
-export function createLowerFork() {
+const FRONT_MUDGUARD = {
+  radius: WHEEL_RADIUS + 0.018,
+  halfWidth: 0.067,
+  from: 0.8,
+  to: 2.75,
+  steps: 16
+};
+
+// What springs up and down with the front wheel: the lower fork legs, mudguard and brake caliper,
+// which a wheel with a drum does not have.
+export function createLowerFork(mudguard = {}, hasDrum = false) {
   return {
     metal: SIDES.flatMap((side) => [
       createPipe([onFork(side * FORK_X, -0.02), onFork(side * FORK_X, 0.33)], 0.0235, {
@@ -148,28 +197,47 @@ export function createLowerFork() {
       createDrum(0.009, -FORK_X, FORK_X, 8).translate(0, FRONT_AXLE.y, FRONT_AXLE.z)
     ],
     gloss: [
-      createMudguard({
-        radius: WHEEL_RADIUS + 0.018,
-        halfWidth: 0.067,
-        from: 0.8,
-        to: 2.75,
-        steps: 16
-      }).translate(0, FRONT_AXLE.y, FRONT_AXLE.z)
+      createMudguard({ ...FRONT_MUDGUARD, ...mudguard }).translate(
+        0,
+        FRONT_AXLE.y,
+        FRONT_AXLE.z
+      )
     ],
     black: [
       ...SIDES.map((side) =>
         box(0.03, 0.035, 0.09, side * 0.072, FRONT_AXLE.y + 0.29, FRONT_AXLE.z + 0.1)
       ),
-      box(0.034, 0.075, 0.05, DISC_X + 0.002, FRONT_AXLE.y + 0.05, FRONT_AXLE.z + 0.105)
+      ...(hasDrum
+        ? []
+        : [
+            box(
+              0.034,
+              0.075,
+              0.05,
+              DISC_X + 0.002,
+              FRONT_AXLE.y + 0.05,
+              FRONT_AXLE.z + 0.105
+            )
+          ])
     ],
-    body: [
-      box(0.002, 0.02, 0.035, DISC_X + 0.02, FRONT_AXLE.y + 0.05, FRONT_AXLE.z + 0.105)
-    ]
+    body: hasDrum
+      ? []
+      : [
+          box(
+            0.002,
+            0.02,
+            0.035,
+            DISC_X + 0.02,
+            FRONT_AXLE.y + 0.05,
+            FRONT_AXLE.z + 0.105
+          )
+        ]
   };
 }
 
-// Upper fork tubes with rubber boots, and the lower one of the two plates that hold them.
-export function createUpperFork() {
+// Upper fork tubes and the lower one of the two plates that hold them. Their `cover` is 'boots' of rubber, 'tubes' of
+// painted metal or 'none'.
+export function createUpperFork(cover = 'boots') {
   const rings = [0.33, 0.352, 0.374, 0.396, 0.418, 0.44, 0.462];
   const boot = rings.flatMap((up) => [
     [up, 0.03],
@@ -181,7 +249,19 @@ export function createUpperFork() {
         sides: 12
       })
     ),
-    rubber: SIDES.map((side) =>
+    gloss:
+      cover === 'tubes'
+        ? SIDES.map((side) =>
+            createPipe(
+              [onFork(side * FORK_X, 0.34), onFork(side * FORK_X, 0.74)],
+              0.029,
+              {
+                sides: 12
+              }
+            )
+          )
+        : [],
+    rubber: (cover === 'boots' ? SIDES : []).map((side) =>
       new THREE.LatheGeometry(
         boot.map(([up, radius]) => new THREE.Vector2(radius, up)),
         12

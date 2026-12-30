@@ -25,8 +25,8 @@ export function getGear(speed) {
   return String((gear < 0 ? GEAR_SPEEDS.length : gear) + 1);
 }
 
-// Draws the speed in km/h with the gear and the fuel left, in bars.
-function draw(context, { speed, gear, bars }) {
+// Draws the speed in km/h with the gear and the fuel left, in bars, below the words in the colours of the bike.
+function draw(context, { speed, gear, bars, flash, ink }) {
   const write = (text, x, y, size, colour, align = 'center') => {
     context.font = `bold ${size}px Arial, sans-serif`;
     context.textAlign = align;
@@ -36,9 +36,9 @@ function draw(context, { speed, gear, bars }) {
   };
   context.fillStyle = '#07090c';
   context.fillRect(0, 0, WIDTH, HEIGHT);
-  context.fillStyle = '#f2ab05';
+  context.fillStyle = flash;
   context.fillRect(0, 0, WIDTH, 30);
-  write('BIKE TAXI', WIDTH / 2, 16, 20, '#111214');
+  write('BIKE TAXI', WIDTH / 2, 16, 20, ink);
   write(gear, 42, 92, 66, gear === 'N' ? '#3fe07a' : '#f4f6f7');
   write('GEAR', 42, 140, 16, '#8d979e');
   write(String(speed), 176, 92, 100, '#f4f6f7');
@@ -74,9 +74,14 @@ export function createDisplay() {
   );
   mesh.name = 'display';
   let shown = '';
+  let last = { speed: 0 };
+  let paint = { flash: '#f2ab05', ink: '#111214' };
 
-  function show({ speed, gear = getGear(speed), fuel = 1 }) {
+  function show(state) {
+    last = state;
+    const { speed, gear = getGear(speed), fuel = 1 } = state;
     const now = {
+      ...paint,
       speed: Math.round(Math.abs(speed) * 3.6),
       gear,
       bars: Math.ceil(clamp(fuel, 0, 1) * FUEL_BARS)
@@ -88,6 +93,12 @@ export function createDisplay() {
     map.needsUpdate = true;
   }
 
-  show({ speed: 0 });
-  return { mesh, show };
+  // The colours of getRiderPaint.
+  function setPaint({ flash, ink }) {
+    paint = { flash, ink };
+    show(last);
+  }
+
+  show(last);
+  return { mesh, show, setPaint };
 }

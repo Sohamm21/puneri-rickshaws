@@ -60,7 +60,7 @@ export function createNose(levels, roundness) {
 }
 
 // Moves a point of a surface `lift` metres out of it.
-function liftOff(surface, across, along, lift) {
+export function liftOff(surface, across, along, lift) {
   const point = new THREE.Vector3(...surface(across, along));
   if (lift === 0) return point.toArray();
   const get = (u, v) =>
@@ -140,14 +140,22 @@ export function createBlock(width, height, depth, x, y, z) {
   return new RoundedBoxGeometry(width, height, depth, 1, radius).translate(x, y, z);
 }
 
-// Strip bent over a wheel round x = 0, y = 0, z = 0. The angles go from the front over the top.
-export function createMudguard({ radius, halfWidth, from, to, steps = 12 }) {
+// Strip bent over a wheel round x = 0, y = 0, z = 0. The angles go from the front over the top, and its sides
+// reach `depth` metres down.
+export function createMudguard({
+  radius,
+  halfWidth,
+  from,
+  to,
+  steps = 12,
+  depth = 0.035
+}) {
   const profile = arch(0.6, 8);
   return loft(
     Array.from({ length: steps + 1 }, (_, i) => {
       const angle = from + ((to - from) * i) / steps;
       return profile.map(([across, out]) => {
-        const distance = radius - 0.02 + out * 0.035;
+        const distance = radius + 0.015 - (1 - out) * depth;
         return [
           across * halfWidth,
           Math.sin(angle) * distance,

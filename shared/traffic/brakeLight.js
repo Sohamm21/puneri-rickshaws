@@ -3,7 +3,14 @@ import { lerp, smoothingFactor } from '../math.js';
 
 const { brake: BRAKE } = VEHICLE_LIGHTS;
 
-// The brake light of one vehicle. The function it returns gets the speed in every picture, and says
+// Whether a driver steps on the brake, by the { throttle, brake, isSliding } of the controls and the `speed`. Going back
+// is no braking, and neither is a bike that slides on its side.
+export function isBrakePressed({ throttle, brake = 0, isSliding = false }, speed) {
+  if (isSliding) return false;
+  return brake > 0 || (throttle < 0 && speed > BRAKE.standing);
+}
+
+// The brake light of one vehicle whose pedal nobody knows. The function it returns gets the speed in every picture, and says
 // whether the light is on: while the vehicle slows down or stands. It stays on for a moment, or it would
 // flicker behind somebody who keeps correcting their speed.
 export function createBrakeLight() {

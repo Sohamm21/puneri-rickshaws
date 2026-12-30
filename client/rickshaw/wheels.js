@@ -7,7 +7,7 @@ const SLOT_COUNT = 8;
 const ARCH_SEGMENTS = 12;
 const WHEEL_SEGMENTS = 20;
 // Half of each outline as [distance from the axle, distance from the middle], in metres.
-const TYRE = [
+export const TYRE = [
   [0.138, 0.04],
   [0.17, 0.057],
   [0.212, 0.042],

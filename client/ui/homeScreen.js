@@ -1,17 +1,14 @@
 import { ROOM } from '../../shared/config.js';
-import { cleanPlate, makePlate, PLATE_LENGTH } from '../../shared/numberPlates.js';
 import { cleanCode, cleanName } from '../../shared/room.js';
-import { HORNS } from '../../shared/horns.js';
-import { VEHICLES } from '../../shared/vehicles.js';
 import { RANDOM_TIME } from '../timeSettings.js';
 import { createChoice } from './choice.js';
-import { addStepper } from './stepper.js';
+import { createGarage } from './garageScreen.js';
 
 const TIME_CHOICES = [
-  { id: RANDOM_TIME, name: 'Random' },
   { id: 'day', name: 'Day' },
-  { id: 'golden', name: 'Golden' },
-  { id: 'blue', name: 'Blue hour' }
+  { id: 'golden', name: 'Sunset' },
+  { id: 'blue', name: 'Night' },
+  { id: RANDOM_TIME, name: 'Random' }
 ];
 
 // What phones paint around the page: the sky of the drawing here, and black in the game.
@@ -30,10 +27,11 @@ async function showPoster(poster) {
   poster.classList.add('is-ready');
 }
 
-// The landing page: name, number plate, horn, and ways to start. `player` fills in the last visit's choices.
-// The actions get { name, plate, horn, vehicle }, and `onJoin` also gets the room code first. `timeChoice` is one of
-// TIME_CHOICES, and `onTimeChoice` gets each new one at once, so the street can get ready for it.
-// `onVehicleChoice` does the same with the vehicle for practising.
+// The landing page: name, time of day, the way to the garage, and ways to start. `player` fills in the last visit's
+// choices. The actions get { name, plate, horn, vehicle, look }, and `onJoin` also gets the room code first. `onChange`
+// gets any part of these as soon as it changes. `timeChoice` is one of TIME_CHOICES, and `onTimeChoice` gets each new
+// one at once, so the street can get ready for it.
+// `onVehicleChoice` does the same with the vehicle for practising, which can be chosen beside its button and in the garage.
 // `invitedTo` is the code in the invite link, which may be incomplete, or null without one.
 export function createHomeScreen({
   player,
@@ -43,6 +41,7 @@ export function createHomeScreen({
   onJoin,
   onStopWaiting,
   onAlone,
+  onChange,
   onHorn,
   onTimeChoice,
   onVehicleChoice
@@ -50,7 +49,6 @@ export function createHomeScreen({
   const screen = find('home');
   const barColour = document.querySelector('meta[name="theme-color"]');
   const nameInput = find('player-name');
-  const plateInput = find('player-plate');
   const codeInput = find('room-code');
   const joinForm = find('join-form');
   const nameError = find('name-error');
@@ -65,45 +63,23 @@ export function createHomeScreen({
   showPoster(screen.querySelector('.poster'));
   nameInput.value = player.name;
   nameInput.maxLength = ROOM.maxNameLength;
-  plateInput.value = player.plate;
-  plateInput.maxLength = PLATE_LENGTH;
   codeInput.value = invitedTo ?? '';
   if (invitedTo !== null && invitedTo.length < ROOM.codeLength) {
     roomError.textContent =
       'This invite link is not complete. Ask your friend for the room code.';
   }
-  find('horns').append(...HORNS.map((horn) => createChoice('horn', horn, player.horn)));
+  const garage = createGarage({ player, onChange, onHorn, onVehicleChoice });
   find('times').append(
     ...TIME_CHOICES.map((time) => createChoice('time', time, timeChoice))
   );
-
-  find('vehicles').append(
-    ...VEHICLES.map((vehicle) => createChoice('vehicle', vehicle, player.vehicle))
-  );
-
-  addStepper(find('horns'));
-  addStepper(find('times'));
-
-  const getChosen = (group) =>
-    screen.querySelector(`input[name="${group}"]:checked`).value;
-  // Everything but the name, which may still be missing.
-  const getChoices = () => ({
-    plate: tidyPlate(),
-    horn: getChosen('horn'),
-    vehicle: getChosen('vehicle')
-  });
-
-  // Shows the number as it will be on the plate, or another one if the player cleared it.
-  function tidyPlate() {
-    plateInput.value = cleanPlate(plateInput.value) || makePlate();
-    return plateInput.value;
-  }
 
   // Makes joining the main button once a whole code is there.
   function showWhetherReady() {
     joinForm.classList.toggle('is-ready', codeInput.value.length === ROOM.codeLength);
   }
   showWhetherReady();
+  // Whoever comes through a link finds joining first.
+  joinForm.classList.toggle('is-invited', joinForm.classList.contains('is-ready'));
 
   // Puts a message under the field it is about, and takes the player there.
   function showProblem(output, input, message) {
@@ -123,22 +99,15 @@ export function createHomeScreen({
   function readPlayer() {
     clearProblems();
     const name = cleanName(nameInput.value);
-    if (name) return { name, ...getChoices() };
+    if (name) return { name, ...garage.getChoices() };
     showProblem(nameError, nameInput, 'Enter your name first.');
     return null;
   }
 
-  // Reacts to a click, a tap or the arrow keys, also on the horn that is already chosen.
-  find('horns').addEventListener('click', ({ target }) => {
-    if (target.matches('input')) onHorn(target.value);
-  });
   // Also when random is pressed again, which picks another one.
   find('times').addEventListener('click', ({ target }) => {
     if (target.matches('input')) onTimeChoice(target.value);
   });
-  find('vehicles').addEventListener('change', ({ target }) =>
-    onVehicleChoice(target.value)
-  );
   codeInput.addEventListener('input', () => {
     codeInput.value = cleanCode(codeInput.value);
     showWhetherReady();
@@ -148,8 +117,8 @@ export function createHomeScreen({
   // Some keyboards on phones ignore the longest length while they suggest words.
   nameInput.addEventListener('change', () => {
     nameInput.value = cleanName(nameInput.value);
+    onChange({ name: nameInput.value });
   });
-  plateInput.addEventListener('change', tidyPlate);
 
   find('open-room').addEventListener('click', () => {
     const chosen = readPlayer();
@@ -158,7 +127,7 @@ export function createHomeScreen({
   stopButton.addEventListener('click', onStopWaiting);
   aloneButton.addEventListener('click', () => {
     clearProblems();
-    onAlone({ name: cleanName(nameInput.value), ...getChoices() });
+    onAlone({ name: cleanName(nameInput.value), ...garage.getChoices() });
   });
   joinForm.addEventListener('submit', (event) => {
     event.preventDefault();

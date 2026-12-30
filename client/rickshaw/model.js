@@ -9,6 +9,8 @@ import { createDriver } from './driver.js';
 import { HANDLEBAR } from './handlebar.js';
 import { createHornPress } from './hornPress.js';
 import { createHeadlight } from './headlight.js';
+import { createAutoLook } from './look.js';
+import { lightBrakeGlass } from '../world/brakeGlass.js';
 import { createTailGlow } from '../world/tailGlow.js';
 import { TAIL_LAMPS } from './rear.js';
 import { createRickshawMaterials } from './materials.js';
@@ -30,37 +32,54 @@ function createWheelMount(materials, x, z) {
   return { mount, wheel };
 }
 
-// The whole rickshaw. `driverDetail` is how finely its driver is made, as in personModel.js. Only one
+// The whole rickshaw. `driverDetail` is how finely its driver is made, as in personModel.js, or null for nobody. Only one
 // with a `close` driver has a cockpit and a seat for passengers, because nobody looks out of the others, and
-// number plates, because rivalModel.js draws those of the others.
-export function createRickshawModel({ driverDetail = 'close' } = {}) {
+// number plates unless `hasPlates` says otherwise, because rivalModel.js draws those of the others.
+export function createRickshawModel({
+  driverDetail = 'close',
+  hasPlates = driverDetail === 'close'
+} = {}) {
   const materials = createRickshawMaterials();
+  const brakeGlass = lightBrakeGlass(materials.tailLight, TAIL_LAMPS[1]);
   const front = createWheelMount(materials, 0, FRONT_WHEEL_Z);
   const rearLeft = createWheelMount(materials, -REAR_WHEEL_X, REAR_WHEEL_Z);
   const rearRight = createWheelMount(materials, REAR_WHEEL_X, REAR_WHEEL_Z);
   const wheels = [front, rearLeft, rearRight];
-  front.mount.add(createFrontFork(materials));
+  const fork = createFrontFork(materials);
+  front.mount.add(fork);
 
-  const driver = createDriver(driverDetail);
+  const driver = driverDetail ? createDriver(driverDetail) : null;
   const headlight = createHeadlight();
   const tailGlow = createTailGlow(TAIL_LAMPS);
   const cockpit = driverDetail === 'close' ? createCockpit(materials) : null;
   const passenger =
     driverDetail === 'close' ? createPassengerSeat('near', AUTO_SEAT) : null;
-  const plates = driverDetail === 'close' ? createNumberPlates() : null;
+  const plates = hasPlates ? createNumberPlates() : null;
+  const body = createBody(materials);
+  const look = createAutoLook(
+    materials,
+    [
+      { part: 'body', group: body },
+      { part: 'fork', group: fork },
+      ...wheels.map(({ wheel }) => ({ part: 'wheel', group: wheel }))
+    ],
+    cockpit
+  );
   const hornPress = createHornPress();
   let isSeenFromInside = false;
   const chassis = new THREE.Group();
   chassis.add(
-    createBody(materials),
-    driver.root,
+    body,
+    ...(driver ? [driver.root] : []),
     headlight.group,
     tailGlow.points,
     createDecals(),
+    look.group,
     ...wheels.map(({ mount }) => mount)
   );
 
-  if (cockpit) chassis.add(cockpit.group, passenger.root, plates.mesh);
+  if (plates) chassis.add(plates.mesh);
+  if (cockpit) chassis.add(cockpit.group, passenger.root);
 
   // The shadow sits outside the chassis so it stays flat on the road during a tilt.
   const root = new THREE.Group();
@@ -85,10 +104,10 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
       .add(FRONT_CONTACT);
   }
 
-  // `bump` comes from suspension.js, `bar` from handlebarShake.js, and `lean` is how far the driver
+  // `state` can have `isBraking`, for the tail lamps. `bump` comes from suspension.js, `bar` from handlebarShake.js, and `lean` is how far the driver
   // leans out, from 0 to 1.
   function update(state, { bump, bar, lean }, dt) {
-    driver.setLean(lean);
+    driver?.setLean(lean);
     const { reach, press } = hornPress.update(dt);
     if (isSeenFromInside) {
       const barTurn = state.steer * HANDLEBAR.turn + bar.turn;
@@ -105,7 +124,8 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
     rearLeft.mount.position.y = RICKSHAW.wheelRadius + bump.wheels.rearLeft;
     rearRight.mount.position.y = RICKSHAW.wheelRadius + bump.wheels.rearRight;
     applyTilt(state.tilt);
-    tailGlow.update(state.speed, dt);
+    brakeGlass.setLit(state.isBraking);
+    tailGlow.setBraking(state.isBraking);
     front.mount.rotation.y = state.steer * FRONT_WHEEL_TURN;
     for (const { wheel } of wheels) {
       wheel.rotation.x -= (state.speed / RICKSHAW.wheelRadius) * dt;
@@ -124,6 +144,7 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
     driver.setHold(isInside ? HANDLEBAR : null);
     driver.setThumb(0);
     cockpit.setVisible(isInside);
+    look.setVisible(!isInside);
   }
 
   // Where the driver looks from, in the world.
@@ -140,11 +161,26 @@ export function createRickshawModel({ driverDetail = 'close' } = {}) {
   return {
     root,
     chassis,
+    // The soft one on the road below it.
+    shadow,
     passenger,
     // Takes the passenger { kind, id } on board, or null for nobody.
     setPassenger: passenger?.show,
     // Paints a number of shared/numberPlates.js on its plates.
     setPlate: plates?.setPlate,
+    // Gives it a look of shared/looks.js, with the text on its back.
+    setLook(chosen) {
+      look.setLook(chosen);
+      plates?.setLook(chosen);
+    },
+    // Its materials by the names of materials.js.
+    materials,
+    // Which part of autoShapes.js the pieces are, by the group they are in.
+    parts: new Map([
+      [body, 'body'],
+      [fork, 'fork'],
+      [front.wheel, 'wheel']
+    ]),
     wheels: wheels.map(({ wheel }) => wheel),
     update,
     getMouth,

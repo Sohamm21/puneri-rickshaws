@@ -49,7 +49,9 @@ export const MATCH = {
   // A rickshaw that stays within `within` metres for this long has stopped.
   stopped: { within: 0.4, time: 0.4 },
   // How often everybody hears how much time is left, even if nothing else happens.
-  clockPause: 5
+  clockPause: 5,
+  // Seconds before the end at which everybody is warned, and from which every second is counted.
+  countdown: { warningAt: 30, countFrom: 10, lastTicks: 3 }
 };
 
 // The teams of Bike vs Auto Mafia. Autos count rupees and bikes finished trips.
@@ -1070,8 +1072,11 @@ export const VEHICLE_LIGHTS = {
     strength: 0.16,
     fade: [30, 60]
   },
-  // The glow of the player's own tail lamps, which are always close to the camera.
-  own: { size: 0.6, driving: 0.3, braking: 0.95 }
+  // The glow of the tail lamps of the players, which are close to the camera.
+  own: { size: 0.6, driving: 0.3, braking: 0.95, brakingByDay: 0.5 },
+  // Their glass while they brake, and what the bulb adds in its middle, `bulbSize` metres wide. Glass that is much
+  // brighter turns orange in the picture. Without the brake it has the share `driving` of its usual glow at night.
+  brakeGlass: { colour: 0xff0400, glass: 0.8, bulb: 2.2, bulbSize: 0.034, driving: 0.4 }
 };
 
 // Units: metres, seconds, radians.

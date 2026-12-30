@@ -12,7 +12,6 @@ const AIM = 12;
 export function createHeadlamp(hasBeam) {
   const group = new THREE.Group();
   const glow = createGlowPoints({ count: 1, colour: COLOUR, size: 0.95 });
-  glow.show([{ x: 0, ...HEADLAMP }]);
   group.add(glow.points);
   const beam = new THREE.SpotLight(
     COLOUR,
@@ -22,9 +21,14 @@ export function createHeadlamp(hasBeam) {
     BEAM.softness,
     BEAM.decay
   );
-  beam.position.set(0, BEAM.y, HEADLAMP.z);
   beam.target.position.set(0, 0, -AIM);
   if (hasBeam) group.add(beam, beam.target);
+
+  // Where the lamp is on the bike, as { y, z }.
+  function setPlace({ y, z }) {
+    glow.points.position.set(0, y, z);
+    beam.position.set(0, BEAM.y, z);
+  }
 
   // From 0 by day to 1 at night. The beam stays among the lights by day, without strength: another
   // number of lights makes three.js build every shader again, which stops the picture for seconds.
@@ -34,6 +38,8 @@ export function createHeadlamp(hasBeam) {
     glow.setStrength(amount);
   }
 
+  glow.show([{ x: 0, y: 0, z: 0 }]);
+  setPlace(HEADLAMP);
   setNightfall(0);
-  return { group, setNightfall };
+  return { group, setPlace, setNightfall };
 }

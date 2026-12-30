@@ -19,6 +19,7 @@ import { lerp } from '../shared/math.js';
 import { packMove, unpackMove } from '../shared/moves.js';
 import { countConnected, PHASES } from '../shared/room.js';
 import { getCloudPlace } from '../shared/smokeClouds.js';
+import { BACK_TEXT_LENGTH, cleanLook } from '../shared/looks.js';
 import { DEFAULT_HORN } from '../shared/horns.js';
 import { loadMap } from '../shared/maps/index.js';
 import { packShove } from '../shared/lyingBike.js';
@@ -178,11 +179,13 @@ describe('match room', () => {
     const host = await client.create('match', {
       name: '  ',
       plate: ['<b>'],
-      horn: { bad: true }
+      horn: { bad: true },
+      look: { auto: '__proto__', bike: 7, text: ['<b>'], textStyle: {} }
     });
     await waitFor(() => expect(getNames(host)).toEqual(['Rickshawala']));
     expect(host.state.players.get(host.sessionId).horn).toBe(DEFAULT_HORN);
     expect(host.state.players.get(host.sessionId).plate).toMatch(/^[A-Z]{2} \d{4}$/);
+    expect(host.state.players.get(host.sessionId).look.toJSON()).toEqual(cleanLook());
     await host.leave();
   });
 
@@ -580,7 +583,8 @@ describe('match room', () => {
       await waitFor(() =>
         expect(driver.events.map(({ type }) => type)).toEqual(['spitHit'])
       );
-      expect(bike.state.players.get(auto.sessionId).spits).toBe(1);
+      // The state of the room can come a moment after the news of the hit.
+      await waitFor(() => expect(bike.state.players.get(auto.sessionId).spits).toBe(1));
       expect(auto.state.players.get(bike.sessionId).spits).toBe(0);
       await pause(GUTKA.pause * 1000 + 100);
       auto.send('spit');
@@ -743,6 +747,66 @@ describe('match room', () => {
       expect(again.onChange.mock.lastCall[0].players).toHaveLength(2);
       host.leave();
       returned.leave();
+    });
+
+    it('shows everybody the same looks, cleaned, also after a reload and a second match', async () => {
+      const usualLength = MATCH.length;
+      MATCH.length = 1;
+      const look = {
+        auto: 'wedding',
+        bike: 'royal',
+        text: '  Horn\n नको ' + 'x'.repeat(40),
+        textStyle: 'diagonal',
+        bottomText: 'Keep distance'
+      };
+      const wanted = cleanLook(look);
+      expect([...wanted.text]).toHaveLength(BACK_TEXT_LENGTH);
+      const [hostView, friendView] = [createOptions(), createOptions()].map(
+        (options) => ({ ...options, onRivals: vi.fn() })
+      );
+      const getLooks = ({ onChange }) =>
+        onChange.mock.lastCall?.[0].players.map((player) => player.look);
+      const getPhase = ({ onChange }) => onChange.mock.lastCall?.[0].phase;
+      const getRival = ({ onRivals }) => onRivals.mock.lastCall?.[0][0];
+      try {
+        const host = await openRoom({ name: 'Raju', look }, hostView);
+        const { code } = host.getSeat();
+        // A page from before there were looks sends none.
+        const friend = await joinRoom(code, { name: 'Asha' }, friendView);
+        const everybody = [wanted, cleanLook()];
+        await waitFor(() => {
+          expect(getLooks(hostView)).toEqual(everybody);
+          expect(getLooks(friendView)).toEqual(everybody);
+        });
+
+        host.setReady('money');
+        friend.setReady('money');
+        host.start();
+        await waitFor(() => expect(getRival(friendView)?.look).toEqual(wanted));
+        // News of where they drive brings the same object, so that nothing is painted again.
+        const { look: seen, move } = getRival(friendView);
+        const { x, z, yaw } = unpackMove(move);
+        host.move({ x: x + 0.1, z, yaw, speed: 0, steer: 0, tilt: 0 }, 1);
+        await waitFor(() => expect(getRival(friendView).move.x).not.toBe(move.x));
+        expect(getRival(friendView).look).toBe(seen);
+        // The same seat again, as after a reload. The friend is the host from then on.
+        const againView = { ...createOptions(), onRivals: vi.fn() };
+        const again = await returnToRoom(host.getSeat(), againView);
+        await waitFor(() => expect(getLooks(againView)).toEqual(everybody));
+        again.setReady('money');
+        await waitFor(() => expect(getPhase(friendView)).toBe(PHASES.results));
+
+        for (const seat of [again, friend]) seat.playAgain();
+        await waitFor(() => expect(getPhase(friendView)).toBe(PHASES.lobby));
+        friendView.onRivals.mockClear();
+        for (const seat of [again, friend]) seat.start();
+        await waitFor(() => expect(getRival(friendView)?.look).toEqual(wanted));
+        expect(getLooks(againView)).toEqual(everybody);
+        again.leave();
+        friend.leave();
+      } finally {
+        MATCH.length = usualLength;
+      }
     });
 
     it('leaves nobody in a room after the player stopped waiting', async () => {

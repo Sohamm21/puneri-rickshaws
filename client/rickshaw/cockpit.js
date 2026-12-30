@@ -94,6 +94,8 @@ export function createCockpit(outside) {
   const dashboard = createDashboard(print);
   const fareCard = createFareCard(FARE_CARD_PLACE);
   const soot = createSootyGlass(GLASS);
+  // What takes the paint of the auto along, for look.js.
+  const painted = [handlebar.painted, dashboard.painted];
   const group = new THREE.Group().add(
     surroundings,
     soot.mesh,
@@ -123,5 +125,5 @@ export function createCockpit(outside) {
     fareCard.update(speed, turnRate, dt);
   }
 
-  return { group, setVisible, update, setSoot: soot.show };
+  return { group, materials, painted, setVisible, update, setSoot: soot.show };
 }

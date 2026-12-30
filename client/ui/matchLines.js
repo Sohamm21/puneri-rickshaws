@@ -7,32 +7,57 @@ export const KIND_NAMES = {
   tourist: 'Tourist'
 };
 
+// The same in front of what they say.
+export const SPEAKER_NAMES = { kaku: 'Kaku', office: 'IT employee', tourist: 'Tourist' };
+
 const LINES = {
   pickedUp: [
-    'Basa, basa! Hold on to something.',
-    'Meter? What meter? Let’s go.',
-    'Seat belt? Hold the pipe.'
+    ({ amount }) => `₹${amount}, done! Basa, basa! Hold on to something.`,
+    ({ amount }) => `Deal, ₹${amount}! Seat belt? Hold the pipe.`,
+    ({ amount }) => `₹${amount} it is. Pray first, then we go.`
   ],
-  tooHigh: {
-    kaku: ['Kaku: “I asked for a ride, not the rickshaw.” Ask for less.'],
-    office: ['“My loan costs less than that.” Ask for less.'],
-    tourist: ['“The internet said half.” Ask for less.']
-  },
+  // Each says first what has happened.
   walkedOff: {
-    kaku: ['Kaku walks. She walked to school in 1974 too.'],
-    office: ['“I’ll work from home.” Passenger gone.'],
-    tourist: ['“We’ll take photos and walk.” Passenger gone.']
+    kaku: [
+      'Kaku said no! “For that money, I’ll drive and you sit behind.”',
+      'Kaku said no! “I know your father. I am calling him.”',
+      'Kaku said no and took the bus. It is full. She prefers it.'
+    ],
+    office: [
+      'Refused! “For that I can sit in traffic in my own car.”',
+      'Refused! “I’ll tell them I was on mute.”',
+      'Refused! “Thank you for your interest. We went with my legs.”'
+    ],
+    tourist: [
+      'Refused! “One star. I am typing it right now.”',
+      'Refused! “The internet has a whole page about you.”',
+      'Refused! “We’ll walk. The potholes look historic.”'
+    ]
   },
   tooSlow: {
-    kaku: ['Too slow! Kaku found her own legs faster.'],
-    office: ['Too slow! “I have a deadline, not a lifetime.”'],
-    tourist: ['Too slow! “Is the rickshaw loading?” Passenger gone.']
+    kaku: [
+      'Too slow, Kaku left! “Still thinking? Think alone.”',
+      'Too slow, Kaku left! “My knees are faster than you.”'
+    ],
+    office: [
+      'Too slow, passenger gone! “I closed two tickets while you thought.”',
+      'Too slow, passenger gone! “This could have been an email.”'
+    ],
+    tourist: [
+      'Too slow, passenger gone! “Is the rickshaw loading?”',
+      'Too slow, passenger gone! “I think this one is a statue.”'
+    ]
   },
-  undercut: ['Somebody asked for less. There goes your passenger.'],
+  undercut: [
+    ({ name, amount }) => `${name} took your passenger for ₹${amount}. Smile and wave.`,
+    ({ name, amount }) => `Gone with ${name} for ₹${amount}! You keep the empty seat.`,
+    ({ name, amount }) => `${name} said ₹${amount} and that was that. Next!`
+  ],
   backOn: ['“It’s only one more corner. Pick up your bike!”'],
   gaveUp: [
-    'You let that one go. Some fares don’t even pay for the chai.',
-    'Too cheap for you. Let the other one starve.'
+    'You let that one go. Respect: 1. Rupees: 0.',
+    'You let that one go. Let the other one starve.',
+    'You let that one go. It would not even have paid the chai.'
   ],
   crashed: [
     '“Kaka, the brake is the other one!”',
@@ -91,50 +116,6 @@ const RESULTS = {
 
 const pick = (lines) => lines[Math.floor(Math.random() * lines.length)];
 
-// What a passenger says while the fare is settled: when they ask, when the first one was too high, and while
-// they think about it.
-const BARGAINING = {
-  ask: {
-    kaku: [
-      'Kiti ghenar? And I know the right fare.',
-      'Meter ne chala. Or tell me a sum.'
-    ],
-    office: ['Fast, I have a meeting! How much?', 'My boss is calling. How much?'],
-    tourist: ['Hello bhaiya! How much is it?', 'Is that the famous rickshaw? How much?']
-  },
-  askAgain: {
-    kaku: ['Arey! For that I could buy the rickshaw. Less!'],
-    office: ['My loan costs less than that. Less!'],
-    tourist: ['The internet said half. Less, please!']
-  },
-  think: {
-    kaku: ['Hmm… let me count my coins.'],
-    office: ['Wait, let me check my balance…'],
-    tourist: ['One second, converting…']
-  }
-};
-
-// What they say while drivers bargain: to the one who is the cheapest, and to the others.
-const OPEN_BARGAIN = {
-  leading: {
-    kaku: 'Good price. Let’s see if somebody has a better one.',
-    office: 'Okay, you for now. Anybody cheaper? Fast!',
-    tourist: 'Great! Does anybody go lower?'
-  },
-  behind: {
-    kaku: 'And you? Less than that, or I go with them.',
-    office: 'Can you beat that? Quick!',
-    tourist: 'They are cheaper. And you?'
-  }
-};
-
-// The words of a passenger of this `kind` in open bargaining, to somebody who is the cheapest or not.
-export const sayPrice = (kind, isLeading) =>
-  OPEN_BARGAIN[isLeading ? 'leading' : 'behind'][kind];
-
-// The words of a passenger of this `kind` at a `moment` of BARGAINING.
-export const saySomething = (kind, moment) => pick(BARGAINING[moment][kind]);
-
 // What is said about smoke, with the `mood` of the passenger, or null without one.
 function describeSmoke(mood) {
   if (mood === null) return SMOKED;
@@ -173,7 +154,8 @@ export function describeEvent({
   if (type === 'teamClose') return TEAM_CLOSE[isOwn ? 'own' : 'other'][team];
   if (mood < NEARLY_OFF) return LAST_WARNING;
   if (type === 'pothole') return pick(POTHOLE);
-  return pick(LINES[type][kind] ?? LINES[type]);
+  const line = pick(LINES[type][kind] ?? LINES[type]);
+  return typeof line === 'function' ? line({ name, amount }) : line;
 }
 
 // A line below the final ranking, for a player who has earned `money` and has won or not.

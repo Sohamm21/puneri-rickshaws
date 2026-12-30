@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRepaintable } from '../canvasTexture.js';
-import { drawPlate } from '../platePicture.js';
+import { drawPlate, isElectricLook } from '../platePicture.js';
 import { createFrontPlate, FRONT_PLATE } from './front.js';
 
 const PICTURE = { width: 256, height: 256 };
@@ -54,18 +54,26 @@ function createShape() {
   );
 }
 
-// The number plates on the front and the back of a rickshaw. `plate` is one of shared/numberPlates.js.
+// The number plates on the front and the back of a rickshaw. `plate` is one of shared/numberPlates.js, and `setLook`
+// takes a look of shared/looks.js, because electric ones have other colours.
 export function createNumberPlates(plate = '') {
   sharedShape ??= createShape();
+  let shown = { plate, isElectric: false };
   const { texture, repaint } = createRepaintable(
     PICTURE.width,
     PICTURE.height,
-    (context, text) => {
-      drawPlate(context, REAR, text);
-      drawPlate(context, FRONT, text, true);
+    (context, { plate: text, isElectric }) => {
+      drawPlate(context, REAR, text, { isElectric });
+      drawPlate(context, FRONT, text, { isOneLine: true, isElectric });
     },
-    plate
+    shown
   );
+  // Paints them again, but only if something is different.
+  function change(changed) {
+    if (Object.entries(changed).every(([name, value]) => shown[name] === value)) return;
+    shown = { ...shown, ...changed };
+    repaint(shown);
+  }
   texture.anisotropy = 4;
   // The same kind of material as the labels of a bike, so the graphics card needs nothing new for it.
   const material = new THREE.MeshStandardMaterial({
@@ -79,7 +87,8 @@ export function createNumberPlates(plate = '') {
   mesh.receiveShadow = true;
   return {
     mesh,
-    setPlate: repaint,
+    setPlate: (chosen) => change({ plate: chosen }),
+    setLook: ({ auto }) => change({ isElectric: isElectricLook(auto) }),
     // Frees the graphics memory. The shape stays, because the others use it too.
     dispose() {
       texture.dispose();

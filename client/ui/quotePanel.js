@@ -3,7 +3,8 @@ import { getKilometres } from '../../shared/match/fares.js';
 import kakuFace from './faces/kaku.svg';
 import officeFace from './faces/office.svg';
 import touristFace from './faces/tourist.svg';
-import { KIND_NAMES, sayPrice, saySomething } from './matchLines.js';
+import { sayAsDriver, sayAsPassenger } from './fareTalk.js';
+import { KIND_NAMES, SPEAKER_NAMES } from './matchLines.js';
 
 const FACES = { kaku: kakuFace, office: officeFace, tourist: touristFace };
 // How each of FARES.quotes sounds, from the right fare to twice as much.
@@ -23,7 +24,8 @@ const KEYS = FARES.quotes.flatMap((_, i) => [
 ]);
 const OPTION_BY_KEY = Object.fromEntries(KEYS);
 
-// What each button offers, as { answer, amount, label, isRefused, isOpen }: a quote, or a move while drivers bargain.
+// What each button offers, as { answer, amount, label, isRefused, isOpen }: a quote, or a move while drivers bargain,
+// where giving up has no amount.
 function listChoices({ quotes, most, hasQuoted, bargain }) {
   if (!bargain) {
     return quotes.map((amount, i) => {
@@ -34,7 +36,7 @@ function listChoices({ quotes, most, hasQuoted, bargain }) {
   }
   return MOVES.map(({ answer, label }) => ({
     answer,
-    amount: answer === 'giveUp' ? '✕' : `₹${bargain.bids[answer]}`,
+    amount: answer === 'giveUp' ? null : `₹${bargain.bids[answer]}`,
     label,
     isRefused: false,
     isOpen: bargain.isOwnTurn
@@ -52,6 +54,8 @@ export function createQuotePanel({ onQuote, getName }) {
   // What the passenger said last, so that they say it only once, and the fare that was asked for.
   let saidAt = null;
   let chosen = null;
+  // The lowest price while drivers bargain, as last shown.
+  let lastPrice = null;
 
   function choose(option) {
     const choice = offer && listChoices(offer)[option];
@@ -87,29 +91,35 @@ export function createQuotePanel({ onQuote, getName }) {
     choose(option);
   });
 
-  // Lets the passenger say something when they ask, ask again or think.
-  function speak({ passenger, kind, round, hasQuoted, most, bargain }) {
-    if (bargain) {
-      saidAt = null;
-      find('quote-words').textContent = sayPrice(kind, bargain.isLeading);
-      return;
-    }
-    const isAgain = most < FARES.quotes.length - 1;
-    const now = `${passenger} ${round} ${hasQuoted}`;
+  // Lets the passenger answer whatever has just been said, once.
+  function speak() {
+    const { passenger, round, hasQuoted, bargain } = offer;
+    // The player has made a move, and what comes of it is not known yet.
+    if (bargain && !bargain.isOwnTurn && !bargain.isLeading && chosen !== null) return;
+    const now = bargain
+      ? `${passenger} ${bargain.amount} ${bargain.isOwnTurn}`
+      : `${passenger} ${round} ${hasQuoted}`;
     if (now === saidAt) return;
     saidAt = now;
-    const moment = hasQuoted ? 'think' : isAgain ? 'askAgain' : 'ask';
-    find('quote-words').textContent = saySomething(kind, moment);
+    // With their name, because they often talk about another driver.
+    find('quote-speaker').textContent = `${SPEAKER_NAMES[offer.kind]}:`;
+    find('quote-words').textContent = `“${sayAsPassenger(offer, chosen)}”`;
   }
 
-  // Shows the lowest price while drivers bargain, and whose it is.
+  // Shows the lowest price while drivers bargain, and what its driver says with it.
   function showPrice({ bargain }) {
-    const price = find('quote-price');
-    price.hidden = !bargain;
-    if (!bargain) return;
+    find('quote-price').hidden = !bargain;
+    if (!bargain) {
+      lastPrice = null;
+      return;
+    }
     const { amount, leader, isLeading } = bargain;
-    price.classList.toggle('is-own', isLeading);
-    price.textContent = `${isLeading ? 'You ask' : `${leader} asks`} ₹${amount}`;
+    if (amount === lastPrice) return;
+    find('quote-price').classList.toggle('is-own', isLeading);
+    find('quote-sum').textContent = `₹${amount}`;
+    find('quote-driver').textContent = isLeading ? 'You' : leader;
+    find('quote-driver-words').textContent = `“${sayAsDriver(amount, lastPrice)}”`;
+    lastPrice = amount;
   }
 
   function showChoices(newOffer) {
@@ -121,8 +131,10 @@ export function createQuotePanel({ onQuote, getName }) {
       const key = document.createElement('kbd');
       key.textContent = option + 1;
       const amount = document.createElement('strong');
-      amount.textContent = choice.amount;
-      button.replaceChildren(key, amount, choice.label);
+      // Letting it go has no price, so its words stand there.
+      amount.textContent = choice.amount ?? choice.label;
+      button.replaceChildren(key, amount, choice.amount ? choice.label : '');
+      button.classList.toggle('is-way-out', !choice.amount);
       button.classList.toggle('is-refused', choice.isRefused);
       button.classList.toggle('is-chosen', !choice.isOpen && choice.answer === chosen);
       button.disabled = !choice.isOpen;
@@ -134,7 +146,7 @@ export function createQuotePanel({ onQuote, getName }) {
     offer = newOffer;
     panel.hidden = offer === null;
     if (!offer) {
-      shownRound = saidAt = chosen = null;
+      shownRound = saidAt = chosen = lastPrice = null;
       return;
     }
     const { passenger, kind, to, metres, round, hasQuoted, bargain } = offer;
@@ -142,8 +154,8 @@ export function createQuotePanel({ onQuote, getName }) {
     find('quote-face').src = FACES[kind];
     find('quote-text').textContent = `${KIND_NAMES[kind]}${place ? ` to ${place}` : ''}`;
     find('quote-way').textContent = `${getKilometres(metres).toFixed(1)} km`;
-    speak(offer);
     if (bargain ? bargain.isOwnTurn : !hasQuoted) chosen = null;
+    speak();
     showPrice(offer);
     showChoices(offer);
     const thisRound = `${passenger} ${round}`;

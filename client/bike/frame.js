@@ -151,15 +151,17 @@ export function createShocks() {
   };
 }
 
-// Rear mudguard with the holder of the number plate, and the indicators beside it.
-export function createRearEnd() {
+const REAR_MUDGUARD = { radius: 0.42, halfWidth: 0.075, from: 1.15, to: 2.5 };
+
+// A mudguard over the rear wheel, as for createMudguard.
+export const createRearMudguard = (mudguard) =>
+  createMudguard(mudguard).translate(0, REAR_AXLE.y, REAR_AXLE.z);
+
+// Rear `mudguard`, or null for none here, with the holder of the number plate, and the indicators beside it.
+export function createRearEnd(mudguard = REAR_MUDGUARD) {
   return {
     black: [
-      createMudguard({ radius: 0.42, halfWidth: 0.075, from: 1.15, to: 2.5 }).translate(
-        0,
-        REAR_AXLE.y,
-        REAR_AXLE.z
-      ),
+      ...(mudguard ? [createRearMudguard(mudguard)] : []),
       createPipe(
         [
           [0, 0.82, 0.93],

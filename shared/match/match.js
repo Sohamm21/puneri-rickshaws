@@ -110,7 +110,7 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     const metres = getTripMetres(spots[passenger.spot], spots[passenger.to]);
     driver.trip = createTrip(passenger, { amount, metres });
     waiting.remove(passenger);
-    tell(driver.id, 'pickedUp', { kind: passenger.kind });
+    tell(driver.id, 'pickedUp', { kind: passenger.kind, amount });
   }
 
   // Whether a passenger who has heard a price still waits, because another free driver is on the way.
@@ -133,10 +133,15 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
   // Lets the drivers beside a passenger go lower in turns. Returns whether that is still going on.
   function bargain(passenger, dt) {
     if (hasTeams) return false;
-    const { gaveUp, undercut } = updateBargain(passenger, dt);
+    const { gaveUp, undercut, price } = updateBargain(passenger, dt);
     for (const id of gaveUp) giveUp(drivers.get(id));
-    for (const id of undercut) tell(id, 'undercut');
+    for (const id of undercut) loseTo(price.leader, price.amount, id);
     return passenger.bargain !== null;
+  }
+
+  // Tells a driver who has the passenger now, and for how much.
+  function loseTo(winner, amount, id) {
+    tell(id, 'undercut', { name: drivers.get(winner).name, amount });
   }
 
   function giveUp(driver) {
@@ -151,7 +156,7 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     const { winner, amount, others, askedAgain, refused, isLeaving } = settled;
     if (winner !== null) {
       pickUp(passenger, drivers.get(winner), amount);
-      for (const id of others) tell(id, 'undercut');
+      for (const id of others) loseTo(winner, amount, id);
       return;
     }
     const { kind } = passenger;
