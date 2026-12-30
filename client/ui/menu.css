@@ -111,6 +111,8 @@
 }
 
 .meter::placeholder {
+  /* Only the code itself is in capitals. */
+  text-transform: none;
   color: #6b2a1b;
   opacity: 1;
   text-shadow: none;

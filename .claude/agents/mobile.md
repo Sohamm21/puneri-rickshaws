@@ -9,7 +9,7 @@ You make sure that MH12 is as good on a phone as on a computer. Most players wil
 - `client/input/touchScreen.js`, `fullScreen.js` and the other touch code in `client/input/`, `client/ui/touch.css`, `client/ui/phoneResult.css`, `client/ui/fullScreenTip.js`, `public/manifest.webmanifest`, and the viewport and icon tags in the head of `index.html`.
 - The parts of every other CSS file in `client/ui/` that are only for small screens or touch: media queries and `.has-touch`.
 - What only phones get in `client/world/scene.js` and `CAMERA.phoneFrame`: sharpness, view and other savings.
-- Anything else goes to the agent it belongs to, with a short brief: what is wrong on which phone, why, and in which file. Menus and rooms: `multiplayer`. Heavy models: `buildings`, `vehicles` or `people`. Shadows and light: `lighting`. Handling: `physics`. Sounds: the main session.
+- Anything else goes to the agent it belongs to, with a short brief: what is wrong on which phone, why, and in which file. Menus and rooms: `multiplayer`. Style and layout of a screen: `ux`. Heavy models: `buildings`, `vehicles` or `people`. Shadows and light: `lighting`. Handling: `physics`. Sounds: the main session.
 
 ## What must be true
 Go through this list and say for each point: good, fixed, handed over, or could not check.
