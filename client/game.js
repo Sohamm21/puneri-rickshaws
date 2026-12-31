@@ -30,7 +30,8 @@ import { createTouchControls } from './input/touchControls.js';
 import { isPhoneOrTablet } from './input/touchScreen.js';
 import { createCrosserSource } from './network/crosserSource.js';
 import { createTrafficSource } from './network/trafficSource.js';
-import { pause } from './pause.js';
+import { patientPause } from './patientPause.js';
+import { createQualitySwitch } from './qualitySwitch.js';
 import { createDriving } from './rickshaw/driving.js';
 import { createGutkaSpit } from './rickshaw/gutkaSpit.js';
 import { interpolateState } from './rickshaw/interpolateState.js';
@@ -44,8 +45,6 @@ import { DAYLIGHT } from './world/daylight.js';
 import { createDriverCamera } from './world/driverCamera.js';
 import { addBystanderColliders } from './world/bystanderColliders.js';
 import { addGarbageColliders } from './world/garbageColliders.js';
-import { createLampCasters } from './world/lampCasters.js';
-import { createLampShadows } from './world/lampShadows.js';
 import { createMenuCamera } from './world/menuCamera.js';
 import { createParkedCars } from './world/parkedCars.js';
 import { createParkedScooters } from './world/parkedScooters.js';
@@ -63,11 +62,14 @@ import { createSpitTargets } from './world/spitTargets.js';
 import { createSkidMarks, getSkidWheels } from './world/skidMarks.js';
 import { createStreet } from './world/street/index.js';
 import { addStreetColliders } from './world/streetColliders.js';
+import { createStreetShadows } from './world/streetShadows.js';
 import { createStreetSmoke } from './world/streetSmoke.js';
 import { createAccidents } from './world/traffic/accidents.js';
 import { createAccidentView } from './world/traffic/accidentView.js';
 import { createTrafficContact } from './world/traffic/trafficContact.js';
 import { createTrafficView, getLean } from './world/traffic/trafficView.js';
+import { createShaderQueue } from './world/shaderQueue.js';
+import { setSurfaceSharpness } from './world/surfaceSharpness.js';
 import { prepareShaders, warmUp, warmUpSlowly } from './world/warmUp.js';
 
 const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
@@ -99,10 +101,11 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // `onFrame` with the seconds since the last frame.
 // `onSoot` gets every frame how much soot is on the picture, from 0 to 1. `onPothole` gets the number of a pothole that was hit hard. `timeOfDay` is one of shared/timeOfDay.js,
 // and `mapId` one of shared/maps/index.js, or nothing for the default map. `plate` is the number of the
-// player, as in shared/numberPlates.js, and `look` how their vehicles look, as in shared/looks.js.
+// player, as in shared/numberPlates.js, `look` how their vehicles look, as in shared/looks.js, and
+// `quality` how much of the street to draw, with the numbers of quality.js.
 export async function createGame(
   container,
-  { mapId, timeOfDay, plate, look },
+  { mapId, timeOfDay, plate, look, quality },
   {
     onHorn,
     onSpit,
@@ -140,22 +143,25 @@ export async function createGame(
   let isDriving = false;
   // Nothing is drawn while a page covers the street.
   let isCovered = true;
+  // Nor while all shaders are prepared again, or the picture would have to wait for them.
+  let isPreparing = false;
   // Kept while the menus are open, so the next drive starts in the same view.
   let isInCabin = false;
-  const { scene, camera, renderer, sun, ...sky } = createScene(container);
+  const { scene, camera, renderer, sun, ...sky } = createScene(container, quality);
   const [world, scans, firstSky] = await Promise.all([
     createPhysicsWorld(),
     loadScans(),
     sky.prepareTimeOfDay(timeOfDay)
   ]);
   onLoading(0.1);
-  await pause();
+  setSurfaceSharpness(renderer, scans, quality.surfaceSharpness);
+  await patientPause();
   const map = loadMap(mapId);
   onLoading(0.15);
-  await pause();
+  await patientPause();
   const streetColliders = addStreetColliders(world, map);
-  addGarbageColliders(world, placeGarbage(map));
-  addBystanderColliders(world, map);
+  addGarbageColliders(streetColliders.nearbyWorld, placeGarbage(map));
+  addBystanderColliders(streetColliders.nearbyWorld, map);
   const parkedScooters = createParkedScooters(
     world,
     map.road,
@@ -175,21 +181,62 @@ export async function createGame(
     },
     getTiming: traffic.getTiming
   });
-  await pause();
-  const street = await createStreet(map, {
-    crossers,
-    scans,
-    onWalkerKnockdown: feelKnockdown
-  });
-  onLoading(0.3);
-  await pause();
+  await patientPause();
   const getHoleDepth = (x, z) => getPotholeDepth(map.potholes, x, z);
   const getBreaker = (x, z) => getBreakerHeight(map.speedBreakers, x, z);
   const getDepth = (x, z) => getHoleDepth(x, z) - getBreaker(x, z);
-  const trafficView = createTrafficView(traffic, map.surfaceHeightAt, getDepth);
+  const spawn = map.road.at(map.road.spawn);
+  const driving = createDriving(world, spawn);
+  const getGroundHeight = (x, z) => map.surfaceHeightAt(x, z) - getDepth(x, z);
+  const accidents = createAccidents(
+    {
+      world,
+      traffic,
+      road: map.road,
+      surfaceHeightAt: (x, z) => map.surfaceHeightAt(x, z) + getBreaker(x, z),
+      getGroundHeight
+    },
+    onScooterKnock
+  );
+  await patientPause();
+  const accidentView = createAccidentView(accidents);
+  await patientPause();
+  scene.add(accidentView.group);
+  const passengers = createPassengerView(map);
+  const passengerCalls = createPassengerCalls(onPassengerCall);
+  const transfer = createTransfer({
+    getGroundHeight,
+    onOff: (person, vehicle) =>
+      passengers.walkAway(person, vehicle, findWayRound(map, vehicle))
+  });
+  scene.add(passengers.group, transfer.group);
+  // The vehicles that the player has driven, by their kind, and the one of now.
+  const rides = {};
+  let ride = buildRide(DEFAULT_VEHICLE);
+  const smoke = createStreetSmoke();
+  // What the smoke of a bike does to the player's auto.
+  const smother = createSmother();
+  const skidMarks = createSkidMarks({ getGroundHeight });
+  scene.add(smoke.group, skidMarks.mesh);
+  // The graphics card can begin with these while the page builds the street. The shaders depend on the light of the
+  // sun, on the surroundings and on the head lamp, so all of those have to be there.
+  sky.setTimeOfDay(timeOfDay, firstSky);
+  const shaders = createShaderQueue(renderer, scene, camera);
+  shaders.add(scene);
+  await patientPause();
+  const street = await createStreet(map, {
+    crossers,
+    scans,
+    hasDecoration: quality.hasDecoration,
+    onWalkerKnockdown: feelKnockdown
+  });
+  onLoading(0.3);
+  await patientPause();
+  const trafficView = await createTrafficView(traffic, map.surfaceHeightAt, getDepth);
+  trafficView.setQuality(quality);
+  await patientPause();
   scene.add(street.group, trafficView.group);
 
-  const spawn = map.road.at(map.road.spawn);
   const gutka = createGutkaSpit(map.surfaceHeightAt, {
     onSpit,
     onHit(target) {
@@ -199,6 +246,7 @@ export async function createGame(
     getTargets: createSpitTargets(traffic, street.getPeopleNear, () => rivals.getBodies())
   });
   const spitView = createSpitView(gutka);
+  scene.add(spitView.group);
   const keyboard = createKeyboard({
     onHorn: honk,
     onTrick: doTrick,
@@ -212,20 +260,6 @@ export async function createGame(
     onView: changeView
   });
   const cameraDrag = createCameraDrag(renderer.domElement);
-  const driving = createDriving(world, spawn);
-  const getGroundHeight = (x, z) => map.surfaceHeightAt(x, z) - getDepth(x, z);
-  const accidents = createAccidents(
-    {
-      world,
-      traffic,
-      road: map.road,
-      surfaceHeightAt: (x, z) => map.surfaceHeightAt(x, z) + getBreaker(x, z),
-      getGroundHeight
-    },
-    onScooterKnock
-  );
-  const accidentView = createAccidentView(accidents);
-  scene.add(accidentView.group);
   const keepOutOfTraffic = createTrafficContact(
     traffic,
     driving,
@@ -243,32 +277,24 @@ export async function createGame(
   const chaseCamera = createChaseCamera(camera, spawn.yaw, frame);
   const driverCamera = createDriverCamera(camera);
   const menuCamera = createMenuCamera(camera);
-  const passengers = createPassengerView(map);
-  const passengerCalls = createPassengerCalls(onPassengerCall);
-  const transfer = createTransfer({
-    getGroundHeight,
-    onOff: (person, vehicle) =>
-      passengers.walkAway(person, vehicle, findWayRound(map, vehicle))
-  });
-  scene.add(passengers.group, transfer.group);
   // Slows down whoever has just run somebody over, and lets the match know.
   function feelKnockdown() {
     driving.loseSpeed(ride.numbers.speedAfterHit);
     onOwnKnockdown();
   }
 
-  await pause();
-  // The vehicles that the player has driven, by their kind, and the one of now.
-  const rides = {};
-  let ride = buildRide(DEFAULT_VEHICLE);
-  const smoke = createStreetSmoke();
-  // What the smoke of a bike does to the player's auto.
-  const smother = createSmother();
-  const skidMarks = createSkidMarks({ getGroundHeight });
-  scene.add(smoke.group, spitView.group, skidMarks.mesh);
-
-  const lampCasters = createLampCasters(map, traffic, accidents, street.getPlacesNear);
-  const lampShadows = createLampShadows(street.lampHeads, lampCasters.getFixed());
+  await patientPause();
+  const streetShadows = createStreetShadows({
+    map,
+    renderer,
+    traffic,
+    accidents,
+    scooters: street.parkedScooters,
+    lampHeads: street.lampHeads,
+    getPlacesNear: street.getPlacesNear
+  });
+  streetShadows.setShadows(quality.hasShadows);
+  scene.add(streetShadows.group);
 
   let shownTime = null;
   const rivals = createRivalStage({
@@ -279,6 +305,7 @@ export async function createGame(
     getRoadHeight: (x, z) => map.surfaceHeightAt(x, z) + getBreaker(x, z),
     getGroundHeight,
     getFreeWay,
+    onNew: () => keepOnlyThisLight(),
     onHorn: onRivalHorn,
     onBang({ state, pipeEnd, distance }) {
       onRivalBang(distance);
@@ -336,10 +363,79 @@ export async function createGame(
     rivals.setNightfall(nightfall);
   }
   showTimeOfDay(timeOfDay, firstSky);
-  await prepareShaders(renderer, scene, camera, {
-    onProgress: (share) => onLoading(0.3 + 0.5 * share)
-  });
+  shaders.add(scene);
+  await shaders.finish((share) => onLoading(0.3 + 0.5 * share));
   await warmUpSlowly(renderer, scene, camera, (share) => onLoading(0.8 + 0.2 * share));
+
+  // Changes between real shadows and soft patches.
+  function setShadows(isOn) {
+    sky.setShadows(isOn);
+    streetShadows.setShadows(isOn);
+  }
+
+  // The kinds of light that every material on the street has a shader for. Each needs one of its own.
+  const readyLights = new Set();
+  const nameLight = (hasFullSurfaces) => `${hasFullSurfaces} ${sky.hasShadowShaders()}`;
+  let hasShownFull = quality.hasFullSurfaces;
+
+  // Remembers that everything on the street can be shown in the light of now, and only in that.
+  function keepOnlyThisLight() {
+    readyLights.clear();
+    readyLights.add(nameLight(hasShownFull));
+  }
+  keepOnlyThisLight();
+
+  // Changes between the full light of the surroundings and the cheap one.
+  function setReflections(isFull) {
+    hasShownFull = isFull;
+    sky.setReflections(isFull);
+  }
+
+  // Lights the street for the first time as these numbers of quality.js say, which every material needs a new shader for.
+  async function prepareLight({ hasShadows, hasFullSurfaces }) {
+    isPreparing = true;
+    try {
+      setReflections(hasFullSurfaces);
+      setShadows(hasShadows);
+      await prepareShaders(renderer, scene, camera);
+      await warmUpSlowly(renderer, scene, camera);
+      readyLights.add(nameLight(hasFullSurfaces));
+    } finally {
+      isPreparing = false;
+    }
+  }
+
+  // Builds the litter and the dried gutka that were left out.
+  async function prepareDecoration() {
+    await prepareShaders(renderer, scene, camera, { root: await street.addDecoration() });
+    keepOnlyThisLight();
+  }
+
+  const qualitySwitch = createQualitySwitch(
+    quality,
+    {
+      hasShadows: {
+        isReady: (isOn) => !isOn || sky.hasShadowShaders(),
+        prepare: prepareLight,
+        show: setShadows,
+        isQuick: () => false
+      },
+      hasFullSurfaces: {
+        isReady: (isFull) => readyLights.has(nameLight(isFull)),
+        prepare: prepareLight,
+        show: setReflections,
+        isQuick: () => false
+      },
+      hasDecoration: {
+        isReady: (isOn) => !isOn || street.hasBuiltDecoration(),
+        prepare: prepareDecoration,
+        show: (isOn) => street.hasBuiltDecoration() && street.showDecoration(isOn),
+        // Other phones stop the picture until a shader is ready.
+        isQuick: () => renderer.extensions.has('KHR_parallel_shader_compile')
+      }
+    },
+    () => isDriving
+  );
 
   // Goes on with the old time of day until everything for the new one is ready, so that nothing stops.
   function setTimeOfDay(name) {
@@ -358,7 +454,7 @@ export async function createGame(
     if (wantedTime !== name || shownTime === name) return;
     showTimeOfDay(name, background);
     // The last picture still has the old light, and the loading screen may go before the next one.
-    if (!isCovered) renderer.render(scene, camera);
+    if (!isCovered && !isPreparing) renderer.render(scene, camera);
   }
 
   // Builds a vehicle for the player when it is first needed.
@@ -416,6 +512,7 @@ export async function createGame(
     const { root } = buildRide(kind).model;
     root.visible = false;
     await prepareShaders(renderer, scene, camera, { root });
+    keepOnlyThisLight();
   }
 
   // The same, unless that has been done.
@@ -472,6 +569,7 @@ export async function createGame(
     if (hasBikes) await buildVehicle('bike');
     if (hasRivals) await rivals.prepare({ hasBikes, looks });
     await setVehicle(vehicle);
+    await qualitySwitch.goOn();
     // Nobody should see the light change once the loading screen is gone.
     await timeReady;
   }
@@ -729,7 +827,10 @@ export async function createGame(
         ]
       });
       parkedCars.update(dt);
-      streetColliders.keepNear(currentState);
+      // What slides far away still needs the walls and scooters beside it.
+      const loose = [...parkedScooters.getLoose(), ...accidents.getLoose()];
+      streetColliders.keepNear(currentState, loose);
+      parkedScooters.keepNear(currentState, loose);
       world.step();
       feelHit(driving.getStruck());
       keepOutOfTraffic(dt);
@@ -751,7 +852,7 @@ export async function createGame(
   let lastTime = null;
   // The browser's own frame time is steadier than reading the clock, which avoids judder.
   renderer.setAnimationLoop((now) => {
-    if (isCovered) {
+    if (isCovered || isPreparing) {
       lastTime = null;
       return;
     }
@@ -826,15 +927,18 @@ export async function createGame(
     accidentView.update(progress, visibleState);
     for (const scooter of parkedScooters.getMoved(progress)) {
       street.moveScooter(scooter);
-      lampCasters.moveScooter(scooter);
+      streetShadows.moveScooter(scooter);
     }
     const movedCars = parkedCars.getMoved(progress);
     street.showMovedCars(movedCars, frameTime);
-    if (lampCasters.moveCars(movedCars)) lampShadows.showFixed(lampCasters.getFixed());
+    streetShadows.moveCars(movedCars);
     onCarAlarm(parkedCars.getAlarmDistance(visibleState));
-    lampShadows.update(renderer, camera, (place, reach) =>
-      lampCasters.getMovingNear(place, reach, visibleState, progress)
-    );
+    streetShadows.update({
+      camera,
+      viewer: visibleState,
+      progress,
+      people: passengers.listShown()
+    });
     renderer.render(scene, camera);
     if (isDriving) sky.watchSpeed(frameTime);
   });
@@ -884,6 +988,8 @@ export async function createGame(
     parkedCars.reset();
     accidents.reset();
     prepareView();
+    // What had to wait for the end of the match.
+    qualitySwitch.goOn();
   }
 
   // Paints another number on the vehicles of the player.
@@ -898,8 +1004,19 @@ export async function createGame(
     for (const { model } of Object.values(rides)) model.setLook(look);
   }
 
+  // Changes how much of the street is drawn, with the numbers of quality.js.
+  function setQuality(numbers) {
+    sky.setQuality(numbers);
+    trafficView.setQuality(numbers);
+    setSurfaceSharpness(renderer, scans, numbers.surfaceSharpness);
+    qualitySwitch.set(numbers);
+  }
+
   return {
     map,
+    setQuality,
+    // Whether some of that only shows after the match.
+    isQualityWaiting: qualitySwitch.isWaiting,
     showMatch,
     setPlate,
     setLook,

@@ -18,9 +18,8 @@ export function enableShadows(group, { cast = true } = {}) {
 }
 
 // The light of the sun, or of the sky after sunset, whose shadows cover the area around the player.
-export function createSun(scene) {
+export function createSun(scene, { hasShadows }) {
   const light = new THREE.DirectionalLight();
-  light.castShadow = true;
   light.shadow.mapSize.set(MAP_SIZE, MAP_SIZE);
   light.shadow.bias = -0.0012;
   light.shadow.normalBias = 0.14;
@@ -62,5 +61,13 @@ export function createSun(scene) {
     light.position.copy(centre).addScaledVector(direction, DISTANCE);
   }
 
-  return { setLight, follow };
+  // Turns the shadows on or off. Every material needs another shader the first time that they are on. After that the
+  // light keeps them and only makes them invisible, so that it costs nothing to change.
+  function setShadows(isOn) {
+    if (isOn) light.castShadow = true;
+    light.shadow.intensity = isOn ? 1 : 0;
+  }
+  setShadows(hasShadows);
+
+  return { setLight, follow, setShadows };
 }

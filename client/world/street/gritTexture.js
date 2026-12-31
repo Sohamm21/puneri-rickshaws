@@ -89,15 +89,20 @@ function drawNoise(data, random) {
   }
 }
 
-// What lies in and around potholes, seen from close by, as a picture that repeats. Its four
+// Paints what lies in and around potholes, seen from close by, as a picture that repeats. Its four
 // numbers are cracks in the tar, the height of stones, which stone it is, and noise.
-export function createGritTexture() {
+export function paintGrit() {
   const random = createRandom(SEED);
   const data = new Uint8Array(PIXELS * PIXELS * 4);
   drawCracks(data, random);
   drawStones(data, random);
   drawNoise(data, random);
-  const texture = new THREE.DataTexture(data, PIXELS, PIXELS);
+  return { data, width: PIXELS, height: PIXELS };
+}
+
+// The texture of that picture. It is painted now if there is no ready one from groundPictures.js.
+export function createGritTexture({ data, width, height } = paintGrit()) {
+  const texture = new THREE.DataTexture(data, width, height);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.magFilter = THREE.LinearFilter;

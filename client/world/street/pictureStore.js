@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { loadPicture } from '../../paintedPictures.js';
 import { createPaintBoard } from './paintBoard.js';
 
 const ANISOTROPY = 8;
 // Phones have little memory and small screens, so they get pictures of half the size.
 const SMALL_SCREEN = 500;
+export const SMALL_SIZE = 0.5;
 
 // Paints a picture in steps, `size` times as large as its `atlas` says. `painters` has a function for every area to
 // paint, by its name. The result is { width, height, colours, details }, where the details are the slope across and
@@ -42,13 +44,25 @@ function createTexture(pixels, { width, height }, colorSpace) {
 
 function getSize() {
   const { screen } = globalThis;
-  return !screen || Math.min(screen.width, screen.height) < SMALL_SCREEN ? 0.5 : 1;
+  return !screen || Math.min(screen.width, screen.height) < SMALL_SCREEN ? SMALL_SIZE : 1;
 }
 
 // Keeps the pictures of vehicles by name, as textures { colours, details } for carMaterial.js.
-// `paintInSteps(name, size)` gives the steps that paint one.
-export function createPictureStore(paintInSteps) {
+// `paintInSteps(name, size)` gives the steps that paint one. `files` has the name of the file with the small picture
+// that is painted already, for paintedPictures.js. Large ones would be too much to load, and computers paint fast.
+export function createPictureStore(paintInSteps, files) {
   const pictures = new Map();
+  const arriving = new Map();
+
+  // Starts to load the pictures that are painted already, all together.
+  function request(names) {
+    if (getSize() !== SMALL_SIZE) return;
+    for (const name of names) {
+      if (!pictures.has(name) && !arriving.has(name)) {
+        arriving.set(name, loadPicture(files[name]));
+      }
+    }
+  }
 
   function keep(name, picture) {
     pictures.set(name, {
@@ -63,10 +77,19 @@ export function createPictureStore(paintInSteps) {
     return pictures.get(name);
   }
 
-  // Paints pictures with many breaks, so that the page does not freeze.
+  // Gets pictures ready with many breaks, so that the page does not freeze. What cannot be loaded is painted.
   async function prepare(names, pause) {
+    request(names);
     for (const name of names) {
       if (pictures.has(name)) continue;
+      const ready = await arriving.get(name);
+      arriving.delete(name);
+      if (ready) {
+        const { width, height, layers } = ready;
+        keep(name, { width, height, colours: layers[0], details: layers[1] });
+        await pause();
+        continue;
+      }
       const steps = paintInSteps(name, getSize());
       let step = steps.next();
       while (!step.done) {
@@ -77,5 +100,5 @@ export function createPictureStore(paintInSteps) {
     }
   }
 
-  return { get, prepare };
+  return { get, request, prepare };
 }

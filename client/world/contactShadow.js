@@ -5,10 +5,10 @@ const SIZE = 128;
 // Into how many parts a shadow is divided, so that it can bend over the edge of the tar.
 const PARTS = { across: 10, along: 4 };
 // Metres above the ground, higher than the paint on the road.
-const DRAPED_LIFT = 0.045;
+export const DRAPED_LIFT = 0.045;
 
-// Soft dark patch under a vehicle, which grounds it below its real sun shadow.
-export function createContactShadow(width, length, { y = 0.02, strength = 0.35 } = {}) {
+// The material of a soft dark patch on the ground, `strength` from 0 to 1 dark in the middle.
+export function createPatchMaterial(strength) {
   const map = createCanvasTexture(SIZE, SIZE, (context) => {
     const middle = SIZE / 2;
     const gradient = context.createRadialGradient(
@@ -24,19 +24,24 @@ export function createContactShadow(width, length, { y = 0.02, strength = 0.35 }
     context.fillStyle = gradient;
     context.fillRect(0, 0, SIZE, SIZE);
   });
+  return new THREE.MeshBasicMaterial({
+    map,
+    transparent: true,
+    depthWrite: false,
+    // Or the grain and the curve of the road would cut pieces out of it.
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -8
+  });
+}
+
+// Soft dark patch under a vehicle, which grounds it below its real sun shadow.
+export function createContactShadow(width, length, { y = 0.02, strength = 0.35 } = {}) {
   return new THREE.Mesh(
     new THREE.PlaneGeometry(width, length, PARTS.across, PARTS.along)
       .rotateX(-Math.PI / 2)
       .translate(0, y, 0),
-    new THREE.MeshBasicMaterial({
-      map,
-      transparent: true,
-      depthWrite: false,
-      // Or the grain and the curve of the road would cut pieces out of it.
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -8
-    })
+    createPatchMaterial(strength)
   );
 }
 

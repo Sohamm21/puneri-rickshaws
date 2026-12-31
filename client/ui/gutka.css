@@ -63,6 +63,11 @@
   display: none;
 }
 
+/* The chat button is at the same place, and would stick out behind it. */
+.has-touch:has(.gutka-wipe:not([hidden])) .chat-button {
+  visibility: hidden;
+}
+
 /* The packets that an auto driver has left. */
 .hud-gutka {
   display: flex;

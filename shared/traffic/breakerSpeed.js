@@ -1,4 +1,5 @@
 import { TRAFFIC } from '../config.js';
+import { getDistanceFrom } from './roadView.js';
 
 const { speedBreakers: SLOWING } = TRAFFIC;
 
@@ -8,7 +9,8 @@ const { speedBreakers: SLOWING } = TRAFFIC;
 export function getBreakerAcceleration(vehicle, breakers) {
   let acceleration = Infinity;
   for (const { distance, halfLength, kind, paint } of breakers) {
-    const ahead = (distance - vehicle.distance) * vehicle.direction;
+    const place = getDistanceFrom(vehicle, distance);
+    const ahead = (place - vehicle.distance) * vehicle.direction;
     const gap = ahead - halfLength - vehicle.halfLength;
     const isPast = ahead < -halfLength - vehicle.halfLength;
     if (isPast || gap > (paint ? SLOWING.notice : SLOWING.lateNotice)) continue;

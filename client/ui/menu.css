@@ -12,6 +12,8 @@
   --sign-font:
     'Haettenschweiler', 'Impact', 'Anton', 'Roboto Condensed', 'sans-serif-condensed',
     'Arial Narrow', sans-serif;
+  /* The letters of the signs on a computer are heavy already. */
+  --sign-weight: 400;
   --text-font: 'Nirmala UI', 'Noto Sans', 'Kohinoor Devanagari', system-ui, sans-serif;
 
   /* The cards of the landing page, the garage and "How to play": the black, yellow and white of the number plate. */
@@ -51,6 +53,13 @@
   --space-5: 1.5rem;
 }
 
+/* Phones have none of those, and their own narrow letters are thin. Samsung phones claim to have a mouse too, so this only asks for a finger. */
+@media (pointer: coarse) {
+  :root {
+    --sign-weight: 700;
+  }
+}
+
 [hidden] {
   display: none !important;
 }
@@ -85,7 +94,7 @@
 .board-top h1,
 .board-top h2 {
   margin: 0;
-  font: 400 clamp(2.4rem, 9vw, 3.3rem) / 0.95 var(--sign-font);
+  font: var(--sign-weight) clamp(2.4rem, 9vw, 3.3rem) / 0.95 var(--sign-font);
   letter-spacing: 0.01em;
 }
 

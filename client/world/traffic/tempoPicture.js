@@ -54,10 +54,15 @@ const paintInSteps = (name, size) => paintAreasInSteps(TEMPO.atlas, PAINTERS, si
 // The one picture that all tempos share, `size` times as large as in tempoShape.js.
 export const paintTempo = (size) => finishSteps(paintInSteps(NAME, size));
 
-const pictures = createPictureStore(paintInSteps);
+// The file with this picture.
+export const TEMPO_FILE = 'vehicles/tempo';
+const pictures = createPictureStore(paintInSteps, { [NAME]: TEMPO_FILE });
 
 // The picture as textures { colours, details }, painted now if `prepareTempoPicture` has not.
 export const getTempoPicture = () => pictures.get(NAME);
 
-// Paints it with many breaks, so that the page does not freeze.
+// Starts to load it, for prepareTempoPicture.
+export const requestTempoPicture = () => pictures.request([NAME]);
+
+// Gets it ready with many breaks, so that the page does not freeze.
 export const prepareTempoPicture = (pause) => pictures.prepare([NAME], pause);

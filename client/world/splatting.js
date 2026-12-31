@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { changeShader } from '../shaderChanges.js';
 import { SHEEN_LIGHT, SHEEN_SETUP } from './roadSheen.js';
 import { SCANS } from './scans.js';
+import { IS_SIMPLE } from './simpleReflections.js';
 
 // Splat mapping: one picture says how much of each layer lies where, and every pixel mixes the
 // layers by it. So dust fades into tar, instead of one surface ending in a straight line.
@@ -104,8 +105,10 @@ function writeLayer(name, strength) {
   ];
   if (scan) {
     lines.push(
+      `#if !${IS_SIMPLE}`,
       `vec2 slope = texture2D(${name}Normal, weatherSpot / ${name}Size).xy * 2.0 - 1.0;`,
       'splatSlope = mix(splatSlope, slope, amount);',
+      '#endif',
       // The bumps of the surface below disappear under it.
       'scanShare *= 1.0 - amount;'
     );

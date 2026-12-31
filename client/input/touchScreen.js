@@ -1,6 +1,6 @@
-// Whether this is a phone or tablet, and not a computer that can also be touched.
-export const isPhoneOrTablet = () =>
-  matchMedia('(hover: none) and (pointer: coarse)').matches;
+// Whether this is a phone or tablet, where a finger is the main way to point. On a computer that can also be touched it
+// is the mouse. This must not ask about hovering, because phones from Samsung say that they can.
+export const isPhoneOrTablet = () => matchMedia('(pointer: coarse)').matches;
 
 // Marks the page with the class `has-touch`, for the styles: at once on phones and tablets, and on a
 // computer with a touch screen as soon as somebody touches it.

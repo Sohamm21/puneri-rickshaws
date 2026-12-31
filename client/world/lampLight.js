@@ -137,6 +137,11 @@ export function placeLampShade(x, z, size) {
   lampShadeArea.set([x, z, 1 / size]);
 }
 
+// Takes all shadows out of the light: without a size the picture covers nothing, as before it was first placed.
+export function removeLampShade() {
+  lampShadeArea.fill(0);
+}
+
 export function isLampLightOn() {
   return lampLevel[0] > 0;
 }

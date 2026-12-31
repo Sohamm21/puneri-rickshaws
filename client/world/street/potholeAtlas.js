@@ -74,15 +74,19 @@ function drawTile(data, width, corner, pothole, neighbours) {
   }
 }
 
-// Draws every hole into one picture. Returns the `texture`, the size of a metre in it as
-// `perMetre`, and `middles`, the place of the middle of each hole in it.
-export function createPotholeAtlas(potholes) {
-  const columns = Math.ceil(Math.sqrt(potholes.length));
-  const rows = Math.ceil(potholes.length / columns);
+// How many holes lie beside and above each other in the picture.
+function getGrid({ length }) {
+  const columns = Math.ceil(Math.sqrt(length));
+  return { columns, rows: Math.ceil(length / columns) };
+}
+
+// Paints every hole into one picture of { data, width, height }.
+export function paintHoles(potholes) {
+  const { columns, rows } = getGrid(potholes);
   const width = columns * TILE.pixels;
   const height = rows * TILE.pixels;
   const data = new Uint8Array(width * height * 4);
-  const middles = potholes.map((pothole, i) => {
+  potholes.forEach((pothole, i) => {
     const column = i % columns;
     const row = Math.floor(i / columns);
     const neighbours = potholes.filter(
@@ -92,8 +96,21 @@ export function createPotholeAtlas(potholes) {
     );
     const corner = { row: row * TILE.pixels, column: column * TILE.pixels };
     drawTile(data, width, corner, pothole, neighbours);
-    return [(column + 0.5) / columns, (row + 0.5) / rows];
   });
+  return { data, width, height };
+}
+
+// The texture of that picture, which is painted now if there is no ready one from groundPictures.js. Returns the
+// `texture`, the size of a metre in it as `perMetre`, and `middles`, the place of the middle of each hole in it.
+export function createPotholeAtlas(
+  potholes,
+  { data, width, height } = paintHoles(potholes)
+) {
+  const { columns, rows } = getGrid(potholes);
+  const middles = potholes.map((_, i) => [
+    ((i % columns) + 0.5) / columns,
+    (Math.floor(i / columns) + 0.5) / rows
+  ]);
   const texture = new THREE.DataTexture(data, width, height);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;

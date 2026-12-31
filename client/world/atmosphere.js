@@ -189,7 +189,8 @@ export function pickHorizonColour(colours, cosine) {
 
 // The upper half of the sky as rows of colours from the top down to the horizon, on a picture
 // that goes all the way round. Returns a function that gives the colour at { across, down }, both
-// from 0 to 1. The sky changes slowly, so a coarse grid is enough.
+// from 0 to 1. The sky changes slowly, so a coarse grid is enough. Whoever asks for many colours can pass
+// the same array for each `colour`.
 export function createSkyGrid(sky, columns = 96, rows = 48) {
   // More rows near the horizon, where the colour changes fastest.
   const elevationAt = (row) => (Math.PI / 2) * (1 - row / rows) ** 2;
@@ -204,19 +205,20 @@ export function createSkyGrid(sky, columns = 96, rows = 48) {
       );
     })
   );
-  return ({ across, down }) => {
+  return ({ across, down }, colour = [0, 0, 0]) => {
     const row = rows * (1 - Math.sqrt(clamp(1 - down, 0, 1)));
     const top = Math.min(rows - 1, Math.floor(row));
     const column = across * columns;
     const left = Math.floor(column) % columns;
     const right = (left + 1) % columns;
     const share = column - Math.floor(column);
-    return [0, 1, 2].map((c) =>
-      lerp(
+    for (let c = 0; c < 3; c++) {
+      colour[c] = lerp(
         lerp(grid[top][left][c], grid[top][right][c], share),
         lerp(grid[top + 1][left][c], grid[top + 1][right][c], share),
         row - top
-      )
-    );
+      );
+    }
+    return colour;
   };
 }

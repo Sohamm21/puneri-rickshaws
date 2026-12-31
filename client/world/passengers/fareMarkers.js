@@ -78,6 +78,8 @@ export function createFareMarkers(count) {
       sprite.position.set(place.x, place.y + HEIGHT, place.z);
       const distance = camera.position.distanceTo(sprite.position);
       sprite.visible = distance < FURTHEST;
+      // They have a depth of their own, but the renderer leaves out whatever is beyond the end of the view.
+      sprite.frustumCulled = distance < camera.far;
       const least = SIZE.leastPixels * metresPerPixel * distance;
       sprite.scale.setScalar(Math.max(SIZE.metres, least));
     });

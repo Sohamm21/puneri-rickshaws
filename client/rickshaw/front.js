@@ -129,8 +129,7 @@ function createCentre() {
     trim: [
       createPatch(getFrontPointAt, vent, { raised: 0.004 }),
       createPatch(getFrontPointAt, badge, { raised: 0.014 })
-    ],
-    chrome: [createRim(getFrontPointAt, badge, 0.012, 0.018)]
+    ]
   };
 }
 

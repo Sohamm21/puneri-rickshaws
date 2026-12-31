@@ -52,23 +52,7 @@
   padding-inline: var(--space-3);
 }
 
-.how .choice:has(:checked)::before {
-  position: absolute;
-  inset: auto var(--space-3) 0.2rem;
-  width: auto;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--yellow);
-  content: '';
-}
-
-/* Only for the keyboard, and around the chosen one. */
-.how.has-keys .choice:has(:focus-visible) {
-  outline: 2px solid var(--yellow);
-  outline-offset: 0;
-}
-
-#how-close {
+.dialog-close {
   cursor: pointer;
 }
 
@@ -272,11 +256,6 @@ html:not(.has-touch) .how-touch {
     line-height: 1.15;
     white-space: normal;
   }
-
-  .how .choice:has(:checked)::before {
-    inset-inline: var(--space-2);
-    bottom: 0;
-  }
 }
 
 /* Small ones. */
@@ -333,70 +312,5 @@ html:not(.has-touch) .how-touch {
   .how-steps,
   .how-notes {
     row-gap: var(--space-1);
-  }
-}
-
-/* The way in from the landing page: a small pair with the speaker, so that the card stays the main thing. */
-.landing #home-how,
-body:has(.landing:not([hidden])) .volume {
-  border: 0;
-  border-radius: 0.4rem;
-  background: rgb(22 20 15 / 80%);
-}
-
-body:has(.landing:not([hidden])) :is(.volume, .volume .mute, .volume .volume-slider) {
-  height: 2.25rem;
-}
-
-body:has(.landing:not([hidden])) .volume .mute {
-  position: relative;
-  width: 2.25rem;
-}
-
-body:has(.landing:not([hidden])) .volume .mute svg {
-  width: 1.3rem;
-}
-
-.landing #home-how {
-  position: fixed;
-  top: max(0.75rem, env(safe-area-inset-top));
-  /* The speaker with its slider, and a gap. */
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 10.6rem);
-  height: 2.25rem;
-  min-height: 0;
-  padding: 0 0.625rem;
-  color: var(--chalk);
-  font-size: var(--type-small);
-  line-height: 1;
-}
-
-.landing #home-how:hover:enabled {
-  background: rgb(22 20 15 / 80%);
-  color: var(--hood);
-}
-
-/* A finger needs more room than the eye. The two never overlap. */
-.landing #home-how::after,
-body:has(.landing:not([hidden])) .volume .mute::after {
-  position: absolute;
-  inset: -0.25rem;
-  content: '';
-}
-
-.has-touch .landing #home-how {
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 2.75rem);
-}
-
-/* The speaker has no slider there, see volume.css. */
-@media (orientation: portrait) and (width <= 40rem),
-  (orientation: landscape) and (height <= 34rem) {
-  .landing #home-how {
-    right: calc(max(0.75rem, env(safe-area-inset-right)) + 2.75rem);
-  }
-}
-
-@media (orientation: portrait) and (width <= 40rem) {
-  .landing #home-how {
-    top: max(1.6rem, env(safe-area-inset-top));
   }
 }

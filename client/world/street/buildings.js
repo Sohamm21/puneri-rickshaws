@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { patientPause } from '../../patientPause.js';
 import { isNearLane } from '../../../shared/street/lanes.js';
 import { createRandom } from '../../../shared/random.js';
 import { groupByArea, mergeParts } from '../../geometry.js';
@@ -318,8 +319,9 @@ function getBuildingMaterials() {
   return sharedMaterials;
 }
 
-// `replaced` lists the plans that have a model of their own, so they are not drawn here.
-export function createBuildings(plans, road, lanes, replaced = []) {
+// Builds one stretch of the street at a time, with a pause after each. `replaced` lists the plans that have a model of
+// their own, so they are not drawn here.
+export async function createBuildings(plans, road, lanes, replaced = []) {
   const random = createRandom(DETAIL_SEED);
   const materials = getBuildingMaterials();
 
@@ -344,6 +346,7 @@ export function createBuildings(plans, road, lanes, replaced = []) {
       ...createShells(nearby.filter(isDrawn), materials.facade),
       mergeParts(materials.detail, details)
     );
+    await patientPause();
   }
   group.add(createLivedInView(livedIn));
   return group;

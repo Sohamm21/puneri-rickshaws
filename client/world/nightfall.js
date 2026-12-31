@@ -45,6 +45,8 @@ export function glowAtNight(material, night, day = 1) {
 // Lights a whole material a little at night, in its own colours, for things that stand in the light
 // from a shop's door. Returns the material.
 export function lightFromDoor(material, strength) {
+  // For stillStreet.js, which moves it into the shapes.
+  material.userData.doorLight = strength;
   return changeShader(material, 'door light', (shader) => {
     // Its own name, because finishes.js has a uniform called nightfall in the same shader.
     shader.uniforms.doorNightfall = getNightfallFor(material);
@@ -57,7 +59,12 @@ export function lightFromDoor(material, strength) {
       )
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * doorLight * doorNightfall;'
+        `#include <emissivemap_fragment>
+        #ifdef POINT_WEAR
+          totalEmissiveRadiance += diffuseColor.rgb * doorLight * doorNightfall * vPointCoat.y;
+        #else
+          totalEmissiveRadiance += diffuseColor.rgb * doorLight * doorNightfall;
+        #endif`
       );
   });
 }

@@ -1,29 +1,20 @@
-import { pause } from '../pause.js';
+import { patientPause } from '../patientPause.js';
+import { createShaderQueue, listDrawn } from './shaderQueue.js';
 
-// Milliseconds between two looks at how far the graphics card is.
-const CHECK_PAUSE = 40;
 // So many shapes at once keep the page busy for a moment only.
 const SLICE_SIZE = 25;
 
-const isDrawn = ({ isMesh, isPoints, isLine, isSprite }) =>
-  isMesh || isPoints || isLine || isSprite;
-
-// Lets the graphics card prepare the shaders of everything below `root`, hidden or not, side by side
-// and without stopping the page. `onProgress` gets the share that is ready, from 0 to 1.
+// Lets the graphics card prepare the shaders of everything below `root`, hidden or not, without stopping the page.
+// `onProgress` gets the share that is ready, from 0 to 1.
 export async function prepareShaders(
   renderer,
   scene,
   camera,
   { root = scene, onProgress } = {}
 ) {
-  if (root === scene) renderer.compile(scene, camera);
-  else renderer.compile(root, camera, scene);
-  const { programs } = renderer.info;
-  const countWaiting = () => programs.filter((program) => !program.isReady()).length;
-  for (let left = countWaiting(); left > 0; left = countWaiting()) {
-    onProgress?.(1 - left / programs.length);
-    await new Promise((resolve) => setTimeout(resolve, CHECK_PAUSE));
-  }
+  const queue = createShaderQueue(renderer, scene, camera);
+  queue.add(root);
+  await queue.finish(onProgress);
 }
 
 // Draws `objects` once, wherever they are and even if they are hidden, and none of `others`.
@@ -61,15 +52,6 @@ function drawOnce(renderer, scene, camera, { root, objects, others = [] }) {
   for (const undo of restore.reverse()) undo();
 }
 
-// Lists everything below `root` that has a shape.
-function listDrawn(root) {
-  const drawn = [];
-  root.traverse((object) => {
-    if (isDrawn(object)) drawn.push(object);
-  });
-  return drawn;
-}
-
 // Draws everything below `root` once, so that the graphics card has all shapes and pictures before
 // the player sees them. Otherwise it gets them the moment they first come into view, which stops
 // the picture while driving. Only for a few things: this keeps the page busy.
@@ -86,6 +68,6 @@ export async function warmUpSlowly(renderer, scene, camera, onProgress) {
     const others = drawn.filter((object) => !chosen.has(object));
     drawOnce(renderer, scene, camera, { root: scene, objects, others });
     onProgress?.((start + objects.length) / drawn.length);
-    await pause();
+    await patientPause();
   }
 }

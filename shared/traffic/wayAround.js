@@ -29,6 +29,7 @@ function getReach({ halfWidth, halfLength }) {
 // Whether a vehicle is within `margin` metres of any of the `blockers`. Each one has the exact
 // `footprint` it covers, so the empty corners beside somebody parked at an angle stay free.
 export function isTouchingAny(vehicle, blockers, margin = 0) {
+  if (blockers.length === 0) return false;
   const reach = getReach(vehicle.size) + margin;
   // Most checks are nowhere near, so the exact one is left for when it matters.
   const near = blockers.filter(({ footprint }) => {

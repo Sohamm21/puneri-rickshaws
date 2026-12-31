@@ -1,4 +1,5 @@
 import { createChoice } from './choice.js';
+import { createDialog } from './dialog.js';
 import { drawButton, drawSign } from './howToPlayPictures.js';
 import { KEY_GROUPS, RULES, TOUCHES } from './howToPlayTexts.js';
 
@@ -70,7 +71,8 @@ const createAllControls = () => [
 // "How to play": the rules of both modes and the controls. Every button with the class `open-how` opens it, on the
 // mode that `getMode` returns. Returns { close }.
 export function createHowToPlay({ getMode }) {
-  const dialog = find('how-to-play');
+  const element = find('how-to-play');
+  const dialog = createDialog(element, find('how-close'));
   const tabs = find('how-tabs');
   const nextButton = find('how-next');
   const parts = {
@@ -96,7 +98,7 @@ export function createHowToPlay({ getMode }) {
 
   // Shows the steps or the notes on a small screen. A big one has both beside each other.
   function showPage(page) {
-    dialog.dataset.page = page;
+    element.dataset.page = page;
     nextButton.textContent = page === 'steps' ? 'Next' : 'Back';
     nextButton.classList.toggle('is-main', page === 'steps');
   }
@@ -113,29 +115,14 @@ export function createHowToPlay({ getMode }) {
 
   tabs.addEventListener('change', ({ target }) => showPart(target.value));
   nextButton.addEventListener('click', () =>
-    showPage(dialog.dataset.page === 'steps' ? 'notes' : 'steps')
+    showPage(element.dataset.page === 'steps' ? 'notes' : 'steps')
   );
-  // Browsers also mark the focus of a radio button that was clicked, so the page keeps track of who uses keys.
-  dialog.addEventListener('pointerdown', () => dialog.classList.remove('has-keys'));
-  find('how-close').addEventListener('click', () => dialog.close());
   for (const button of document.querySelectorAll('.open-how')) {
     button.addEventListener('click', () => {
       showPart(getMode());
-      dialog.classList.remove('has-keys');
-      dialog.showModal();
+      dialog.open();
     });
   }
-  // A match may go on behind it, and Esc must not open the settings too. Before all others who listen, and only when
-  // keys go down, so that a key that was held already can still be let go.
-  window.addEventListener(
-    'keydown',
-    (event) => {
-      if (!dialog.open) return;
-      event.stopPropagation();
-      dialog.classList.add('has-keys');
-    },
-    true
-  );
 
-  return { close: () => dialog.close() };
+  return { close: dialog.close };
 }

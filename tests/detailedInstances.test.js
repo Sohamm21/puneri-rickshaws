@@ -57,4 +57,19 @@ describe('detailed instances', () => {
     expect(instances.isLOD && instances.autoUpdate).toBe(true);
     expect(instances.isGroup).toBeFalsy();
   });
+
+  it('gives every copy its own look, whichever are in view', () => {
+    const looks = [
+      { ...ahead(-60), ownLook: [1, 0, 0, 0.5] },
+      { ...ahead(5), ownLook: [0, 1, 0, 0.25] },
+      { ...ahead(30), ownLook: [0, 0, 1, 0] }
+    ];
+    const levels = [{ model: createModel(), upTo: 20 }, { model: createModel() }];
+    const instances = createDetailedInstances(levels, looks, { hasOwnLooks: true });
+    expect(countDrawn(instances)).toEqual([1, 1]);
+    const shown = instances.children.map(({ geometry }) => [
+      ...geometry.attributes.ownLook.array.slice(0, 4)
+    ]);
+    expect(shown).toEqual([looks[1].ownLook, looks[2].ownLook]);
+  });
 });

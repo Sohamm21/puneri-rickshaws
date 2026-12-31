@@ -1,5 +1,5 @@
 import { getPlayerSize } from '../playerSize.js';
-import { ACCIDENT, STREET, TRAFFIC, TRIPS } from '../config.js';
+import { ACCIDENT, PHYSICS, STREET, TRAFFIC, TRIPS } from '../config.js';
 import { clamp, lerp, moveTowards } from '../math.js';
 import { createRandom } from '../random.js';
 import { sortByArea } from './areas.js';
@@ -9,15 +9,16 @@ import { getPushOut } from '../street/footprint.js';
 import { getAcceleration, getStoppingDistance } from './following.js';
 import { giveWay } from './givingWay.js';
 import { hearHorn, updateHornReaction } from './hornReaction.js';
-import {
-  chooseOffset,
-  getGap,
-  getHalfWidthOnRoad,
-  isInLine,
-  isMoveSafe
-} from './laneChoice.js';
+import { chooseOffset, getGap, isInLine, isMoveSafe } from './laneChoice.js';
 import { watchJam } from './jams.js';
-import { getAlong, getGround, seeObstacle, seePerson, seeVehicle } from './roadView.js';
+import {
+  getAlong,
+  getGround,
+  getHalfWidthOnRoad,
+  seeObstacle,
+  seePerson,
+  seeVehicle
+} from './roadView.js';
 import { getRoom, keepInRoom } from './roomOnRoad.js';
 import { getSignalColour } from './signalTimer.js';
 import { steerTowards } from './steering.js';
@@ -83,7 +84,13 @@ function createVehicle(kind, isWrongWay, random, path) {
       : lerp(size.minSpeed, size.maxSpeed, random()),
     jumpsSignals: isWrongWay || random() < (TRAFFIC.signal.jumperShare[kind] ?? 0),
     look: random(),
-    decideIn: random() * TRAFFIC.decisionInterval
+    decideIn: random() * TRAFFIC.decisionInterval,
+    isEveningOnly: false,
+    // How long its last step was, and what it knows about the road, from `readRoad`.
+    stepTime: PHYSICS.timestep,
+    pace: 1,
+    speedLimit: Infinity,
+    turnGap: Infinity
   };
 }
 
@@ -95,43 +102,43 @@ function placeVehicle(vehicle, distance) {
     vehicle.homeOffset = room.lanes[Math.floor(vehicle.look * room.lanes.length)];
     vehicle.isWrongWay = room.isWrongWay;
   }
-  Object.assign(vehicle, {
-    offset: vehicle.homeOffset,
-    wantedOffset: vehicle.homeOffset,
-    // Waiting for somebody alongside to pass before moving over.
-    isHolding: false,
-    speed: vehicle.cruiseSpeed,
-    velocity: vehicle.cruiseSpeed * vehicle.direction,
-    heading: 0,
-    turnRate: 0,
-    travelled: vehicle.travelled ?? 0,
-    shockLeft: 0,
-    pushLeft: 0,
-    pushSpeed: 0,
-    // How to get past somebody who has stopped in front, from wayAround.js.
-    way: null,
-    planIn: 0,
-    reverseLeft: 0,
-    needsRoom: false,
-    // The last horn they heard, from hornReaction.js.
-    horn: null,
-    // What it does after an accident, from crashedVehicle.js.
-    crash: null,
-    // Its speed just before it ran into a rickshaw, only during the step in which it does.
-    impactSpeed: null,
-    // Waiting at a turn or in a jam, from givingWay.js and jams.js.
-    turnSignal: 0,
-    isGivingWay: false,
-    waited: 0,
-    heldUpBy: null,
-    stuckFor: 0,
-    barging: null,
-    bargeLeft: 0,
-    // Knocked over in an accident, so it cannot come back before it is picked up.
-    isDown: false,
-    // Left the road, waiting for room to come back at the other end.
-    isAway: false
-  });
+  // One by one, because an object that gets this many new fields through Object.assign is slow to read ever after,
+  // and drivers read each other all the time.
+  vehicle.offset = vehicle.homeOffset;
+  vehicle.wantedOffset = vehicle.homeOffset;
+  // Waiting for somebody alongside to pass before moving over.
+  vehicle.isHolding = false;
+  vehicle.speed = vehicle.cruiseSpeed;
+  vehicle.velocity = vehicle.cruiseSpeed * vehicle.direction;
+  vehicle.heading = 0;
+  vehicle.turnRate = 0;
+  vehicle.travelled = vehicle.travelled ?? 0;
+  vehicle.shockLeft = 0;
+  vehicle.pushLeft = 0;
+  vehicle.pushSpeed = 0;
+  // How to get past somebody who has stopped in front, from wayAround.js.
+  vehicle.way = null;
+  vehicle.planIn = 0;
+  vehicle.reverseLeft = 0;
+  vehicle.needsRoom = false;
+  // The last horn they heard, from hornReaction.js.
+  vehicle.horn = null;
+  // What it does after an accident, from crashedVehicle.js.
+  vehicle.crash = null;
+  // Its speed just before it ran into a rickshaw, only during the step in which it does.
+  vehicle.impactSpeed = null;
+  // Waiting at a turn or in a jam, from givingWay.js and jams.js.
+  vehicle.turnSignal = 0;
+  vehicle.isGivingWay = false;
+  vehicle.waited = 0;
+  vehicle.heldUpBy = null;
+  vehicle.stuckFor = 0;
+  vehicle.barging = null;
+  vehicle.bargeLeft = 0;
+  // Knocked over in an accident, so it cannot come back before it is picked up.
+  vehicle.isDown = false;
+  // Left the road, waiting for room to come back at the other end.
+  vehicle.isAway = false;
   vehicle.place = getGround(vehicle);
   rememberPlace(vehicle);
 }
@@ -250,13 +257,12 @@ function createEveningVehicles(trips, seed, clear, { there, isEvening }) {
 function findTouched(vehicle, others) {
   // Most are nowhere near, so the exact check is left for when it matters.
   const near = others.filter(
-    ({ size, distance, offset, halfLength, halfWidth, heading }) =>
-      size &&
-      Math.abs(distance - vehicle.distance) < vehicle.halfLength + halfLength + NEARBY &&
-      Math.abs(offset - vehicle.offset) <
-        getHalfWidthOnRoad(vehicle) +
-          getHalfWidthOnRoad({ halfWidth, halfLength, heading }) +
-          NEARBY
+    (other) =>
+      other.size &&
+      Math.abs(other.distance - vehicle.distance) <
+        vehicle.halfLength + other.halfLength + NEARBY &&
+      Math.abs(other.offset - vehicle.offset) <
+        getHalfWidthOnRoad(vehicle) + getHalfWidthOnRoad(other) + NEARBY
   );
   if (near.length === 0) return new Map();
   const ground = getGround(vehicle, BRUSHING_ROOM);
@@ -295,6 +301,7 @@ export function createTraffic(
   const there = [...vehicles];
   vehicles.push(...createEveningVehicles(trips, seed, clear, { there, isEvening }));
   const bounds = getBounds(road);
+  const roadSignals = road.signals.map((distance, index) => ({ distance, index }));
   let time = 0;
   let steps = 0;
 
@@ -302,19 +309,17 @@ export function createTraffic(
   function getStopGap(vehicle) {
     if (vehicle.jumpsSignals) return Infinity;
     const { path } = vehicle;
-    const signals = path.isLoop
-      ? path.signals
-      : road.signals.map((distance, index) => ({ distance, index }));
-    const gaps = signals.map(({ distance, index: i }) => {
+    let least = Infinity;
+    for (const { distance, index } of path.isLoop ? path.signals : roadSignals) {
       const line = distance - TRAFFIC.signal.stopBefore;
       const gap = getAlong(vehicle, vehicle.distance, line) - vehicle.halfLength;
-      if (gap < -0.5 || getSignalColour(time, i) === 'green') return Infinity;
+      const colour = getSignalColour(time, index);
+      if (gap < -0.5 || colour === 'green') continue;
       // Too close to stop when it changes, so they carry on through.
-      const isTooLate =
-        getSignalColour(time, i) === 'amber' && gap < getStoppingDistance(vehicle);
-      return isTooLate ? Infinity : Math.max(gap, 0.1);
-    });
-    return Math.min(...gaps);
+      if (colour === 'amber' && gap < getStoppingDistance(vehicle)) continue;
+      least = Math.min(least, Math.max(gap, 0.1));
+    }
+    return least;
   }
 
   // Follows something in front, or creeps out from behind it while steering round.
@@ -348,24 +353,15 @@ export function createTraffic(
     return isBetween && !other.isPerson && gap > 0 && gap < CROSSING_ROOM;
   }
 
-  // The speed breakers on the way of a vehicle.
-  function getBreakers(vehicle) {
-    const { path, distance } = vehicle;
-    if (!path.isLoop) return breakers;
-    return path.breakers.map((breaker) => ({
-      ...breaker,
-      distance: distance + getAlong(vehicle, distance, breaker.distance)
-    }));
-  }
-
   // Hardest braking or gentlest speeding up that everything in front allows. Remembers which vehicle holds
   // this one up.
   function reactToRoadAhead(vehicle, others) {
+    const { path } = vehicle;
     let acceleration = Math.min(
       getAcceleration(vehicle, Infinity, 0),
-      getBreakerAcceleration(vehicle, getBreakers(vehicle))
+      getBreakerAcceleration(vehicle, path.isLoop ? path.breakers : breakers)
     );
-    const stopGap = Math.min(getStopGap(vehicle), vehicle.turnGap ?? Infinity);
+    const stopGap = Math.min(getStopGap(vehicle), vehicle.turnGap);
     vehicle.heldUpBy = null;
     if (stopGap < TRAFFIC.lookAhead) {
       acceleration = Math.min(acceleration, getAcceleration(vehicle, stopGap, 0));
@@ -412,10 +408,10 @@ export function createTraffic(
   function wouldScrape(vehicle, others, offset) {
     return others.some((other) => {
       const apart = Math.abs(other.distance - vehicle.distance);
-      const isAlongside = apart < vehicle.halfLength + other.halfLength + 0.2;
+      if (apart >= vehicle.halfLength + other.halfLength + 0.2) return false;
       const isCloser =
         Math.abs(other.offset - offset) < Math.abs(other.offset - vehicle.offset);
-      return isAlongside && isCloser && isInLine(vehicle, other, offset, SCRAPING_ROOM);
+      return isCloser && isInLine(vehicle, other, offset, SCRAPING_ROOM);
     });
   }
 
@@ -492,13 +488,10 @@ export function createTraffic(
       // Riders going the wrong way wait for the others to pass.
       const isStoppedRider =
         other.isWrongWay && !vehicle.isWrongWay && other.speed < STOPPED;
+      if (!isStoppedObstacle && !isStoppedRider) return false;
       const gap = getGap(vehicle, other);
       const isPassed = gap < -2 * (vehicle.halfLength + other.halfLength);
-      return (
-        (isStoppedObstacle || isStoppedRider) &&
-        !isPassed &&
-        gap < TRAFFIC.wayAround.notice
-      );
+      return !isPassed && gap < TRAFFIC.wayAround.notice;
     });
   }
 
@@ -688,53 +681,57 @@ export function createTraffic(
     };
   }
 
-  // Whatever is close enough to a driver on a trip to be on their way, as they see it.
-  function describeWay(vehicle, { rickshaws, obstacles, people, findNear }) {
-    const { place } = vehicle;
-    const forward = { x: -Math.sin(place.yaw), z: -Math.cos(place.yaw) };
+  // Whatever is close enough to a driver on a trip to be on their way, as they see it. `near` are the vehicles
+  // that can be close enough.
+  function describeWay(vehicle, near, { rickshaws, obstacles, people }) {
+    const { x: placeX, z: placeZ, yaw } = vehicle.place;
+    const forwardX = -Math.sin(yaw);
+    const forwardZ = -Math.cos(yaw);
     const isInSight = ({ x, z }, reach = 0, behind = SIGHT_BEHIND) => {
-      const [awayX, awayZ] = [x - place.x, z - place.z];
+      const awayX = x - placeX;
+      const awayZ = z - placeZ;
       const furthest = SIGHT + reach;
       // Most are nowhere near.
       if (Math.abs(awayX) > furthest || Math.abs(awayZ) > furthest) return false;
-      return awayX * forward.x + awayZ * forward.z > -behind - reach;
+      return awayX * forwardX + awayZ * forwardZ > -behind - reach;
     };
-    const see = (things, look) => things.filter((thing) => isInSight(thing)).map(look);
-    return {
-      vehicles: findNear(place)
-        .filter(
-          (other) =>
-            other !== vehicle &&
-            other.size &&
-            !other.isAway &&
-            isInSight(other.place, other.halfLength) &&
-            !vehicle.barging?.includes(other)
-        )
-        .map((other) => seeVehicle(vehicle, other)),
-      rickshaws: rickshaws
-        .filter((state) => isInSight(state, 0, PLAYER_SIGHT_BEHIND))
-        .map((state) => seeObstacle(vehicle, state, getPlayerSize(state))),
-      obstacles: see(obstacles, (obstacle) => seeObstacle(vehicle, obstacle, obstacle)),
-      people: see(people, (person) => seePerson(vehicle, person))
-    };
+    const seen = { vehicles: [], rickshaws: [], obstacles: [], people: [] };
+    for (const other of near) {
+      const isDriving = other !== vehicle && other.size && !other.isAway;
+      if (!isDriving || !isInSight(other.place, other.halfLength)) continue;
+      if (vehicle.barging?.includes(other)) continue;
+      seen.vehicles.push(seeVehicle(vehicle, other));
+    }
+    for (const state of rickshaws) {
+      if (isInSight(state, 0, PLAYER_SIGHT_BEHIND))
+        seen.rickshaws.push(seeObstacle(vehicle, state, getPlayerSize(state)));
+    }
+    for (const obstacle of obstacles) {
+      if (isInSight(obstacle))
+        seen.obstacles.push(seeObstacle(vehicle, obstacle, obstacle));
+    }
+    for (const person of people) {
+      if (isInSight(person)) seen.people.push(seePerson(vehicle, person));
+    }
+    return seen;
   }
 
   // What a driver has to think about now: the `rickshaws`, and all `others` with them.
-  function lookAround(vehicle, surroundings) {
+  function lookAround(vehicle, near, surroundings) {
     const seen = vehicle.path.isLoop
-      ? describeWay(vehicle, surroundings)
+      ? describeWay(vehicle, near, surroundings)
       : {
           vehicles: vehicles.filter((other) => other !== vehicle && !other.isAway),
           ...surroundings.onMainRoad
         };
-    const isNear = (thing) =>
-      thing && Math.abs(thing.distance - vehicle.distance) < TRAFFIC.lookAhead + 10;
-    const others = [
-      ...seen.vehicles,
-      ...seen.rickshaws,
-      ...seen.obstacles,
-      ...seen.people
-    ].filter(isNear);
+    const others = [];
+    for (const things of [seen.vehicles, seen.rickshaws, seen.obstacles, seen.people]) {
+      for (const thing of things) {
+        const isNear =
+          thing && Math.abs(thing.distance - vehicle.distance) < TRAFFIC.lookAhead + 10;
+        if (isNear) others.push(thing);
+      }
+    }
     return { rickshaws: seen.rickshaws.filter(Boolean), others };
   }
 
@@ -749,8 +746,9 @@ export function createTraffic(
     return isSeen ? path.length - path.step - distance - halfLength : Infinity;
   }
 
-  // Lets a driver on a trip know about the road: how fast they can go, and whether they have to give way.
-  function readRoad(vehicle, { findNear, rickshaws }, dt) {
+  // Lets a driver on a trip know about the road: how fast they can go, and whether they have to give way to
+  // somebody `near`.
+  function readRoad(vehicle, near, rickshaws, dt) {
     const { path, distance, offset, halfWidth } = vehicle;
     const { limit, room } = path.read(distance);
     const hasToMoveOver =
@@ -760,7 +758,7 @@ export function createTraffic(
     vehicle.pace = room.pace;
     vehicle.speedLimit = hasToMoveOver ? Math.min(limit, MOVING_OVER_SPEED) : limit;
     vehicle.turnGap = Math.min(
-      giveWay(vehicle, findNear(vehicle.place), dt),
+      giveWay(vehicle, near, dt),
       getGapToEnd(vehicle, rickshaws)
     );
   }
@@ -801,8 +799,9 @@ export function createTraffic(
   function updateVehicle(vehicle, surroundings, dt) {
     // Those who are far away take longer steps.
     vehicle.stepTime = dt;
-    if (vehicle.path.isLoop) readRoad(vehicle, surroundings, dt);
-    const { others, rickshaws } = lookAround(vehicle, surroundings);
+    const near = vehicle.path.isLoop ? surroundings.findNear(vehicle.place) : [];
+    if (vehicle.path.isLoop) readRoad(vehicle, near, surroundings.rickshaws, dt);
+    const { others, rickshaws } = lookAround(vehicle, near, surroundings);
     updateHornReaction(vehicle, dt);
     if (vehicle.crash) driveCrashed(vehicle, others, rickshaws, dt);
     else drive(vehicle, others, rickshaws, dt);
@@ -883,8 +882,10 @@ export function createTraffic(
 
   // Where a vehicle is on the map, `progress` of the way from the last step to this one.
   // `cornering` is how hard it turns right, in metres per second squared.
-  function getPlacement({ previous, direction, path, ...now }, progress = 1) {
-    const between = (name) => lerp(previous[name], now[name], progress);
+  // It is asked for every vehicle in every step, so it must not copy the whole vehicle.
+  function getPlacement(vehicle, progress = 1) {
+    const { previous, direction, path } = vehicle;
+    const between = (name) => lerp(previous[name], vehicle[name], progress);
     const { x, z, yaw, bend = 0 } = path.at(between('distance'), between('offset'));
     const speed = between('speed');
     return {

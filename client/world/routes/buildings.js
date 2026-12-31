@@ -39,7 +39,7 @@ function hideFarFronts(group) {
 }
 
 // The buildings and shops beside the roads around the main road, and the walls in front of them.
-export function createRouteBuildings(map) {
+export async function createRouteBuildings(map) {
   const plans = planRouteBuildings(map);
   const isRoadNear = createRoadCheck(map);
   const places = placeRouteShops(map, plans);
@@ -49,7 +49,7 @@ export function createRouteBuildings(map) {
       offset: isRoadNear(x, z, DETAILED_WALL_DEPTH) ? 0 : Infinity
     })
   };
-  const group = hideFarDetails(createBuildings(plans, anyRoad, []));
+  const group = hideFarDetails(await createBuildings(plans, anyRoad, []));
   group.add(
     createRouteWalls(map, [...plans, ...map.buildings], places),
     createRouteLandmarks(map, plans)

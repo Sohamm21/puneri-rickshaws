@@ -1,23 +1,12 @@
 import * as THREE from 'three';
-import { useFinishes } from '../finishes.js';
 import { createSkinMaterial } from '../paintings/sheet.js';
 import { recolour } from '../recolour.js';
-import { wearPaint } from '../wornPaint.js';
 import { getAutoArt } from './autoArt.js';
 import { getAutoDetails } from './autoDetails.js';
 import { getAutoPaint, getInsidePaint } from './autoPaints.js';
 import { bendPoints, getBend } from './autoShapes.js';
 import { createBackText } from './backText.js';
-import { dustNearRoad } from './roadDust.js';
-
-// The material of everything that has its paint baked in.
-export function createBakedMaterial() {
-  const material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    side: THREE.DoubleSide
-  });
-  return wearPaint(dustNearRoad(useFinishes(material)));
-}
+import { createBakedMaterial } from './materials.js';
 
 // Notes how the materials are on the classic auto.
 function rememberBase(materials) {
@@ -35,11 +24,11 @@ function rememberBase(materials) {
 // Lets the outline of the model change. `parts` are { part, group } with the names of autoShapes.js.
 function createOutline(parts, materials) {
   const names = new Map(Object.entries(materials).map(([name, value]) => [value, name]));
-  // The shape of each mesh as it was made.
+  // The shape of each mesh as it was made, and which piece lies where in it.
   const classic = parts.flatMap(({ part, group }) =>
     group.children.map(({ geometry, material }) => ({
       part,
-      name: names.get(material),
+      pieces: geometry.userData.ranges ?? [{ name: names.get(material) }],
       geometry,
       position: geometry.attributes.position.array.slice(),
       normal: geometry.attributes.normal.array.slice()
@@ -48,7 +37,7 @@ function createOutline(parts, materials) {
 
   // Bends everything to the outline of a look, always from the classic one.
   return (look, before) => {
-    for (const { part, name, geometry, position, normal } of classic) {
+    for (const { part, pieces, geometry, position, normal } of classic) {
       const bend = getBend(part, look);
       if (!bend && !getBend(part, before)) continue;
       const { attributes } = geometry;
@@ -56,8 +45,10 @@ function createOutline(parts, materials) {
         position: attributes.position.array,
         normal: attributes.normal.array
       };
-      if (bend) bendPoints(bend, name, { position, normal }, arrays);
-      else {
+      if (bend) {
+        for (const { name, start, count } of pieces)
+          bendPoints(bend, name, { position, normal }, arrays, start, count);
+      } else {
         arrays.position.set(position);
         arrays.normal.set(normal);
       }
@@ -81,7 +72,12 @@ export function createAutoLook(materials, parts, cockpit) {
   art.receiveShadow = true;
   const text = createBackText();
   const group = new THREE.Group().add(details, art, text.mesh);
-  const painted = [materials, cockpit?.materials ?? {}].flatMap(rememberBase);
+  const painted = rememberBase(materials);
+  // The shapes that have their paint baked in.
+  const baked = parts
+    .flatMap(({ group: { children } }) => children.map(({ geometry }) => geometry))
+    .concat(cockpit?.fittings ?? [])
+    .filter(({ userData }) => userData.ranges);
   const bendTo = createOutline(parts, materials);
   let shown = 'classic';
 
@@ -102,6 +98,7 @@ export function createAutoLook(materials, parts, cockpit) {
       [material.roughness, material.metalness] = finish;
       if (material.userData.wear) material.userData.wear.value = wear;
     }
+    for (const geometry of baked) recolour(geometry, paints);
     for (const mesh of cockpit?.painted ?? [])
       recolour(mesh.geometry, getInsidePaint(id));
     details.geometry = getAutoDetails(id);

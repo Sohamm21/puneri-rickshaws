@@ -1034,8 +1034,7 @@ export const TRIPS = {
   // Nobody comes back closer to a player than this.
   returnDistance: 130,
   // Where they start a trip again that does not go round, nobody may be closer than this.
-  startDistance: 70,
-  viewDistance: 330
+  startDistance: 70
 };
 
 // The lamps of vehicles in the evening. Metres and seconds. `fade` is between which distances from the player
@@ -1903,17 +1902,78 @@ export const GUTKA = {
   mouth: { right: 0.9, up: 1.2, front: 0.4 }
 };
 
-// Pixels for each point of the screen. Phones have small, sharp screens, and may use `mostOnPhone` of them. When the
-// usual frame takes longer than `slowFrame` seconds, twice in a row for so many `frames`, there are `step` fewer,
+// Pixels for each point of the screen. How many there are at first is in QUALITY. When the usual
+// frame takes longer than `slowFrame` seconds, twice in a row for so many `frames`, there are `step` fewer,
 // down to `least`. The first `settling` frames do not count, because the start always stutters.
 export const SHARPNESS = {
-  most: 2,
-  mostOnPhone: 3,
   least: 2,
   step: 0.5,
+  inRow: 2,
   settling: 240,
   frames: 60,
   slowFrame: 0.024
+};
+
+// How much of the street a page draws. The player can choose a value for every option, or one of the presets, and
+// client/quality.js chooses a preset for those who do not. `high` is for computers and fast phones, `low` for
+// those that would be too slow. Nothing that somebody can hit, or that matters for the rules, depends on this.
+export const QUALITY = {
+  // Each part of the game only gets the numbers inside, and never the name of a value or a preset.
+  options: {
+    // Shadows of the sun and the street lamps. Without them there is a soft dark patch below everything.
+    shadows: { off: { hasShadows: false }, on: { hasShadows: true } },
+    // How everything looks from close by. `full` works out exactly how the sky and the street around light things and
+    // show in paint and glass, and has the smallest bumps. The other way is much cheaper and looks nearly the same.
+    // The sharpness is how many looks into the picture of a surface a pixel may take where it is seen from low down.
+    surfaces: {
+      simple: { hasFullSurfaces: false, surfaceSharpness: 2 },
+      full: { hasFullSurfaces: true, surfaceSharpness: 8 }
+    },
+    // Metres to where the haze has hidden everything, and a little more, to where the traffic is drawn.
+    view: {
+      near: { viewDistance: 140, trafficDistance: 150 },
+      medium: { viewDistance: 220, trafficDistance: 230 },
+      far: { viewDistance: 320, trafficDistance: 330 }
+    },
+    // The most pixels for each point of the screen. Phones have small, sharp screens. Some phones count as `usual`.
+    sharpness: {
+      low: { mostSharpness: { usual: 1.25, phone: 1.25 } },
+      medium: { mostSharpness: { usual: 1.5, phone: 2 } },
+      high: { mostSharpness: { usual: 2, phone: 3 } }
+    },
+    // Small things that nobody can hit: litter and dried gutka.
+    detail: { less: { hasDecoration: false }, all: { hasDecoration: true } }
+  },
+  // From the best to the fastest.
+  presets: {
+    high: {
+      shadows: 'on',
+      surfaces: 'full',
+      view: 'far',
+      sharpness: 'high',
+      detail: 'all'
+    },
+    medium: {
+      shadows: 'on',
+      surfaces: 'full',
+      view: 'medium',
+      sharpness: 'medium',
+      detail: 'less'
+    },
+    low: {
+      shadows: 'off',
+      surfaces: 'simple',
+      view: 'near',
+      sharpness: 'low',
+      detail: 'less'
+    }
+  },
+  // The most milliseconds that a phone may need for the calculation in client/speedTest.js to get a preset, and with
+  // more than all of them it gets `low`. A Galaxy S8 needs 9.9. The limit for `high` is a guess, until more phones are measured.
+  speedTest: { tries: 6, slowest: { high: 4, medium: 6 } },
+  // A phone that drove slowly gets the next lower preset the next time: the usual one of so many `frames` took longer than `slowFrame` seconds,
+  // `inRow` times. Phones that save their battery show 30 pictures a second, and are not meant.
+  slowDrive: { settling: 240, frames: 60, slowFrame: 0.045, inRow: 8 }
 };
 
 export const CAMERA = {

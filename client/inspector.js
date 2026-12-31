@@ -56,8 +56,12 @@ export function createInspector({ camera, renderer, map, traffic, getRivals, onL
     },
     // Follows another player in the same room.
     rival: (index, options) => look(() => getRivals()[index], options),
-    // Triangles and draw calls of the last picture, with its shadows.
-    measure: () => ({ ...renderer.info.render }),
+    // Triangles and draw calls of the last picture, with its shadows, and what the graphics card keeps.
+    measure: () => ({
+      ...renderer.info.render,
+      ...renderer.info.memory,
+      programs: renderer.info.programs.length
+    }),
     // Gives the camera back to the game.
     stop: () => (findTarget = null)
   };

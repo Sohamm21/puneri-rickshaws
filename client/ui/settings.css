@@ -71,7 +71,7 @@ html:not(.has-touch) :is(#leave-street, body:has(.settings:not([hidden])) .volum
 
 .settings-top h2 {
   margin: 0;
-  font: 400 1.9rem/1 var(--sign-font);
+  font: var(--sign-weight) 1.9rem/1 var(--sign-font);
 }
 
 .settings-body {

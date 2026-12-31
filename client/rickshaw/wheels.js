@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RICKSHAW } from '../../shared/config.js';
-import { arch, box, limb, loft, mergeParts } from '../geometry.js';
+import { arch, box, limb, loft } from '../geometry.js';
+import { mergePieces } from './pieces.js';
 
 const THIN = { capSegments: 1, sides: 6 };
 const SLOT_COUNT = 8;
@@ -34,7 +35,7 @@ export function createWheel(materials) {
   const slots = Array.from({ length: SLOT_COUNT }, (_, i) =>
     box(0.066, 0.026, 0.014, 0, 0, 0.098).rotateX((i / SLOT_COUNT) * Math.PI * 2)
   );
-  return mergeParts(materials, [{ trim: [spin(TYRE), ...slots], chrome: [spin(RIM)] }]);
+  return mergePieces(materials, [{ trim: [spin(TYRE), ...slots], chrome: [spin(RIM)] }]);
 }
 
 // Curved strip over a wheel, centred on its axle. The angles go from the front over the top.
@@ -80,5 +81,5 @@ export function createFrontFork(materials) {
     limb([x, 0, 0], [x, bottomY, z], 0.02, THIN),
     limb([x, bottomY, z], [x, topY, z], 0.016, THIN)
   ];
-  return mergeParts(materials, [{ paint: [mudguard, ...createSpring(), ...fork] }]);
+  return mergePieces(materials, [{ paint: [mudguard, ...createSpring(), ...fork] }]);
 }

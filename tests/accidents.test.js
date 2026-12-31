@@ -117,6 +117,8 @@ describe('an accident with the traffic', () => {
     expect(fastestTurn).toBeLessThan(1.5);
 
     const [{ position, rotation }] = scene.accidents.scooters.getPlaces(1);
+    // The walls and parked scooters beside it stay on, however far away the player is.
+    expect(getDistance(scene.accidents.getLoose()[0], position)).toBeLessThan(0.1);
     const up = new Vector3(0, 1, 0).applyQuaternion(rotation);
     expect(up.y).toBeLessThan(0.45);
     expect(position.y).toBeGreaterThan(-0.05);

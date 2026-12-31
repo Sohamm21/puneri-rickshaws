@@ -24,10 +24,10 @@ const REAR_WHEEL_X = RICKSHAW.rearWheelX;
 const FRONT_WHEEL_TURN = 0.5;
 const FRONT_CONTACT = new THREE.Vector3(0, 0, FRONT_WHEEL_Z);
 
-function createWheelMount(materials, x, z) {
+// Hangs a wheel on its axle.
+function createWheelMount(wheel, x, z) {
   const mount = new THREE.Group();
   mount.position.set(x, RICKSHAW.wheelRadius, z);
-  const wheel = createWheel(materials);
   mount.add(wheel);
   return { mount, wheel };
 }
@@ -41,9 +41,11 @@ export function createRickshawModel({
 } = {}) {
   const materials = createRickshawMaterials();
   const brakeGlass = lightBrakeGlass(materials.tailLight, TAIL_LAMPS[1]);
-  const front = createWheelMount(materials, 0, FRONT_WHEEL_Z);
-  const rearLeft = createWheelMount(materials, -REAR_WHEEL_X, REAR_WHEEL_Z);
-  const rearRight = createWheelMount(materials, REAR_WHEEL_X, REAR_WHEEL_Z);
+  // All three share one shape.
+  const wheel = createWheel(materials);
+  const front = createWheelMount(wheel, 0, FRONT_WHEEL_Z);
+  const rearLeft = createWheelMount(wheel.clone(), -REAR_WHEEL_X, REAR_WHEEL_Z);
+  const rearRight = createWheelMount(wheel.clone(), REAR_WHEEL_X, REAR_WHEEL_Z);
   const wheels = [front, rearLeft, rearRight];
   const fork = createFrontFork(materials);
   front.mount.add(fork);
@@ -61,7 +63,7 @@ export function createRickshawModel({
     [
       { part: 'body', group: body },
       { part: 'fork', group: fork },
-      ...wheels.map(({ wheel }) => ({ part: 'wheel', group: wheel }))
+      { part: 'wheel', group: wheel }
     ],
     cockpit
   );

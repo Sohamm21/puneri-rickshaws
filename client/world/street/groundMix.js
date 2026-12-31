@@ -3,7 +3,9 @@ import { STREET } from '../../../shared/config.js';
 import { clamp, easeBetween, lerp } from '../../../shared/math.js';
 import { createRandom } from '../../../shared/random.js';
 import { createNoiseLayer } from '../../noise.js';
+import { patientPause } from '../../patientPause.js';
 import { createLaneMix, getKerbDust, LANE_REACH } from './laneMix.js';
+import { finishSteps } from './pictureStore.js';
 
 const SEED = 3107;
 // Metres either side of the middle that the picture covers, and metres per pixel.
@@ -28,6 +30,8 @@ const OIL = {
   queue: [2, 15]
 };
 const NOISE_SIZES = [43, 17];
+// So many rows of pixels are painted between two breaks.
+const ROWS_AT_ONCE = 8;
 const CROSSING_ROOM = 5;
 const BREAKER_ROOM = 1.5;
 // Concrete is only beside the road, so on the road its channel says how much oil there is.
@@ -161,10 +165,10 @@ function getLaneCorner(index) {
   };
 }
 
-// Paints what lies on the ground along the whole road and in the lanes. Returns { data, width, height }, with four
-// numbers from 0 to 255 per pixel: dust, fresh tar, wear and concrete. Rows go along the road and
-// columns across it, from west to east. The lanes have columns of their own, see LANE_SPOT.
-export function paintGroundMix(map) {
+// Paints what lies on the ground along the whole road and in the lanes, with a break wherever it yields. Returns
+// { data, width, height }, with four numbers from 0 to 255 per pixel: dust, fresh tar, wear and concrete. Rows go
+// along the road and columns across it, from west to east. The lanes have columns of their own, see LANE_SPOT.
+function* paintInSteps(map) {
   const { road, lanes, kerbs, potholes, crossings } = map;
   const random = createRandom(SEED);
   const length = road.length + 2 * STREET.overrun;
@@ -211,8 +215,9 @@ export function paintGroundMix(map) {
     for (let column = 0; column < ROAD_WIDTH; column++) {
       setMix(row, column, getBaseMix(plan, distanceAt(row), offsetAt(column)));
     }
+    if (row % ROWS_AT_ONCE === 0) yield;
   }
-  lanes.forEach((_, index) => {
+  for (const index of lanes.keys()) {
     const getLaneMix = createLaneMix(map, index, plan.getPatchiness);
     const corner = getLaneCorner(index);
     for (let row = 0; row < LANE_HEIGHT; row++) {
@@ -221,8 +226,9 @@ export function paintGroundMix(map) {
         const offset = (column + 0.5) * LANE_PIXEL - LANE_REACH;
         setMix(corner.row + row, corner.column + column, getLaneMix(along, offset));
       }
+      if (row % ROWS_AT_ONCE === 0) yield;
     }
-  });
+  }
   for (const repair of createRepairs(map, random)) {
     paint('freshTar', repair, () => 1);
     // Newer tar has neither been polished nor collected as much dust.
@@ -250,9 +256,24 @@ export function paintGroundMix(map) {
   return { data, width: WIDTH, height };
 }
 
-// The splat picture for splatting.js.
-export function createGroundMix(map) {
-  const { data, width, height } = paintGroundMix(map);
+// The same picture at once.
+export const paintGroundMix = (map) => finishSteps(paintInSteps(map));
+
+// The same picture with many pauses, so that the page does not freeze.
+async function paintPatiently(map) {
+  const steps = paintInSteps(map);
+  let step = steps.next();
+  while (!step.done) {
+    await patientPause();
+    step = steps.next();
+  }
+  return step.value;
+}
+
+// The splat picture for splatting.js. `picture` is the ready one from groundPictures.js, and without it the picture
+// is painted now.
+export async function createGroundMix(map, picture) {
+  const { data, width, height } = picture ?? (await paintPatiently(map));
   const texture = new THREE.DataTexture(data, width, height);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;

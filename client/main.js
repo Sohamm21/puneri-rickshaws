@@ -24,6 +24,7 @@ import { createPassengerCallSound } from './audio/passengerCallSound.js';
 import { createVictimSound } from './audio/victimSound.js';
 import { enterFullScreen } from './input/fullScreen.js';
 import { watchTouch } from './input/touchScreen.js';
+import { createWakeLock } from './input/wakeLock.js';
 import { createMatchControl } from './match/matchControl.js';
 import { getInvitedCode, showCodeInAddress } from './network/inviteLink.js';
 import { joinRoom, openRoom, returnToRoom } from './network/roomConnection.js';
@@ -34,6 +35,7 @@ import {
 } from './network/roomErrors.js';
 import { keepSeatOverReload, takeSavedSeat } from './network/savedSeat.js';
 import { loadPlayer, savePlayer } from './playerSettings.js';
+import { createQuality } from './quality.js';
 import { getLoudness, loadSound, saveSound } from './soundSettings.js';
 import { getNextTime, loadTimes, saveTimes } from './timeSettings.js';
 import { createChatMenu } from './ui/chatMenu.js';
@@ -47,6 +49,7 @@ import { createLoadingScreen } from './ui/loadingScreen.js';
 import { createLobbyScreen } from './ui/lobbyScreen.js';
 import { createMiniMap } from './ui/miniMap.js';
 import { createResultScreen } from './ui/resultScreen.js';
+import { createSettingsMenu } from './ui/settingsMenu.js';
 import { createSettingsPanel } from './ui/settingsPanel.js';
 import { createSoot } from './ui/soot.js';
 import { createGutkaStain } from './ui/gutkaStain.js';
@@ -73,6 +76,7 @@ const trickNotes = document.querySelectorAll('.trick-name');
 const touchTrick = document.getElementById('touch-trick');
 const reconnectingNote = document.getElementById('reconnecting');
 const homeMusic = createHomeMusic();
+const wakeLock = createWakeLock();
 const hornSound = createHornSound();
 const rivalHorns = createRivalHorns();
 const chatSound = createChatSound();
@@ -89,6 +93,10 @@ const backfireSound = createBackfireSound();
 const visitCounter = createVisitCounter();
 const sound = loadSound();
 let player = loadPlayer();
+// Chosen before the street is built.
+const quality = createQuality((numbers) => game?.setQuality(numbers), {
+  isWaiting: () => game?.isQualityWaiting() ?? false
+});
 let room = null;
 // The room as last described by roomConnection.js, or null outside one.
 let roomState = null;
@@ -185,6 +193,7 @@ const chatMenu = createChatMenu({
 const settings = createSettingsPanel({ isAlone: () => room === null, onLeave: goHome });
 // Practising alone has the rules of the default mode.
 const howToPlay = createHowToPlay({ getMode: () => roomState?.mode ?? DEFAULT_MODE });
+const settingsMenu = createSettingsMenu({ quality });
 const soot = createSoot();
 const gutkaStain = createGutkaStain({ onWipe: playWipeSound });
 const match = createMatchControl({
@@ -231,8 +240,11 @@ function showScreen(name) {
   currentScreen = name;
   // Nobody misses the start because of the rules, but they can be read while the street loads.
   if (name !== 'loading') howToPlay.close();
+  settingsMenu.close();
   home.setVisible(name === 'home');
   homeMusic.setPlaying(name === 'home');
+  // Also while the street loads and between two matches, or a dark phone would fall out of its room.
+  wakeLock.setWanted(name !== 'home');
   lobby.setVisible(name === 'lobby');
   results.setVisible(name === 'results');
   if (name === 'lobby') match.stop();
@@ -495,7 +507,12 @@ async function startStreet(listeners) {
   const { createGame } = await import('./game.js');
   return createGame(
     container,
-    { timeOfDay, plate: player.plate, look: getLook() },
+    {
+      timeOfDay,
+      plate: player.plate,
+      look: getLook(),
+      quality: quality.getNumbers()
+    },
     listeners
   );
 }
@@ -529,7 +546,10 @@ startStreet({
   onRivalSpit: (distance) => playSpitSound(getFarShare(distance, RIVALS.spit)),
   onSpitRival: (id) => room?.spitAt(id),
   onWipe: gutkaStain.wipe,
-  onFrame: gutkaStain.update,
+  onFrame(frameTime) {
+    gutkaStain.update(frameTime);
+    if (currentScreen === 'driving') quality.watch(frameTime);
+  },
   onSpitHit: victimSound.play,
   onBackfire(heat) {
     backfireSound.play(heat);
@@ -566,7 +586,8 @@ startStreet({
     game = created;
     match.prepare(game.map);
     miniMap.prepare(game.map);
-    // Somebody may have joined a room while the street was being built.
+    // Somebody may have joined a room or changed the graphics while the street was being built.
+    game.setQuality(quality.getNumbers());
     game.setTimeOfDay(timeOfDay);
     paintVehicles();
     updateGame();

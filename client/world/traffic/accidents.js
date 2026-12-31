@@ -4,6 +4,7 @@ import { describeRoadblock } from '../../../shared/street/roadblock.js';
 import { getDirections } from '../../../shared/traffic/impact.js';
 import { createFallenRiders } from './fallenRiders.js';
 import { createFallenScooters } from './fallenScooters.js';
+import { isRoughlyNear } from './isRoughlyNear.js';
 
 const { scooter: FALL, goneDistance: GONE_DISTANCE } = ACCIDENT;
 // Metres from the rickshaw within which vehicles can get in the way of something that slides.
@@ -86,7 +87,7 @@ export function createAccidents(
     if (scooters.fallen.size === 0) return;
     rickshawBox = createBox(rickshaw, getPlayerSize(rickshaw));
     vehicleBoxes = traffic.vehicles
-      .filter(({ isAway }) => !isAway)
+      .filter((vehicle) => !vehicle.isAway && isRoughlyNear(vehicle, rickshaw, NEARBY))
       .map((vehicle) => createBox(traffic.getPlacement(vehicle), vehicle))
       .filter(({ x, z }) => Math.hypot(x - rickshaw.x, z - rickshaw.z) < NEARBY);
     scooters.update(vehicleBoxes, rickshaw, dt);
@@ -98,6 +99,11 @@ export function createAccidents(
     if (!rickshawBox || scooters.fallen.size === 0) return;
     const boxes = [...vehicleBoxes, ...scooters.getFootprints()];
     riders.update(boxes, rickshawBox, frameTime);
+  }
+
+  // Where the scooters are that may still slide, as { x, z }.
+  function getLoose() {
+    return [...scooters.fallen.values()].map(({ pose }) => pose.position);
   }
 
   // Everything that the traffic has to steer round, as { x, z, yaw, halfWidth, halfLength }.
@@ -124,6 +130,7 @@ export function createAccidents(
     add,
     update,
     updateRiders,
+    getLoose,
     getObstacles,
     getRoadblocks,
     getPeopleOnRoad: riders.getPeopleOnRoad,

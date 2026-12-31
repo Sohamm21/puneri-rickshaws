@@ -2,14 +2,13 @@ import * as THREE from 'three';
 import { arch, box, loft, mergeColoured } from '../../geometry.js';
 import { findLamps, setLamps } from '../traffic/vehicleLamps.js';
 import { markWheel } from '../traffic/rollingWheels.js';
+import { markPainted, markSteered, shareOwnLook, STEERING_Z } from './ownScooterLook.js';
 import { pole } from './pole.js';
 
 const SIDES = [-1, 1];
 const FRONT_AXLE = { y: 0.225, z: -0.64 };
 const REAR_AXLE = { y: 0.225, z: 0.6 };
 const TYRE_RADIUS = 0.225;
-// The front wheel, mudguard and handlebars turn together around this line.
-const STEERING_Z = -0.5;
 const COLOURS = {
   black: 0x18181a,
   seat: 0x211d1c,
@@ -188,9 +187,14 @@ function createSteering(isNear) {
   };
 }
 
-// Turns the handlebars, front wheel and mudguard to the left by `angle`.
+// Turns the handlebars, front wheel and mudguard to the left by `angle`, or only marks them if it is null.
 function steer(parts, angle) {
-  for (const geometry of Object.values(parts).flat()) {
+  const geometries = Object.values(parts).flat();
+  if (angle === null) {
+    markSteered(geometries);
+    return parts;
+  }
+  for (const geometry of geometries) {
     geometry.translate(0, 0, -STEERING_Z).rotateY(angle).translate(0, 0, STEERING_Z);
   }
   return parts;
@@ -293,7 +297,7 @@ function assembleScooter(parts, colour) {
   return scooter;
 }
 
-// Scooter facing -z, with its handlebars turned left by `steering` radians. The 'middle' detail
+// Scooter facing -z, with its handlebars turned left by `steering` radians, or null for ownScooterLook.js. The 'middle' detail
 // has the same parts with fewer sides. `riders` is the mesh of whoever sits on it.
 export function createScooter({ colour, steering, riders = null }, detail = 'near') {
   const isNear = detail === 'near';
@@ -339,4 +343,22 @@ export function createDistantScooter({ colour, steering }) {
     tyre: [tyre(REAR_AXLE)]
   };
   return assembleScooter([chassis, front], colour);
+}
+
+// The models of a parked scooter by distance, for createDetailedInstances. They are white and steer straight ahead,
+// until each copy gets its `ownLook`, see ownScooterLook.js. `near` and `middle` are how far away the first two are used.
+export function createParkedLevels({ near, middle }) {
+  const plain = { colour: 0xffffff, steering: null };
+  const models = [
+    createScooter(plain),
+    createScooter(plain, 'middle'),
+    createDistantScooter(plain)
+  ];
+  for (const { children } of models) markPainted(children[0].geometry, 'body');
+  shareOwnLook(models);
+  return [
+    { model: models[0], upTo: near },
+    { model: models[1], upTo: middle },
+    { model: models[2] }
+  ];
 }

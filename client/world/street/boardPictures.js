@@ -1,6 +1,6 @@
 import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
-import { pause } from '../../pause.js';
+import { patientPause } from '../../patientPause.js';
 import { BOARD_DESIGNS } from './boardDesigns.js';
 import { drawBoardIcon } from './boardIcons.js';
 import { FONT } from './signAtlas.js';
@@ -448,7 +448,7 @@ export async function prepareBoardPictures() {
   startPictures((created) => (context = created));
   for (let row = 0; row < ROWS; row++) {
     drawRow(context, row);
-    await pause();
+    await patientPause();
   }
 }
 

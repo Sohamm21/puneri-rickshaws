@@ -19,6 +19,7 @@ FC Road is the default map and so far the only one. The rest of the code builds 
 3. Write `places.js` and `index.js`, like those of FC Road. Every list in `places` may be left out: `createMap.js` has the full set.
 4. Add the map to `MAPS` in `shared/maps/index.js`.
 5. If a shop has `hasOwnBuilding` or a campus has `hasArch`, model it in `client/maps/<id>/` and add it to `client/maps/index.js`. `tests/maps.test.js` checks that none is missing.
+6. Run `npm run paint-pictures`. It paints the ground of every map once and saves it in `public/painted/`, because a phone needs seconds for it. Run it again after every change to a road, its lanes or its potholes: `tests/paintedPictures.test.js` fails until then. With `?paint` in the address, a page paints everything itself, to try something out.
 
 `createGame` takes the `mapId`. Nothing in the menus or the rooms chooses one yet. All players in a room will need the same map, so the server has to pick it.
 

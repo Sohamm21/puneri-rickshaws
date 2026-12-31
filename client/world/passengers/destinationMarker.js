@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { QUALITY } from '../../../shared/config.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
+import { changeShader } from '../../shaderChanges.js';
 
 const COLOUR = 0x5cf08a;
 // The column starts below the ground, so that it never floats above a sloping road.
@@ -10,6 +12,12 @@ const FROM_KERB = 2.3;
 const LIFT = 0.05;
 // Far away the column gets wider, so that it is never thinner than this share of the distance.
 const LEAST_WIDTH = 0.006;
+// Just in front of the end of the view, as a share of the depth.
+const DEEPEST = 0.99999;
+// Metres from which the column can be seen, also where the haze already hides the street.
+const FURTHEST = QUALITY.options.view.far.viewDistance;
+
+const place = new THREE.Vector3();
 
 // Light that gets weaker towards the top.
 function createGlowMaterial(opacity, map = null) {
@@ -20,8 +28,21 @@ function createGlowMaterial(opacity, map = null) {
     opacity,
     depthWrite: false,
     side: THREE.DoubleSide,
+    // The front and the back have the same colour, so it does not matter which is drawn first.
+    forceSinglePass: true,
     toneMapped: false,
     fog: false
+  });
+}
+
+// Draws a mesh also beyond the end of the view, as far away as possible.
+function showBeyondView({ material }) {
+  changeShader(material, 'beyond view', (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+gl_Position.z = min(gl_Position.z, gl_Position.w * ${DEEPEST});`
+    );
   });
 }
 
@@ -47,6 +68,7 @@ export function createDestinationMarker({ surfaceHeightAt }) {
     new THREE.RingGeometry(RING.inner, RING.outer, 48).rotateX(-Math.PI / 2),
     createGlowMaterial(RING.opacity)
   );
+  showBeyondView(column);
   const group = new THREE.Group().add(column, ring);
   group.visible = false;
 
@@ -76,6 +98,10 @@ export function createDestinationMarker({ surfaceHeightAt }) {
   function update(camera) {
     if (!group.visible) return;
     const distance = camera.position.distanceTo(group.position);
+    const depth = -place.copy(group.position).applyMatrix4(camera.matrixWorldInverse).z;
+    column.visible = depth < FURTHEST + radius;
+    // The renderer leaves out whatever is beyond the end of the view.
+    column.frustumCulled = depth < camera.far - radius;
     const width = Math.max(1, (distance * LEAST_WIDTH) / radius);
     column.scale.set(width, 1, width);
   }

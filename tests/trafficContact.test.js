@@ -90,7 +90,7 @@ describe('touching traffic', () => {
     const { x, z, yaw } = road.at(PLACE);
     const driving = createDriving(world, { x, z, yaw });
     const place = road.at(PLACE + 15);
-    const bus = { isAway: false, halfWidth: 1.2, halfLength: 4.9 };
+    const bus = { isAway: false, place, halfWidth: 1.2, halfLength: 4.9 };
     const traffic = { vehicles: [bus], getPlacement: () => place };
     const keepOutOfTraffic = createTrafficContact(traffic, driving);
     for (let i = 0; i < 5 / dt; i++) {

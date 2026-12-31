@@ -25,7 +25,7 @@ export const HOLDS = { nothing: 0, phone: 1, chai: 2, goods: 3 };
 //              how far the right and the left hand are lifted (1 to the belly, 2 to the face, 3 over
 //              the ears), and
 //              how far the head is turned
-// LEG_SWING and KNEE_BEND are how far this kind of person can move their legs.
+// `legSwing` and `kneeBend` are how far this kind of person can move their legs.
 const MOVEMENT = /* glsl */ `
 // How much a foot tilts with its shin. The ankle takes up the rest.
 #define FOOT_FOLLOWS 0.4
@@ -38,6 +38,8 @@ const MOVEMENT = /* glsl */ `
 #define SHOW_WRIST 1.2
 #define SHOW_FORWARD 0.4
 #define SHOW_HEAD 0.7
+uniform float legSwing;
+uniform float kneeBend;
 attribute vec4 limb;
 attribute vec2 surface;
 attribute vec4 gait;
@@ -163,8 +165,8 @@ float getKnee(float stride) {
 
 // How high the sole of one foot is above the road when the hips stay level.
 float getSoleHeight(float stride) {
-  float hip = getHip(stride) * LEG_SWING;
-  float shin = hip + getKnee(stride) * KNEE_BEND;
+  float hip = getHip(stride) * legSwing;
+  float shin = hip + getKnee(stride) * kneeBend;
   float foot = shin * FOOT_FOLLOWS;
   float toes = 0.15 * sin(foot);
   float heel = -0.07 * sin(foot);
@@ -368,19 +370,23 @@ if (loose.x > 0.0 && (limb.w != 0.0 || limb.x != 0.0)) {
 
 const FADE = fadeBy('vVisibility');
 
-// `swing` and `bend` are how far, in radians, this kind of person moves their hips and knees.
-// Somebody with `isRider` starts out sitting instead of standing.
-function describeLegs({ swing, bend, isRider = false }) {
-  const legs = {
-    LEG_SWING: swing.toFixed(3),
-    KNEE_BEND: bend.toFixed(3),
+// What the shader has to know about somebody who can be moved. With `isRider` they start out sitting instead of standing.
+function describePerson({ isRider = false }) {
+  const parts = {
     PHONE: SURFACES.phone.toFixed(1),
     SECOND: SURFACES.second.toFixed(1),
     BAG: SURFACES.bag.toFixed(1),
     CLOTH_PART: SURFACES.cloth.toFixed(1)
   };
-  return isRider ? { ...legs, IS_RIDER: '' } : legs;
+  return isRider ? { ...parts, IS_RIDER: '' } : parts;
 }
+
+// `swing` and `bend` are how far, in radians, this kind of person moves their hips and knees. They are no part of the
+// shader itself, so that all kinds of people share one.
+const measureLegs = ({ swing, bend }) => ({
+  legSwing: { value: swing },
+  kneeBend: { value: bend }
+});
 
 const MOVE = '#include <begin_vertex>\ntransformed = walk(transformed);';
 const BUILD_AND_MOVE =
@@ -393,8 +399,9 @@ export function createWalkingMaterial(legs, isDetailed) {
     roughness: 0.9,
     side: THREE.DoubleSide
   });
-  material.defines = { ...material.defines, ...describeLegs(legs) };
-  changeShader(material, `walking ${JSON.stringify(legs)}`, (shader) => {
+  material.defines = { ...material.defines, ...describePerson(legs) };
+  changeShader(material, 'walking', (shader) => {
+    Object.assign(shader.uniforms, measureLegs(legs));
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${MOVEMENT}${LOOK_VERTEX}`)
       .replace('#include <beginnormal_vertex>', TURN_NORMAL)
@@ -410,8 +417,9 @@ export function createWalkingMaterial(legs, isDetailed) {
 // Shadows are drawn separately, so they need the same movement.
 export function createWalkingShadowMaterial(legs) {
   const material = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  material.defines = describeLegs(legs);
+  material.defines = describePerson(legs);
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, measureLegs(legs));
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${MOVEMENT}`)
       .replace('#include <begin_vertex>', MOVE);

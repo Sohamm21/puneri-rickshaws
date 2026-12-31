@@ -117,6 +117,101 @@ describe('parked scooters', () => {
   });
 });
 
+describe('parked scooters far away', () => {
+  const NEAR = { x: 0, z: 0 };
+  // Several squares away.
+  const ELSEWHERE = { x: 0, z: 500 };
+  let world;
+  let scooters;
+  let bodies;
+
+  beforeEach(async () => {
+    world = await createPhysicsWorld();
+    scooters = createParkedScooters(world, ROAD, () => 0, ROW);
+    bodies = [];
+    world.bodies.forEach((body) => bodies.push(body));
+  });
+
+  // Lets time pass while the player is at `player`.
+  function run(seconds, player) {
+    for (let time = 0; time < seconds; time += dt) {
+      scooters.keepNear(player, scooters.getLoose());
+      world.step();
+      scooters.update(player, dt);
+    }
+  }
+
+  const countOn = () => bodies.filter((body) => body.isEnabled()).length;
+  // Where each one is and how it is turned, as plain numbers.
+  const readPlaces = () =>
+    bodies.flatMap((body) => {
+      const { x, y, z } = body.translation();
+      const turn = body.rotation();
+      return [x, y, z, turn.x, turn.y, turn.z, turn.w];
+    });
+  const furthestFrom = (before) =>
+    Math.max(...readPlaces().map((value, i) => Math.abs(value - before[i])));
+  // Pushes a scooter over by its handlebars.
+  function knock(body) {
+    const { x, z } = body.translation();
+    body.applyImpulseAtPoint({ x: 0, y: 0, z: 250 }, { x, y: 1, z }, true);
+  }
+
+  it('are off, and stand there asleep and unmoved once the player is back', () => {
+    const before = readPlaces();
+    run(1, ELSEWHERE);
+    expect(countOn()).toBe(0);
+    run(dt / 2, NEAR);
+    expect(countOn()).toBe(ROW.length);
+    expect(bodies.every((body) => body.isSleeping())).toBe(true);
+    run(1, NEAR);
+    expect(furthestFrom(before)).toBeLessThan(1e-6);
+    expect(scooters.getMoved(1)).toHaveLength(0);
+  });
+
+  it('can be hit in the first step after the player was put beside them', () => {
+    run(1, ELSEWHERE);
+    const rickshaw = createDriving(world, { x: 0, z: ROW[0].z + 1.75, yaw: 0 });
+    for (let i = 0; i < 60; i++) {
+      rickshaw.update({ throttle: 1, steer: 0 }, dt);
+      run(dt / 2, NEAR);
+    }
+    expect(scooters.getMoved(1).length).toBeGreaterThan(0);
+  });
+
+  it('stay on after they were moved, and fall as if the player were there', () => {
+    knock(bodies[0]);
+    run(0.2, NEAR);
+    run(3, ELSEWHERE);
+    expect(bodies[0].isEnabled()).toBe(true);
+    const first = scooters.getMoved(1).find(({ index }) => index === 0);
+    expect(new Vector3(0, 1, 0).applyQuaternion(first.rotation).y).toBeLessThan(0.5);
+  });
+
+  it('go off again once their owner has stood them up', () => {
+    const before = readPlaces();
+    knock(bodies[0]);
+    run(0.2, NEAR);
+    run(PARKED_SCOOTER.returnDelay + 10, ELSEWHERE);
+    expect(countOn()).toBe(0);
+    run(1, NEAR);
+    expect(furthestFrom(before)).toBeLessThan(1e-6);
+  });
+
+  it('are back in place for a new game, wherever the player is', () => {
+    const before = readPlaces();
+    knock(bodies[0]);
+    run(1, NEAR);
+    run(1, ELSEWHERE);
+    scooters.reset();
+    run(dt / 2, ELSEWHERE);
+    expect(countOn()).toBe(0);
+    run(1, NEAR);
+    expect(countOn()).toBe(ROW.length);
+    expect(furthestFrom(before)).toBeLessThan(1e-6);
+  });
+});
+
 describe('a scooter lying on the road', () => {
   it('is driven round by the traffic', () => {
     const { road } = loadMap();

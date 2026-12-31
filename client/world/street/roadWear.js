@@ -1,11 +1,11 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STREET } from '../../../shared/config.js';
 import { getTarHeight } from '../../../shared/street/roadSurface.js';
 import { isOnBreaker } from '../../../shared/street/speedBreakers.js';
 import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
-import { createInstances } from '../../geometry.js';
-import { createVariants } from './variants.js';
+import { getPlacementMatrix, groupByArea } from '../../geometry.js';
 
 const SEED = 4711;
 const SIZE = 256;
@@ -17,6 +17,8 @@ const POTHOLE_ROOM = 3.4;
 // Half the longest piece at its largest.
 const BREAKER_ROOM = 3.1;
 const SPACING = 7;
+// The pieces in a square this big, in metres, are one mesh.
+const AREA_SIZE = 160;
 
 // One crack, thinning out as it goes, with smaller ones splitting off.
 function drawCrack(context, start, steps, width, random) {
@@ -86,22 +88,36 @@ const KINDS = [
   { draw: drawOil, width: 2.8, length: 3.4 }
 ];
 
-function createDecal({ draw, width, length }, random) {
-  const map = createCanvasTexture(SIZE, SIZE, (context) => draw(context, random));
+// All pieces side by side in one picture, so that they can be drawn together.
+function createMaterial(random) {
+  const map = createCanvasTexture(SIZE * KINDS.length, SIZE, (context) => {
+    KINDS.forEach(({ draw }, column) => {
+      context.save();
+      context.translate(column * SIZE, 0);
+      context.beginPath();
+      context.rect(0, 0, SIZE, SIZE);
+      context.clip();
+      draw(context, random);
+      context.restore();
+    });
+  });
   map.anisotropy = 8;
-  const decal = new THREE.Group();
-  decal.add(
-    new THREE.Mesh(
-      new THREE.PlaneGeometry(width, length).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({
-        map,
-        transparent: true,
-        depthWrite: false,
-        roughness: 0.75
-      })
-    )
-  );
-  return decal;
+  return new THREE.MeshStandardMaterial({
+    map,
+    transparent: true,
+    depthWrite: false,
+    roughness: 0.75
+  });
+}
+
+// One piece in its place, with its column of the picture.
+function createPiece(place) {
+  const column = Math.floor(place.variant * KINDS.length);
+  const { width, length } = KINDS[column];
+  const piece = new THREE.PlaneGeometry(width, length).rotateX(-Math.PI / 2);
+  const { uv } = piece.attributes;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, (column + uv.getX(i)) / KINDS.length);
+  return piece.applyMatrix4(getPlacementMatrix(place));
 }
 
 // `heightAt` gives the height of the surface for an offset, so that each piece lies flat on it.
@@ -141,11 +157,10 @@ export function createRoadWear(road, lanes, potholes, speedBreakers) {
       placeAlong(path, 12, path.length - 2, halfWidth - 2, random)
     )
   ].filter(({ x, z }) => !isOnBreaker(speedBreakers, x, z, BREAKER_ROOM));
-  const group = new THREE.Group();
-  group.add(
-    ...createVariants(KINDS, places, (kind, placements) =>
-      createInstances(createDecal(kind, random), placements)
+  const material = createMaterial(random);
+  return new THREE.Group().add(
+    ...groupByArea(places, AREA_SIZE).map(
+      (nearby) => new THREE.Mesh(mergeGeometries(nearby.map(createPiece)), material)
     )
   );
-  return group;
 }

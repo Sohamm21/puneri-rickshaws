@@ -151,6 +151,12 @@ export function createPassengerView(map) {
       .map(({ placement: { x, z, yaw } }) => ({ x, z, yaw, ...FOOTPRINT }));
   }
 
+  // Everybody who can be seen, as { person, place }.
+  const listShown = () =>
+    everyone
+      .filter(({ passenger }) => passenger !== null)
+      .map((person) => ({ person, place: person.placement }));
+
   // Shows a view of shared/match/match.js, or nobody without one.
   function show(view) {
     const waiting = view?.passengers ?? [];
@@ -205,6 +211,7 @@ export function createPassengerView(map) {
     isAtSpot,
     walkAway,
     update,
-    getFootprints
+    getFootprints,
+    listShown
   };
 }

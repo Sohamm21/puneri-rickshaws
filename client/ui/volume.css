@@ -1,4 +1,4 @@
-/* The speaker button and its slider, in the top right corner of every screen. */
+/* The speaker button in the top right corner of every screen, and the slider in the settings. */
 .volume {
   position: fixed;
   top: max(0.75rem, env(safe-area-inset-top));
@@ -45,9 +45,7 @@
 }
 
 .volume-slider {
-  width: 7rem;
   height: 2.75rem;
-  margin: 0 0 0 0.85rem;
   appearance: none;
   background: none;
   cursor: pointer;
@@ -95,19 +93,6 @@
 .volume :focus-visible {
   outline: 2px solid var(--hood);
   outline-offset: 2px;
-}
-
-/* Phones have their own volume buttons, so muting is enough and the road stays clear. */
-.has-touch .volume-slider {
-  display: none;
-}
-
-/* Small windows on a computer have no room for it beside the name of the game either. */
-@media (orientation: portrait) and (width <= 40rem),
-  (orientation: landscape) and (height <= 34rem) {
-  .volume .volume-slider {
-    display: none;
-  }
 }
 
 /* The map credit is in the same corner here. */

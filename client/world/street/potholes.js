@@ -43,10 +43,12 @@ function createPatch({ x, z, yaw, depth, form }, middle, heightAt) {
 }
 
 // Draws the potholes from shared/street/potholes.js. The road itself has no holes: a shader shows
-// the depth, on one flat piece of road for each of them.
-export function createPotholeView(road, potholes) {
-  const atlas = createPotholeAtlas(potholes);
-  const materials = { hole: createPotholeMaterial(atlas, createGritTexture()) };
+// the depth, on one flat piece of road for each of them. `pictures` are the ready ones from groundPictures.js.
+export function createPotholeView(road, potholes, pictures = {}) {
+  const atlas = createPotholeAtlas(potholes, pictures.holes);
+  const materials = {
+    hole: createPotholeMaterial(atlas, createGritTexture(pictures.grit))
+  };
   const marked = chooseMarkedHoles(potholes);
   const roadHeightAt = (x, z) => HEIGHTS.road + getTarHeight(road.nearest(x, z).offset);
   const groundHeightAt = (x, z) => roadHeightAt(x, z) - getPotholeDepth(potholes, x, z);

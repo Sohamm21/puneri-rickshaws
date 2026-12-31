@@ -1,6 +1,7 @@
 import { ACCIDENT } from '../../../shared/config.js';
 import { getPushOut } from '../../../shared/street/footprint.js';
 import { getDirections, judgeImpact } from '../../../shared/traffic/impact.js';
+import { isRoughlyNear } from './isRoughlyNear.js';
 import { createTwoWheelerShoves } from './twoWheelerShoves.js';
 
 // Vehicles further away than their own half length plus this cannot touch the rickshaw.
@@ -79,10 +80,13 @@ export function createTrafficContact(
   // Call once per physics step, after the traffic has moved and after world.step().
   return function update(dt) {
     shoves.update(dt);
+    const start = driving.getState();
     for (const vehicle of traffic.vehicles) {
       if (vehicle.isAway) continue;
-      const { x, z, yaw } = traffic.getPlacement(vehicle);
       const { halfWidth, halfLength } = vehicle;
+      if (!isRoughlyNear(vehicle, start, halfLength + REACH)) continue;
+      const { x, z, yaw } = traffic.getPlacement(vehicle);
+      // Touching the one before can have moved the rickshaw.
       const rickshawBox = driving.getState();
       const apart = Math.hypot(x - rickshawBox.x, z - rickshawBox.z);
       if (apart > halfLength + REACH) continue;

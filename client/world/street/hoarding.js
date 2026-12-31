@@ -38,11 +38,20 @@ function drawSheets(context) {
   }
 }
 
+let material = null;
+
+// The material of all tin sheets on the street.
 export function createHoardingMaterial() {
+  if (material) return material;
   const map = createCanvasTexture(TEXTURE.width, TEXTURE.height, drawSheets);
   map.wrapS = THREE.RepeatWrapping;
   map.anisotropy = 8;
-  return new THREE.MeshStandardMaterial({ map, roughness: 0.75, side: THREE.DoubleSide });
+  material = new THREE.MeshStandardMaterial({
+    map,
+    roughness: 0.75,
+    side: THREE.DoubleSide
+  });
+  return material;
 }
 
 // Sheets standing on `bottom`, along a list of [x, z] points.

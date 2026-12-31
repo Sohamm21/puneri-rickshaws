@@ -4,10 +4,12 @@ import { changeShader } from '../shaderChanges.js';
 const DUST = { colour: 0x8a7b66, amount: 0.2, fadesOver: 0.2, roughness: 0.75 };
 
 // Lays pale road dust on a material, thickest at the bottom and gone higher up. Dark paint needs
-// it, because the stains of weathering.js can only make things darker. Returns the material.
-export function dustNearRoad(material) {
+// it, because the stains of weathering.js can only make things darker. `amount` is how much, from 0 to 1. Returns the
+// material.
+export function dustNearRoad(material, amount = DUST.amount) {
   return changeShader(material, 'road dust', (shader) => {
     shader.uniforms.dustColour = { value: new THREE.Color(DUST.colour) };
+    shader.uniforms.dustAmount = { value: amount };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vDustHeight;')
       .replace(
@@ -17,12 +19,12 @@ export function dustNearRoad(material) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying float vDustHeight;\nuniform vec3 dustColour;'
+        '#include <common>\nvarying float vDustHeight;\nuniform vec3 dustColour;\nuniform float dustAmount;'
       )
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
-float dust = ${DUST.amount} * exp(-max(vDustHeight - 0.25, 0.0) / ${DUST.fadesOver});
+float dust = dustAmount * exp(-max(vDustHeight - 0.25, 0.0) / ${DUST.fadesOver});
 diffuseColor.rgb = mix(diffuseColor.rgb, dustColour, dust);`
       )
       .replace(

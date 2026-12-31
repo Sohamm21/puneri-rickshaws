@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { changeShader } from '../shaderChanges.js';
 
 const FOLDER = '/textures';
-const ANISOTROPY = 8;
 
 // Real surfaces, scanned. `size` is how many metres one picture covers, across and up. `average`
 // is the picture's mean colour, which is taken out so that each material keeps its own colour.
@@ -30,6 +29,10 @@ const FRAGMENT_COLOUR = /* glsl */ `
 #include <roughnessmap_fragment>
 vec2 scanSpot = weatherSpot / scanSize;
 float scanShare = smoothstep(0.55, 0.75, roughnessFactor);
+#ifdef POINT_WEAR
+  // Only some of the shapes in the mesh have the scan.
+  scanShare *= vPointCoat.x;
+#endif
 vec3 scanTint = texture2D(scanColour, scanSpot).rgb / scanAverage;
 diffuseColor.rgb *= mix(vec3(1.0), scanTint, scanContrast * scanShare);
 roughnessFactor *= mix(1.0, texture2D(scanRoughness, scanSpot).g, scanShare);
@@ -51,7 +54,6 @@ async function loadTexture(loader, name, colorSpace) {
   const texture = await loader.loadAsync(`${FOLDER}/${name}.jpg`);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = ANISOTROPY;
   texture.colorSpace = colorSpace;
   return texture;
 }

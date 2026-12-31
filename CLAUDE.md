@@ -6,7 +6,7 @@ Multiplayer browser game set in Pune, for mobile and PC. Each player is a ricksh
 
 Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to the owner)
 
-## Status (29 December 2026)
+## Status (31 December 2026)
 - **Done, street and driving:** FC Road with its side lanes, three times of day, moving traffic with signals, rash delivery riders and bike taxis (no brand names), people walking and crossing, potholes and speed breakers with suspension, accidents with vehicles and people, horns that move traffic, engine and horn sounds, spitting gutka, chase view and driver's view (V) with a working dashboard.
 - **Done, rooms:** a drawn landing page (our own SVGs, no pictures of the game; a morning street in natural colours and a plain card in the black, yellow and white of the number plate, because Soham found outlines and stripes too cartoonish, and an orange sky like AI (30 December 2026)), rooms with unique codes, reconnecting, reloads and host changes. Players see and hear each other drive. The server runs the traffic, the signals and the people who cross, the same for the whole room, and checks every position and crash.
 - **Done, bike:** a bike taxi to drive when practising alone or in Bike vs Auto Mafia, with a passenger behind the rider, falls, and a rider who gets up and climbs back on. Only hard crashes knock it down, about 45 km/h straight into a wall. The rider puts his feet down at a stop and paddles the bike back in reverse. Q lets its फटाका silencer bang (an auto driver spits with Q): fire and black smoke, people cover their ears, traffic clears the way and car alarms go off. Three bangs, then it has to cool down. In a room the others see and hear it too. Passengers do not mind it yet.
@@ -34,8 +34,10 @@ Full game plan: https://claude.ai/artifact/TZJsgiqxVb3se1ZPCZKRna (private to th
 - **Done, brake lights:** the lamp glass of autos and bikes lights up with the pedal, and on rivals by their speed.
 - **Done, billboards:** drawn as printed, worn flex on steel frames (`client/world/street/billboardPictures.js`), because Soham found flat boards too cartoonish.
 - **Done, how to play:** the rules of both modes and the controls in one dialog (`client/ui/howToPlay.js`), opened from the landing page, the lobby and the settings while driving. The texts take their numbers from the config (`howToPlayTexts.js`). Touch screens have no button for it while driving. Not yet tried on a phone.
-- **In progress:** the match itself. Clock, passengers, fares, money and result work in rooms, tried with several pages on one computer; no full match with real people yet.
-- **Not built:** stealing, cops. Never tried on real phones or mobile data. People on the footpath and knocked-over parked vehicles differ per page.
+- **Done, graphics settings:** High, Medium, Low or an own mix (shadows, surfaces, view distance, sharpness, street detail), in the settings of the menu and while driving, without reloading (`QUALITY` in the config, `client/quality.js`). Auto is the default: a short speed test picks the level, and after a slow drive it takes one level lower at the next visit. High has to keep looking as it did before the settings existed. `?quality=low` in the address forces a level for a test.
+- **Done, slow phones:** a Galaxy S8 drives on Low at about 40 pictures a second by day and 25 in the evening, and loads in about 25 s (before: 7, and more than a minute). What stands still is merged into few objects, only collision shapes near the player take part in the physics, and the pictures of the ground are painted beforehand: run `npm run paint-pictures` after changing how the road, the potholes or the parked vehicles are painted. The screen stays on while somebody drives.
+- **In progress:** the match itself. Clock, passengers, fares, money and result work in rooms, tried with several pages on one computer and with a phone and a computer in one room; no full match with real people yet.
+- **Not built:** stealing, cops. Tried on one real phone over a cable (Galaxy S8, 31 December 2026), never on an iPhone or mobile data. People on the footpath and knocked-over parked vehicles differ per page.
 
 ## Stack
 - JavaScript only. No TypeScript, no React.

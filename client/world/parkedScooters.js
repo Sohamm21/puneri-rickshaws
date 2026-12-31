@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three';
 import { PARKED_SCOOTER, STREET } from '../../shared/config.js';
+import { createNearbySquares } from './nearbySquares.js';
 import {
   blendPoses,
   createScooterShape,
@@ -16,7 +17,7 @@ const LEAST_SLIDE = 0.02;
 const LEAST_TURN = 0.02;
 const AT_REST = { move: new Vector3(), turn: new Vector3() };
 
-// Asleep, a scooter costs next to nothing and stands perfectly still until something touches it.
+// Asleep, a scooter stands perfectly still until something touches it.
 function createBody(world, { x, z, yaw }) {
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
@@ -27,6 +28,14 @@ function createBody(world, { x, z, yaw }) {
   );
   world.createCollider(createScooterShape(), body);
   return body;
+}
+
+// Takes a scooter out of the physics engine, or puts it back in as still as it was.
+function switchBody(body, isOn) {
+  if (body.isEnabled() === isOn) return;
+  body.setEnabled(isOn);
+  // Otherwise the engine wakes it up to look whether it should fall.
+  body.sleep();
 }
 
 // Whether a scooter is noticeably away from where it was parked.
@@ -40,7 +49,8 @@ function hasLeft(home, { position, rotation }) {
 // The parked scooters as things that can be hit: they tip over, slide and knock down the next
 // ones. `road` tells which of them ended up where traffic drives, and `surfaceHeightAt` how high
 // the footpath is, because the ground is flat for physics. `onKnock` is called with a strength
-// from 0 to 1 for the hardest knock of each step that can be heard.
+// from 0 to 1 for the hardest knock of each step that can be heard. `keepNear` of nearbySquares.js switches those
+// off that nothing can touch.
 export function createParkedScooters(
   world,
   road,
@@ -58,7 +68,9 @@ export function createParkedScooters(
       previous: pose,
       pose,
       stillFor: 0,
-      motion: AT_REST
+      motion: AT_REST,
+      // Whether something could touch it where it was parked.
+      isNear: true
     };
   });
   const byHandle = new Map(scooters.map((scooter) => [scooter.body.handle, scooter]));
@@ -66,6 +78,15 @@ export function createParkedScooters(
   const moved = new Set();
   // Those that went back since the last time they were drawn.
   const returned = new Set();
+
+  const squares = createNearbySquares();
+  for (const scooter of scooters) {
+    squares.add(scooter.home.position, (isNear) => {
+      scooter.isNear = isNear;
+      // One that was moved may lie in another square, so it stays on until it is back.
+      if (!moved.has(scooter)) switchBody(scooter.body, isNear);
+    });
+  }
 
   // Stands a scooter up again where it was parked.
   function putBack(scooter) {
@@ -76,6 +97,7 @@ export function createParkedScooters(
     body.setAngvel({ x: 0, y: 0, z: 0 }, false);
     body.sleep();
     Object.assign(scooter, { previous: home, pose: home, stillFor: 0, motion: AT_REST });
+    switchBody(body, scooter.isNear);
     moved.delete(scooter);
     returned.add(scooter);
   }
@@ -125,6 +147,11 @@ export function createParkedScooters(
     return drawn;
   }
 
+  // Where the scooters are that may still slide or fall, as { x, z }.
+  function getLoose() {
+    return [...moved].map(({ pose }) => pose.position);
+  }
+
   // The ground covered by scooters that traffic has to steer round.
   function getObstacles() {
     return [...moved]
@@ -139,5 +166,5 @@ export function createParkedScooters(
     for (const scooter of moved) putBack(scooter);
   }
 
-  return { update, getMoved, getObstacles, reset };
+  return { keepNear: squares.keepNear, update, getMoved, getLoose, getObstacles, reset };
 }

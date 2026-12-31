@@ -61,7 +61,12 @@ export function createTripPath(points, { startsAgain = false } = {}) {
     const [before, after] = getNeighbours(i);
     const change = angleDifference(before.yaw, after.yaw);
     samples[i].bend = -change / (2 * step);
+    // How far it turns until the next sample.
+    samples[i].turn = angleDifference(samples[i].yaw, getSample(i + 1).yaw);
   }
+  // The places alone, because `locate` goes through many of them for everybody a driver sees.
+  const sampleXs = Float64Array.from(samples, ({ x }) => x);
+  const sampleZs = Float64Array.from(samples, ({ z }) => z);
 
   // The place that is this far along the trip and `offset` metres to the right of it.
   function at(distance, offset = 0) {
@@ -71,7 +76,7 @@ export function createTripPath(points, { startsAgain = false } = {}) {
     const isJump = startsAgain && from === samples[count - 1];
     const share = isJump ? 0 : place - index;
     const to = getSample(index + 1);
-    const yaw = from.yaw + angleDifference(from.yaw, to.yaw) * share;
+    const yaw = from.yaw + from.turn * share;
     return {
       x: lerp(from.x, to.x, share) + Math.cos(yaw) * offset,
       z: lerp(from.z, to.z, share) - Math.sin(yaw) * offset,
@@ -90,20 +95,25 @@ export function createTripPath(points, { startsAgain = false } = {}) {
     const last = Math.ceil((around + AHEAD) / step);
     let best = null;
     let least = Infinity;
+    let i = ((first % count) + count) % count;
     for (let index = first; index <= last; index++) {
-      const sample = getSample(index);
-      const gap = (sample.x - x) ** 2 + (sample.z - z) ** 2;
-      if (gap >= least) continue;
-      least = gap;
-      best = index;
+      const awayX = sampleXs[i] - x;
+      const awayZ = sampleZs[i] - z;
+      const gap = awayX * awayX + awayZ * awayZ;
+      if (gap < least) {
+        least = gap;
+        best = index;
+      }
+      i = i + 1 === count ? 0 : i + 1;
     }
     if (best === first || best === last) return null;
     const { x: sampleX, z: sampleZ, yaw } = getSample(best);
     const [awayX, awayZ] = [x - sampleX, z - sampleZ];
-    const along = -Math.sin(yaw) * awayX - Math.cos(yaw) * awayZ;
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    const along = -sin * awayX - cos * awayZ;
     return {
       distance: best * step + clamp(along, -step, step),
-      offset: Math.cos(yaw) * awayX - Math.sin(yaw) * awayZ,
+      offset: cos * awayX - sin * awayZ,
       yaw
     };
   }

@@ -136,7 +136,7 @@
 }
 
 .countdown strong {
-  font: 400 clamp(4.5rem, 20vh, 9rem) / 1 var(--sign-font);
+  font: var(--sign-weight) clamp(4.5rem, 20vh, 9rem) / 1 var(--sign-font);
   font-variant-numeric: tabular-nums;
 }
 

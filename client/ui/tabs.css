@@ -1,0 +1,112 @@
+/* A strip with a few words to choose from: tabs, and settings with a few values. The chosen one is a small number
+   plate that slides from word to word. On the landing page, in the garage, "How to play" and the settings. */
+.is-tabs {
+  --plate-face: var(--text);
+
+  position: relative;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  gap: 0;
+  box-sizing: border-box;
+  /* As high as the choices that the script puts in, so nothing below moves when they come. */
+  height: var(--control);
+  padding: var(--space-1);
+  border-radius: 0.6rem;
+  background: rgb(0 0 0 / 35%);
+}
+
+/* The quality of the graphics decides about all rows below it: the yellow plate of a taxi. */
+.is-tabs.is-leading {
+  --plate-face: var(--yellow);
+}
+
+.is-tabs .choice {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 0;
+  border: 0;
+  border-radius: 0.35rem;
+  background: none;
+  color: var(--dim);
+  font-size: var(--type-normal);
+  font-weight: var(--weight-strong);
+  transition: color 0.15s;
+  white-space: nowrap;
+}
+
+/* A finger may also land on the edge of the strip. */
+.is-tabs .choice::after {
+  position: absolute;
+  inset: calc(-1 * var(--space-1)) 0;
+  content: '';
+}
+
+.is-tabs .choice:not(:has(:checked)):is(:hover, :active) {
+  color: var(--text);
+}
+
+.is-tabs .choice:active {
+  transform: none;
+}
+
+/* The plate, with the fine line that is stamped into it just inside its edge. */
+.is-tabs::before,
+.is-tabs .choice:has(:checked) {
+  border-radius: 0.35rem;
+  background: var(--plate-face);
+  box-shadow:
+    inset 0 0 0 2px var(--plate-face),
+    inset 0 0 0 3px rgb(27 25 24 / 45%),
+    0 2px 4px rgb(0 0 0 / 45%);
+  color: var(--surface);
+}
+
+.is-tabs::before {
+  display: none;
+  content: '';
+}
+
+/* One plate for the whole strip can slide. Older browsers give each choice its own. */
+@supports (anchor-scope: --chosen) {
+  .is-tabs {
+    anchor-scope: --chosen;
+  }
+
+  .is-tabs .choice:has(:checked) {
+    anchor-name: --chosen;
+    background: none;
+    box-shadow: none;
+  }
+
+  .is-tabs:has(:checked)::before {
+    position: absolute;
+    position-anchor: --chosen;
+    top: anchor(top);
+    bottom: anchor(bottom);
+    left: anchor(left);
+    display: block;
+    width: anchor-size(width);
+    transition:
+      left 0.15s ease-out,
+      width 0.15s ease-out;
+  }
+}
+
+/* The plate has its own edge, so the ring keeps off it. */
+.how.has-keys .is-tabs .choice:has(:focus-visible) {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-tabs .choice,
+  .is-tabs:has(:checked)::before {
+    transition: none;
+  }
+}

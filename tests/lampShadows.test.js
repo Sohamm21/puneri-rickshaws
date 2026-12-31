@@ -1,6 +1,11 @@
-import { Quaternion, Vector3 } from 'three';
+import { Quaternion, UniformsLib, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLampCasters, describePerson } from '../client/world/lampCasters.js';
+import {
+  enableLampLight,
+  placeLampShade,
+  removeLampShade
+} from '../client/world/lampLight.js';
 import { getLampShadows } from '../client/world/lampShadowShape.js';
 import { startFall, updateFall } from '../shared/people/fallenPerson.js';
 import { loadMap } from '../shared/maps/index.js';
@@ -107,5 +112,16 @@ describe('what casts them', () => {
     expect(casters.getFixed()).toHaveLength(before - 2);
     const rickshaw = { x: 0, z: 0, yaw: 0 };
     expect(casters.getMovingNear(shoved, 1, rickshaw, 1)).toHaveLength(3);
+  });
+});
+
+describe('the picture of the lamp shadows', () => {
+  it('covers nothing once the shadows are off, so that the lamps keep their light', () => {
+    enableLampLight();
+    const area = UniformsLib.fog.lampShadeArea.value;
+    placeLampShade(10, 20, 80);
+    expect([...area]).toEqual([10, 20, expect.closeTo(1 / 80)]);
+    removeLampShade();
+    expect([...area]).toEqual([0, 0, 0]);
   });
 });

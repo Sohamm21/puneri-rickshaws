@@ -66,11 +66,18 @@ function paintInSteps(name, size) {
 // Does all steps at once, and returns the picture.
 export const paintCar = (name, size) => finishSteps(paintInSteps(name, size));
 
-const pictures = createPictureStore(paintInSteps);
+// The files with their pictures, by body type.
+export const CAR_FILES = Object.fromEntries(
+  Object.keys(CAR_SHAPES).map((name) => [name, `vehicles/${name}`])
+);
+const pictures = createPictureStore(paintInSteps, CAR_FILES);
 
 // The picture of a body type as textures { colours, details }, painted now if `prepareCarPictures` has not.
 export const getCarPicture = pictures.get;
 
-// Paints the pictures of all body types, with many breaks so that the page does not freeze.
+// Starts to load the pictures of all body types, for prepareCarPictures.
+export const requestCarPictures = () => pictures.request(Object.keys(CAR_SHAPES));
+
+// Gets the pictures of all body types ready, with many breaks so that the page does not freeze.
 export const prepareCarPictures = (pause) =>
   pictures.prepare(Object.keys(CAR_SHAPES), pause);

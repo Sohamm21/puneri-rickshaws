@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { angleDifference } from '../../shared/math.js';
-import { limb, mergeParts, tube } from '../geometry.js';
+import { limb, tube } from '../geometry.js';
 import { createCabin } from './cabin.js';
 import { createDashboard, METAL_TOP } from './dashboard.js';
 import { createPrintMaterial } from './dials.js';
@@ -9,6 +9,8 @@ import { createMirror, createWiper } from './front.js';
 import { FRONT } from './frontShape.js';
 import { createHandlebar } from './handlebar.js';
 import { createHood } from './hood.js';
+import { createFittingsMaterial } from './materials.js';
+import { mergePieces } from './pieces.js';
 import { createSootyGlass } from './sootyGlass.js';
 
 // What the driver sees around him. It stands in for the parts of the body that would hide the road
@@ -25,8 +27,6 @@ const GLASS = {
 };
 // At the far right against the windscreen post, so that the glass stays free.
 const FARE_CARD_PLACE = [0.495, FRONT.topY + ROOF_LIFT - 0.02, -0.78];
-// Parts of the body that are not drawn from inside, but still throw their shadows.
-const REPLACED = ['yellow', 'hood', 'trim', 'chrome'];
 
 // Slim posts beside the windscreen and a slim edge above it.
 function createFrame() {
@@ -72,10 +72,7 @@ function createRoomyHood() {
 
 // The view from the driver's seat. `outside` are the materials of the body.
 export function createCockpit(outside) {
-  const materials = Object.fromEntries(
-    REPLACED.map((name) => [name, outside[name].clone()])
-  );
-  const surroundings = mergeParts(materials, [
+  const surroundings = mergePieces({ fittings: createFittingsMaterial() }, [
     createCabin(),
     ...createRoomyHood(),
     ...SIDES.map(createMirror),
@@ -110,10 +107,9 @@ export function createCockpit(outside) {
   function setVisible(isVisible) {
     group.visible = isVisible;
     outside.glass.visible = !isVisible;
-    for (const name of REPLACED) {
-      outside[name].colorWrite = !isVisible;
-      outside[name].depthWrite = !isVisible;
-    }
+    // They still throw their shadows.
+    outside.fittings.colorWrite = !isVisible;
+    outside.fittings.depthWrite = !isVisible;
   }
 
   // Shows the speed in metres per second and the `bar` as in handlebar.js, and lets the fare card swing.
@@ -125,5 +121,7 @@ export function createCockpit(outside) {
     fareCard.update(speed, turnRate, dt);
   }
 
-  return { group, materials, painted, setVisible, update, setSoot: soot.show };
+  // The shape that has the FITTINGS of materials.js.
+  const fittings = surroundings.children[0].geometry;
+  return { group, fittings, painted, setVisible, update, setSoot: soot.show };
 }

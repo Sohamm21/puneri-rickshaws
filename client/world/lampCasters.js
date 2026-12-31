@@ -89,15 +89,15 @@ export function describePerson({ height, build }, place, y) {
   };
 }
 
-// Everything that casts a shadow in the light of the street lamps.
-// `getPlacesNear` is the one from people.js.
-export function createLampCasters(map, traffic, accidents, getPlacesNear) {
-  const { layout, surfaceHeightAt } = map;
-  const place = (boxes, spot) => placeBoxes(boxes, spot, surfaceHeightAt(spot.x, spot.z));
-  const isNear = ({ x, z }, middle, reach) =>
-    Math.hypot(x - middle.x, z - middle.z) < reach;
+// Puts the boxes of something at its `spot` on the ground of a map.
+const placeOnGround = ({ surfaceHeightAt }, boxes, spot) =>
+  placeBoxes(boxes, spot, surfaceHeightAt(spot.x, spot.z));
 
-  const alwaysFixed = [
+// The boxes of everything on the main road that nobody can move: trees, posts, hedges and stalls.
+export function listFixedThings(map) {
+  const { layout } = map;
+  const place = (boxes, spot) => placeOnGround(map, boxes, spot);
+  return [
     ...layout.trees.flatMap((tree) => {
       const radius = TREE_TRUNK_RADIUS * tree.scale;
       return place([{ halfWidth: radius, halfLength: radius, top: TRUNK_TOP }], tree);
@@ -108,6 +108,17 @@ export function createLampCasters(map, traffic, accidents, getPlacesNear) {
     ...layout.stalls.flatMap((stall) => place(STALL, faceRoad(stall))),
     ...layout.paanStalls.flatMap((stall) => place(PAAN, faceRoad(stall)))
   ];
+}
+
+// Everything that casts a shadow in the light of the street lamps.
+// `getPlacesNear` is the one from people.js.
+export function createLampCasters(map, traffic, accidents, getPlacesNear) {
+  const { layout, surfaceHeightAt } = map;
+  const place = (boxes, spot) => placeOnGround(map, boxes, spot);
+  const isNear = ({ x, z }, middle, reach) =>
+    Math.hypot(x - middle.x, z - middle.z) < reach;
+
+  const alwaysFixed = listFixedThings(map);
   const parkedCars = layout.parkedCars.map((car) => place(CAR, car));
   // The parked cars that were hit in this session, by their number.
   const movedCars = new Map();

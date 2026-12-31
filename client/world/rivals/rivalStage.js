@@ -4,8 +4,15 @@ import { createRivals } from './index.js';
 
 // Builds the other players when a room first needs them, so that driving alone costs nothing extra, and shows
 // them once the graphics card is ready. `getNightfall` says how dark it is now, and `options` are those of
-// createRivals.
-export function createRivalStage({ renderer, scene, camera, getNightfall, ...options }) {
+// createRivals. `onNew` is called when something new has shaders for the light of now.
+export function createRivalStage({
+  renderer,
+  scene,
+  camera,
+  getNightfall,
+  onNew,
+  ...options
+}) {
   let rivals = null;
   // When the autos and the bikes can be shown.
   let autosReady = null;
@@ -17,6 +24,7 @@ export function createRivalStage({ renderer, scene, camera, getNightfall, ...opt
     await prepareShaders(renderer, scene, camera, { root: group });
     group.visible = true;
     warmUp(renderer, scene, camera, group);
+    onNew();
   }
 
   async function addAutos() {

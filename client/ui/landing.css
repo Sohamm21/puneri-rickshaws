@@ -242,7 +242,7 @@
   background: var(--ink);
   box-shadow: 0 0.08em 0.25em rgb(26 11 22 / 40%);
   color: var(--ink);
-  font: 400 min(8.2vw, 15vh) / 1 var(--sign-font);
+  font: var(--sign-weight) min(8.2vw, 15vh) / 1 var(--sign-font);
   transform: rotate(-3deg);
   transform-origin: 0 100%;
 }
@@ -364,7 +364,7 @@
   min-width: 0;
   padding: 0 2rem 0 var(--space-3);
   overflow: hidden;
-  background: url('./landing/icon-pencil.svg') right var(--space-3) center / 1rem
+  background: url('./landing/icon-pencil.svg') calc(100% - var(--space-3)) center / 1rem
     no-repeat;
   text-align: left;
   text-overflow: ellipsis;
@@ -543,20 +543,10 @@
 /* All times in words, because nobody has to guess those. Below everything else, because it matters least. */
 .landing #times {
   display: flex;
-  padding: var(--space-1);
 }
 
 .landing #times .choice {
   flex: auto;
-}
-
-.landing #times .choice:has(:checked) {
-  background: var(--fill-strong);
-  color: var(--text);
-}
-
-.landing #times .choice:has(:checked)::before {
-  background: var(--yellow);
 }
 
 .landing #times .choice:not(:has(:checked))::before {
@@ -571,35 +561,22 @@
   height: 1px;
 }
 
-:is(.landing, .how) :is(#times, .is-tabs) .choice:not(:has(:checked)):hover {
-  background: rgb(251 247 236 / 10%);
-  color: var(--text);
-}
-
-/* Tabs, and a horn between its two arrows, are each one strip. */
-:is(.landing, .how) .choices {
+/* A horn between its two arrows. */
+.landing .is-stepper {
   position: relative;
   display: grid;
   gap: 0;
   box-sizing: border-box;
-  /* As high as the choices that the script puts in, so nothing below moves when they come. */
   height: var(--control);
   border-radius: 0.6rem;
   background: var(--fill);
-}
-
-:is(.landing, .how) .is-tabs {
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  padding: var(--space-1);
 }
 
 .landing .choices.is-stepper {
   grid-template-columns: 1.9rem minmax(0, 1fr) 1.9rem;
 }
 
-:is(.landing, .how) .choice {
+.landing :is(.is-stepper, .looks) .choice {
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -615,23 +592,7 @@
   white-space: nowrap;
 }
 
-/* A finger may also land on the edge of the strip. */
-:is(.landing, .how) :is(#times, .is-tabs) .choice {
-  position: relative;
-}
-
-:is(.landing, .how) :is(#times, .is-tabs) .choice::after {
-  position: absolute;
-  inset: calc(-1 * var(--space-1)) 0;
-  content: '';
-}
-
 .landing .is-stepper .choice {
-  color: var(--text);
-}
-
-:is(.landing, .how) .is-tabs .choice:has(:checked) {
-  background: var(--fill-strong);
   color: var(--text);
 }
 
@@ -649,7 +610,7 @@
 }
 
 .landing .is-tabs .choice:has(:checked)::before {
-  background: var(--yellow);
+  background: currentcolor;
 }
 
 .landing #horns {
@@ -950,7 +911,7 @@
 
   .landing #open-plate {
     padding-right: 1.75rem;
-    background-position-x: right var(--space-2);
+    background-position-x: calc(100% - var(--space-2));
   }
 }
 

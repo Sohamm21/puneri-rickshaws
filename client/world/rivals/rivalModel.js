@@ -9,7 +9,7 @@ import { getAutoPaint } from '../../rickshaw/autoPaints.js';
 import { bendPoints, getBend } from '../../rickshaw/autoShapes.js';
 import { HEADLIGHT } from '../../rickshaw/front.js';
 import { TAIL_LAMPS } from '../../rickshaw/rear.js';
-import { createBakedMaterial } from '../../rickshaw/look.js';
+import { createBakedMaterial } from '../../rickshaw/materials.js';
 import { createRickshawModel } from '../../rickshaw/model.js';
 import { lightEachBrakeGlass } from '../brakeGlass.js';
 import { createGlowPoints } from '../glowPoints.js';
@@ -49,19 +49,38 @@ function bakeMaterial({ geometry, material }, tailLight) {
   return baked;
 }
 
-// Joins plain meshes into one shape that recolour.js can paint, by the names of their `materials`.
+// The shape of the fittings, with indicators that glow at night like the other lamps.
+function copyFittings({ geometry }) {
+  const copy = geometry.clone();
+  // recolour.js adds it again for the looks that are worn.
+  copy.deleteAttribute('wear');
+  const { finish } = copy.attributes;
+  for (const { name, start, count } of geometry.userData.ranges) {
+    if (name !== 'indicator') continue;
+    for (let i = start; i < start + count; i++) finish.setZ(i, LAMP_GLOW);
+  }
+  return copy;
+}
+
+// Joins plain meshes and the fittings into one shape that recolour.js can paint, by the names of their `materials`.
 function bakeMeshes(meshes, materials) {
   const baked = mergeGeometries(
-    meshes.map((mesh) => bakeMaterial(mesh, materials.tailLight))
+    meshes.map((mesh) =>
+      mesh.material === materials.fittings
+        ? copyFittings(mesh)
+        : bakeMaterial(mesh, materials.tailLight)
+    )
   );
   const names = new Map(Object.entries(materials).map(([name, value]) => [value, name]));
   let start = 0;
-  baked.userData.ranges = meshes.map(({ geometry, material }) => {
+  baked.userData.ranges = meshes.flatMap(({ geometry, material }) => {
     const { count } = geometry.attributes.position;
-    const name = names.get(material);
-    const range = { name, start, count, colour: material.color.getHex() };
+    const whole = { name: names.get(material), count, colour: material.color.getHex() };
+    const ranges = (geometry.userData.ranges ?? [{ ...whole, start: 0 }]).map(
+      (range) => ({ ...range, start: start + range.start })
+    );
     start += count;
-    return range;
+    return ranges;
   });
   return baked;
 }
@@ -144,7 +163,9 @@ export function createRivalModel(most) {
   for (const [part, meshes] of collectMeshes(model.root)) {
     if (otherWheels.includes(part)) continue;
     const parts = part === wheel ? model.wheels : [part];
-    const plain = meshes.filter(({ material }) => isPlain(material));
+    const plain = meshes.filter(
+      ({ material }) => material === model.materials.fittings || isPlain(material)
+    );
     if (plain.length > 0) {
       painted.push({
         geometry: bakeMeshes(plain, model.materials),

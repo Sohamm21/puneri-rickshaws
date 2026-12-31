@@ -72,7 +72,9 @@ export function createTyreMarks({ kerbs, road, potholes, surfaceHeightAt }) {
     transparent: true,
     depthWrite: false,
     roughness: 0.7,
-    side: THREE.DoubleSide
+    side: THREE.DoubleSide,
+    // They lie flat, so both sides fit in one go.
+    forceSinglePass: true
   });
   const isClear = ({ point }) =>
     potholes.every(({ x, z }) => Math.hypot(point.x - x, point.y - z) > POTHOLE_ROOM);

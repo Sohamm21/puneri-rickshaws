@@ -39,6 +39,7 @@ async function paintScatteredSky(sky) {
   const random = createRandom(GRAIN_SEED);
   const image = new ImageData(2048, 1024);
   const rowLength = 2048 * 4;
+  const colour = [0, 0, 0];
   for (let y = 0; y <= 512; y++) {
     await takeBreak();
     const down = Math.min(1, (y + 0.5) / 512);
@@ -46,10 +47,10 @@ async function paintScatteredSky(sky) {
       const i = (y * 2048 + x) * 4;
       // Steps between such similar colours would show as bands without a little grain.
       const grain = random() - 0.5;
-      const [red, green, blue] = getColour({ across: (x + 0.5) / 2048, down });
-      image.data[i] = red * 255 + grain;
-      image.data[i + 1] = green * 255 + grain;
-      image.data[i + 2] = blue * 255 + grain;
+      getColour({ across: (x + 0.5) / 2048, down }, colour);
+      image.data[i] = colour[0] * 255 + grain;
+      image.data[i + 1] = colour[1] * 255 + grain;
+      image.data[i + 2] = colour[2] * 255 + grain;
       image.data[i + 3] = 255;
     }
   }

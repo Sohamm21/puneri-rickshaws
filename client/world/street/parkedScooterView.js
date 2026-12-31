@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { lerp } from '../../../shared/math.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
-import { createDistantScooter, createScooter } from './scooterModel.js';
-import { createVariants } from './variants.js';
+import { getOwnLook } from './ownScooterLook.js';
+import { createParkedLevels } from './scooterModel.js';
+import { pickVariant } from './variants.js';
 
 // Most riders leave the handlebars turned left, because that is how they lock.
 const SCOOTERS = [
@@ -32,36 +33,25 @@ function getLean(lean) {
 // Every parked scooter on the street and its lanes. `moveScooter` draws one of them somewhere else,
 // after it was hit.
 export function createScooterView(parkedScooters) {
-  const scooters = parkedScooters.map((scooter, index) => ({
+  const scooters = parkedScooters.map((scooter) => ({
     ...scooter,
-    index,
-    roll: getLean(scooter.lean)
+    roll: getLean(scooter.lean),
+    ownLook: getOwnLook(pickVariant(SCOOTERS, scooter.variant))
   }));
-  // The instances that draw each scooter, and its place among them.
-  const copies = [];
-  const group = new THREE.Group();
-  group.add(
-    ...createVariants(SCOOTERS, scooters, (look, placements) => {
-      const instances = createDetailedInstances(
-        [
-          { model: createScooter(look), upTo: SCOOTER_DETAIL.near },
-          { model: createScooter(look, 'middle'), upTo: SCOOTER_DETAIL.middle },
-          { model: createDistantScooter(look) }
-        ],
-        placements
-      );
-      placements.forEach(({ index }, i) => (copies[index] = { instances, i }));
-      return instances;
-    })
+  // All of them together, whatever their paint.
+  const instances = createDetailedInstances(
+    createParkedLevels(SCOOTER_DETAIL),
+    scooters,
+    { hasOwnLooks: true }
   );
+  const group = new THREE.Group().add(instances);
 
   // `position` and `rotation` are those of its body in parkedScooters.js.
   function moveScooter({ index, position: { x, y, z }, rotation }) {
-    const { instances, i } = copies[index];
     // It only leans on its side stand while it is upright.
     const { roll } = scooters[index];
     const uprightness = Math.max(0, up.set(0, 1, 0).applyQuaternion(rotation).y);
-    instances.moveCopy(i, { x, y, z, rotation, roll: roll * uprightness });
+    instances.moveCopy(index, { x, y, z, rotation, roll: roll * uprightness });
   }
 
   return { group, moveScooter };

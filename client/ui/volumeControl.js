@@ -7,9 +7,8 @@ function isTyping({ target }) {
   return target instanceof HTMLInputElement && target.type !== 'range';
 }
 
-// The speaker buttons and their sliders: one in the corner of the screen and one in the settings, which always
-// show the same. N does the same as the button. `onChange`
-// gets { level, isMuted } after every change. Returns { remind }.
+// The speaker buttons, in the corner of the screen and in the settings, and the sliders in the settings. All of
+// them always show the same. N does the same as the button. `onChange` gets { level, isMuted } after every change. Returns { remind }.
 export function createVolumeControl({ sound, onChange }) {
   const buttons = [...document.querySelectorAll('.mute')];
   const sliders = [...document.querySelectorAll('.volume-slider')];

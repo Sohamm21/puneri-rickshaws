@@ -41,7 +41,7 @@
 }
 
 .landing #garage-close,
-#how-close {
+.dialog-close {
   grid-area: close;
   display: grid;
   place-items: center;
@@ -56,11 +56,11 @@
   color: var(--dim);
 }
 
-:is(.landing #garage-close, #how-close):is(:hover, :active) {
+:is(.landing #garage-close, .dialog-close):is(:hover, :active) {
   color: var(--text);
 }
 
-:is(#garage-close, #how-close) svg {
+:is(#garage-close, .dialog-close) svg {
   width: 1rem;
   fill: none;
   stroke: currentcolor;
@@ -72,7 +72,7 @@
   grid-area: title;
   align-self: center;
   margin: var(--space-3) 0 0;
-  font: var(--weight-normal) var(--type-title) / 1 var(--sign-font);
+  font: var(--sign-weight) var(--type-title) / 1 var(--sign-font);
   letter-spacing: 0.03em;
 }
 

@@ -5,6 +5,9 @@ import { changeShader } from './shaderChanges.js';
 // How bright tail lamps shine at night. No other part has the same number, so brakeGlass.js knows them by it.
 export const TAIL_LAMP_GLOW = 2.5;
 
+// Anything that glows less than this only keeps its colour in the shade, and does so by day as well.
+const STEADY_GLOW = 0.1;
+
 // How the parts of a model reflect light, by the name of the part, as [roughness, metalness].
 // Roughness goes from 0 for a mirror to 1 for chalk, and metalness is 1 for bare metal. Lamps have a
 // third number, which is how bright they shine at night. Below 0 it is how much clear lacquer lies on
@@ -44,6 +47,10 @@ const FINISHES = {
   marble: [0.3, 0]
 };
 
+// For shapes that keep their finish as shares in single bytes, see stillMaterials.js: the glow goes from -1 to this
+// much less one.
+export const GLOW_RANGE = 5;
+
 // Whether any of the parts named has a finish of its own.
 export function hasFinishes(names) {
   return names.some((name) => name in FINISHES);
@@ -80,7 +87,14 @@ export function useFinishes(material) {
         '#include <common>',
         '#include <common>\nattribute vec3 finish;\nvarying vec3 vFinish;'
       )
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish;');
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vFinish = finish;
+        #ifdef POINT_WEAR
+          vFinish.z = finish.z * ${GLOW_RANGE.toFixed(1)} - 1.0;
+        #endif`
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -96,7 +110,9 @@ export function useFinishes(material) {
       )
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * max(vFinish.z, 0.0) * nightfall;'
+        `#include <emissivemap_fragment>
+        float glow = max(vFinish.z, 0.0);
+        totalEmissiveRadiance += diffuseColor.rgb * glow * (glow < ${STEADY_GLOW.toFixed(1)} ? 1.0 : nightfall);`
       )
       .replace('#include <lights_fragment_end>', LACQUER);
   });

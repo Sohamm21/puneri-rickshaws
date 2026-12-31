@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { createRandom } from '../../shared/random.js';
 import { createNoiseLayer } from '../noise.js';
 import { changeShader } from '../shaderChanges.js';
+import { IS_SIMPLE } from './simpleReflections.js';
 
 const NOISE_SIZE = 256;
 const NOISE_SEED = 77;
+// The highest bump that a shape can bring itself, because it keeps it as a share in one byte.
+export const MOST_BUMP = 0.02;
 // Each colour channel holds its own pattern: broad blotches, medium stains and fine grain.
 const CHANNEL_CELLS = [
   [4, 8, 16],
@@ -39,8 +42,25 @@ function createNoiseTexture() {
   return texture;
 }
 
+// Shapes of many materials in one mesh say for every point how worn it is, and how much of a scan and of the light
+// from a door it gets. See street/stillStreet.js.
+const VERTEX_SETUP = /* glsl */ `
+#include <common>
+varying vec3 vWeatherPosition;
+#ifdef POINT_WEAR
+  attribute vec4 pointWear;
+  attribute vec2 pointCoat;
+  varying vec4 vPointWear;
+  varying vec2 vPointCoat;
+#endif
+`;
+
 const VERTEX_POSITION = /* glsl */ `
 #include <project_vertex>
+#ifdef POINT_WEAR
+  vPointWear = pointWear;
+  vPointCoat = pointCoat;
+#endif
 vec4 weatherPosition = vec4(transformed, 1.0);
 #ifndef WEATHER_MOVES
   #ifdef USE_INSTANCING
@@ -55,10 +75,19 @@ const FRAGMENT_SETUP = /* glsl */ `
 #include <common>
 varying vec3 vWeatherPosition;
 uniform sampler2D weatherNoise;
-uniform float weatherGrime;
-uniform float weatherSplash;
-uniform float weatherBump;
-uniform float weatherClouds;
+#ifdef POINT_WEAR
+  varying vec4 vPointWear;
+  varying vec2 vPointCoat;
+  #define weatherGrime vPointWear.x
+  #define weatherSplash vPointWear.y
+  #define weatherBump (vPointWear.z * MOST_BUMP)
+  #define weatherClouds vPointWear.w
+#else
+  uniform float weatherGrime;
+  uniform float weatherSplash;
+  uniform float weatherBump;
+  uniform float weatherClouds;
+#endif
 
 float weatherHeight(vec2 spot) {
   return texture2D(weatherNoise, spot * 0.45).g * 0.55
@@ -96,8 +125,10 @@ const FRAGMENT_ROUGHNESS = /* glsl */ `
 roughnessFactor = clamp(roughnessFactor - weatherDirt * weatherGrime * 0.25, 0.05, 1.0);
 `;
 
+// The small bumps need more looks into the noise than all the dirt.
 const FRAGMENT_NORMAL = /* glsl */ `
 #include <normal_fragment_maps>
+#if !${IS_SIMPLE}
 {
   // Glass and polished paint stay smooth.
   float unevenness = weatherBump * smoothstep(0.2, 0.6, roughnessFactor);
@@ -113,6 +144,7 @@ const FRAGMENT_NORMAL = /* glsl */ `
   vec3 tilt = sign(area) * (slope.x * acrossX + slope.y * acrossY);
   normal = normalize(abs(area) * normal - tilt);
 }
+#endif
 `;
 
 let noiseTexture = null;
@@ -125,11 +157,21 @@ export function getWeatherNoise() {
 
 // Adds stains, streaks, grain and small bumps to a material, so plain colours stop looking like
 // plastic. `clouds` is how much of the large soft blotches upright faces get, from 0 to 1.
-// `movesWithObject` fixes the pattern to the model, for things that drive around.
+// `movesWithObject` fixes the pattern to the model, for things that drive around. With `isPerPoint`
+// the shapes bring these numbers themselves.
 export function weatherMaterial(
   material,
-  { grime = 0.6, splash = 0.5, bump = 0.012, clouds = 1, movesWithObject = false } = {}
+  {
+    grime = 0.6,
+    splash = 0.5,
+    bump = 0.012,
+    clouds = 1,
+    movesWithObject = false,
+    isPerPoint = false
+  } = {}
 ) {
+  // For stillStreet.js, which moves them into the shapes.
+  material.userData.wear = { grime, splash, bump, clouds };
   const uniforms = {
     weatherNoise: { value: getWeatherNoise() },
     weatherGrime: { value: grime },
@@ -138,10 +180,14 @@ export function weatherMaterial(
     weatherClouds: { value: clouds }
   };
   if (movesWithObject) material.defines.WEATHER_MOVES = '';
+  if (isPerPoint) {
+    material.defines.POINT_WEAR = '';
+    material.defines.MOST_BUMP = MOST_BUMP.toFixed(3);
+  }
   return changeShader(material, 'weather', (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWeatherPosition;')
+      .replace('#include <common>', VERTEX_SETUP)
       .replace('#include <project_vertex>', VERTEX_POSITION);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', FRAGMENT_SETUP)

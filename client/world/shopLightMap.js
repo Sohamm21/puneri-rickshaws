@@ -23,15 +23,15 @@ export function getLightSpots({ x, z, yaw = 0, width = 0, power, warmth }) {
 // How bright a spot of light is at a place on the ground that lies `x` and `z` metres from right below
 // it: weaker with the square of the distance, and for a shop also to its sides.
 export function getSpotBrightness({ forward, power }, x, z) {
-  const away = Math.hypot(x, z);
-  if (away >= REACH) return 0;
-  const distance = Math.hypot(away, HEIGHT);
-  const facing = forward
-    ? Math.max(0, x * forward.x + z * forward.z) / distance
-    : HEIGHT / distance;
+  // Asked for millions of places, and most of them get nothing.
+  const awaySquared = x * x + z * z;
+  if (awaySquared >= REACH * REACH) return 0;
+  const facing = forward ? x * forward.x + z * forward.z : HEIGHT;
+  if (facing <= 0) return 0;
+  const distanceSquared = awaySquared + HEIGHT * HEIGHT;
   // Ends softly at its reach.
-  const window = (1 - (away / REACH) ** 2) ** 2;
-  return (power * facing * window) / distance ** 2;
+  const window = (1 - awaySquared / (REACH * REACH)) ** 2;
+  return (power * facing * window) / (distanceSquared * Math.sqrt(distanceSquared));
 }
 
 // Draws a map of the light from shops and stalls, seen from above, into `pixels` of `width` by `depth`
@@ -52,6 +52,7 @@ export function drawShopLightMap(pixels, lights, area, { width, depth }) {
         const x = (i + 0.5 - column) * cell.x;
         const z = (j + 0.5 - row) * cell.z;
         const brightness = getSpotBrightness(spot, x, z);
+        if (brightness === 0) continue;
         const at = (j * width + i) * 4;
         sums[at] -= x * brightness;
         sums[at + 1] -= z * brightness;

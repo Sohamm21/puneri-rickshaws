@@ -1,0 +1,140 @@
+/* The top right corner of the landing page and the lobby: "How to play", the speaker and the settings. Small, so that
+   the card stays the main thing. The speaker alone is in volume.css. */
+#menu-settings {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  display: none;
+  place-content: center;
+  box-sizing: border-box;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 2px solid var(--chalk);
+  border-radius: 0.4rem;
+  background: rgb(22 20 15 / 75%);
+  color: var(--chalk);
+  cursor: pointer;
+}
+
+body:has(:is(.landing, #lobby):not([hidden])) #menu-settings {
+  display: grid;
+}
+
+body:has(#lobby:not([hidden])) .volume {
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 3.5rem);
+}
+
+#menu-settings:hover {
+  color: var(--hood);
+}
+
+#menu-settings:focus-visible {
+  outline: 2px solid var(--hood);
+  outline-offset: 2px;
+}
+
+:is(#menu-settings, #home-how) svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+/* On the landing page they are smaller, without an edge. */
+.landing #home-how,
+body:has(.landing:not([hidden])) :is(.volume, #menu-settings) {
+  height: 2.25rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: rgb(22 20 15 / 80%);
+}
+
+body:has(.landing:not([hidden])) #menu-settings {
+  width: 2.25rem;
+}
+
+body:has(.landing:not([hidden])) .volume {
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 2.75rem);
+}
+
+body:has(.landing:not([hidden])) .volume .mute {
+  position: relative;
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.landing #home-how svg,
+body:has(.landing:not([hidden])) :is(.volume, #menu-settings) svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.landing #home-how {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 5.5rem);
+  min-height: 0;
+  padding: 0 0.625rem;
+  color: var(--chalk);
+  font-size: var(--type-small);
+  line-height: 1;
+}
+
+.landing #home-how:hover:enabled {
+  background: rgb(22 20 15 / 80%);
+  color: var(--hood);
+}
+
+#home-how svg {
+  display: none;
+}
+
+/* A finger needs more room than the eye. The areas never overlap. */
+.landing #home-how::after,
+body:has(.landing:not([hidden])) :is(.volume .mute, #menu-settings)::after {
+  position: absolute;
+  inset: -0.25rem;
+  content: '';
+}
+
+/* Where the number plate needs the room, a question mark stands for "How to play". */
+@media (orientation: portrait) and (width <= 40rem),
+  (orientation: landscape) and (width <= 48rem) and (height <= 34rem) {
+  .landing #home-how {
+    display: grid;
+    place-content: center;
+    width: 2.25rem;
+    padding: 0;
+  }
+
+  #home-how svg {
+    display: block;
+  }
+
+  #home-how span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+  }
+}
+
+/* The map credit is in the same corner here. */
+@media (orientation: portrait) and (width <= 40rem) {
+  #menu-settings,
+  .landing #home-how {
+    top: max(1.6rem, env(safe-area-inset-top));
+  }
+}
+
+/* The lobby leaves only a narrow strip beside it. */
+@media (orientation: landscape) and (height <= 34rem) {
+  body:has(#lobby:not([hidden])) .volume {
+    top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.5rem);
+    right: max(0.75rem, env(safe-area-inset-right));
+  }
+}

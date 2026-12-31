@@ -156,8 +156,9 @@ export function mergeParts(materials, parts) {
   return group;
 }
 
-// What only some parts of a model have: `axle` for wheels that turn, and `carUv` for a place in a picture.
-const OPTIONAL_ATTRIBUTES = ['axle', 'carUv'];
+// What only some parts of a model have: `axle` for wheels that turn, `carUv` for a place in a picture, and `own` for
+// what is different on each scooter.
+const OPTIONAL_ATTRIBUTES = ['axle', 'carUv', 'own'];
 
 // Merging needs the same attributes everywhere, so geometries without an optional one get zeros if any other one has
 // it.

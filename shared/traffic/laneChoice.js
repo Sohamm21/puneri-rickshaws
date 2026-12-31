@@ -1,6 +1,7 @@
 import { TRAFFIC, TRIPS } from '../config.js';
 import { clamp, lerp } from '../math.js';
 import { getHornCost } from './hornReaction.js';
+import { getHalfWidthOnRoad } from './roadView.js';
 import { getRoom, keepInRoom } from './roomOnRoad.js';
 
 const PATHS_TO_TRY = 16;
@@ -17,29 +18,44 @@ export function getGap(vehicle, other) {
   return ahead - vehicle.halfLength - other.halfLength;
 }
 
-// Half the width of road that something takes up. The corners of a vehicle that is turning stick out.
-export function getHalfWidthOnRoad({ halfWidth, halfLength, heading = 0 }) {
-  return halfWidth * Math.cos(heading) + halfLength * Math.abs(Math.sin(heading));
+// Metres between the middles of the vehicle and something on the road when `room` is left between them.
+function getApart(vehicle, other, room) {
+  // Whatever was seen by roadView.js knows it already.
+  const halfWidth = other.halfWidthOnRoad ?? getHalfWidthOnRoad(other);
+  return vehicle.halfWidth + halfWidth + room;
 }
 
 // Whether the vehicle would brush past something closer than `room` if it drove at `offset`.
 export function isInLine(vehicle, other, offset, room) {
-  const nearest = vehicle.halfWidth + getHalfWidthOnRoad(other) + room;
-  return Math.abs(other.offset - offset) < nearest;
+  return Math.abs(other.offset - offset) < getApart(vehicle, other, room);
 }
 
-// How promising it is to drive at `offset`: clear metres ahead, counting moving traffic as better.
-function getClearAhead(vehicle, others, offset) {
-  let clear = TRAFFIC.lookAhead;
+// Everything ahead that takes away clear road, as { offset, apart, clear }: whoever drives less than `apart` metres
+// beside its `offset` has `clear` metres ahead, counting moving traffic as better.
+function listAhead(vehicle, others) {
+  const ahead = [];
   for (const other of others) {
     const gap = getGap(vehicle, other);
     if (gap > TRAFFIC.lookAhead || gap < -vehicle.halfLength - other.halfLength) continue;
     // Everyone squeezes a little to get past somebody who has stopped.
     const isStopped = other.isObstacle && Math.abs(other.velocity) < 0.5;
     const room = isStopped ? SQUEEZING_ROOM : vehicle.size.sideRoom;
-    if (!isInLine(vehicle, other, offset, room)) continue;
     const away = Math.max(-6, other.velocity * vehicle.direction);
-    clear = Math.min(clear, Math.max(0, gap) + away * 2.5);
+    ahead.push({
+      offset: other.offset,
+      apart: getApart(vehicle, other, room),
+      clear: Math.max(0, gap) + away * 2.5
+    });
+  }
+  return ahead;
+}
+
+// How promising it is to drive at `offset`: clear metres until the first of those from `listAhead`.
+function getClearAhead(ahead, offset) {
+  let clear = TRAFFIC.lookAhead;
+  for (const other of ahead) {
+    if (Math.abs(other.offset - offset) < other.apart)
+      clear = Math.min(clear, other.clear);
   }
   return clear;
 }
@@ -66,9 +82,13 @@ export function isMoveSafe(vehicle, others, offset) {
   });
 }
 
-// The sideways positions that a driver thinks about: the painted lanes, if there are any, and places all over
-// their part of the road.
-function listPaths(vehicle) {
+// The middles of the painted lanes, as far as this vehicle can drive there. None on a road without trips.
+function listLanes(vehicle) {
+  return getRoom(vehicle)?.lanes.map((lane) => keepInRoom(lane, vehicle)) ?? [];
+}
+
+// The sideways positions that a driver thinks about: the `lanes`, and places all over their part of the road.
+function listPaths(vehicle, lanes) {
   const room = getRoom(vehicle);
   const furthest = TRAFFIC.halfWidth - vehicle.halfWidth;
   const [least, most] = room
@@ -77,16 +97,15 @@ function listPaths(vehicle) {
   const paths = Array.from({ length: PATHS_TO_TRY }, (_, i) =>
     lerp(least, most, i / (PATHS_TO_TRY - 1))
   );
-  const lanes = room?.lanes.map((lane) => keepInRoom(lane, vehicle)) ?? [];
   return [...lanes, ...paths];
 }
 
 // Clear metres that driving at `offset` has to be worth because it is not in the middle of a lane.
-function getLaneCost(vehicle, offset) {
-  const room = getRoom(vehicle);
-  if (!room) return 0;
-  const beside = room.lanes.map((lane) => Math.abs(keepInRoom(lane, vehicle) - offset));
-  return Math.min(...beside) * TRIPS.laneCost[vehicle.size.habits ?? 'calm'];
+function getLaneCost(vehicle, lanes, offset) {
+  if (lanes.length === 0) return 0;
+  let beside = Infinity;
+  for (const lane of lanes) beside = Math.min(beside, Math.abs(lane - offset));
+  return beside * TRIPS.laneCost[vehicle.size.habits ?? 'calm'];
 }
 
 // Sideways position on the road the driver should aim for. It may not be safe to move there yet.
@@ -95,18 +114,20 @@ export function chooseOffset(vehicle, others) {
   // rickshaw is standing or something is lying there, or one honks at them.
   if (vehicle.isWrongWay) {
     const obstacles = others.filter(({ isObstacle }) => isObstacle);
-    const clear = getClearAhead(vehicle, obstacles, vehicle.homeOffset);
+    const clear = getClearAhead(listAhead(vehicle, obstacles), vehicle.homeOffset);
     const isHonkedAt = getHornCost(vehicle, vehicle.homeOffset) > 0;
     if (clear > ROOM_AT_KERB && !isHonkedAt) return vehicle.homeOffset;
   }
   const { advantage, costOfMoving } = vehicle.habits;
+  const lanes = listLanes(vehicle);
+  const ahead = listAhead(vehicle, others);
   const score = (offset) =>
-    getClearAhead(vehicle, others, offset) -
+    getClearAhead(ahead, offset) -
     Math.abs(offset - vehicle.offset) * costOfMoving -
     getHornCost(vehicle, offset) -
-    getLaneCost(vehicle, offset);
+    getLaneCost(vehicle, lanes, offset);
 
-  const offsets = listPaths(vehicle);
+  const offsets = listPaths(vehicle, lanes);
   // Comes back from the kerb after squeezing past somebody.
   let best = clamp(vehicle.wantedOffset, Math.min(...offsets), Math.max(...offsets));
   let bestScore = score(best) + advantage;

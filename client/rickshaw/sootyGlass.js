@@ -28,6 +28,8 @@ export function createSootyGlass({ bottom, top }) {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    // It is one thin sheet, so both sides fit in one go.
+    forceSinglePass: true,
     toneMapped: false,
     fog: false,
     opacity: 0

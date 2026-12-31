@@ -6,6 +6,7 @@ import {
   signedOffset,
   TREE_TRUNK_RADIUS
 } from '../../shared/street/streetLayout.js';
+import { createNearbySquares } from './nearbySquares.js';
 
 const WALL_SECTION_LENGTH = 6;
 const WALL_HALF_HEIGHT = 2;
@@ -14,11 +15,6 @@ const LANE_WALL_HALF_THICKNESS = 0.2;
 const ROUTE_WALL_LENGTH = 4;
 // A box as wide as a round trunk would stick out at its corners.
 const TRUNK_BOX_SHARE = 0.9;
-
-// Only what stands in squares this big around the player is there for the physics engine, up to
-// this many metres away. The whole map at once would make each step several times slower.
-const SQUARE = 60;
-const REACH = 150;
 
 function addBox(world, { x, z, yaw }, halfWidth, halfHeight, halfLength) {
   return world.createCollider(
@@ -97,41 +93,23 @@ function addRoadEnds(world, road) {
   }
 }
 
-// Lets all that `world` creates be switched off while the player is far away. Returns the world to build
-// in and `keepNear({ x, z })`, which has to be called with the place of the player before each step.
+// Lets all that `world` creates be switched off while it is far away. Returns the world to build in and `keepNear`
+// of nearbySquares.js.
 function createNearbyOnly(world) {
-  const squares = new Map();
-  let middle = null;
+  const { add, keepNear } = createNearbySquares();
 
   function createCollider(description) {
     const collider = world.createCollider(description);
-    const { x, z } = description.translation;
-    const [column, row] = [x, z].map((value) => Math.floor(value / SQUARE));
-    const key = `${column},${row}`;
-    if (!squares.has(key)) squares.set(key, { column, row, isOn: true, colliders: [] });
-    squares.get(key).colliders.push(collider);
+    add(description.translation, (isOn) => collider.setEnabled(isOn));
     return collider;
-  }
-
-  function keepNear({ x, z }) {
-    const [column, row] = [x, z].map((value) => Math.floor(value / SQUARE));
-    if (middle?.column === column && middle.row === row) return;
-    middle = { column, row };
-    const most = Math.ceil(REACH / SQUARE);
-    for (const square of squares.values()) {
-      const away = Math.max(Math.abs(square.column - column), Math.abs(square.row - row));
-      const isOn = away <= most;
-      if (isOn === square.isOn) continue;
-      square.isOn = isOn;
-      for (const collider of square.colliders) collider.setEnabled(isOn);
-    }
   }
 
   return { nearbyWorld: { createCollider }, keepNear };
 }
 
 // Everything on the street that never moves. Parked scooters and cars can, so parkedScooters.js and
-// parkedCars.js have them. All of it is there until `keepNear` is called for the first time.
+// parkedCars.js have them. All of it is there until `keepNear` is called for the first time. More that never moves
+// can be built in `nearbyWorld`.
 export function addStreetColliders(wholeWorld, { road, layout, lanes, network }) {
   const { nearbyWorld: world, keepNear } = createNearbyOnly(wholeWorld);
   addEdges(world, road, layout.mouths, network);
@@ -151,5 +129,5 @@ export function addStreetColliders(wholeWorld, { road, layout, lanes, network })
   });
   layout.signals.forEach((signal) => addBox(world, signal, 0.1, 2, 0.1));
   layout.hedges.forEach((hedge) => addBox(world, hedge, 0.35, 0.4, HEDGE_LENGTH / 2));
-  return { keepNear };
+  return { nearbyWorld: world, keepNear };
 }

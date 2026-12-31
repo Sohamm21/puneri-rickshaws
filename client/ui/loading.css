@@ -32,7 +32,7 @@
 
 .loading-sign h2 {
   margin: 0 0 0.35rem;
-  font: 400 clamp(2rem, 7vw, 3.2rem) / 1 var(--sign-font);
+  font: var(--sign-weight) clamp(2rem, 7vw, 3.2rem) / 1 var(--sign-font);
   text-transform: uppercase;
 }
 
