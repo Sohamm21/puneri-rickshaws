@@ -696,6 +696,12 @@
   font-weight: var(--weight-strong);
 }
 
+/* Read once, and never louder than the buttons. */
+.landing .problem {
+  font-size: var(--type-small);
+  font-weight: var(--weight-normal);
+}
+
 .landing .wait {
   color: var(--text);
 }

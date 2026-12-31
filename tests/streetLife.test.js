@@ -49,7 +49,7 @@ describe('people who stay in one place', () => {
   it('stand in front of the walls, in groups with a scooter here and there', () => {
     expect(scooters.length).toBeGreaterThan(1);
     const groups = bystanders.filter(
-      ({ does }) => !['sell', 'sit', 'browse'].includes(does)
+      ({ does, isAtBusStop }) => !isAtBusStop && !['sell', 'sit', 'browse'].includes(does)
     );
     expect(groups.length).toBeGreaterThan(20);
     for (const { place, side, distance } of groups) {

@@ -99,7 +99,7 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // `canSpit` says whether an auto driver has gutka left, `onRivalSpit` gets how many metres away another one spits, and
 // `onSpitRival` the id of a player on whom the gutka landed. `onWipe` is called when a biker wants to wipe the view, and
 // `onFrame` with the seconds since the last frame.
-// `onSoot` gets every frame how much soot is on the picture, from 0 to 1. `onPothole` gets the number of a pothole that was hit hard. `timeOfDay` is one of shared/timeOfDay.js,
+// `onSoot` gets every frame how much soot is on the picture, from 0 to 1. `onPothole` gets the number of a pothole that was hit hard, and `onRunOver` that of a passenger at the kerb who was run over. `timeOfDay` is one of shared/timeOfDay.js,
 // and `mapId` one of shared/maps/index.js, or nothing for the default map. `plate` is the number of the
 // player, as in shared/numberPlates.js, `look` how their vehicles look, as in shared/looks.js, and
 // `quality` how much of the street to draw, with the numbers of quality.js.
@@ -121,6 +121,7 @@ export async function createGame(
     onOwnKnockdown,
     onFall,
     onPothole,
+    onRunOver,
     onBump,
     onCarAlarm,
     onEngineStarted,
@@ -202,7 +203,12 @@ export async function createGame(
   const accidentView = createAccidentView(accidents);
   await patientPause();
   scene.add(accidentView.group);
-  const passengers = createPassengerView(map);
+  const passengers = createPassengerView(map, {
+    onRunOver(passenger) {
+      driving.loseSpeed(ride.numbers.speedAfterHit);
+      onRunOver(passenger);
+    }
+  });
   const passengerCalls = createPassengerCalls(onPassengerCall);
   const transfer = createTransfer({
     getGroundHeight,
@@ -663,6 +669,7 @@ export async function createGame(
     if (ride.fall.isDown()) return [];
     return [
       ...street.getPeopleOnRoad(),
+      ...passengers.getPeopleOnRoad(),
       ...accidents.getPeopleOnRoad(),
       ...rivals.getPeopleOnRoad(),
       ...getClimbed()
@@ -682,6 +689,7 @@ export async function createGame(
       : [];
     return [
       ...street.getPeopleOnRoad(),
+      ...passengers.getPeopleOnRoad(),
       ...accidents.getPeopleOnRoad(),
       ...ride.thrown.getPeopleOnRoad(),
       ...[...scooters, ...own].map((footprint) => ({ ...footprint, isBike: true }))
@@ -912,6 +920,7 @@ export async function createGame(
     // Before anything looks at how far away the camera is.
     inspector?.update();
     rivals.draw(camera, window.innerHeight, frameTime);
+    if (isDriving) passengers.meet(visibleState, frameTime);
     passengers.update(camera, window.innerHeight, frameTime);
     // Nobody calls an auto that has somebody on board.
     if (isDriving && ride.isCalled && !shownTrip)

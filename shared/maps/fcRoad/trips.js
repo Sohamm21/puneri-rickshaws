@@ -6,9 +6,10 @@
 // each kind drive there, and `eveningFleet` how many more in the evening.
 export const TRIPS = [
   {
+    // The only one that passes both bus stops.
     roads: ['limayeLane-', 'fcRoad+', 'shiroleLane+'],
     isThrough: true,
-    fleet: { car: 4, tempo: 1, scooter: 4, delivery: 1 },
+    fleet: { bus: 2, car: 4, tempo: 1, scooter: 4, delivery: 1 },
     eveningFleet: { car: 2 }
   },
   {

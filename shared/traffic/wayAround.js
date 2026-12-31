@@ -49,10 +49,14 @@ function isPast({ distance, direction, size }, blockers) {
   );
 }
 
-// Moves a vehicle along its heading. Negative metres go backwards.
+// Moves a vehicle along its heading. Negative metres go backwards. A long one turns around its rear axle, so its middle
+// swings to the side a little.
 export function roll(vehicle, metres) {
   vehicle.distance += metres * vehicle.direction * Math.cos(vehicle.heading);
   vehicle.offset += metres * Math.sin(vehicle.heading);
+  const { pivot = 0 } = vehicle.size;
+  if (pivot > 0 && metres > 0 && vehicle.speed > 0)
+    vehicle.offset += (vehicle.turnRate * pivot * metres) / vehicle.speed;
 }
 
 // Drives a copy of the vehicle ahead in time, to see whether it gets past without touching.

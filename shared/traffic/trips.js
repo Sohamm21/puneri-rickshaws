@@ -1,5 +1,6 @@
 import { STREET, TRAFFIC, TRIPS } from '../config.js';
 import { angleDifference, easeBetween, lerp } from '../math.js';
+import { placeBusStops } from './busStops.js';
 import { createTripPath } from './tripPath.js';
 
 const { turn: TURN } = TRIPS;
@@ -105,7 +106,7 @@ function describeRoom(use, middle, narrow) {
   const [passFrom, passTo] = limit(use.passing, TURN.room + 0.4);
   const lanes = narrow > 0.05 ? [0] : use.lanes.map((lane) => lane - middle);
   const { pace, isWrongWay } = use;
-  return { from, to, passFrom, passTo, lanes, pace, isWrongWay };
+  return { from, to, passFrom, passTo, lanes, pace, isWrongWay, line: middle };
 }
 
 // The points along one road of a trip, between the turn before it and the one after it.
@@ -176,7 +177,7 @@ function findOnTrip(path, things, road) {
 
 // One trip from its `legs`, each { road, direction }: the path that it follows, with its `turns`, and the signals
 // and speed breakers of the main road that it passes. It goes round, or with `isThrough` starts again.
-function createTrip(legs, isThrough, { mainRoad, breakers }) {
+function createTrip(legs, isThrough, { mainRoad, breakers, busStops }) {
   const joined = isThrough ? legs.slice(0, -1) : legs;
   const turns = joined.map((leg, i) => planTurn(leg, legs[(i + 1) % legs.length]));
   const straightOn = { side: 0, before: 0, after: 0 };
@@ -225,7 +226,7 @@ function createTrip(legs, isThrough, { mainRoad, breakers }) {
       z: middle.z
     }))
     .sort((a, b) => a.from - b.from);
-  return describeTrip(path, { mainRoad, breakers });
+  return describeTrip(path, { mainRoad, breakers, busStops });
 }
 
 // Metres that they keep from the barricades of a lane where they come in and leave.
@@ -243,14 +244,19 @@ function findOuterEnd({ road, direction }, isStart, mainRoad) {
     : Math.min(length, mainRoad.end + TRAFFIC.runUp);
 }
 
-// Adds to the path of a trip how fast they can go, and the signals and speed breakers that it passes.
-function describeTrip(path, { mainRoad, breakers }) {
+// Adds to the path of a trip how fast they can go, and the signals, speed breakers and bus stops that it passes.
+function describeTrip(path, { mainRoad, breakers, busStops }) {
   limitSpeeds(path);
   const signals = mainRoad.signals.map((distance, index) => ({ distance, index }));
   path.signals = findOnTrip(path, signals, mainRoad).filter(
     ({ isWrongWay }) => !isWrongWay
   );
   path.breakers = findOnTrip(path, breakers, mainRoad);
+  const stops = busStops.map((stop) => ({ ...stop, roadDistance: stop.distance }));
+  const passed = findOnTrip(path, stops, mainRoad).filter(
+    ({ isWrongWay }) => !isWrongWay
+  );
+  path.busStops = placeBusStops(path, passed, mainRoad);
   return path;
 }
 
@@ -259,7 +265,7 @@ function describeTrip(path, { mainRoad, breakers }) {
 // the lanes of the main road that a trip can use, as { side, distance } by their name.
 export function createTrips(
   definitions,
-  { id, road, lanes, network, speedBreakers },
+  { id, road, lanes, network, speedBreakers, busStops },
   names
 ) {
   const roads = new Map(network.routes.map((route) => [route.id, route]));
@@ -291,7 +297,7 @@ export function createTrips(
         road: findRoad(entry.slice(0, -1)),
         direction: entry.endsWith('-') ? -1 : 1
       }));
-      const surroundings = { mainRoad: road, breakers };
+      const surroundings = { mainRoad: road, breakers, busStops };
       return { path: createTrip(legs, isThrough, surroundings), fleet, eveningFleet };
     }
   );

@@ -68,14 +68,3 @@ export function lightFromDoor(material, strength) {
       );
   });
 }
-
-// A painted board of a famous shop that only lights up at night.
-export function createLitSign(map, roughness) {
-  const material = new THREE.MeshStandardMaterial({
-    map,
-    roughness,
-    emissive: 0xffffff,
-    emissiveMap: map
-  });
-  return glowAtNight(material, 0.8, 0);
-}

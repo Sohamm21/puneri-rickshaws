@@ -24,7 +24,8 @@ export function cutPlaces(places, sideStreets, range) {
     'billboards',
     'roadBreakers',
     'garbageHeaps',
-    'paanStalls'
+    'paanStalls',
+    'busStops'
   ])
     cut[kind] = places[kind].filter((place) => isWithin(place, range));
   for (const kind of ['campuses', 'stallZones', 'hedgeZones', 'carZones'])

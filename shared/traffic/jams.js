@@ -17,7 +17,7 @@ function findRing(vehicle) {
 }
 
 // Notes for how long a vehicle has been standing, and sorts out vehicles that all wait for each other: the
-// first one squeezes past the rest. Returns whether it is stuck for good.
+// first one squeezes past the rest, but never a bus at a stop, which would swing into them. Returns whether it is stuck for good.
 export function watchJam(vehicle, dt) {
   // Two riders that touch in a turn can hold each other back although both want to go on, so what counts is
   // how far they got.
@@ -25,7 +25,7 @@ export function watchJam(vehicle, dt) {
   vehicle.stuckFor = moved < STANDING * dt ? vehicle.stuckFor + dt : 0;
   vehicle.bargeLeft = Math.max(0, vehicle.bargeLeft - dt);
   if (vehicle.bargeLeft === 0) vehicle.barging = null;
-  if (vehicle.stuckFor > JAM.after && !vehicle.barging) {
+  if (vehicle.stuckFor > JAM.after && !vehicle.barging && !vehicle.halt) {
     const ring = findRing(vehicle);
     if (ring && !ring.some(({ barging }) => barging)) {
       Object.assign(vehicle, { barging: ring, bargeLeft: JAM.time });

@@ -104,12 +104,11 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
     return false;
   }
 
-  // What the mini map shows of the match: the places { x, z } of everybody the driver can
-  // still pick up, where the
-  // passenger on board gets off, or null, the way of wayFinder.js, or null, and the paan stalls for a driver who has
+  // What the maps show of the match: the places { x, z } of everybody the driver can still pick up, which is nobody
+  // while a seat is taken, where the passenger on board gets off, or null, the way of wayFinder.js, or null, and the paan stalls for a driver who has
   // less gutka than he can carry.
   function getPlaces() {
-    const passengers = view?.passengers ?? [];
+    const passengers = view?.trip ? [] : (view?.passengers ?? []);
     return {
       passengers: passengers.flatMap(({ spot, isLost }) =>
         isLost ? [] : (spots[spot] ?? [])
@@ -167,7 +166,11 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
     crash: (hardness) => local?.crash(hardness),
     knockDown: () => local?.knockDown(),
     fall: () => local?.fall(),
-    // Returns false in a room, where the server has to hear of it.
+    // These two return false in a room, where the server has to hear of it.
+    runOver(passenger) {
+      local?.runOver(passenger);
+      return local !== null;
+    },
     hitPothole(index) {
       local?.hitPothole(index);
       return local !== null;

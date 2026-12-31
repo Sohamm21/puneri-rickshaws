@@ -23,7 +23,7 @@ Handover from the planning chat on 26 December 2026. It replaces the chat histor
 - [Suggested] fare = (base + km * rate) * demand. Base 30, rate 20/km. Example: 2 km = 70; at 1.3x demand = 91. Game values, not official Pune fares.
 - [Suggested] 4 seconds to quote. After a rejection, one lower offer, then the passenger leaves.
 - [Suggested] The driver can also refuse a passenger and drive off.
-- [Soham, 29 December 2026] No tips: a passenger pays the agreed fare, nothing more.
+- [Soham, 31 December 2026] A passenger with a mood above 85 at the end gives a tip of 20 rupees. (Before: no tips.)
 - [Suggested] If two rickshaws reach one passenger, both quote secretly and the lower quote is considered first.
 
 | Chance of accepting | 1x | 1.25x | 1.5x | 2x |

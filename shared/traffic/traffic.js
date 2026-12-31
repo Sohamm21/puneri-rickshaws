@@ -1,9 +1,10 @@
 import { getPlayerSize } from '../playerSize.js';
-import { ACCIDENT, PHYSICS, STREET, TRAFFIC, TRIPS } from '../config.js';
+import { ACCIDENT, BUS_STOP, PHYSICS, STREET, TRAFFIC, TRIPS } from '../config.js';
 import { clamp, lerp, moveTowards } from '../math.js';
 import { createRandom } from '../random.js';
 import { sortByArea } from './areas.js';
 import { getBreakerAcceleration } from './breakerSpeed.js';
+import { giveUpHalt, isLettingPass, updateHalt } from './busStops.js';
 import { recover, skid, startCrash } from './crashedVehicle.js';
 import { getPushOut } from '../street/footprint.js';
 import { getAcceleration, getStoppingDistance } from './following.js';
@@ -43,6 +44,10 @@ const PASSING_ROOM = 0.05;
 const BESIDE = 0.4;
 // Vehicles further apart than this, in metres, certainly do not touch.
 const NEARBY = 0.5;
+// How far to the side a bus looks for somebody alongside while it leaves a stop.
+const NEXT_STEP_ASIDE = 0.3;
+// What it leaves free to them.
+const PULLING_OUT_ROOM = 0.2;
 // Closer than this counts as touching another vehicle.
 const BRUSHING_ROOM = 0.04;
 // How fast somebody who is held up by another vehicle straightens up, in radians per second.
@@ -135,6 +140,9 @@ function placeVehicle(vehicle, distance) {
   vehicle.stuckFor = 0;
   vehicle.barging = null;
   vehicle.bargeLeft = 0;
+  // What a bus does at a stop, and the last stop that it is done with, from busStops.js.
+  vehicle.halt = null;
+  vehicle.passedStop = null;
   // Knocked over in an accident, so it cannot come back before it is picked up.
   vehicle.isDown = false;
   // Left the road, waiting for room to come back at the other end.
@@ -372,6 +380,7 @@ export function createTraffic(
       // Waiting for a person who is right alongside could last for ever.
       const isPassing = other.isPerson && gap < -BESIDE;
       if (!isAhead || isPassing || gap > TRAFFIC.lookAhead) continue;
+      if (gap < 0 && isLettingPass(other.source ?? other)) continue;
       // Keeps a little less room than when choosing a path, so it can use the one it chose.
       const room = other.isPerson ? vehicle.size.sideRoom : PASSING_ROOM;
       const isMovingOver = Math.abs(vehicle.wantedOffset - vehicle.offset) > 0.1;
@@ -586,11 +595,13 @@ export function createTraffic(
         .filter(([other, depth]) => depth > (before.get(other) ?? 0) + 1e-4)
         .map(([other]) => other);
     if (findHit().length === 0) return;
-    // Stops turning gently, or a rider would jerk upright.
+    // Stops turning gently, or a rider would jerk upright. Counted from before this step, in which it may have
+    // begun to turn back already.
     const change = vehicle.habits.maxTurnChange * dt;
-    const turnRate = moveTowards(vehicle.turnRate, 0, change);
+    const turnRate = moveTowards(vehicle.previous.turnRate, 0, change);
     // Straightens up meanwhile, or two that lean on each other would stay there for ever.
-    const straighter = moveTowards(heading, 0, STRAIGHTENING * dt);
+    const fastestTurn = vehicle.size.steering?.fastestTurn ?? STRAIGHTENING;
+    const straighter = moveTowards(heading, 0, fastestTurn * dt);
     Object.assign(vehicle, { offset, turnRate, heading: straighter });
     const hit = findHit();
     if (hit.length === 0) return;
@@ -631,7 +642,52 @@ export function createTraffic(
     recover(vehicle, dt);
   }
 
+  // Keeps a bus at its stop, whatever honks or pushes.
+  function standAtStop(vehicle) {
+    Object.assign(vehicle, { speed: 0, velocity: 0, turnRate: 0, horn: null });
+    Object.assign(vehicle, { shockLeft: 0, pushLeft: 0, reverseLeft: 0 });
+    Object.assign(vehicle, { way: null, planIn: 0, needsRoom: false, heldUpBy: null });
+  }
+
+  // Whoever is beside a bus that is leaving its stop, where it is going to be next.
+  function findBesideWayOut(vehicle, others) {
+    const side = Math.sign(vehicle.halt.offset - vehicle.offset);
+    const nextOffset = vehicle.offset + side * NEXT_STEP_ASIDE;
+    const next = { ...vehicle };
+    roll(next, getStoppingDistance(vehicle) + NEXT_STEP_ASIDE);
+    return others.find(
+      (other) =>
+        wouldScrape(vehicle, [other], nextOffset) ||
+        (!other.isPerson && isTouchingAny(next, [withFootprint(other)], PULLING_OUT_ROOM))
+    );
+  }
+
+  // Pulls a bus in to its stop or out of there, unless somebody alongside is in the way. Returns the hardest that it
+  // may speed up.
+  function followHalt(vehicle, others) {
+    const { halt } = vehicle;
+    vehicle.wantedOffset = halt.offset;
+    if (halt.phase === 'leaving') {
+      vehicle.isHolding = false;
+      // Going on beside the kerb would lead into whoever is parked there.
+      const beside = findBesideWayOut(vehicle, others);
+      if (!beside) return halt.acceleration;
+      vehicle.heldUpBy = beside.size ? (beside.source ?? beside) : null;
+      return -vehicle.size.braking;
+    }
+    vehicle.isHolding = !isMoveSafe(vehicle, others, halt.offset);
+    // Lets them get past, or it would drive beside them until it is too late.
+    const slowing = vehicle.isHolding ? BUS_STOP.lettingPass - vehicle.speed : Infinity;
+    return Math.min(halt.acceleration, slowing);
+  }
+
   function drive(vehicle, others, rickshaws, dt) {
+    if (vehicle.path.busStops && vehicle.kind === 'bus') updateHalt(vehicle, others, dt);
+    if (vehicle.halt) vehicle.turnSignal = vehicle.halt.signal || vehicle.turnSignal;
+    if (vehicle.halt?.isStanding) {
+      standAtStop(vehicle);
+      return;
+    }
     const found = findBlockers(vehicle, others);
     const blockers = found.map(withFootprint);
     const rest =
@@ -658,8 +714,11 @@ export function createTraffic(
       const hardest = TRAFFIC.wayAround.braking;
       acceleration = Math.min(acceleration, Math.max(slowing, -hardest));
     }
+    const isHalting = vehicle.halt !== null && blockers.length === 0;
+    if (isHalting) acceleration = Math.min(acceleration, followHalt(vehicle, others));
     vehicle.speed = Math.max(0, vehicle.speed + acceleration * dt);
-    steer(vehicle, blockers.length > 0 ? rest : others, blockers.length > 0, dt);
+    const hasPlan = blockers.length > 0 || isHalting;
+    steer(vehicle, blockers.length > 0 ? rest : others, hasPlan, dt);
     moveForward(vehicle, { blockers, others, rickshaws }, dt);
   }
 
@@ -746,11 +805,18 @@ export function createTraffic(
     return isSeen ? path.length - path.step - distance - halfLength : Infinity;
   }
 
+  // How fast a vehicle goes round the bends of a trip, where most can do `limit`. A long one takes them slowly.
+  function getBendSpeed({ size: { cornerTurn } }, limit) {
+    if (!cornerTurn) return limit;
+    return Math.min(limit, (cornerTurn / TRIPS.turn.cornering) * limit ** 2);
+  }
+
   // Lets a driver on a trip know about the road: how fast they can go, and whether they have to give way to
   // somebody `near`.
   function readRoad(vehicle, near, rickshaws, dt) {
     const { path, distance, offset, halfWidth } = vehicle;
-    const { limit, room } = path.read(distance);
+    const { limit: usualLimit, room } = path.read(distance);
+    const limit = getBendSpeed(vehicle, usualLimit);
     const hasToMoveOver =
       vehicle.turnSignal !== 0 &&
       (offset < room.from - halfWidth || offset > room.to + halfWidth);
@@ -803,8 +869,10 @@ export function createTraffic(
     if (vehicle.path.isLoop) readRoad(vehicle, near, surroundings.rickshaws, dt);
     const { others, rickshaws } = lookAround(vehicle, near, surroundings);
     updateHornReaction(vehicle, dt);
-    if (vehicle.crash) driveCrashed(vehicle, others, rickshaws, dt);
-    else drive(vehicle, others, rickshaws, dt);
+    if (vehicle.crash) {
+      giveUpHalt(vehicle);
+      driveCrashed(vehicle, others, rickshaws, dt);
+    } else drive(vehicle, others, rickshaws, dt);
     if (!vehicle.path.isLoop) vehicle.isAway = hasLeft(vehicle);
     finishStep(vehicle, surroundings.rickshaws, dt);
   }

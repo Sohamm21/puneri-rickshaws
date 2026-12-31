@@ -19,6 +19,7 @@ const NO_PLACES = {
   campuses: [],
   stallZones: [],
   paanStalls: [],
+  busStops: [],
   hedgeZones: [],
   carZones: [],
   signals: [],
@@ -38,6 +39,7 @@ const MOVED_BY_ROUTES = [
   'lamps',
   'stalls',
   'paanStalls',
+  'busStops',
   'parkedScooters',
   'parkedCars',
   'hedges',
@@ -177,7 +179,11 @@ export function createMap(definition) {
     paanStalls: layout.paanStalls,
     potholes,
     speedBreakers,
-    trips: createTrips(trips, { id, road, lanes, network, speedBreakers }, tripLanes),
+    trips: createTrips(
+      trips,
+      { id, road, lanes, network, speedBreakers, busStops: places.busStops },
+      tripLanes
+    ),
     surfaceHeightAt
   };
 }

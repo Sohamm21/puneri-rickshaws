@@ -1,7 +1,8 @@
-import { PEOPLE, STREET } from '../../../shared/config.js';
+import { BUS_SHELTER, PEOPLE, STREET } from '../../../shared/config.js';
 import { createLook } from '../../../shared/people/personLook.js';
 import { createRandom } from '../../../shared/random.js';
 import { SCOOTER_FOOTPRINT } from '../../../shared/street/scooterParking.js';
+import { placeBusStopPeople } from '../../../shared/street/busStops.js';
 import { placeStallPeople } from '../../../shared/street/stallPeople.js';
 import { signedOffset } from '../../../shared/street/streetLayout.js';
 import { HOLDS } from './walkCycle.js';
@@ -164,7 +165,7 @@ function placeGroups({ road }, paths, getClearOffset, random) {
   return { people, scooters };
 }
 
-// Everybody who stays in one place on the main road: those at the stalls, and small groups on the
+// Everybody who stays in one place on the main road: those at the stalls and bus stops, and small groups on the
 // footpath. `scooters` are the ones that somebody sits on, which are not among those of the map because
 // nobody can drive there. `getPlacement` and `update(viewer, dt)` are as in pedestrians.js.
 export function createBystanders(map, paths, getClearOffset) {
@@ -179,7 +180,13 @@ export function createBystanders(map, paths, getClearOffset) {
     const person = createBystander(spot, { side, distance, does, drop, lift }, random);
     return { ...person, isAtWork: does === 'paan' };
   });
-  const bystanders = [...groups.people, ...atStalls];
+  const atBusStops = placeBusStopPeople(map).map((spot) => {
+    const { side, distance, does, isSitting } = spot;
+    const drop = isSitting ? BUS_SHELTER.benchDrop : 0;
+    const person = createBystander(spot, { side, distance, does, drop }, random);
+    return { ...person, isAtBusStop: true };
+  });
+  const bystanders = [...groups.people, ...atStalls, ...atBusStops];
 
   // Moves the hands and heads of those who are near enough for it to be seen.
   function update(viewer, dt) {

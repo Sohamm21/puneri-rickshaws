@@ -1,4 +1,4 @@
-import { PASSENGERS } from '../config.js';
+import { BUS_STOP, PASSENGERS } from '../config.js';
 import { isInOpening } from '../street/kerbs.js';
 import { signedOffset } from '../street/streetLayout.js';
 
@@ -14,13 +14,26 @@ function isBeside(things, { side, distance }, room) {
   );
 }
 
+// Whether a bus pulls in here.
+function isAtBusStop({ places }, { side, distance }) {
+  const { before, after } = BUS_STOP.kerb;
+  return places.busStops.some(
+    (stop) =>
+      stop.side === side &&
+      distance > stop.distance - before &&
+      distance < stop.distance + after
+  );
+}
+
 // Whether a passenger can stand here, and a rickshaw can stop in front of them.
-function isFree({ layout, kerbs, crossings, road }, spot) {
+function isFree(map, spot) {
+  const { layout, kerbs, crossings, road } = map;
   const { side, distance } = spot;
   const isNear = (places, room) =>
     places.some((place) => Math.abs(place - distance) < room);
   return (
     !isInOpening(kerbs.openings, side, distance, SPOTS.openingRoom) &&
+    !isAtBusStop(map, spot) &&
     !isNear(crossings, SPOTS.crossingRoom) &&
     !isNear(road.signals, SPOTS.signalRoom) &&
     Object.entries(SPOTS.rooms).every(

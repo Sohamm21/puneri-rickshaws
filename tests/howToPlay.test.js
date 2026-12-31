@@ -40,7 +40,7 @@ describe('how to play', () => {
 
   it('promises nothing that is not built', () => {
     for (const rules of Object.values(RULES))
-      expect(readRules(rules)).not.toMatch(/steal|cop|police|tip/i);
+      expect(readRules(rules)).not.toMatch(/steal|cop|police/i);
   });
 
   it('says what every control does', () => {

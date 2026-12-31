@@ -27,6 +27,7 @@ import { watchTouch } from './input/touchScreen.js';
 import { createWakeLock } from './input/wakeLock.js';
 import { createMatchControl } from './match/matchControl.js';
 import { getInvitedCode, showCodeInAddress } from './network/inviteLink.js';
+import { createPerformanceDisplay } from './ui/performanceDisplay.js';
 import { joinRoom, openRoom, returnToRoom } from './network/roomConnection.js';
 import {
   describeError,
@@ -115,6 +116,8 @@ let currentScreen = 'home';
 let preparations = 0;
 // The modes for which the street and the vehicles of the others are there.
 const readyModes = new Set();
+
+const performanceDisplay = createPerformanceDisplay(() => room?.getPing() ?? null);
 
 const home = createHomeScreen({
   player,
@@ -548,6 +551,7 @@ startStreet({
   onWipe: gutkaStain.wipe,
   onFrame(frameTime) {
     gutkaStain.update(frameTime);
+    performanceDisplay.update(frameTime);
     if (currentScreen === 'driving') quality.watch(frameTime);
   },
   onSpitHit: victimSound.play,
@@ -569,6 +573,9 @@ startStreet({
   },
   onPothole(index) {
     if (!match.hitPothole(index)) room?.hitPothole(index);
+  },
+  onRunOver(passenger) {
+    if (!match.runOver(passenger)) room?.runOver(passenger);
   },
   onBump: potholeSound.play,
   onCarAlarm: carAlarmSound.update,

@@ -17,6 +17,7 @@ import {
   getVisibility,
   isLying,
   startFall,
+  throwOver,
   updateFall
 } from '../../../shared/people/fallenPerson.js';
 import { createLook } from '../../../shared/people/personLook.js';
@@ -377,17 +378,13 @@ function planEscape({ footpath, distance, offset }, rickshaw) {
   return { offset: halfWidth - EDGE_ROOM, run: isAlong ? 1 : -1, ...timing };
 }
 
-// Throws somebody the way the rickshaw was going, and out to the side if a corner hit them.
-function knockOver(walker, rickshaw, { across }, random) {
-  const speed = rickshaw.speed * ACCIDENT.throwShare;
-  const sideways = clamp(across / rickshaw.halfWidth, -1, 1) * 0.45;
-  const push = (axis) =>
-    speed * (rickshaw.forward[axis] * rickshaw.travel + rickshaw.right[axis] * sideways);
+// Throws somebody whom the rickshaw hits.
+function knockOver(walker, rickshaw, seen, random) {
   Object.assign(walker, createStride(walker.stride));
   walker.velocity = { along: 0, across: 0 };
   walker.escape = null;
   walker.fall = startFall({
-    velocity: { x: push('x'), z: push('z') },
+    velocity: throwOver(rickshaw, seen),
     yaw: walker.place.yaw,
     pose: random()
   });

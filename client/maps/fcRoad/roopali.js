@@ -3,10 +3,30 @@ import { box, mergeColoured, sphere } from '../../geometry.js';
 import {
   bar,
   createPotPlants,
-  createSignFace,
   createTiledRoof
 } from '../../world/street/landmarkParts.js';
+import { getRoomMaterials, mergeLit } from '../../world/street/litRooms/litSurface.js';
+import {
+  createGrid,
+  createOpenWall,
+  tallBox
+} from '../../world/street/litRooms/roomShapes.js';
+import { createSignLetters } from '../../world/street/litRooms/signLetters.js';
+import { createNearbyOnly } from '../../world/street/nearbyOnly.js';
 import { pole } from '../../world/street/pole.js';
+import {
+  createGlobe,
+  createHallInside,
+  createHallShell,
+  createTerrace,
+  EAVE_LAMPS,
+  HALL,
+  ROOPALI_LIGHT,
+  SPOTS,
+  TABLE_LAMPS,
+  UMBRELLA_Z,
+  UMBRELLAS
+} from './roopali/room.js';
 
 // Everything here is in metres, seen from the road: x runs to the right along the front, and z
 // comes towards the road from the wall of the taller building behind.
@@ -19,29 +39,26 @@ const EAVE = { high: 3.6, low: 2.85, front: 4.2 };
 const ARCH = { halfWidth: 4.6, bottom: 3.55, rise: 1.4, steps: 16 };
 const GABLE = { end: 3.95, top: 5.75 };
 const RINGS = { y: 5.95, radii: [0.8, 1.05, 1.3] };
-const UMBRELLAS = [-3.4, 1.75, 4.1];
-const UMBRELLA_Z = 5.3;
 const POT_Z = 6.4;
 const PALM_POTS = [-4.5, -3.4, -2.3];
 const TREE_POTS = [0.9, 1.8, 2.7, 3.6, 4.5];
+const TERRACE_DEPTH = 3.7;
+// Metres from which tables and guests can be seen.
+const LOOK_IN = 15;
+const LETTER_DEPTH = 0.09;
+// The names, in our own sign font, by the middle of their baselines.
+const NAME = { text: 'Roopali', x: 0, y: 3.9, size: 0.88 };
+const MARATHI_NAME = { text: 'रुपाली', x: 0, y: 6.19, size: 0.4 };
+const NAME_BOARD = { bottom: 6.08, top: 6.6, halfWidth: 0.74 };
 
 const COLOURS = {
   beige: 0xb3a48c,
-  stone: 0xc2b094,
   white: 0xe9e8e1,
-  dark: 0x12100e,
   steel: 0x8f9596,
-  blue: 0x1f4fb0,
-  green: 0x1f6a3c,
-  chairWhite: 0xdfe1e0,
-  chairBeige: 0xc9a878,
-  table: 0x3b2f28,
   pot: 0xa8472a,
   soil: 0x33261c,
   trunk: 0x6b5844
 };
-const MAROON = '#4e1522';
-
 // Points along the arch over the white wall, from left to right.
 function getArch() {
   const { halfWidth, bottom, rise, steps } = ARCH;
@@ -51,22 +68,94 @@ function getArch() {
   });
 }
 
-// Open dining hall: dark inside, with stone pillars on both sides of the door.
-function createHall() {
+// The walls and the roof round the hall.
+function createWalls() {
+  return {
+    beige: [
+      ...SIDES.map((side) => box(0.2, 3.7, FRONT, side * HALF_WIDTH, 1.85, FRONT / 2)),
+      box(HALF_WIDTH * 2, 0.45, FRONT, 0, 3.4, FRONT / 2),
+      box(HALF_WIDTH * 2, 3.4, 0.2, 0, 1.7, 0.18)
+    ]
+  };
+}
+
+// Stone pillars on both sides of the door, a low wall beside it and the board above.
+function createFront() {
   const { x, halfWidth } = DOOR;
   const pillars = [-HALF_WIDTH + 0.2, x - halfWidth - 0.2, x + halfWidth + 0.2, 4.75];
   return {
-    beige: [
-      box(HALF_WIDTH * 2, 0.12, FRONT + 3.7, 0, 0.1, (FRONT + 3.7) / 2),
-      ...SIDES.map((side) => box(0.2, 3.7, FRONT, side * HALF_WIDTH, 1.85, FRONT / 2)),
-      box(HALF_WIDTH * 2, 0.15, FRONT, 0, 3.6, FRONT / 2)
-    ],
-    dark: [box(HALF_WIDTH * 2, 3.4, 0.05, 0, 1.8, FRONT - 0.4)],
     stone: [
-      ...pillars.map((across) => box(0.4, 3.2, 0.4, across, 1.7, FRONT)),
+      ...pillars.map((across) => tallBox(0.4, 3.05, 0.4, across, 1.65, FRONT)),
       box(3.8, 0.85, 0.2, 2.75, 0.55, FRONT)
+    ],
+    darkGranite: [box(3.8, 0.05, 0.3, 2.75, 1, FRONT)],
+    beige: createOpenWall({
+      from: -HALF_WIDTH,
+      to: HALF_WIDTH,
+      bottom: HALL.ceiling,
+      top: 3.6,
+      z: FRONT + 0.01,
+      size: 0.7
+    })
+  };
+}
+
+// The white wall below the arch with the name in raised letters, and the Marathi one on a board inside the rings.
+function createNames() {
+  const place = (shape, x) => shape.translate(x, 0, FRONT + 0.08);
+  const letters = createSignLetters([NAME, MARATHI_NAME], {
+    face: 'maroonLetter',
+    side: 'maroonLetter',
+    depth: LETTER_DEPTH,
+    place
+  });
+  const { halfWidth, bottom, rise } = ARCH;
+  const wall = createGrid({ width: 2, height: 1, size: 0.12 }, (across, up) => {
+    const share = (across - 1) * 0.995;
+    return [share * halfWidth, bottom + up * rise * (1 - share ** 2), FRONT + 0.05];
+  });
+  const board = NAME_BOARD;
+  return {
+    ...letters.parts,
+    signWhite: [
+      wall,
+      createGrid(
+        { width: board.halfWidth * 2, height: board.top - board.bottom, size: 0.25 },
+        (across, up) => [across - board.halfWidth, board.bottom + up, FRONT + 0.06]
+      )
+    ],
+    steel: [
+      box(
+        board.halfWidth * 2 + 0.06,
+        board.top - board.bottom + 0.06,
+        0.04,
+        0,
+        (board.top + board.bottom) / 2,
+        FRONT + 0.035
+      )
     ]
   };
+}
+
+// The lamps in front: globes below the eave, a bulb below each umbrella and spotlights that shine up at the name.
+function createFrontLamps() {
+  return [
+    ...EAVE_LAMPS.map((lamp) => createGlobe(lamp, 0.085)),
+    ...TABLE_LAMPS.map((lamp) => createGlobe(lamp, 0.05)),
+    {
+      metal: SPOTS.flatMap(({ x, y, z }) => [
+        new THREE.CylinderGeometry(0.075, 0.05, 0.13, 10)
+          .rotateX(-0.6)
+          .translate(x, y, z),
+        pole([x, y - 0.2, z - 0.15], [x, y - 0.03, z], 0.014)
+      ]),
+      lamp: SPOTS.map(({ x, y, z }) =>
+        new THREE.CircleGeometry(0.066, 10)
+          .rotateX(-Math.PI / 2 - 0.6)
+          .translate(x, y + 0.058, z - 0.04)
+      )
+    }
+  ];
 }
 
 // The pitched beam, the arch below it, the ball in between and the steel rings on top.
@@ -102,64 +191,49 @@ function createFascia() {
   };
 }
 
-// Sunshade with blue and green panels in turn.
+// Sunshade with blue and green panels in turn, which can be seen from below as well.
 function createUmbrella(x) {
   const panels = 8;
   const angle = (Math.PI * 2) / panels;
-  const sunshade = { blue: [], green: [], steel: [], white: [] };
+  const sunshade = { blueCloth: [], greenCloth: [] };
+  const createPanel = (top, bottom, height, y, i) =>
+    new THREE.CylinderGeometry(
+      top,
+      bottom,
+      height,
+      1,
+      1,
+      true,
+      i * angle,
+      angle
+    ).translate(x, y, UMBRELLA_Z);
   for (let i = 0; i < panels; i++) {
-    const part = [1, 1, i * angle, angle];
-    sunshade[i % 2 === 0 ? 'blue' : 'green'].push(
-      new THREE.CylinderGeometry(
-        0.03,
-        1.4,
-        0.55,
-        part[0],
-        part[1],
-        true,
-        part[2],
-        part[3]
-      ).translate(x, 2.55, UMBRELLA_Z),
-      new THREE.CylinderGeometry(
-        1.4,
-        1.42,
-        0.16,
-        part[0],
-        part[1],
-        true,
-        part[2],
-        part[3]
-      ).translate(x, 2.2, UMBRELLA_Z)
+    const roof = createPanel(0.03, 1.4, 0.55, 2.55, i);
+    const edge = createPanel(1.4, 1.42, 0.16, 2.2, i);
+    sunshade[i % 2 === 0 ? 'blueCloth' : 'greenCloth'].push(
+      roof,
+      edge,
+      turnInsideOut(roof),
+      turnInsideOut(edge)
     );
   }
-  sunshade.steel.push(pole([x, 0.1, UMBRELLA_Z], [x, 2.8, UMBRELLA_Z], 0.025));
-  sunshade.white.push(sphere(0.05, x, 2.86, UMBRELLA_Z));
-  return sunshade;
+  return {
+    ...sunshade,
+    steel: [pole([x, 0.1, UMBRELLA_Z], [x, 2.8, UMBRELLA_Z], 0.025)],
+    white: [new THREE.SphereGeometry(0.05, 8, 6).translate(x, 2.86, UMBRELLA_Z)]
+  };
 }
 
-// Plastic chair turned by `yaw`, facing +z when it is 0.
-function createChair(x, z, yaw, colour) {
-  const parts = [
-    box(0.44, 0.04, 0.44, 0, 0.45, 0),
-    box(0.42, 0.42, 0.04, 0, 0.7, -0.22),
-    ...SIDES.flatMap((side) =>
-      SIDES.map((end) => box(0.04, 0.45, 0.04, side * 0.19, 0.22, end * 0.19))
-    )
-  ];
-  return { [colour]: parts.map((part) => part.rotateY(yaw).translate(x, 0.15, z)) };
-}
-
-// Table under an umbrella with a chair on each side.
-function createTable(x, i) {
-  const colour = i % 2 === 0 ? 'chairWhite' : 'chairBeige';
-  return [
-    {
-      table: [box(0.9, 0.04, 0.8, x, 0.88, UMBRELLA_Z)],
-      steel: [box(0.06, 0.75, 0.06, x + 0.2, 0.5, UMBRELLA_Z)]
-    },
-    createChair(x - 0.7, UMBRELLA_Z, Math.PI / 2 + 0.2, colour),
-    createChair(x + 0.7, UMBRELLA_Z, -Math.PI / 2 - 0.15, colour)
-  ];
+// The same cloth seen from its other side.
+function turnInsideOut(cloth) {
+  const inside = cloth.clone();
+  const { array } = inside.index;
+  for (let i = 0; i < array.length; i += 3) {
+    [array[i], array[i + 1]] = [array[i + 1], array[i]];
+  }
+  const { normal } = inside.attributes;
+  for (let i = 0; i < normal.array.length; i++) normal.array[i] *= -1;
+  return inside;
 }
 
 // Clay flower pot. Small trees get a trunk.
@@ -185,47 +259,46 @@ function createPlants(leafTexture) {
   return createPotPlants(clumps, leafTexture, SEED);
 }
 
-// Hotel Roopali: a wide tiled eave under an arched white gable, with umbrellas, plastic chairs
-// and potted plants in front. `place` is the middle of the wall that it stands against.
+// Hotel Roopali: a wide tiled eave under an arched white gable, a low hall full of tables behind it, and umbrellas and
+// potted plants in front. `place` is the middle of the wall that it stands against.
 export function createRoopali({ x, z, yaw }, leafTexture) {
-  const building = mergeColoured(COLOURS, [
-    createHall(),
+  const outside = mergeColoured(COLOURS, [
+    createWalls(),
     createGable(),
-    createFascia(),
-    ...UMBRELLAS.map(createUmbrella),
-    ...UMBRELLAS.flatMap(createTable),
     ...PALM_POTS.map((pot) => createPot(pot, false)),
     ...TREE_POTS.map((pot) => createPot(pot, true))
   ]);
   const { high, low, front } = EAVE;
   const edge = HALF_WIDTH + 0.15;
+  const roof = createTiledRoof([
+    [
+      [-edge, low, front],
+      [edge, low, front],
+      [edge, high, FRONT],
+      [-edge, high, FRONT]
+    ]
+  ]);
+  const materials = getRoomMaterials();
+  const lit = mergeLit(
+    materials.shell,
+    [
+      createFront(),
+      createNames(),
+      createFascia(),
+      createTerrace(HALF_WIDTH, TERRACE_DEPTH),
+      ...createFrontLamps(),
+      ...UMBRELLAS.map(createUmbrella),
+      ...createHallShell()
+    ],
+    ROOPALI_LIGHT
+  );
+  const inside = mergeLit(materials.inside, createHallInside(), ROOPALI_LIGHT);
+  const building = new THREE.Group();
   building.add(
-    createTiledRoof([
-      [
-        [-edge, low, front],
-        [edge, low, front],
-        [edge, high, FRONT],
-        [-edge, high, FRONT]
-      ]
-    ]),
-    createSignFace({
-      outline: getArch(),
-      z: FRONT + 0.05,
-      background: '#e9e8e1',
-      words: [{ text: 'Roopali', x: 0, y: 4.2, size: 0.85, colour: MAROON }]
-    }),
-    // The Marathi name stands inside the rings on top.
-    createSignFace({
-      outline: [
-        [-0.72, 6.08],
-        [0.72, 6.08],
-        [0.72, 6.56],
-        [-0.72, 6.56]
-      ],
-      z: FRONT + 0.06,
-      background: '#e9e8e1',
-      words: [{ text: 'रुपाली', x: 0, y: 6.32, size: 0.38, colour: MAROON }]
-    }),
+    outside,
+    roof,
+    lit,
+    createNearbyOnly([inside], LOOK_IN),
     createPlants(leafTexture)
   );
   building.position.set(x, 0, z);

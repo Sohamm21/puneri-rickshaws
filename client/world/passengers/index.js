@@ -3,12 +3,14 @@ import { PASSENGER_KINDS, PASSENGERS, ROOM } from '../../../shared/config.js';
 import { lerp, moveTowards, smoothingFactor } from '../../../shared/math.js';
 import { findKerbSpots } from '../../../shared/match/kerbSpots.js';
 import { createStride, takeSteps } from '../../../shared/people/bodyMotion.js';
+import { getVisibility, isLying } from '../../../shared/people/fallenPerson.js';
 import { createLook } from '../../../shared/people/personLook.js';
 import { createCrowd } from '../street/people.js';
 import { enableShadows } from '../sun.js';
 import { createDestinationMarker } from './destinationMarker.js';
 import { createFareMarkers } from './fareMarkers.js';
 import { getPassengerLook, PASSENGER_LOOKS } from './looks.js';
+import { fallOn, meetVehicle } from './runOver.js';
 import { createWalkAway, findWayOff } from './walkAway.js';
 
 // Enough for everybody who waits, with some who are just fading away.
@@ -43,13 +45,13 @@ function createStander() {
 }
 
 // Whether somebody stands at the kerb and would still come along.
-function isWaiting({ passenger, isLeaving, isLost, walk }) {
-  return passenger !== null && !isLeaving && !isLost && !walk;
+function isWaiting({ passenger, isLeaving, isLost, walk, placement }) {
+  return passenger !== null && !isLeaving && !isLost && !walk && !placement.fall;
 }
 
 // The passengers who wait at the kerb, the signs above them, and the marker where the own passenger
-// wants to get off.
-export function createPassengerView(map) {
+// wants to get off. `onRunOver` gets the number of a passenger whom the player ran over.
+export function createPassengerView(map, { onRunOver = () => {} } = {}) {
   const spots = findKerbSpots(map);
   const group = new THREE.Group();
   const standers = {};
@@ -69,6 +71,8 @@ export function createPassengerView(map) {
   const destination = createDestinationMarker(map);
   group.add(markers.group, destination.group);
   const everyone = Object.values(standers).flat();
+  // Whoever was run over does not stand there again, while the others can still pick them up.
+  const runOver = new Set();
   let waveTime = 0;
 
   // Everybody who waits for this driver, as { id, isWoman, x, z }.
@@ -93,6 +97,7 @@ export function createPassengerView(map) {
       walk: null,
       // The arm on the side that the traffic comes from.
       arm: side === 'west' ? 1 : -1,
+      home: { x, z },
       placement: { x, y: map.surfaceHeightAt(x, z), z, yaw, visibility: 0 }
     });
   }
@@ -100,7 +105,9 @@ export function createPassengerView(map) {
   // Takes the passenger numbered `id` away from the kerb at once, for somebody who gets on. Returns how
   // they stood there, as { x, y, z, yaw, hand }, or null if they were not to be seen.
   function takeFromKerb(id) {
-    const stander = everyone.find(({ passenger, walk }) => passenger === id && !walk);
+    const stander = everyone.find(
+      ({ passenger, walk, placement }) => passenger === id && !walk && !placement.fall
+    );
     if (!stander) return null;
     const { placement, hand = 0 } = stander;
     const { visibility, ...place } = placement;
@@ -157,12 +164,34 @@ export function createPassengerView(map) {
       .filter(({ passenger }) => passenger !== null)
       .map((person) => ({ person, place: person.placement }));
 
+  // Lets everybody at the kerb meet the player's vehicle, given as a driving state.
+  function meet(state, dt) {
+    if (dt <= 0) return;
+    for (const stander of everyone) {
+      const { passenger, isLeaving, walk, placement } = stander;
+      if (passenger === null || isLeaving || walk || placement.fall) continue;
+      if (!meetVehicle(map, stander, state, dt)) continue;
+      runOver.add(passenger);
+      onRunOver(passenger);
+    }
+  }
+
+  // Everyone lying where a wheel could go over them.
+  function getPeopleOnRoad() {
+    return everyone
+      .map(({ placement }) => placement)
+      .filter(({ fall }) => fall && isLying(fall) && getVisibility(fall) > 0.5)
+      .map(({ x, z, fall }) => ({ x, z, direction: fall.direction }));
+  }
+
   // Shows a view of shared/match/match.js, or nobody without one.
   function show(view) {
-    const waiting = view?.passengers ?? [];
+    const waiting = (view?.passengers ?? []).filter(({ id }) => !runOver.has(id));
+    // Numbers begin again with the next match.
+    if (!view) runOver.clear();
     for (const stander of everyone) {
       // Whoever walks away does so by themselves, unless the player leaves.
-      if (stander.walk && view) continue;
+      if ((stander.walk || stander.placement.fall) && view) continue;
       stander.isLeaving = !waiting.some(({ id }) => id === stander.passenger);
     }
     for (const passenger of waiting) {
@@ -185,6 +214,10 @@ export function createPassengerView(map) {
     const swing = (1 + Math.sin(waveTime * WAVE.perSecond * Math.PI * 2)) / 2;
     for (const stander of everyone) {
       if (stander.passenger === null) continue;
+      if (stander.placement.fall && !stander.isLeaving) {
+        if (fallOn(map, stander, dt)) stander.passenger = null;
+        continue;
+      }
       if (stander.walk) walkOn(stander, camera, dt);
       const { placement, isLeaving, arm } = stander;
       const wanted = isLeaving ? 0 : 1;
@@ -210,6 +243,8 @@ export function createPassengerView(map) {
     takeFromKerb,
     isAtSpot,
     walkAway,
+    meet,
+    getPeopleOnRoad,
     update,
     getFootprints,
     listShown

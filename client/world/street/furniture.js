@@ -5,6 +5,7 @@ import { invertRanges, signedOffset } from '../../../shared/street/streetLayout.
 import { box, createInstances, mergeColoured } from '../../geometry.js';
 import { pole } from './pole.js';
 import { SIGN_ASPECT } from './signs.js';
+import { createBusShelters } from './busShelters.js';
 import { createPaanStalls } from './paanStalls.js';
 import { createStallMaterial, createStalls } from './stalls.js';
 
@@ -111,6 +112,7 @@ export function createFurniture(map) {
     createInstances(createBarricade(), barricades),
     createStalls(map.layout.stalls, stallMaterial),
     createPaanStalls(map.paanStalls, stallMaterial),
+    createBusShelters(map.layout.busStops),
     createRoadHoardings(map.road)
   );
   return group;

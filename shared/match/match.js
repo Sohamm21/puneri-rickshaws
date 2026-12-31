@@ -16,6 +16,7 @@ import {
   isDoneWith,
   listOpen,
   makeQuote,
+  refuseForGood,
   settleTalks,
   startTalk
 } from './talks.js';
@@ -178,11 +179,12 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
   }
 
   function dropOff(driver) {
-    const { amount } = driver.trip;
-    driver.money += amount;
+    const { amount, mood } = driver.trip;
+    const tip = mood > PASSENGERS.tip.above ? PASSENGERS.tip.amount : 0;
+    driver.money += amount + tip;
     driver.trips++;
     driver.trip = null;
-    tell(driver.id, 'paid', { amount });
+    tell(driver.id, 'paid', { amount, tip });
   }
 
   // The passenger gets off without paying.
@@ -330,6 +332,19 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     if (driver?.trip && !isOver()) cancel(driver, 'knockdown');
   }
 
+  // The page of a driver says that he ran over the passenger with this number at the kerb, who then never gets on with
+  // him. The others can still pick them up.
+  function runOver(id, number) {
+    const driver = drivers.get(id);
+    const passenger = waiting.passengers.find((one) => one.id === number);
+    if (!driver?.place || !passenger || isOver()) return;
+    if (getApart(driver.place, spots[passenger.spot]) > PASSENGERS.runOverReach) return;
+    const isNew = !isDoneWith(passenger, id);
+    if (isNew) refuseForGood(passenger, id);
+    if (driver.trip) cancel(driver, 'knockdown');
+    else if (isNew) tell(id, 'ranOver');
+  }
+
   // The bike of a driver went over. Nobody gets back on after that, unless they are nearly there.
   function fall(id) {
     const driver = drivers.get(id);
@@ -432,6 +447,7 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     hitPothole,
     crash,
     knockDown,
+    runOver,
     fall,
     smoke,
     spit,

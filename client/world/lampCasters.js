@@ -1,4 +1,4 @@
-import { TRAFFIC } from '../../shared/config.js';
+import { BUS_SHELTER, TRAFFIC } from '../../shared/config.js';
 import { getPlayerSize } from '../../shared/playerSize.js';
 import { CAR_FOOTPRINT } from '../../shared/street/carParking.js';
 import { SCOOTER_FOOTPRINT } from '../../shared/street/scooterParking.js';
@@ -38,6 +38,23 @@ const PAAN = [
   { halfWidth: 0.55, halfLength: 0.74, bottom: 0.3, top: 0.95 },
   { halfWidth: 0.05, halfLength: 0.74, across: -0.55, top: 2.2 },
   { halfWidth: 0.72, halfLength: 0.88, bottom: 2.2, top: 2.6 }
+];
+// The back and the roof of the shelter at a bus stop.
+const SHELTER = [
+  {
+    halfWidth: 0.05,
+    halfLength: BUS_SHELTER.halfLength,
+    across: BUS_SHELTER.back.out,
+    bottom: 0.9,
+    top: 1.9
+  },
+  {
+    halfWidth: 0.9,
+    halfLength: BUS_SHELTER.halfLength,
+    across: 0.05,
+    bottom: 2.4,
+    top: 2.5
+  }
 ];
 const HEDGE = [{ halfWidth: 0.3, halfLength: HEDGE_LENGTH / 2, top: 0.75 }];
 const POST = [{ halfWidth: 0.09, halfLength: 0.09, top: 5 }];
@@ -106,7 +123,8 @@ export function listFixedThings(map) {
     ...layout.hedges.flatMap((hedge) => place(HEDGE, hedge)),
     // They all face the road.
     ...layout.stalls.flatMap((stall) => place(STALL, faceRoad(stall))),
-    ...layout.paanStalls.flatMap((stall) => place(PAAN, faceRoad(stall)))
+    ...layout.paanStalls.flatMap((stall) => place(PAAN, faceRoad(stall))),
+    ...layout.busStops.flatMap((stop) => place(SHELTER, faceRoad(stop)))
   ];
 }
 

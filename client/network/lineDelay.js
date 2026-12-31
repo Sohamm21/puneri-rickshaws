@@ -21,5 +21,10 @@ export function createLineDelay(ping) {
     return roundTrips.length === 0 ? 0 : Math.min(...roundTrips) / 2;
   }
 
-  return { measure, read };
+  // The milliseconds of the last count, there and back, or null before the first.
+  function readLatest() {
+    return roundTrips.length === 0 ? null : roundTrips.at(-1) * 1000;
+  }
+
+  return { measure, read, readLatest };
 }

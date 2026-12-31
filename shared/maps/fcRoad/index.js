@@ -3,6 +3,7 @@ import { ROUTE_BUILDINGS, ROUTES } from './routes.js';
 import { TRIP_LANES, TRIPS } from './trips.js';
 import {
   BILLBOARDS,
+  BUS_STOPS,
   CAMPUSES,
   CAR_ZONES,
   GARBAGE_HEAPS,
@@ -41,6 +42,7 @@ export const FC_ROAD = {
     campuses: CAMPUSES,
     stallZones: STALL_ZONES,
     paanStalls: PAAN_STALLS,
+    busStops: BUS_STOPS,
     hedgeZones: HEDGE_ZONES,
     carZones: CAR_ZONES,
     signals: SIGNAL_DISTANCES,

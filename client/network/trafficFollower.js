@@ -91,7 +91,7 @@ export function createTrafficFollower(vehicles) {
 
   // Lets a vehicle drive one step towards its place, so gently that nobody sees the correction.
   function driveTowards(vehicle, place, { rolling, turnRate, isCrashed }, dt) {
-    const share = smoothingFactor(FOLLOW.turnRate, dt);
+    const share = smoothingFactor(vehicle.size.followTurnRate ?? FOLLOW.turnRate, dt);
     vehicle.rolling +=
       (rolling - vehicle.rolling) * smoothingFactor(FOLLOW.speedRate, dt);
     if (Math.abs(vehicle.rolling) < FOLLOW.standing) vehicle.rolling = 0;

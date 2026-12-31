@@ -1,11 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { PAAN_STALL, STREET } from '../../shared/config.js';
+import { BUS_SHELTER, PAAN_STALL, STREET } from '../../shared/config.js';
 import {
   HEDGE_LENGTH,
   invertRanges,
   signedOffset,
   TREE_TRUNK_RADIUS
 } from '../../shared/street/streetLayout.js';
+import { getPlaceAtStop } from '../../shared/street/busStops.js';
 import { createNearbySquares } from './nearbySquares.js';
 
 const WALL_SECTION_LENGTH = 6;
@@ -107,6 +108,17 @@ function createNearbyOnly(world) {
   return { nearbyWorld: { createCollider }, keepNear };
 }
 
+// The back of the shelter of a bus stop with its bench, and its two posts in front.
+function addBusShelter(world, stop, road) {
+  const { back, post, halfLength } = BUS_SHELTER;
+  const behind = getPlaceAtStop(stop, { x: 0, out: back.out }, road);
+  addBox(world, behind, halfLength, back.height / 2, back.halfWidth);
+  for (const x of [-post.x, post.x]) {
+    const place = getPlaceAtStop(stop, { x, out: post.out }, road);
+    addBox(world, place, post.halfWidth, back.height / 2, post.halfWidth);
+  }
+}
+
 // Everything on the street that never moves. Parked scooters and cars can, so parkedScooters.js and
 // parkedCars.js have them. All of it is there until `keepNear` is called for the first time. More that never moves
 // can be built in `nearbyWorld`.
@@ -127,6 +139,7 @@ export function addStreetColliders(wholeWorld, { road, layout, lanes, network })
     const { halfWidth, height, halfLength } = PAAN_STALL;
     addBox(world, stall, halfWidth, height / 2, halfLength);
   });
+  layout.busStops.forEach((stop) => addBusShelter(world, stop, road));
   layout.signals.forEach((signal) => addBox(world, signal, 0.1, 2, 0.1));
   layout.hedges.forEach((hedge) => addBox(world, hedge, 0.35, 0.4, HEDGE_LENGTH / 2));
   return { nearbyWorld: world, keepNear };

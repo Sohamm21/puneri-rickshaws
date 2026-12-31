@@ -14,6 +14,7 @@ const OBSTACLE_REACH = {
   hedges: 1.5,
   stalls: 1.8,
   paanStalls: 2,
+  busStops: 2.8,
   trees: 0.9,
   lamps: 0.7,
   signals: 0.7

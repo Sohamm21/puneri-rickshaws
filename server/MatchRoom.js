@@ -102,6 +102,9 @@ export class MatchRoom extends Room {
     this.onMessage('pothole', (client, index) =>
       this.match?.hitPothole(client.sessionId, index)
     );
+    this.onMessage('runOver', (client, passenger) =>
+      this.match?.runOver(client.sessionId, passenger)
+    );
     this.onMessage('sync', (client) => this.tellAgain(client));
     this.onMessage('again', (client) => this.returnToLobby(client));
   }

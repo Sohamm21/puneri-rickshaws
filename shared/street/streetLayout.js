@@ -1,7 +1,15 @@
-import { GARBAGE, PAAN_STALL, SPEED_BREAKERS, STREET } from '../config.js';
+import {
+  BUS_SHELTER,
+  BUS_STOP,
+  GARBAGE,
+  PAAN_STALL,
+  SPEED_BREAKERS,
+  STREET
+} from '../config.js';
 import { lerp } from '../math.js';
 import { createRandom } from '../random.js';
 import { parkCars } from './carParking.js';
+import { placeBusStops } from './busStops.js';
 import { createLaneParking } from './laneParking.js';
 import { isInOpening, moveOutOfOpening } from './kerbs.js';
 import { findLaneOpenings } from './lanes.js';
@@ -344,6 +352,14 @@ export function createStreetLayout({
     );
   }
 
+  // Whether something stands in the kerb that a bus stop keeps free, `room` metres { before, after } its middle.
+  function isAtBusStop({ side, distance }, room) {
+    return (
+      distance !== undefined &&
+      places.busStops.some((stop) => isCloseTo(stop, side, distance, room))
+    );
+  }
+
   const layout = {
     cornerPosts,
     openings,
@@ -368,5 +384,13 @@ export function createStreetLayout({
   };
   for (const [kind, room] of Object.entries(PAAN_STALL.rooms))
     layout[kind] = clearPaanStalls(layout[kind], room);
-  return { ...layout, paanStalls };
+  for (const kind of ['parkedScooters', 'parkedCars'])
+    layout[kind] = layout[kind].filter((item) => !isAtBusStop(item, BUS_STOP.kerb));
+  layout.hedges = layout.hedges.filter((hedge) => !isAtBusStop(hedge, BUS_STOP.hedge));
+  // And what would stand in the shelter.
+  for (const [kind, room] of Object.entries(BUS_SHELTER.rooms))
+    layout[kind] = layout[kind].filter(
+      (item) => !isAtBusStop(item, { before: room, after: room })
+    );
+  return { ...layout, paanStalls, busStops: placeBusStops(places.busStops, road) };
 }

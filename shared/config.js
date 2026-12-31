@@ -132,6 +132,10 @@ export const PASSENGERS = {
   dropReach: 7,
   // The vehicle that is drawn may be this much farther on.
   dropSlack: 1.5,
+  // A page can say that its driver ran over somebody who waits this near, because the server knows him a little later.
+  runOverReach: 18,
+  // How far they step aside at most for somebody who drives slowly into them.
+  stepAside: 0.7,
   // Between two who wait, and between a new one and all rickshaws.
   spacing: 24,
   rickshawRoom: 35,
@@ -266,6 +270,8 @@ export const PASSENGERS = {
     // not late.
     calm: { after: 4, rate: 1.5 }
   },
+  // Rupees on top of the fare from somebody who gets off with a mood above this.
+  tip: { above: 85, amount: 20 },
   potholes: {
     // How hard a wheel has to hit one, where 1 is a deep one at top speed.
     leastHardness: 0.6,
@@ -824,6 +830,7 @@ export const TRAFFIC = {
       minGap: 1.3
     },
     bus: {
+      habits: 'heavy',
       mass: 9500,
       halfWidth: 1.2,
       halfLength: 4.9,
@@ -834,8 +841,28 @@ export const TRAFFIC = {
       braking: 2.4,
       sideRoom: 0.4,
       maxHeading: 0.16,
-      creepHeading: 0.22,
-      minGap: 1.6
+      creepHeading: 0.35,
+      minGap: 1.6,
+      // How far its rear axle is behind its middle. It turns around that, so the rear follows the front.
+      pivot: 2.5,
+      // Its own way of steering: a turning circle of its length, and never quicker than `fastestTurn` in radians a
+      // second on top of the bends of the road.
+      steering: {
+        creepEagerness: 1,
+        response: 1.4,
+        creepResponse: 2,
+        turnPerMetre: 0.12,
+        creepTurnChange: 0.5,
+        creepUpTo: 5,
+        fastestTurn: 0.11
+      },
+      // How fast it turns at a corner at most, in radians a second, so it goes round slowly. And how firmly a page in a
+      // room follows its angle, per second: a message only knows that in steps, which show on something this long.
+      cornerTurn: 0.45,
+      followTurnRate: 4,
+      // Long, soft and well damped. `lean` is how many radians the body leans outwards in a bend for each metre per
+      // second squared.
+      springs: { stiffness: 48, damping: 10, lean: 0.01 }
     }
   },
 
@@ -859,6 +886,18 @@ export const TRAFFIC = {
       // How much faster than others they go over a speed breaker.
       breakerHaste: 1
     },
+    // Changes its path rarely and slowly, over several lengths of itself.
+    heavy: {
+      headway: 1.1,
+      commitment: 4,
+      advantage: 10,
+      costOfMoving: 3,
+      eagerness: 0.45,
+      maxSideSpeed: 0.9,
+      maxTurnChange: 0.12,
+      maxCornering: 0.6,
+      breakerHaste: 1
+    },
     rash: {
       headway: 0.4,
       commitment: 0.7,
@@ -875,7 +914,8 @@ export const TRAFFIC = {
   // How far ahead they look for a clearer path, and how often.
   lookAhead: 45,
   decisionInterval: 0.4,
-  // How everybody steers, on top of their habits.
+  // How everybody steers, on top of their habits, unless their kind has its own `steering`. It is about as sharp as a
+  // scooter or a car can turn.
   steering: {
     creepEagerness: 2.5,
     response: 2.4,
@@ -1025,7 +1065,7 @@ export const TRIPS = {
     longestWait: 7
   },
   // How many metres of clear road each metre beside the middle of a lane costs.
-  laneCost: { calm: 16, rash: 4 },
+  laneCost: { calm: 16, heavy: 16, rash: 4 },
   // Vehicles that wait for each other let the first one through after `after` seconds, and it has `time`
   // seconds for that. Whoever stands for `mostStuck` seconds starts somewhere else.
   jam: { after: 2, time: 4, mostStuck: 25 },
@@ -2154,6 +2194,39 @@ export const SKID_MARKS = {
   darkness: 1
 };
 
+// How a city bus halts at a stop. Metres and seconds.
+export const BUS_STOP = {
+  // The kerb before and after the middle of the shelter where nobody parks and no passenger of the players waits: the
+  // way of the bus in and out, and its own length.
+  kerb: { before: 31, after: 14 },
+  // There is no hedge where the bus stands.
+  hedge: { before: 10, after: 3 },
+  // How long it stands there.
+  halt: 5,
+  // How far the front door is ahead of the middle of the bus, and what the bus leaves free to the kerb.
+  door: 3.95,
+  kerbGap: 0.35,
+  // How long before its place the driver goes to the lane beside the kerb, and out of that lane to the kerb.
+  notice: 70,
+  pullIn: 32,
+  // How gently it brakes, in metres per second squared, and how firmly it keeps to that.
+  braking: 0.9,
+  firmness: 3,
+  // Its speed while somebody beside it has to get past before it can move over.
+  lettingPass: 2.5,
+  // It leaves slowly until it is this many metres away from its line beside the kerb.
+  leaving: 2.4,
+  wayOut: 2.3,
+  // It stands once it is this close to its place, and drives past if it would be further than `mostBeside` from the
+  // line beside the kerb.
+  reach: 0.05,
+  mostBeside: 0.7,
+  // It gives up if it takes longer than this to get there once it pulls in. Before it leaves, it lets others pass for
+  // `patience` seconds, and then pushes its way out.
+  longestApproach: 16,
+  patience: 8
+};
+
 // The paan stalls, small raised kiosks on the footpath. Their middle is `offset` metres from that of the
 // road, and `halfWidth` goes from the road to the shops. People are placed as at PEOPLE.stalls.
 export const PAAN_STALL = {
@@ -2174,6 +2247,33 @@ export const PAAN_STALL = {
     parkedScooters: 2.4,
     parkedCars: 4
   }
+};
+
+// The shelters where buses halt. `offset` is from the middle of the road to the middle of a shelter, and the rest are
+// metres from there: `x` to the right for whoever looks at it from the road, and `out` towards the road.
+export const BUS_SHELTER = {
+  offset: 8,
+  halfLength: 2.3,
+  // The back with its bench, and the posts in front, which are all that a vehicle can hit.
+  back: { out: -0.55, halfWidth: 0.16, height: 2.4 },
+  post: { x: 2.12, out: 0.5, halfWidth: 0.06 },
+  // Metres along the road that these keep free, from the middle of the shelter.
+  rooms: { trees: 3.1, lamps: 2.9, stalls: 4, hedges: 3.6 },
+  // How much lower than standing somebody on the bench is.
+  benchDrop: 0.4,
+  // Everybody who may wait there. `turn` is from facing the road towards where the bus comes from, in radians, and each
+  // stop leaves out some of them.
+  people: [
+    { x: -1.62, out: -0.3, turn: 0.1, does: 'sit' },
+    { x: -0.98, out: -0.3, turn: -0.25, does: 'sit' },
+    { x: 0.42, out: -0.3, turn: 0.45, does: 'sit' },
+    { x: -2.75, out: 0.95, turn: 1.15, does: 'listen' },
+    { x: -1.35, out: 1.1, turn: 0.85, does: 'listen' },
+    { x: 0.15, out: 0.88, turn: 0.2, does: 'phone' },
+    { x: 1.1, out: 1.12, turn: 1.2, does: 'talk' },
+    { x: 1.72, out: 0.72, turn: -0.75, does: 'listen' }
+  ],
+  leftOut: [6, 2]
 };
 
 // The light that open shops and the bulbs of stalls throw on the ground in the evening. Metres from

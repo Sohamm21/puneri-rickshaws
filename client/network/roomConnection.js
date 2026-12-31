@@ -214,6 +214,12 @@ function wrapRoom(
     hitPothole(index) {
       if (isOpen()) room.send('pothole', index);
     },
+    // Says that this player ran over the passenger with this number at the kerb.
+    runOver(passenger) {
+      if (isOpen()) room.send('runOver', passenger);
+    },
+    // Milliseconds that a message needs to the server and back, or null if that is not known.
+    getPing: () => (isOpen() ? lineDelay.readLatest() : null),
     // Call every frame with the driving state and the time in seconds.
     move(state, now) {
       if (isOpen()) sendMove(state, now);

@@ -20,6 +20,7 @@ import { createBreakerSigns } from './breakerSigns.js';
 import { createBillboards } from './billboards.js';
 import { prepareBoardPictures } from './boardPictures.js';
 import { createBuildings, findOpenFronts, planBuildings } from './buildings.js';
+import { createBusStopSigns } from './busShelters.js';
 import { createArchGates, createCampuses, createCampusSigns } from './campuses.js';
 import { updateBreeze } from './foliage.js';
 import {
@@ -118,9 +119,12 @@ function createEndSigns(road) {
   );
 }
 
-// The light that falls out of a famous place with its own building.
-function getFamousLight({ x, z, yaw, width }) {
-  return { x, z, yaw, width, power: width * SHOP_LIGHT.famousPower, warmth: 1 };
+// The light that falls out of a famous place with its own building, `lightFront` metres in front of its wall and
+// `lightPower` times as bright as usual.
+function getFamousLight({ x, z, yaw, width }, { lightFront = 0, lightPower = 1 }) {
+  const place = { x: x + Math.sin(yaw) * lightFront, z: z + Math.cos(yaw) * lightFront };
+  const power = width * SHOP_LIGHT.famousPower * lightPower;
+  return { ...place, yaw, width, power, warmth: 1 };
 }
 
 // The light of all open shops and stalls in a group, which they keep in their `userData`.
@@ -171,6 +175,7 @@ export async function createStreet(
     ...createLaneBuildings(lanes, frontBuildings, network)
   ]);
   const streetSigns = [...createStreetSigns(map), ...createEndSigns(road)];
+  const busStopSigns = createBusStopSigns(layout.busStops);
   const famousShops = placeFamousShops(plans, map);
   const ordinaryShops = placeOrdinaryShops(plans, map, famousShops);
   await Promise.all([prepareBoardPictures(), loadSignFont()]);
@@ -256,7 +261,13 @@ export async function createStreet(
     () => weatherGroup(createGarbageHeaps(garbage.heaps, getHeight), VEHICLE_WEAR),
     () => createSignPosts(streetSigns),
     () => createBreakerSigns(map),
-    () => createSigns([...shops.signs, ...createCampusSigns(map), ...streetSigns])
+    () =>
+      createSigns([
+        ...shops.signs,
+        ...createCampusSigns(map),
+        ...streetSigns,
+        ...busStopSigns
+      ])
   ]);
   await patientPause();
   enableShadows(street);
@@ -271,7 +282,9 @@ export async function createStreet(
   await patientPause();
   placeShopLight([
     ...findGroundLights(street),
-    ...famousShops.filter(({ hasOwnBuilding }) => hasOwnBuilding).map(getFamousLight)
+    ...famousShops
+      .filter(({ hasOwnBuilding }) => hasOwnBuilding)
+      .map((shop) => getFamousLight(shop, models.landmarks[shop.name]))
   ]);
   await patientPause();
   const moving = [parked, people.group, decoration?.group];

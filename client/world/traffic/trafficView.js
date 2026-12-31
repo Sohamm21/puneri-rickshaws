@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { QUALITY, TRAFFIC } from '../../../shared/config.js';
 import { createBrakeLight } from '../../../shared/traffic/brakeLight.js';
 import { getSignal } from '../../../shared/traffic/givingWay.js';
-import { getCrossfall } from '../../../shared/street/roadSurface.js';
 import { clamp } from '../../../shared/math.js';
 import { patientPause } from '../../patientPause.js';
 import { createDetailedInstances } from '../../detailedInstances.js';
@@ -84,6 +83,8 @@ export async function createTrafficView(
   // Metres from the player to where nothing is drawn any more.
   let reach = QUALITY.options.view.far.trafficDistance;
   const group = new THREE.Group();
+  // The ground with its potholes, so that the springs also carry a body over the edge of the tar.
+  const getGroundDepth = (x, z) => getHoleDepth(x, z) - surfaceHeightAt(x, z);
   const plans = Object.entries(LEVELS).flatMap(([kind, { looks, create }]) => {
     const vehicles = traffic.vehicles
       .filter((vehicle) => vehicle.kind === kind)
@@ -106,7 +107,7 @@ export async function createTrafficView(
     group.add(instances);
     const wheels = places.map(({ travelled }) => ({ travelled, turned: 0 }));
     const { indicators, lights } = levels[0].model.userData;
-    const bounces = members.map(() => createVehicleBounce(getHoleDepth));
+    const bounces = members.map(() => createVehicleBounce(getGroundDepth));
     const brakeLights = members.map(createBrakeLight);
     fleets.push({ instances, members, wheels, indicators, lights, bounces, brakeLights });
     await patientPause();
@@ -140,16 +141,14 @@ export async function createTrafficView(
           instances.moveCopy(i, { ...placement, y: 0, isHidden: true });
           return;
         }
-        // A two-wheeler stands upright on a sloping road.
-        const roll = TRAFFIC.kinds[vehicle.kind].isTwoWheeler
-          ? getLean(placement)
-          : getCrossfall(surfaceHeightAt, placement, vehicle.halfWidth);
+        // A two-wheeler stands upright on a sloping road, and leans into a bend.
+        const lean = TRAFFIC.kinds[vehicle.kind].isTwoWheeler ? getLean(placement) : 0;
         const bounce = bounces[i](placement, vehicle, frameTime);
         const place = {
           ...placement,
-          y: surfaceHeightAt(placement.x, placement.z) + bounce.height,
+          y: bounce.height,
           pitch: bounce.pitch,
-          roll: roll + bounce.roll
+          roll: lean + bounce.roll
         };
         const side = getSignal(vehicle);
         driving.push({

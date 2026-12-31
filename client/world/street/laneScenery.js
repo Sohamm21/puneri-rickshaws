@@ -11,6 +11,8 @@ const PLOT = { start: 26, minWidth: 10, maxWidth: 16, gap: 3, depth: 10 };
 const SETBACK = { min: 3.2, max: 6 };
 const END_PLOT = { gap: 3, halfWidth: 10, depth: 10 };
 const TREES = { start: 17, minGap: 9, maxGap: 15, behindWall: 1.3 };
+// A crown this close behind a famous building would grow through it: metres along the main road and from its middle.
+const LANDMARK_ROOM = { along: 7, offset: 21 };
 const POLE_SPACING = 27;
 const POLE_HEIGHT = 7.6;
 const MAIN_ROAD_ROOM = 15;
@@ -74,8 +76,9 @@ export function createLaneBuildings(lanes, buildings, network) {
   return added;
 }
 
-// Old trees just inside the walls on both sides, whose branches meet over the lane.
-export function placeLaneTrees(lanes, road) {
+// Old trees just inside the walls on both sides, whose branches meet over the lane. None stands right behind one of the
+// `shops` with a building of its own.
+export function placeLaneTrees(lanes, road, shops = []) {
   const random = createRandom(TREE_SEED);
   const trees = [];
   for (const { path, halfWidth, end } of lanes) {
@@ -98,7 +101,18 @@ export function placeLaneTrees(lanes, road) {
       }
     }
   }
-  return trees;
+  const landmarks = shops.filter(({ hasOwnBuilding }) => hasOwnBuilding);
+  // Left out afterwards, so that all the other trees stay as they are.
+  return trees.filter(({ x, z }) => {
+    const { distance, offset } = road.nearest(x, z);
+    const side = offset < 0 ? 'west' : 'east';
+    return !landmarks.some(
+      (shop) =>
+        shop.side === side &&
+        Math.abs(shop.distance - distance) < LANDMARK_ROOM.along &&
+        Math.abs(offset) < LANDMARK_ROOM.offset
+    );
+  });
 }
 
 function createPoleModel() {

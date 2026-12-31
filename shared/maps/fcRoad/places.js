@@ -60,6 +60,14 @@ export const PAAN_STALLS = [
   { side: 'west', distance: 546 }
 ];
 
+// Where the city bus halts. `distance` is that of the middle of the shelter, between two trees. Both are on the left,
+// because the road is one-way and the doors of a bus are on its left. BUS_STOP in shared/config.js says how much of the
+// kerb stays free there.
+export const BUS_STOPS = [
+  { side: 'west', distance: 334.3, name: 'Wadeshwar', marathi: 'वाडेश्वर' },
+  { side: 'west', distance: 689, name: 'Fergusson College', marathi: 'फर्ग्युसन कॉलेज' }
+];
+
 // Hedges behind the kerb. Nobody parks beside them.
 export const HEDGE_ZONES = [
   { side: 'west', from: 180, to: 226 },

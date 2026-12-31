@@ -58,6 +58,16 @@ export function startFall({
   };
 }
 
+// How fast, as { x, z }, a `rickshaw` of crosserRickshaws.js throws somebody whom it sees `across`: the way it was going,
+// and out to the side if a corner hit them.
+export function throwOver(rickshaw, { across }) {
+  const speed = rickshaw.speed * ACCIDENT.throwShare;
+  const sideways = clamp(across / rickshaw.halfWidth, -1, 1) * 0.45;
+  const push = (axis) =>
+    speed * (rickshaw.forward[axis] * rickshaw.travel + rickshaw.right[axis] * sideways);
+  return { x: push('x'), z: push('z') };
+}
+
 // How high the middle of a body is when it touches the road at this lean, for somebody with this
 // height and build (1 is average).
 export function getRestingHeight(lean, { height, build }) {

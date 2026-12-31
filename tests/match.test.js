@@ -505,7 +505,23 @@ describe('a trip', () => {
     game.go('a', spots[to]);
     expect(game.view().trip).toBeNull();
     const [player] = game.view().players;
-    expect(player).toMatchObject({ trips: 1, money: amount });
+    expect(player).toMatchObject({ trips: 1, money: amount + PASSENGERS.tip.amount });
+  });
+
+  it('brings a tip only from a passenger who is still happy', () => {
+    const drive = (crashes) => {
+      const game = startWith(isEasy);
+      pickUp(game);
+      for (let i = 0; i < crashes; i++) game.match.crash('a', 0);
+      const { to, amount, mood } = game.view().trip;
+      game.go('a', spots[to]);
+      return { mood, tip: game.view().players[0].money - amount };
+    };
+    const [happy, grumpy] = [drive(1), drive(2)];
+    expect(happy.mood).toBeGreaterThan(PASSENGERS.tip.above);
+    expect(happy.tip).toBe(PASSENGERS.tip.amount);
+    expect(grumpy.mood).toBeLessThanOrEqual(PASSENGERS.tip.above);
+    expect(grumpy.tip).toBe(0);
   });
 
   // The rickshaw stands in this pothole, as the server sees it.

@@ -37,6 +37,12 @@ export function closeForGood(passenger, driverId) {
   passenger.talks.get(driverId).ranOut = true;
 }
 
+// Lets a passenger never talk to a driver again, also if the two have not met yet.
+export function refuseForGood(passenger, driverId) {
+  if (!passenger.talks.has(driverId)) passenger.talks.set(driverId, createTalk());
+  closeForGood(passenger, driverId);
+}
+
 // Asks a driver for a price again, as if they had just met.
 export function startAgain(passenger, driverId) {
   const talk = passenger.talks.get(driverId);

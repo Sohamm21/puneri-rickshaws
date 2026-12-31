@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { createRandom } from '../../../shared/random.js';
 import { createCanvasTexture } from '../../canvasTexture.js';
-import { createLitSign } from '../nightfall.js';
+import { lightFromDoor } from '../nightfall.js';
 import { createLeafCards, createLeafMaterial } from './foliage.js';
-import { drawText } from './signAtlas.js';
 
 const TILE_PIXELS = 128;
-const SIGN_PIXELS_PER_METRE = 170;
+// How much of the light of the lamps beside them reaches plants in pots.
+const DOOR_LIGHT = 0.32;
 
 // A flat bar between two [x, y] points of the same upright plane.
 export function bar([fromX, fromY], [toX, toY], thickness, depth, z) {
@@ -68,43 +68,6 @@ export function createTiledRoof(slopes) {
   );
 }
 
-// A flat wall of any outline with words on it, as plain text and without any real logo. `outline`
-// holds [x, y] corners in metres, and each of `words` is { text, x, y, size, colour } on that wall.
-export function createSignFace({ outline, z, background, words }) {
-  const across = outline.map(([x]) => x);
-  const heights = outline.map(([, y]) => y);
-  const left = Math.min(...across);
-  const top = Math.max(...heights);
-  const width = Math.max(...across) - left;
-  const height = top - Math.min(...heights);
-  const scale = SIGN_PIXELS_PER_METRE;
-  const map = createCanvasTexture(width * scale, height * scale, (context) => {
-    context.fillStyle = background;
-    context.fillRect(0, 0, width * scale, height * scale);
-    for (const { text, x, y, size, colour } of words) {
-      const place = { size: size * scale, maxWidth: width * scale };
-      const at = [(x - left) * scale, (top - y) * scale];
-      // A shadow below makes the letters look raised.
-      drawText(context, text, {
-        ...place,
-        x: at[0] + 3,
-        y: at[1] + 4,
-        colour: '#a3a49d'
-      });
-      drawText(context, text, { ...place, x: at[0], y: at[1], colour });
-    }
-  });
-  map.anisotropy = 8;
-  const face = new THREE.ShapeGeometry(
-    new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)))
-  );
-  const { position, uv } = face.attributes;
-  for (let i = 0; i < position.count; i++) {
-    uv.setXY(i, (position.getX(i) - left) / width, 1 - (top - position.getY(i)) / height);
-  }
-  return new THREE.Mesh(face.translate(0, 0, z), createLitSign(map, 0.7));
-}
-
 // Leaves of everything that grows in pots and planters, as one mesh. Each clump is
 // { x, y, z, count, width, depth, height, size }, with `y` where its leaves begin.
 export function createPotPlants(clumps, leafTexture, seed) {
@@ -120,6 +83,6 @@ export function createPotPlants(clumps, leafTexture, seed) {
   const { z } = clumps[0];
   return new THREE.Mesh(
     createLeafCards(cards, { x: 0, y: 0.6, z }, random),
-    createLeafMaterial(leafTexture, 0xf4fad8)
+    lightFromDoor(createLeafMaterial(leafTexture, 0xf4fad8), DOOR_LIGHT)
   );
 }

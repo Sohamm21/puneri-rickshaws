@@ -59,6 +59,10 @@ const LINES = {
     'You let that one go. Let the other one starve.',
     'You let that one go. It would not even have paid the chai.'
   ],
+  ranOver: [
+    'You ran over your own passenger! Not getting in now.',
+    'You ran over your own passenger! The brake is free of charge.'
+  ],
   crashed: [
     '“Kaka, the brake is the other one!”',
     '“I would like to arrive in one piece.”'
@@ -104,6 +108,11 @@ const GOAL_CLOSE = {
   money: 'One good fare and you have it!',
   trips: 'One more trip and you have it!'
 };
+const TIPPED = [
+  'Smooth! Are you sure this is Pune?',
+  'Not one bone broken.',
+  'Chala, chai is paid.'
+];
 const NO_CHANGE = ['Sutte nahit!', 'Keep the change? Obviously.', 'Next!'];
 const RESULTS = {
   won: [
@@ -133,6 +142,7 @@ export function describeEvent({
   type,
   kind,
   amount,
+  tip = 0,
   mood,
   reason,
   name,
@@ -142,6 +152,7 @@ export function describeEvent({
 }) {
   if (type === 'goalSet') return `Your target: ${describeGoal(goal)}. Chala!`;
   if (type === 'goalClose') return GOAL_CLOSE[goal.kind];
+  if (type === 'paid' && tip > 0) return `₹${amount} and a ₹${tip} tip! ${pick(TIPPED)}`;
   if (type === 'paid') return `₹${amount}. ${pick(NO_CHANGE)}`;
   if (type === 'cancelled') return pick(CANCELLED[reason]);
   if (type === 'smoked') return describeSmoke(mood);

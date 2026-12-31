@@ -49,6 +49,13 @@ describe('the way on the mini map', () => {
     expect(match.getPlaces()).toMatchObject({ drop: null, way: null, stalls: [] });
   });
 
+  it('shows nobody else who waits while somebody is on board', () => {
+    match.receive({ trip: { to: FIRST_DROP } });
+    expect(match.getPlaces().passengers).toEqual([]);
+    match.receive({ trip: null });
+    expect(match.getPlaces().passengers).toEqual([spots[WAITING]]);
+  });
+
   it('never leads to the drop-off of the trip before', () => {
     match.receive({ trip: { to: FIRST_DROP } });
     match.move(spots[0], 1.01);

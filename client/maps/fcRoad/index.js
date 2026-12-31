@@ -6,16 +6,20 @@ import { createLanePati } from './lanePati.js';
 import { createRoopali } from './roopali.js';
 import { createVaishali, placeVaishaliHedges } from './vaishali.js';
 
-// What is modelled only for FC Road, by the names in shared/maps/fcRoad/places.js.
+// What is modelled only for FC Road, by the names in shared/maps/fcRoad/places.js. The light of a famous place falls on
+// the ground from `lightFront` metres in front of its wall, and `lightPower` makes it brighter than usual.
 export const FC_ROAD_MODELS = {
   landmarks: {
     Vaishali: {
       create: createVaishali,
       placeHedges: placeVaishaliHedges,
-      isWhole: true
+      isWhole: true,
+      // Its lamps hang outside, and a hedge keeps some of their light.
+      lightFront: 3.2,
+      lightPower: 2
     },
-    'Hotel Roopali': { create: createRoopali },
-    "Haldiram's": { create: createHaldirams },
+    'Hotel Roopali': { create: createRoopali, lightFront: 4.5 },
+    "Haldiram's": { create: createHaldirams, lightFront: 5.6 },
     // At the corner of its own lane.
     'Cafe Goodluck': { create: createGoodluck, spot: { distance: 140.2, offset: 11.6 } }
   },

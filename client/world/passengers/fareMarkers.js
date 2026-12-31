@@ -8,8 +8,8 @@ const HEIGHT = 2.1;
 // How big a sign is in metres near by, and the least in pixels from far away.
 const SIZE = { metres: 0.75, leastPixels: 26 };
 const FURTHEST = 320;
-// Only what is closer to the eye than this hides a sign: the cabin around the driver, in metres.
-const CABIN_DEPTH = 1.5;
+// Just in front of the end of the view, as a share of the depth.
+const LAST_DEPTH = 0.9999;
 const PROJECTION = 'gl_Position = projectionMatrix * mvPosition;';
 
 // A rupee sign on a yellow disc, with a point below it.
@@ -36,18 +36,17 @@ function drawSign(context) {
   context.fillText('₹', middle, 58);
 }
 
-// Gives every sign the depth of something just outside the cabin, wherever it stands.
-function placeBehindCabin(shader) {
+// Keeps signs that stand beyond the end of the view in the picture.
+function keepInView(shader) {
   shader.vertexShader = shader.vertexShader.replace(
     PROJECTION,
     `${PROJECTION}
-    vec4 outsideCabin = projectionMatrix * vec4(0.0, 0.0, -${CABIN_DEPTH.toFixed(2)}, 1.0);
-    gl_Position.z = outsideCabin.z / outsideCabin.w * gl_Position.w;`
+    gl_Position.z = min(gl_Position.z, gl_Position.w * ${LAST_DEPTH});`
   );
 }
 
-// Signs above up to `count` waiting passengers. They show through trees and vehicles, because a driver
-// has to find passengers from far away, but not through the driver's own cabin.
+// Signs above up to `count` waiting passengers. Trees, buildings and vehicles hide them (Soham's
+// decision, 31 December 2026); the mini map shows where everybody waits.
 export function createFareMarkers(count) {
   const material = new THREE.SpriteMaterial({
     map: createCanvasTexture(PICTURE_SIZE, PICTURE_SIZE, drawSign),
@@ -56,7 +55,7 @@ export function createFareMarkers(count) {
     toneMapped: false,
     fog: false
   });
-  material.onBeforeCompile = placeBehindCabin;
+  material.onBeforeCompile = keepInView;
   const group = new THREE.Group();
   const sprites = Array.from({ length: count }, () => {
     const sprite = new THREE.Sprite(material);
@@ -78,7 +77,7 @@ export function createFareMarkers(count) {
       sprite.position.set(place.x, place.y + HEIGHT, place.z);
       const distance = camera.position.distanceTo(sprite.position);
       sprite.visible = distance < FURTHEST;
-      // They have a depth of their own, but the renderer leaves out whatever is beyond the end of the view.
+      // The shader keeps them in the picture, but the renderer leaves out whatever is beyond the end of the view.
       sprite.frustumCulled = distance < camera.far;
       const least = SIZE.leastPixels * metresPerPixel * distance;
       sprite.scale.setScalar(Math.max(SIZE.metres, least));

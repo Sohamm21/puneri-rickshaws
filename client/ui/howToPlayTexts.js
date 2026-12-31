@@ -1,4 +1,12 @@
-import { BARGAIN, FARES, GOAL, GUTKA, MATCH, TEAMS } from '../../shared/config.js';
+import {
+  BARGAIN,
+  FARES,
+  GOAL,
+  GUTKA,
+  MATCH,
+  PASSENGERS,
+  TEAMS
+} from '../../shared/config.js';
 import { MODES } from '../../shared/modes.js';
 import { countTrips, formatMoney } from './teamNames.js';
 
@@ -30,7 +38,7 @@ const STEPS = [
 // What makes a passenger leave. `troubles` lists what costs mood.
 const describeMood = (troubles) => ({
   title: 'Keep passengers happy',
-  text: `${troubles} cost mood. At zero they leave without paying. If you run somebody over, they leave at once.`
+  text: `Above ${PASSENGERS.tip.above}% they tip ${formatMoney(PASSENGERS.tip.amount)}. ${troubles} cost mood. At zero they leave without paying, and at once if you run somebody over.`
 });
 
 // The rules of each of the MODES: what wins, the steps of a match, and what else to know.

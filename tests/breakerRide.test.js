@@ -103,6 +103,7 @@ describe('traffic at speed breakers', () => {
     const stoppedFor = new Map();
     let longest = 0;
     let deepest = 0;
+    let deepestBus = 0;
     for (let time = 0; time < 120; time += dt) {
       traffic.update(dt);
       for (const vehicle of traffic.vehicles) {
@@ -115,8 +116,9 @@ describe('traffic at speed breakers', () => {
         const back = vehicle.halfLength * 0.68;
         const ground = heightAt(x + Math.sin(yaw) * back, z + Math.cos(yaw) * back);
         // Those that start on top of one need a moment.
-        if (time > 2)
-          deepest = Math.max(deepest, ground - body.height + back * body.pitch);
+        const depth = ground - body.height + back * body.pitch;
+        if (time > 2 && vehicle.kind === 'bus') deepestBus = Math.max(deepestBus, depth);
+        else if (time > 2) deepest = Math.max(deepest, depth);
         for (const breaker of onRoad) {
           const before = breaker.distance - vehicle.previous.distance;
           const after = breaker.distance - vehicle.distance;
@@ -133,5 +135,7 @@ describe('traffic at speed breakers', () => {
     }
     expect(longest).toBeLessThan(15);
     expect(deepest).toBeLessThan(0.06);
+    // Its long, soft springs give a little more.
+    expect(deepestBus).toBeLessThan(0.075);
   });
 });

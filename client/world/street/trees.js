@@ -110,7 +110,7 @@ export function createTrees(map, leafTexture) {
     ...placeStreetTrees(trees.filter(({ routeId }) => !routeId)),
     ...placeCampusTrees(map),
     ...placeDriveTrees(map),
-    ...placeLaneTrees(map.lanes, map.road),
+    ...placeLaneTrees(map.lanes, map.road, map.places.shops),
     ...placeStreetTrees(trees.filter(({ routeId }) => routeId))
   ];
   const kinds = chooseKinds(placements);
