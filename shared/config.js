@@ -1968,9 +1968,10 @@ export const QUALITY = {
       detail: 'less'
     }
   },
-  // The most milliseconds that a phone may need for the calculation in client/speedTest.js to get a preset, and with
-  // more than all of them it gets `low`. A Galaxy S8 needs 9.9. The limit for `high` is a guess, until more phones are measured.
-  speedTest: { tries: 6, slowest: { high: 4, medium: 6 } },
+  // The most milliseconds that the graphics chip of a phone may need for the picture of client/speedTest.js to get a
+  // preset, and with more than all of them it gets `low`. A Galaxy S8 needs 11 to 17 and shows 7 pictures a second on
+  // medium, so medium needs a chip about three times as fast. A GeForce GTX 1650 Ti needs 2. No other phone was measured.
+  speedTest: { tries: 4, slowest: { high: 3.5, medium: 5 } },
   // A phone that drove slowly gets the next lower preset the next time: the usual one of so many `frames` took longer than `slowFrame` seconds,
   // `inRow` times. Phones that save their battery show 30 pictures a second, and are not meant.
   slowDrive: { settling: 240, frames: 60, slowFrame: 0.045, inRow: 8 }

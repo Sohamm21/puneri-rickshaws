@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQuality, getNumbers, pickPreset } from '../client/quality.js';
 import { cleanQuality } from '../client/qualitySettings.js';
-import { measureSpeed } from '../client/speedTest.js';
+import { measureDrawing } from '../client/speedTest.js';
 import { QUALITY } from '../shared/config.js';
 
 const { frames, inRow, settling, slowFrame } = QUALITY.slowDrive;
@@ -110,9 +110,35 @@ describe('the automatic choice', () => {
     expect(createPhone().getAutoPreset()).toBe('high');
   });
 
-  it('counts the best try of the calculation', () => {
-    const times = [0, 30, 30, 34, 34, 50];
-    expect(measureSpeed(3, () => times.shift())).toBe(4);
+  it('gives a Galaxy S8 the fastest one, also at its best moment', () => {
+    expect(createPhone({ measure: () => 11 }).getAutoPreset()).toBe('low');
+  });
+});
+
+// A canvas whose graphics card does nothing, and can or cannot use the program for the test.
+function createCanvas({ isLinked = true } = {}) {
+  const loseContext = vi.fn();
+  const answers = {
+    getProgramParameter: () => isLinked,
+    getExtension: () => ({ loseContext })
+  };
+  const gl = new Proxy(answers, { get: (known, name) => known[name] ?? (() => ({})) });
+  return { canvas: { getContext: () => gl }, loseContext };
+}
+
+describe('the drawing test', () => {
+  it('counts the best picture, but not the first, and frees the graphics card', () => {
+    const { canvas, loseContext } = createCanvas();
+    const times = [0, 10, 40, 40, 44, 50, 70];
+    expect(measureDrawing(3, { canvas, getNow: () => times.shift() })).toBe(4);
+    expect(loseContext).toHaveBeenCalledOnce();
+  });
+
+  it('counts as slow where nothing can be drawn', () => {
+    expect(measureDrawing(3, { canvas: { getContext: () => null } })).toBe(Infinity);
+    const { canvas, loseContext } = createCanvas({ isLinked: false });
+    expect(measureDrawing(3, { canvas })).toBe(Infinity);
+    expect(loseContext).toHaveBeenCalledOnce();
   });
 });
 

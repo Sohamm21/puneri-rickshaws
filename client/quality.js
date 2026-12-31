@@ -9,7 +9,7 @@ import {
   loadQuality,
   saveQuality
 } from './qualitySettings.js';
-import { measureSpeed } from './speedTest.js';
+import { measureDrawing } from './speedTest.js';
 import { createFrameWatch } from './world/frameWatch.js';
 
 const { options: OPTIONS, presets: PRESETS } = QUALITY;
@@ -51,7 +51,7 @@ export function createQuality(
     isWaiting = () => false,
     address = getPresetInAddress(),
     isTouch = isPhoneOrTablet(),
-    measure = () => measureSpeed(QUALITY.speedTest.tries)
+    measure = () => measureDrawing(QUALITY.speedTest.tries)
   } = {}
 ) {
   let settings = loadQuality();
