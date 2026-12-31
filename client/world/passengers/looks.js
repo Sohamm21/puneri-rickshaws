@@ -9,6 +9,9 @@ export const PASSENGER_LOOKS = {
   tourist: PERSON_KINDS.find(({ isWoman, hasBackpack }) => isWoman && hasBackpack)
 };
 
+// Whether passengers of a kind are women.
+export const isWomanKind = (kind) => Boolean(PASSENGER_LOOKS[kind]?.isWoman);
+
 // Clothes, skin and build of the passenger numbered `id`, as from personLook.js. Always the same for
 // the same passenger, wherever they are drawn.
 export function getPassengerLook(id) {

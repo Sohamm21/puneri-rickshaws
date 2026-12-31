@@ -73,5 +73,6 @@ Google Analytics counts visits, rooms opened, and matches started and finished (
 
 ## Good to know
 
-- All horns are free to use, says Soham (29 December 2026), and so are the four voices in `public/sounds/voices/` (30 December 2026).
+- All horns are free to use, says Soham (29 December 2026), and so are the first four voices in `public/sounds/voices/` (30 December 2026).
+- `passenger-man.mp3` and `passenger-woman.mp3` were made on the free plan of ElevenLabs (31 December 2026). Check whether its terms allow that on the public page, and whether ElevenLabs has to be named.
 - When the trial of Google Cloud ends, the server stops. Nothing is stored on it, so it can move anywhere that runs a Dockerfile.

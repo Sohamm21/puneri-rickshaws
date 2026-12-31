@@ -21,11 +21,13 @@ import { playSpitSound } from './audio/spitSound.js';
 import { playWipeSound } from './audio/wipeSound.js';
 import { createStartSound } from './audio/startSound.js';
 import { createPassengerCallSound } from './audio/passengerCallSound.js';
+import { createPassengerVoiceSound } from './audio/passengerVoiceSound.js';
 import { createVictimSound } from './audio/victimSound.js';
 import { enterFullScreen } from './input/fullScreen.js';
 import { watchTouch } from './input/touchScreen.js';
 import { createWakeLock } from './input/wakeLock.js';
 import { createMatchControl } from './match/matchControl.js';
+import { createPassengerVoices } from './match/passengerVoices.js';
 import { getInvitedCode, showCodeInAddress } from './network/inviteLink.js';
 import { createLineNote } from './ui/lineNote.js';
 import { createPerformanceDisplay } from './ui/performanceDisplay.js';
@@ -61,6 +63,7 @@ import { RIVALS } from '../shared/config.js';
 import { cleanLook } from '../shared/looks.js';
 import { DEFAULT_VEHICLE } from '../shared/vehicles.js';
 import { createVolumeControl } from './ui/volumeControl.js';
+import { isWomanKind } from './world/passengers/looks.js';
 
 // What a page shows in each phase of its room.
 const SCREENS = {
@@ -87,6 +90,7 @@ const engineSound = createEngineSound();
 const skidSound = createSkidSound();
 const victimSound = createVictimSound();
 const passengerCallSound = createPassengerCallSound();
+const passengerVoiceSound = createPassengerVoiceSound();
 const crashSound = createCrashSound();
 const accidentSound = createAccidentSound();
 const potholeSound = createPotholeSound();
@@ -209,7 +213,15 @@ const match = createMatchControl({
   },
   onAloneOver: () => showScreen('results'),
   onSmoked: () => game?.feelSmoke(),
-  onSpatOn: () => gutkaStain.start(isEvening(timeOfDay))
+  onSpatOn: () => gutkaStain.start(isEvening(timeOfDay)),
+  onEvent: (event) => voices.tell(event)
+});
+const voices = createPassengerVoices({
+  getPassenger: match.getPassenger,
+  isWoman: isWomanKind,
+  isOnBike,
+  getNow: () => performance.now() / 1000,
+  play: passengerVoiceSound.play
 });
 document.getElementById('leave-street').addEventListener('click', goHome);
 setLoudness(getLoudness(sound));
@@ -300,7 +312,9 @@ function getLook() {
   return me?.look ?? player.look;
 }
 
-const isOnBike = () => getVehicle() === 'bike';
+function isOnBike() {
+  return getVehicle() === 'bike';
+}
 
 // Gets the player's vehicle ready, and in a room all that its mode needs, which the room is then told.
 async function prepareGame() {
@@ -357,6 +371,7 @@ function startGame() {
     hornSound.prepare(player.horn);
     victimSound.prepare();
     passengerCallSound.prepare();
+    passengerVoiceSound.prepare();
     crashSound.prepare();
     accidentSound.prepare();
     potholeSound.prepare();
@@ -569,8 +584,12 @@ startStreet({
   onShoveBike: (id, numbers) => room?.shoveBike(id, numbers),
   onSharedKnockdown: (numbers) => room?.knockDown(numbers),
   onOwnCrash: match.crash,
-  onOwnKnockdown: match.knockDown,
+  onOwnKnockdown() {
+    voices.runOver();
+    match.knockDown();
+  },
   onFall(side) {
+    voices.fall();
     match.fall();
     room?.fall(side);
   },
@@ -578,9 +597,11 @@ startStreet({
     if (!match.hitPothole(index)) room?.hitPothole(index);
   },
   onRunOver(passenger) {
+    voices.runOver();
     if (!match.runOver(passenger)) room?.runOver(passenger);
   },
   onBump: potholeSound.play,
+  onBreaker: (hardness) => voices.hitBreaker(hardness),
   onCarAlarm: carAlarmSound.update,
   onEngineStarted() {
     ignitionNote.hidden = true;

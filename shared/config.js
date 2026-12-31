@@ -580,6 +580,11 @@ export const POTHOLES = {
   breakerGap: 5
 };
 
+// What passengers shout. `pause` is how many seconds it stays quiet after one, `breakerHardness` how hard a speed
+// breaker has to be hit, as in suspension.js, and `bumpRepeat` how long they put up with the next potholes and speed
+// breakers without a word.
+export const VOICES = { pause: 0.8, breakerHardness: 0.3, bumpRepeat: 12 };
+
 // Metres. A bump is as long as `bumpLength` and `height` high in its middle, and rumble strips are
 // several of them, `spacing` apart.
 export const SPEED_BREAKERS = {

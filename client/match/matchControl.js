@@ -16,8 +16,16 @@ const getNow = () => performance.now() / 1000;
 // Joins a match with what the player sees of it, whether the room server runs it or, for somebody
 // alone, this page. `onView` gets every new view, or null when there is no match any more, `onQuote`
 // the quote that a player in a room asks for, `onAloneOver` is called at the end of a match
-// alone, `onSmoked` when the player's auto drives into the smoke of a bike, and `onSpatOn` when gutka lands on their bike.
-export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onSpatOn }) {
+// alone, `onSmoked` when the player's auto drives into the smoke of a bike, `onSpatOn` when gutka lands on their bike, and
+// `onEvent` gets every event of the match.
+export function createMatchControl({
+  onView,
+  onQuote,
+  onAloneOver,
+  onSmoked,
+  onSpatOn,
+  onEvent = () => {}
+}) {
   const hud = createMatchHud();
   const countdown = createCountdown();
   const quotePanel = createQuotePanel({
@@ -64,6 +72,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
   }
 
   function tell(event) {
+    onEvent(event);
     // The passenger says it on the board with the fares.
     if (event.type !== 'tooHigh') hud.tell(event);
     if (event.type === 'paid') playMoneySound();
@@ -170,6 +179,8 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
       else if (view?.offer) quotePanel.show(view.offer);
     },
     getPlayers: () => view?.players ?? [],
+    // The kind of passenger on board, or null.
+    getPassenger: () => view?.trip?.kind ?? null,
     // The score of both teams, or null in a match without them.
     getTeams: () => view?.teams ?? null,
     // How far somebody alone got with their goal and what the clock shows, as { goal, timeLeft }, or null in a room.

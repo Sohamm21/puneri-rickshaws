@@ -82,7 +82,8 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // `onAccident` with the { kind } of vehicle that the rickshaw crashed with and how hard, as
 // { hardness } from 0 to 1,
 // `onCarAlarm` every frame with how many metres away a car is whose alarm is on, or null,
-// `onBump` with how hard a wheel hits a pothole or somebody on the road, also from 0 to 1, and
+// `onBump` with how hard a wheel hits a pothole or somebody on the road, also from 0 to 1, `onBreaker` the same for a
+// speed breaker, and
 // `onEngineStarted` when the engine runs and the rickshaw can move. From then on `onEngineTurn`
 // gets the engine's { revs, load } every frame, `onMap` is called when the
 // driver wants to see the full map or close it, and `onSkid` gets how much the tyres slide, from 0 to 1, and
@@ -123,6 +124,7 @@ export async function createGame(
     onPothole,
     onRunOver,
     onBump,
+    onBreaker,
     onCarAlarm,
     onEngineStarted,
     onEngineTurn,
@@ -473,6 +475,7 @@ export async function createGame(
         ride.handlebarShake.hit(hit);
         onBump(hit.hardness);
         if (hit.isBike) climbBike(hit.hardness);
+        if (hit.isBreaker) onBreaker(hit.hardness);
         reportPothole(hit);
       },
       onEngineStarted,

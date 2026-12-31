@@ -83,7 +83,7 @@ const createRest = () => ({ height: 0, pitch: 0, roll: 0 });
 // edge of one or climbs over somebody, with { hardness, speedLost, turn, wheel, side }: how hard it is
 // from 0 to 1, the share of its speed that it loses, how fast it is thrown to the left, in radians a
 // second, the name of the wheel, and which side of the hole that hit, from -1 for right to 1 for left.
-// Only a hole also has `isPothole`, and only a bike that lies on the road `isBike`. `vehicle` has the
+// Only a hole also has `isPothole`, only a speed breaker `isBreaker`, and only a bike that lies on the road `isBike`. `vehicle` has the
 // numbers of what is driven: RICKSHAW or BIKE.
 export function createSuspension(
   { getHoleDepth = () => 0, getBreakerHeight = () => 0, onHit = () => {} } = {},
@@ -207,7 +207,8 @@ export function createSuspension(
       speedLost: hardness ** 2 * SPRINGS.breakerSpeedLoss * wheel.share,
       turn: 0,
       wheel: name,
-      side: 0
+      side: 0,
+      isBreaker: true
     });
   }
 

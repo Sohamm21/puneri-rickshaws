@@ -39,9 +39,10 @@ export function describeReturnError(error, code) {
   return describeError(error, code);
 }
 
-// What to do after the connection to a room ended for good.
+// What to do after the connection to a room ended for good. In a match a seat is kept until the end, so whoever loses it
+// there has lost the whole room.
 export function describeLostRoom({ code, isDriving }) {
   return isDriving
-    ? `You lost the connection to room ${code}, and your friends drove on. Create a new room.`
+    ? `Room ${code} has closed because of a network problem. Create a new room.`
     : `You lost the connection to room ${code}. Press Join room to go back in.`;
 }
