@@ -1,4 +1,4 @@
-import { BARGAIN, FARES, GUTKA, IGNITION, MATCH, PASSENGERS } from '../config.js';
+import { BARGAIN, FARES, GUTKA, IGNITION, MATCH, PASSENGERS, ROOM } from '../config.js';
 import { createRandom } from '../random.js';
 import { getBids, makeMove, updateBargain } from './bargain.js';
 import { createFairSpots } from './fairSpots.js';
@@ -69,6 +69,8 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
         spits: GUTKA.spits,
         trip: null,
         place: null,
+        // Seconds since the connection was lost.
+        awayFor: 0,
         hasStopped: createStopWatch(),
         isNewPothole: createPotholeCheck(map.potholes)
       }
@@ -86,6 +88,13 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
   // Something to tell the driver `to`, or everybody if that is null.
   const tell = (to, type, details = {}) => events.push({ to, type, ...details });
   if (goal) tell(null, 'goalSet', { goal });
+
+  // The ids of the drivers whom passengers can still hope for: not those who have been away for a while, unless
+  // everybody is.
+  function listExpected() {
+    const there = [...drivers.values()].filter(({ awayFor }) => awayFor < ROOM.awayTime);
+    return there.length > 0 ? there.map(({ id }) => id) : [...drivers.keys()];
+  }
 
   function turnDown(passenger, driver) {
     if (endTalk(passenger, driver.id)) driver.refused++;
@@ -173,7 +182,7 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
       turnDown(passenger, drivers.get(id));
       tell(id, 'tooSlow', { kind: passenger.kind });
     }
-    const isHopeless = [...drivers.keys()].every((id) => isDoneWith(passenger, id));
+    const isHopeless = listExpected().every((id) => isDoneWith(passenger, id));
     if (isHopeless) waiting.remove(passenger);
     return !isHopeless;
   }
@@ -240,10 +249,15 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     }
     for (const driver of drivers.values()) {
       driver.place = places.get(driver.id) ?? null;
+      driver.awayFor = driver.place ? 0 : driver.awayFor + dt;
       const isStopped = driver.hasStopped(dt, driver.place);
       if (isStopped) refill(driver);
       if (driver.trip) {
-        const hasEnough = updateTrip(driver.trip, dt, !isStopped);
+        const hasEnough = updateTrip(
+          driver.trip,
+          dt,
+          driver.place !== null && !isStopped
+        );
         const isThere =
           isStopped &&
           getApart(driver.place, spots[driver.trip.to]) <= PASSENGERS.dropReach;
@@ -257,7 +271,7 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
       if (!endSilence(passenger, dt) || waitsForRival(passenger, dt)) continue;
       answer(passenger);
     }
-    waiting.update(dt, [...places.values()], [...drivers.keys()]);
+    waiting.update(dt, [...places.values()], listExpected());
     countTeams();
     countGoal();
   }

@@ -262,6 +262,36 @@ describe('a duel between two', () => {
   });
 });
 
+describe('a driver who has lost the connection', () => {
+  it('is not waited for by a passenger whom nobody else can win', () => {
+    const { match, places, view, go, wait } = start(['a', 'b']);
+    const [first] = view().passengers;
+    places.delete('b');
+    wait(ROOM.awayTime + 1);
+    go('a', spots[first.spot], 1 + FARES.quoteTime + 1);
+    const isWaiting = () => view().passengers.some(({ id }) => id === first.id);
+    expect(isWaiting()).toBe(false);
+    wait(3 * PASSENGERS.returnDelay + 1);
+    expect(view().passengers).toHaveLength(1 + PASSENGERS.extraWaiting);
+    // Back again, with everything as before.
+    places.set('b', NOWHERE);
+    wait(1);
+    expect(match.getView('b').players).toHaveLength(2);
+  });
+
+  it('keeps the passenger on board, who calms down only in a moving vehicle', () => {
+    const { match, places, view, go, wait } = startWith(isEasy);
+    go('a', spots[view().passengers[0].spot]);
+    match.quote('a', 0);
+    wait(STEP);
+    match.crash('a', 1);
+    const { mood } = view().trip;
+    places.delete('a');
+    wait(8);
+    expect(view().trip.mood).toBe(mood);
+  });
+});
+
 describe('open bargaining', () => {
   // Both stand beside the first passenger, and `a` has asked for the quote numbered `option`.
   function meet(ids = ['a', 'b'], option = 1, isWanted = isEasy) {

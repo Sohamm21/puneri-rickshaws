@@ -247,8 +247,8 @@ describe('match room', () => {
   });
 
   it('frees the seat when the time to come back is up', async () => {
-    const usualTime = ROOM.lobbyReconnectTime;
-    ROOM.lobbyReconnectTime = 0.2;
+    const usualTime = ROOM.reconnectTime;
+    ROOM.reconnectTime = 0.2;
     try {
       const host = await open();
       const friend = await join(host);
@@ -260,7 +260,7 @@ describe('match room', () => {
       expect(describeReturnError(late, 'ABCD')).toMatch(/away too long/);
       await host.leave();
     } finally {
-      ROOM.lobbyReconnectTime = usualTime;
+      ROOM.reconnectTime = usualTime;
     }
   });
 

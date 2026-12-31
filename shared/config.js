@@ -12,12 +12,16 @@ export const ROOM = {
   maxNameLength: 14,
   // How often the server looks for a free code before it gives up.
   codeTries: 50,
-  // How long a seat is kept for somebody whose connection dropped, while driving and in the lobby.
-  // The lobby waits longer, because phones drop a page while its link is being sent to friends.
-  reconnectTime: 20,
-  lobbyReconnectTime: 120,
-  // The longest pause between two tries to get back into the room.
+  // How long a seat is kept for somebody whose connection dropped, except in a match that others still drive in: there
+  // it is kept until the end. Phones drop a page while its link is being sent to friends.
+  reconnectTime: 120,
+  // How long the loading screen waits for somebody who dropped out, and how long after that their vehicle stays on the
+  // street, where it is in the way of everybody, and passengers still count on them.
+  awayLoadTime: 20,
+  awayTime: 5,
+  // The longest pause between two tries to get back into the room, and how long one try may take.
   reconnectPause: 2,
+  reconnectTryTime: 8,
   // Free hosting sleeps and needs about a minute to wake up. How long to wait for that, how long one
   // try may take, the pause between two, and when to tell the player about it.
   wakeTime: 90,
@@ -34,6 +38,24 @@ export const ROOM = {
   // More than this and somebody is cut off. It has to be far above what a page sends, because after
   // a bad moment on a phone everything from the last seconds arrives at once.
   mostMessagesPerSecond: 150
+};
+
+// How the line between a page and the server is watched. Seconds.
+export const LINE = {
+  // How often the page looks at it, and how often it asks the server for an answer.
+  checkPause: 0.5,
+  askPause: 2,
+  // It is slow when nothing has come for `silence`, or when answers take longer than `answer`, and fine again after
+  // `calm` without either.
+  slow: { silence: 3, answer: 0.7, calm: 3 },
+  // No news is shown for a shorter time than this.
+  leastNotice: 1.5,
+  // Without an answer for so long the page keeps its moves to itself, or they would all arrive at once later.
+  holdMovesAfter: 1.5,
+  // After this much silence the page gives the line up and tries a new one. Browsers can take minutes to notice.
+  deadAfter: 10,
+  // The server asks each page this often, and gives up when so many answers are missing. That is about as long.
+  serverPing: { pause: 3, mostMissing: 3 }
 };
 
 // The sounds of the chat menu, in seconds: the least time between two of the same player, and how long a note says

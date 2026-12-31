@@ -23,6 +23,11 @@ export function describeError(error, code) {
   return 'The room server is not answering. Check your internet and try again.';
 }
 
+// Whether a seat is gone for good. Otherwise only the line was bad, and it is worth another try.
+export function isSeatGone(error) {
+  return [NO_SUCH_ROOM, SEAT_GONE].includes(error?.code);
+}
+
 // Why a player did not get their seat back after reloading the page.
 export function describeReturnError(error, code) {
   if (error?.code === NO_SUCH_ROOM) {

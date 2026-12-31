@@ -27,6 +27,7 @@ function describeMembers(players, vehicle, myId) {
       name: player.name,
       score: describeOwnPart(vehicle, player),
       isMe: player.id === myId,
+      isAway: Boolean(player.isAway),
       hasCrown: best > 0 && count(player) === best
     }));
 }
@@ -85,12 +86,13 @@ export function describeRanking(players, myId) {
       players,
       players.find(({ id }) => id === myId)
     ),
-    players: players.map(({ id, rank, name, money }) => ({
+    players: players.map(({ id, rank, name, money, isAway = false }) => ({
       id,
       rank,
       name,
       score: formatMoney(money),
       isMe: id === myId,
+      isAway,
       hasCrown: rank === 1 && money > 0
     }))
   };

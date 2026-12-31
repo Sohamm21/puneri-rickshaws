@@ -74,15 +74,17 @@ export function createRows(list, createRow) {
 export function createPlayerRow() {
   const rank = create('span', 'board-rank');
   const name = create('span', 'board-name');
+  const away = create('span', 'board-away', 'Offline');
   const score = create('span', 'board-part');
   const crown = createCrown();
-  const element = create('li', 'board-player', rank, crown, name, score);
+  const element = create('li', 'board-player', rank, crown, name, away, score);
   return {
     element,
     update(player) {
       element.classList.toggle('is-me', player.isMe);
       crown.style.visibility = player.hasCrown ? '' : 'hidden';
       rank.hidden = player.rank === undefined;
+      away.hidden = !player.isAway;
       setText(rank, player.rank ?? '');
       setText(name, player.name);
       setText(score, player.score);

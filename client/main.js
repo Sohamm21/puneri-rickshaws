@@ -27,6 +27,7 @@ import { watchTouch } from './input/touchScreen.js';
 import { createWakeLock } from './input/wakeLock.js';
 import { createMatchControl } from './match/matchControl.js';
 import { getInvitedCode, showCodeInAddress } from './network/inviteLink.js';
+import { createLineNote } from './ui/lineNote.js';
 import { createPerformanceDisplay } from './ui/performanceDisplay.js';
 import { joinRoom, openRoom, returnToRoom } from './network/roomConnection.js';
 import {
@@ -75,7 +76,7 @@ const drivingBar = document.getElementById('driving-bar');
 const ignitionNote = document.getElementById('ignition');
 const trickNotes = document.querySelectorAll('.trick-name');
 const touchTrick = document.getElementById('touch-trick');
-const reconnectingNote = document.getElementById('reconnecting');
+const lineNote = createLineNote();
 const homeMusic = createHomeMusic();
 const wakeLock = createWakeLock();
 const hornSound = createHornSound();
@@ -401,8 +402,10 @@ function showNextTime() {
 // Shows the other players on the street and on the mini map.
 function showRivals(rivals) {
   shownRivals = addRivalColours(rivals);
-  game?.showRivals(shownRivals);
-  miniMap.showRivals(shownRivals);
+  // Whoever has been away for a while is not on the street, and comes back with the same colour.
+  const there = shownRivals.filter(({ isOnStreet }) => isOnStreet);
+  game?.showRivals(there);
+  miniMap.showRivals(there);
 }
 
 // Plays a sound that another player chose, and says who it was.
@@ -423,7 +426,7 @@ function goHome() {
   loading.showRoom(null);
   match.stop();
   showRivals([]);
-  reconnectingNote.hidden = true;
+  lineNote.show('good');
   showCodeInAddress(null);
   showScreen('home');
   showNextTime();
@@ -435,10 +438,10 @@ function handleRoomChange(state, ownPlace) {
   roomState = state;
   if (hasJustEntered) paintVehicles();
   place = ownPlace;
-  match.enterRoom(state.myId);
+  match.showRoom(state);
   lobby.show(state);
   loading.showRoom(state);
-  reconnectingNote.hidden = !state.isReconnecting;
+  lineNote.show(state.line);
   // The same for everybody in the room.
   setTimeOfDay(state.timeOfDay);
   const wanted = SCREENS[state.phase] ?? 'lobby';

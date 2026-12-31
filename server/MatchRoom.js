@@ -1,4 +1,4 @@
-import { matchMaker, Room, ServerError } from '@colyseus/core';
+import { CloseCode, matchMaker, Room, ServerError } from '@colyseus/core';
 import { ROOM, STREET_SHARING } from '../shared/config.js';
 import { findChatSound } from '../shared/chatSounds.js';
 import { cleanHorn } from '../shared/horns.js';
@@ -35,6 +35,7 @@ import { createRoomMatch } from './roomMatch.js';
 import { releaseCode, reserveCode } from './roomCodes.js';
 import { LookState, PlayerState, RoomState } from './roomState.js';
 import { createRoomStreet } from './roomStreet.js';
+import { createSeats } from './seats.js';
 
 const DEFAULT_NAME = 'Rickshawala';
 // Built once, before anybody plays, because it takes a second or two.
@@ -55,6 +56,8 @@ export class MatchRoom extends Room {
   maxMessagesPerSecond = ROOM.mostMessagesPerSecond;
   // What only the server knows about each driver, by their id, as from driver.js.
   drivers = new Map();
+  // Who may come back after losing the connection.
+  seats = createSeats(this, { onGone: (id) => this.removePlayer(id) });
   // The traffic and the people on the road, from the start of the match.
   street = null;
   // The black smoke of the bikes. Only with teams.
@@ -124,6 +127,7 @@ export class MatchRoom extends Room {
     player.look = new LookState().assign(cleanLook(options?.look));
     player.horn = cleanHorn(options?.horn);
     player.isConnected = true;
+    player.isOnStreet = true;
     player.isReady = false;
     player.vehicle = DEFAULT_VEHICLE;
     player.horns = 0;
@@ -132,10 +136,11 @@ export class MatchRoom extends Room {
     player.smokes = 0;
     player.spits = 0;
     players.set(client.sessionId, player);
+    this.seats.add(client);
     this.updateHost();
   }
 
-  // Phones lose their connection easily, so the seat is kept for a while. It still counts for a
+  // Phones lose their connection easily, so the seat is kept, as getSeatTime says. It still counts for a
   // full room, but not for the players needed to start.
   onDrop(client) {
     if (!this.setConnected(client, false)) return;
@@ -144,26 +149,54 @@ export class MatchRoom extends Room {
     player.speed = 0;
     // They may have reloaded the page, and then the street has to load again.
     player.isReady = false;
-    const { phase } = this.state;
-    const isOnTheWay = phase === PHASES.loading || phase === PHASES.driving;
-    this.allowReconnection(
-      client,
-      isOnTheWay ? ROOM.reconnectTime : ROOM.lobbyReconnectTime
-      // Fails when the time is up or the room closes. Colyseus then calls onLeave.
-    ).catch(() => {});
+    this.seats.keep(client);
+    this.updateSeats();
+    this.goOnWithout(client.sessionId);
   }
 
   onReconnect(client) {
+    this.seats.takeBack(client);
     this.setConnected(client, true);
+    this.state.players.get(client.sessionId).isOnStreet = true;
+    this.updateSeats();
+  }
+
+  // Lets the others go on if a player who has just dropped out does not come back soon.
+  goOnWithout(id) {
+    const player = this.state.players.get(id);
+    const wait = this.seats.getWait(id);
+    // They may have come back and dropped out again since then.
+    const isStillAway = () => wait !== null && this.seats.getWait(id) === wait;
+    this.clock.setTimeout(() => {
+      if (isStillAway()) player.isOnStreet = false;
+    }, ROOM.awayTime * 1000);
+    this.clock.setTimeout(() => {
+      if (!isStillAway() || this.state.phase !== PHASES.loading) return;
+      player.isReady = true;
+      this.driveWhenReady();
+    }, ROOM.awayLoadTime * 1000);
+  }
+
+  // Colyseus calls this for somebody who leaves, and also if the line broke while they were coming back.
+  async onLeave(client, code) {
+    if (code !== CloseCode.FAILED_TO_RECONNECT) {
+      this.removePlayer(client.sessionId);
+      return;
+    }
+    // Colyseus still has to finish the last time that it kept the seat.
+    await new Promise((resolve) => setImmediate(resolve));
+    this.onDrop(client);
   }
 
   // The room goes on without somebody who leaves, or who did not come back in time.
-  onLeave(client) {
-    this.state.players.delete(client.sessionId);
-    this.drivers.delete(client.sessionId);
+  removePlayer(id) {
+    if (!this.state.players.delete(id)) return;
+    this.seats.remove(id);
+    this.drivers.delete(id);
     // They stay in the result of a match that is over.
-    if (this.state.phase === PHASES.driving) this.match.leave(client.sessionId);
+    if (this.state.phase === PHASES.driving) this.match.leave(id);
     this.updateHost();
+    this.updateSeats();
     this.driveWhenReady();
   }
 
@@ -179,6 +212,12 @@ export class MatchRoom extends Room {
     player.isConnected = isConnected;
     this.updateHost();
     return true;
+  }
+
+  // Changes how long seats are kept, after the phase or who is there has changed.
+  updateSeats() {
+    const { phase, players } = this.state;
+    this.seats.updateLimits(phase, countConnected(players.values()));
   }
 
   // Makes somebody else the host if the host is gone.
@@ -248,6 +287,7 @@ export class MatchRoom extends Room {
       this.drivers.set(id, createDriver(map, player.vehicle, getNow()));
     });
     this.state.phase = PHASES.driving;
+    this.updateSeats();
     this.runMatch();
   }
 
@@ -275,7 +315,9 @@ export class MatchRoom extends Room {
     let lastTime = getNow();
     this.setTimestep(() => {
       const now = getNow();
-      const rickshaws = [...players.values()].map(unpackPlayer);
+      const rickshaws = [...players.values()]
+        .filter(({ isOnStreet }) => isOnStreet)
+        .map(unpackPlayer);
       this.street.advance(now - lastTime, { rickshaws });
       if (this.smoke) letSmokeIn({ smoke: this.smoke, players, match: this.match }, now);
       this.match.update(now - lastTime, this.getPlaces());
@@ -297,6 +339,7 @@ export class MatchRoom extends Room {
     // Without any step the clock of the room would stand still, and the next match would never begin.
     this.setTimestep(() => {});
     this.state.phase = PHASES.results;
+    this.updateSeats();
   }
 
   // Sends everything about the match again to a page that has just been loaded or reconnected.

@@ -426,6 +426,14 @@
   text-shadow: 0 1px 4px #000;
 }
 
+.line-note {
+  font-size: 0.8125rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.3rem;
+  background: rgb(22 20 15 / 75%);
+  text-shadow: none;
+}
+
 /* Shows the keys for a moment, then leaves the road clear. */
 .keys {
   position: fixed;

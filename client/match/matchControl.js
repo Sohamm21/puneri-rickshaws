@@ -33,6 +33,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
   let view = null;
   let heardAt = 0;
   let myId = null;
+  let awayIds = new Set();
   let hudAt = 0;
   // The way to the drop-off, from wayFinder.js, or null while nobody is on board.
   let way = null;
@@ -57,7 +58,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
     heardAt = getNow();
     // The first message after a reload could be one of the later ones.
     if (!view.players) return;
-    hud.show(view, myId);
+    showView();
     quotePanel.show(view.offer ?? null);
     onView(view);
   }
@@ -83,9 +84,19 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
     });
   }
 
-  // Says who the player is in a room.
-  function enterRoom(id) {
+  // Takes the room as in roomConnection.js: who the player is, and who has lost the connection.
+  function showRoom({ myId: id, players }) {
     myId = id;
+    const away = players.filter(({ isConnected }) => !isConnected).map((one) => one.id);
+    if (away.join() === [...awayIds].join()) return;
+    awayIds = new Set(away);
+    if (view?.players) showView();
+  }
+
+  // Shows the view, with a note at everybody who has lost the connection.
+  function showView() {
+    const players = view.players.map((one) => ({ ...one, isAway: awayIds.has(one.id) }));
+    hud.show({ ...view, players }, myId);
   }
 
   // Forgets the match.
@@ -93,6 +104,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
     local = null;
     view = null;
     way = null;
+    awayIds = new Set();
     quotePanel.show(null);
     onView(null);
   }
@@ -145,7 +157,7 @@ export function createMatchControl({ onView, onQuote, onAloneOver, onSmoked, onS
   return {
     prepare,
     startAlone,
-    enterRoom,
+    showRoom,
     receive,
     tell,
     move,

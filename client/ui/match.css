@@ -277,6 +277,19 @@
     transform: translateX(-50%);
     white-space: nowrap;
   }
+
+  /* It can stay for a while, so it leaves the road clear. */
+  .line-note {
+    top: auto;
+    bottom: calc(0.35rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Upright the credit of the map is down there, so it stands above the buttons. */
+@media (orientation: portrait) and (width <= 40rem) {
+  .line-note {
+    bottom: calc(17rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* The narrowest ones have no room for the money beside the time. */

@@ -1,4 +1,4 @@
-import { MOVES, ROOM, STREET } from './config.js';
+import { MOVES, STREET } from './config.js';
 import { unpackMove } from './moves.js';
 import { isNearLane } from './street/lanes.js';
 import { DEFAULT_VEHICLE, getBelievedSpeed } from './vehicles.js';
@@ -23,7 +23,7 @@ export function createTravelCheck(map, startTime, vehicle = DEFAULT_VEHICLE) {
   // Whether somebody can have got from one place to the other by now. Both are whole numbers of
   // moves.js, and `now` is in seconds on the clock of the server.
   function accept(from, to, now) {
-    const silence = Math.min(now - lastTime, ROOM.reconnectTime);
+    const silence = now - lastTime;
     lastTime = now;
     // Whoever lost the connection drives on meanwhile, so a long silence counts in full.
     const most = Math.max(silence, MOVES.lagTime) * fastest;

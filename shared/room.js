@@ -65,6 +65,12 @@ export function countConnected(players) {
   return [...players].filter(({ isConnected }) => isConnected).length;
 }
 
+// How many seconds the seat of somebody who lost the connection is kept. In a match it is theirs until the end, as
+// long as somebody else is still driving. A room that everybody has left has to close.
+export function getSeatTime(phase, connectedCount) {
+  return phase === PHASES.driving && connectedCount > 0 ? Infinity : ROOM.reconnectTime;
+}
+
 // Whether nobody has to be waited for. `players` lists { isReady }.
 export function isEverybodyReady(players) {
   const seats = [...players];

@@ -20,6 +20,8 @@ export const PlayerState = schema({
   // One of shared/vehicles.js, drawn anew for each match.
   vehicle: t.string(),
   isConnected: t.boolean(),
+  // Whether their vehicle is there for the others. It is taken away while they are gone for longer.
+  isOnStreet: t.boolean(),
   // Whether their page has loaded all that the mode of the room needs.
   isReady: t.boolean(),
   // Where they drive, in the whole numbers of shared/moves.js, and by whose clock.

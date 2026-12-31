@@ -8,6 +8,7 @@ import {
   cleanCode,
   cleanName,
   countConnected,
+  getSeatTime,
   createCode,
   makeNameUnique,
   PHASES
@@ -92,6 +93,15 @@ describe('the host', () => {
     expect(choose({ b: away }, 'a')).toBe('b');
     expect(choose({}, 'a')).toBe('');
     expect(countConnected([here, away, here])).toBe(2);
+  });
+});
+
+describe('the seat of somebody who lost the connection', () => {
+  it('is kept until the end of a match that others still drive in, and else for a while', () => {
+    expect(getSeatTime(PHASES.driving, 1)).toBe(Infinity);
+    expect(getSeatTime(PHASES.driving, 0)).toBe(ROOM.reconnectTime);
+    for (const phase of [PHASES.lobby, PHASES.loading, PHASES.results])
+      expect(getSeatTime(phase, 3)).toBe(ROOM.reconnectTime);
   });
 });
 

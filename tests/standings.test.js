@@ -90,6 +90,7 @@ describe('the board without teams', () => {
 
   it('has no leader and no crown while everybody has nothing', () => {
     const board = describeRanking(rank(0, 0, 0), 'a');
+    expect(board.players.every(({ isAway }) => isAway === false)).toBe(true);
     expect(board).toMatchObject({ leader: null, headline: ['Level'], between: '' });
     expect(board.players.map(({ rank: place }) => place)).toEqual([1, 1, 1]);
     expect(board.players.some(({ hasCrown }) => hasCrown)).toBe(false);
