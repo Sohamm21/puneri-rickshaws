@@ -14,7 +14,7 @@ export const SHOPS = [
   { distance: 384, side: 'east', name: 'Hotel Roopali', marathi: 'हॉटेल रुपाली', colour: '#0f5a4f', hasOwnBuilding: true },
   { distance: 536, side: 'east', name: 'Vaishali', marathi: 'वैशाली', colour: '#0f4d2a', hasOwnBuilding: true },
   { distance: 588, side: 'east', name: "Haldiram's", marathi: 'हल्दीराम', colour: '#a3161d', hasOwnBuilding: true },
-  { distance: 603, side: 'east', name: "Venky's Xprs", marathi: 'व्हेंकीज एक्स्प्रेस', colour: '#a32a10', stock: 'dining' },
+  { distance: 603, side: 'east', name: 'Tandoori Corner', marathi: 'तंदुरी कॉर्नर', colour: '#a32a10', stock: 'dining' },
   { distance: 617, side: 'east', name: 'Subway', marathi: 'सबवे', colour: '#0c6138', stock: 'dining' },
   { distance: 672, side: 'east', name: 'Pizza Hut', marathi: 'पिझ्झा हट', colour: '#9c1420', stock: 'dining' },
   { distance: 685, side: 'east', name: 'Cafe Coffee Day', marathi: 'कॅफे कॉफी डे', colour: '#641a3c', stock: 'dining' },
