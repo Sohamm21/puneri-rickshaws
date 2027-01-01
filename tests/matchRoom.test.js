@@ -372,6 +372,40 @@ describe('match room', () => {
     return heard;
   }
 
+  it('blinds a rival with the upper beam, and lets nobody flash again at once', async () => {
+    const { host, friend } = await startDriving();
+    const [flasher, blinded] = [follow(host), follow(friend)];
+    const rival = getPlace(friend, friend);
+    const from = getPlace(friend, host);
+    const behind = {
+      ...rival,
+      x: rival.x + 6 * Math.sin(rival.yaw),
+      z: rival.z + 6 * Math.cos(rival.yaw)
+    };
+    for (let i = 1; i <= 10; i++) {
+      const x = lerp(from.x, behind.x, i / 10);
+      const z = lerp(from.z, behind.z, i / 10);
+      host.send('move', packMove({ ...behind, x, z }, i / 10));
+      await pause(100);
+    }
+    // Whom it hit is not for the page to say.
+    host.send('flash', friend.sessionId);
+    host.send('flash');
+    await waitFor(() =>
+      expect(blinded.events).toContainEqual({
+        type: 'blinded',
+        name: 'Raju',
+        side: 'mirrors',
+        mood: null
+      })
+    );
+    await waitFor(() =>
+      expect(flasher.events).toContainEqual({ type: 'blindHit', names: ['Asha'] })
+    );
+    await waitFor(() => expect(friend.state.players.get(host.sessionId).flashes).toBe(1));
+    await Promise.all([host.leave(), friend.leave()]);
+  });
+
   it('runs a match with passengers, a result and a way back to the lobby', async () => {
     const usualLength = MATCH.length;
     const usualStretch = PASSENGERS.firstStretch;

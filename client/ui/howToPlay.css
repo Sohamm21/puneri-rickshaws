@@ -17,6 +17,24 @@
   font: var(--type-normal) / var(--line-height) var(--text-font);
 }
 
+/* How high the fade at the lower edge is. Without anything to scroll the animation does not run, and it stays 0. */
+@property --more-below {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes reach-end {
+  0%,
+  60% {
+    --more-below: 2rem;
+  }
+
+  100% {
+    --more-below: 0rem;
+  }
+}
+
 /* A closed dialog has to stay hidden. */
 .how[open] {
   display: grid;
@@ -235,10 +253,19 @@ html:not(.has-touch) .how-touch {
     margin-top: 0;
   }
 
-  /* Only a page that the bars of a browser make very low needs to be moved. */
+  /* A phone held sideways is too low for all the notes. */
   .how-parts {
-    overflow-y: auto;
-    scrollbar-width: none;
+    overflow: hidden auto;
+    scrollbar-gutter: stable;
+  }
+
+  /* Phones hide the scrollbar, so the lower edge fades for as long as there is more below. */
+  @supports (animation-timeline: scroll()) {
+    .how-parts {
+      mask-image: linear-gradient(#000 calc(100% - var(--more-below)), transparent);
+      animation: reach-end linear;
+      animation-timeline: scroll(self);
+    }
   }
 
   .how-part.is-rules {

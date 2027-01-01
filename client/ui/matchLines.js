@@ -116,6 +116,22 @@ const SPIT_HITS = [
   (name) => `Got ${name}! Right in the face.`,
   (name) => `${name} is brown now. Sundar!`
 ];
+const BLINDED = {
+  front: [
+    (name) => `${name}’s upper beam! You can’t see a thing.`,
+    (name) => `Upper beam from ${name}! Dipper, bhau, dipper!`
+  ],
+  mirrors: [(name) => `${name}’s upper beam is in your mirrors.`]
+};
+const BLIND_HITS = [
+  (names) => `${names} can’t see a thing now.`,
+  (names) => `Upper beam on ${names}. Good evening!`
+];
+const BULB_BLOWN = [
+  'Phut! The bulb has blown. It wasn’t a disco light.',
+  'Bulb gone! Too much upper beam, too little brain.',
+  'The bulb has blown. A new one is coming, on Pune time.'
+];
 const REFILLED = ['“Regular customer! Three more, bhau.”', 'Pocket full of gutka again.'];
 const NO_GUTKA = 'No gutka left! Stop at a paan stall, the green leaf on the map.';
 const TEAM_CLOSE = {
@@ -169,7 +185,9 @@ export function describeEvent({
   name,
   team,
   isOwn,
-  goal
+  goal,
+  side,
+  names
 }) {
   if (type === 'goalSet') return `Your target: ${describeGoal(goal)}. Chala!`;
   if (type === 'goalClose') return GOAL_CLOSE[goal.kind];
@@ -184,6 +202,9 @@ export function describeEvent({
   if (type === 'smoked') return describeSmoke(mood);
   if (type === 'spatOn') return describeSpit(mood);
   if (type === 'spitHit') return pick(SPIT_HITS)(name);
+  if (type === 'blinded') return pick(BLINDED[side])(name);
+  if (type === 'blindHit') return pick(BLIND_HITS)(names.join(' and '));
+  if (type === 'bulbBlown') return pick(BULB_BLOWN);
   if (type === 'refilled') return pick(REFILLED);
   if (type === 'noGutka') return NO_GUTKA;
   if (type === 'left') return `${name} left the match.`;

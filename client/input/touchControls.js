@@ -1,26 +1,38 @@
-import { findNearestPad, getPadControls } from './drivingPads.js';
+import { findPad, getPadControls } from './drivingPads.js';
 
-// The buttons in `box` with a `data-pad`, for one thumb that holds them and slides between them.
-function createPads(box) {
+// Pixels around each button that still belong to it.
+const TOUCH_MARGIN = 4;
+
+// The buttons in `box` with a `data-pad`, for one thumb that holds them and slides between them. `onEnter` is called
+// with the name of a pad when a thumb comes onto it.
+function createPads(box, onEnter = () => {}) {
   const pads = [...box.querySelectorAll('[data-pad]')];
-  // The pad under each finger.
+  // The name of the pad under each finger.
   const held = new Map();
 
   function show() {
     const names = [...held.values()];
-    for (const pad of pads) pad.classList.toggle('is-held', names.includes(pad));
+    for (const pad of pads)
+      pad.classList.toggle('is-held', names.includes(pad.dataset.pad));
   }
 
   // Finds the pad for a finger that went down or moved.
   function follow({ pointerId, clientX, clientY }) {
-    const middles = pads.map((pad) => {
+    const places = pads.map((pad) => {
       const { left, top, width, height } = pad.getBoundingClientRect();
-      return { x: left + width / 2, y: top + height / 2 };
+      return {
+        name: pad.dataset.pad,
+        x: left + width / 2,
+        y: top + height / 2,
+        radius: width / 2 + TOUCH_MARGIN
+      };
     });
-    const pad = pads[findNearestPad({ x: clientX, y: clientY }, middles)];
-    if (held.get(pointerId) === pad) return;
-    held.set(pointerId, pad);
+    const before = held.get(pointerId);
+    const name = findPad({ x: clientX, y: clientY }, places, before);
+    if (name === before) return;
+    held.set(pointerId, name);
     show();
+    onEnter(name);
   }
 
   box.addEventListener('pointerdown', (event) => {
@@ -52,7 +64,7 @@ function createPads(box) {
   document.addEventListener('visibilitychange', release);
 
   return {
-    getHeld: () => [...held.values()].map((pad) => pad.dataset.pad),
+    getHeld: () => [...held.values()],
     release
   };
 }
@@ -66,15 +78,18 @@ function createTouchButton(id, onPress) {
   });
 }
 
-// Driving with two thumbs: forward and back on the left, and the steering on the right. `onHorn`,
-// `onTrick` and `onView` are called once per touch. The rest of the screen turns the camera, as in cameraDrag.js.
-export function createTouchControls({ onHorn, onTrick, onView }) {
+// Driving with two thumbs: forward and back on the left, and the steering with the horn on the right. `onHorn`,
+// `onTrick`, `onFlash` and `onView` are called once per touch. The rest of the screen turns the camera, as in cameraDrag.js.
+export function createTouchControls({ onHorn, onTrick, onFlash, onView }) {
   const box = document.getElementById('touch');
-  const thumbs = ['touch-steer', 'touch-drive'].map((id) =>
-    createPads(document.getElementById(id))
-  );
-  createTouchButton('touch-horn', onHorn);
+  const thumbs = [
+    createPads(document.getElementById('touch-steer'), (name) => {
+      if (name === 'horn') onHorn();
+    }),
+    createPads(document.getElementById('touch-drive'))
+  ];
   createTouchButton('touch-trick', onTrick);
+  createTouchButton('touch-beam', onFlash);
   createTouchButton('touch-view', onView);
   // A long touch would open a menu of the browser.
   box.addEventListener('contextmenu', (event) => event.preventDefault());

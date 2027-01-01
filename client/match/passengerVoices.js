@@ -9,9 +9,14 @@ function findMoment({ type, reason, mood = null, tip = 0 }) {
   // Without a mood nobody sits in the back.
   if (type === 'smoked' && mood !== null) return 'cough';
   if (type === 'spatOn' && mood !== null) return 'disgust';
+  if (type === 'blinded' && mood !== null) return 'dazzled';
   if (type === 'tooHigh') return 'tooMuch';
   if (type === 'walkedOff') return 'decline';
   if (type === 'paid' && tip > 0) return 'happy';
+  if (type === 'ownHorn') return 'ownHorn';
+  if (type === 'honkedAt') return 'rivalHorn';
+  if (type === 'cancelled' && (reason === 'horn' || reason === 'rivalHorn'))
+    return 'getOff';
   return null;
 }
 
@@ -21,18 +26,19 @@ function findMoment({ type, reason, mood = null, tip = 0 }) {
 export function createPassengerVoices({ getPassenger, isWoman, isOnBike, getNow, play }) {
   // Whoever was on board last. They are gone from the match before it tells why.
   let lastPassenger = null;
-  let nextComplaint = -Infinity;
+  // By what it is about: 'bump' or 'horn'.
+  const nextComplaints = new Map();
 
   function shout(moment, isByWoman, isInterrupting = false) {
     play({ moment, isWoman: isByWoman, isOnBike: isOnBike(), isInterrupting });
   }
 
-  // Complains about a pothole or a speed breaker, but not about each of them.
-  function complain(speaker) {
+  // Shouts about something that happens often, but not each time. `topic` is 'bump' or 'horn'.
+  function complain(topic, speaker, moment = topic) {
     const now = getNow();
-    if (now < nextComplaint) return;
-    nextComplaint = now + VOICES.bumpRepeat;
-    shout('bump', isWoman(speaker));
+    if (now < (nextComplaints.get(topic) ?? -Infinity)) return;
+    nextComplaints.set(topic, now + VOICES.repeat[topic]);
+    shout(moment, isWoman(speaker));
   }
 
   return {
@@ -43,8 +49,10 @@ export function createPassengerVoices({ getPassenger, isWoman, isOnBike, getNow,
       const speaker = event.kind ?? lastPassenger;
       const moment = findMoment(event);
       if (!moment || !speaker) return;
-      if (moment === 'bump') complain(speaker);
-      else shout(moment, isWoman(speaker));
+      if (moment === 'bump') complain('bump', speaker);
+      else if (moment === 'ownHorn' || moment === 'rivalHorn')
+        complain('horn', speaker, moment);
+      else shout(moment, isWoman(speaker), moment === 'getOff');
     },
     // The bike went over. Without a passenger it is the rider who shouts.
     fall() {
@@ -59,7 +67,7 @@ export function createPassengerVoices({ getPassenger, isWoman, isOnBike, getNow,
     // A wheel went over a speed breaker. `hardness` is as in suspension.js.
     hitBreaker(hardness) {
       const passenger = getPassenger();
-      if (passenger && hardness >= VOICES.breakerHardness) complain(passenger);
+      if (passenger && hardness >= VOICES.breakerHardness) complain('bump', passenger);
     }
   };
 }

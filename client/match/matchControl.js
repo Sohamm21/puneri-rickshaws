@@ -17,14 +17,15 @@ const getNow = () => performance.now() / 1000;
 // Joins a match with what the player sees of it, whether the room server runs it or, for somebody
 // alone, this page. `onView` gets every new view, or null when there is no match any more, `onQuote`
 // the quote that a player in a room asks for, `onAloneOver` is called at the end of a match
-// alone, `onSmoked` when the player's auto drives into the smoke of a bike, `onSpatOn` when gutka lands on their bike, and
-// `onEvent` gets every event of the match.
+// alone, `onSmoked` when the player's auto drives into the smoke of a bike, `onSpatOn` when gutka lands on their bike,
+// `onBlinded` when the upper beam of a rival dazzles them, with its side of shared/upperBeam.js, and `onEvent` gets every event of the match.
 export function createMatchControl({
   onView,
   onQuote,
   onAloneOver,
   onSmoked,
   onSpatOn,
+  onBlinded,
   onEvent = () => {}
 }) {
   const hud = createMatchHud();
@@ -83,6 +84,7 @@ export function createMatchControl({
     if (event.type === 'paid') playMoneySound();
     if (event.type === 'smoked') onSmoked();
     if (event.type === 'spatOn') onSpatOn();
+    if (event.type === 'blinded') onBlinded(event.side);
   }
 
   // Starts a match for somebody who drives alone, a `player` with { name, vehicle }.

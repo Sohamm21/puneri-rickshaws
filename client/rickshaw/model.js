@@ -191,6 +191,9 @@ export function createRickshawModel({
     showFromInside,
     // How much soot the driver sees on the windscreen, from 0 to 1.
     setSoot: cockpit?.setSoot,
-    setNightfall
+    setNightfall,
+    // Raises the beam on the road, from 0 to 1, and says where its lamps are. See upperBeams.js.
+    setUpperBeam: headlight.setUpperBeam,
+    getHeadlamps: headlight.getLamps
   };
 }

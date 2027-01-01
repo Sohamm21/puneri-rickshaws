@@ -82,7 +82,7 @@ function listRivals({ state, sessionId }) {
     .filter(([id]) => id !== sessionId)
     .map(([id, player]) => {
       const { name, plate, horn, horns, bangs, falls, fallSide, smokes, spits } = player;
-      const { isOnStreet } = player;
+      const { isOnStreet, flashes } = player;
       const { time, x, z, yaw, speed, steer, tilt } = player;
       return {
         id,
@@ -98,6 +98,7 @@ function listRivals({ state, sessionId }) {
         fallSide,
         smokes,
         spits,
+        flashes,
         move: { time, x, z, yaw, speed, steer, tilt }
       };
     });
@@ -291,6 +292,10 @@ function wrapRoom(
     // Says that the gutka landed on the player with this `id`.
     spitAt(id) {
       if (isOpen()) room.send('spitHit', id);
+    },
+    // Lets the others see the upper beam of this player, and the server judge whom it blinds.
+    flash() {
+      if (isOpen()) room.send('flash');
     },
     // Says that this player's bike fell to a `side`, 1 for right and -1 for left.
     fall(side) {

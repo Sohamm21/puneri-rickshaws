@@ -53,7 +53,13 @@ export function createDrivingLights(count) {
     for (const lamp of lamps) {
       place.fromArray(lamp).applyMatrix4(matrix);
       middle.addScaledVector(place, 1 / lamps.length);
-      glow.add(place, { colour, size: FRONT.size, strength, facing: ahead });
+      glow.add(place, {
+        colour,
+        size: FRONT.size,
+        strength,
+        facing: ahead,
+        height: lamp[1]
+      });
       if (inAir > 0) beams.add(place, vehicle.yaw, { colour, strength: inAir });
     }
     const onRoad = nightfall * POOL.strength * getShareLeft(distance, POOL.fade);
@@ -72,7 +78,7 @@ export function createDrivingLights(count) {
     for (const lamp of lights.rear) {
       place.fromArray(lamp).applyMatrix4(matrix);
       const colour = isBraking ? BRAKING : RED;
-      glow.add(place, { colour, size: look.size, strength, facing });
+      glow.add(place, { colour, size: look.size, strength, facing, height: lamp[1] });
     }
   }
 

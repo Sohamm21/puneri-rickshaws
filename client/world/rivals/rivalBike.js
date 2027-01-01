@@ -73,7 +73,8 @@ function createFarModel() {
     setNightfall(amount) {
       headlamp.setNightfall(amount);
       tailGlow.setNightfall(amount);
-    }
+    },
+    getHeadlamps: headlamp.getLamps
   };
 }
 
@@ -146,6 +147,8 @@ export function createRivalBike(surroundings) {
       far.setLook(look);
     },
     getPipeEnd: model.getPipeEnd,
+    // Where the lamp of the model that is shown now is, as from createLampReader.
+    getHeadlamps: () => (far.root.visible ? far : model).getHeadlamps(),
     setNightfall(amount) {
       model.setNightfall(amount);
       far.setNightfall(amount);

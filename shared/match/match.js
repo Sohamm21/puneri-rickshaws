@@ -384,6 +384,19 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     if (hasEnough) cancel(driver, 'gutka');
   }
 
+  // The upper beam of the driver `by` blinds others, as already judged by somebody else. `hits` are { id, side }, with a
+  // side of shared/upperBeam.js. It costs them neither mood nor money.
+  function blind(hits, by) {
+    const flasher = drivers.get(by);
+    const blinded = hits.filter(({ id }) => drivers.has(id));
+    if (!flasher || blinded.length === 0 || isOver()) return;
+    for (const { id, side } of blinded) {
+      const { trip } = drivers.get(id);
+      tell(id, 'blinded', { name: flasher.name, side, mood: trip && trip.mood });
+    }
+    tell(by, 'blindHit', { names: blinded.map(({ id }) => drivers.get(id).name) });
+  }
+
   // Lets the passenger of a driver hear a horn that is too much for them: that of their own driver, or of the rival `by`.
   function annoy(driver, by = null) {
     const { trip } = driver;
@@ -571,6 +584,7 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     smoke,
     spit,
     spitAt,
+    blind,
     leave,
     takeEvents,
     getView,

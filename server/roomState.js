@@ -42,6 +42,8 @@ export const PlayerState = schema({
   smokes: t.uint8(),
   // How often an auto driver has spat gutka.
   spits: t.uint8(),
+  // How often they have flashed their upper beam.
+  flashes: t.uint8(),
   // How many matches they have won since somebody last got the title, and whether they have it, as in shared/series.js.
   wins: t.uint8(),
   isChampion: t.boolean()

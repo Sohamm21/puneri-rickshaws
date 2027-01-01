@@ -7,7 +7,8 @@ import {
   MATCH,
   PASSENGERS,
   SERIES,
-  TEAMS
+  TEAMS,
+  UPPER_BEAM
 } from '../../shared/config.js';
 import { MODES } from '../../shared/modes.js';
 import { CHAMPION } from './seriesLines.js';
@@ -44,10 +45,10 @@ const describeMood = (troubles) => ({
   text: `Above ${PASSENGERS.tip.above}% they tip ${formatMoney(PASSENGERS.tip.amount)}. ${troubles} cost mood. At zero, or if you run somebody over, they leave without paying.`
 });
 
-// What the horn does to passengers, and what several matches are for. The same in both modes.
-const HORN = {
-  title: 'Honk them out',
-  text: `Honk beside rivals to annoy their passenger. More than ${HONKING.free} honks in ${HONKING.window} seconds annoy your own.`
+// What the horn and the upper beam do to others, and what several matches are for. The same in both modes.
+const HORN_AND_BEAM = {
+  title: 'Horn and upper beam',
+  text: `Honks annoy a rival’s passenger, but more than ${HONKING.free} in ${HONKING.window} seconds annoy yours. The beam blinds rivals for ${UPPER_BEAM.front.time} seconds. ${UPPER_BEAM.bulb.flashes} flashes within ${UPPER_BEAM.bulb.window} seconds blow the bulb.`
 };
 const TITLE = {
   title: CHAMPION,
@@ -62,7 +63,7 @@ export const RULES = {
     steps: STEPS,
     notes: [
       describeMood('Potholes, crashes and being late'),
-      HORN,
+      HORN_AND_BEAM,
       {
         title: 'Two autos, one passenger',
         text: `Take turns to go lower, or give up. Say nothing for ${BARGAIN.turnTime} seconds and you are out.`
@@ -88,7 +89,7 @@ export const RULES = {
         text: 'You are faster. Bang to leave black smoke, which slows autos down. Wipe off gutka to see again.'
       },
       describeMood('Potholes, crashes, delays, smoke and gutka'),
-      HORN,
+      HORN_AND_BEAM,
       TITLE
     ]
   }
@@ -109,6 +110,7 @@ export const KEY_GROUPS = [
     controls: [
       { keys: ['1–4'], action: 'Choose a price' },
       { keys: ['Q'], action: 'Auto: spit. Bike: bang' },
+      { keys: ['F'], action: 'Upper beam, blinds rivals' },
       { keys: ['R'], action: 'Bike: wipe off gutka' }
     ]
   },
@@ -134,8 +136,8 @@ export const TOUCHES = [
   { icons: ['forward', 'back'], action: 'Drive, brake and reverse' },
   { icons: ['left', 'right'], action: 'Steer. Brake as well to slide' },
   { icons: ['horn'], action: 'Horn, moves traffic' },
-  { icons: ['spit'], action: 'Auto: spit gutka' },
-  { icons: ['bang'], action: 'Bike: bang' },
+  { icons: ['spit', 'bang'], action: 'Auto: spit. Bike: bang' },
+  { icons: ['beam'], action: 'Upper beam, blinds rivals' },
   { icons: ['chat'], action: 'Sounds for everybody' },
   { icons: ['view'], action: 'Change the view' },
   { icons: ['map'], action: 'Tap the small map: big map' }

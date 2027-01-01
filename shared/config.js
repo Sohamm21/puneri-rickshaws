@@ -477,6 +477,7 @@ export const RIVALS = {
   horn: { halfVolumeDistance: 14, reach: 120 },
   bang: { halfVolumeDistance: 16, reach: 150 },
   spit: { halfVolumeDistance: 6, reach: 30 },
+  flash: { halfVolumeDistance: 5, reach: 25 },
   // The clatter of a scooter that one of them has knocked over.
   crash: { halfVolumeDistance: 10, reach: 45 }
 };
@@ -627,9 +628,13 @@ export const POTHOLES = {
 };
 
 // What passengers shout. `pause` is how many seconds it stays quiet after one, `breakerHardness` how hard a speed
-// breaker has to be hit, as in suspension.js, and `bumpRepeat` how long they put up with the next potholes and speed
-// breakers without a word.
-export const VOICES = { pause: 0.8, breakerHardness: 0.3, bumpRepeat: 12 };
+// breaker has to be hit, as in suspension.js, and `repeat` how long they put up with the next potholes and speed
+// breakers, or horns, without a word.
+export const VOICES = {
+  pause: 0.8,
+  breakerHardness: 0.3,
+  repeat: { bump: 12, horn: 8 }
+};
 
 // Metres. A bump is as long as `bumpLength` and `height` high in its middle, and rumble strips are
 // several of them, `spacing` apart.
@@ -2013,6 +2018,29 @@ export const GUTKA = {
   stain: { time: 7, fadeTime: 2, wipes: 4, wipeTime: 0.16 },
   // Where the mouth of a driver who leans out is, to the right, up and to the front of the middle of his auto.
   mouth: { right: 0.9, up: 1.2, front: 0.4 }
+};
+
+// The upper beam, which blinds rivals in a room. Times are in seconds, distances in metres and angles in radians.
+export const UPPER_BEAM = {
+  // How long one flash lasts, and the least time from its start to the start of the next one.
+  time: 0.8,
+  pause: 10,
+  // So many flashes within `window` blow the bulb, and then it takes `wait` until the next one.
+  bulb: { flashes: 3, window: 45, wait: 30 },
+  // Whom the light reaches: how far away, and how far to either side of straight ahead.
+  reach: 25,
+  halfAngle: Math.PI / 12,
+  // How far the front, or for the mirrors the back, of a rival may be turned away from the light to still dazzle them.
+  facing: Math.PI / 3,
+  // How long a rival is blinded and how strongly, from 0 to 1, by where they see the light.
+  front: { time: 2, strength: 1 },
+  mirrors: { time: 1, strength: 0.8 },
+  // After a flash in the eyes nobody can blind the same rival for so long.
+  safeTime: 8,
+  // The server allows this much less than the waits and the window, because messages do not take equally long.
+  slack: 0.5,
+  // The glare on the view: how long it takes to fade, and how much weaker it is by day.
+  glare: { fadeTime: 0.5, dayShare: 0.65 }
 };
 
 // Pixels for each point of the screen. How many there are at first is in QUALITY. When the usual

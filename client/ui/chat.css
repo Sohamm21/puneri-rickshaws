@@ -124,24 +124,15 @@
 
 /* Held upright the top is full, so it stands above the thumb that drives. */
 @media (orientation: portrait) and (width <= 40rem) {
-  .has-touch {
-    --above-thumbs: calc(
-      env(safe-area-inset-bottom) + 1.6rem + 2 * clamp(4rem, 20vmin, 5.25rem) + 1.4rem
-    );
-  }
-
   .has-touch .chat-button {
     top: auto;
     right: auto;
-    bottom: var(--above-thumbs);
-    left: calc(
-      var(--thumb-room) + env(safe-area-inset-left) +
-        (clamp(4rem, 20vmin, 5.25rem) - 3rem) / 2
-    );
+    bottom: var(--above-left-thumb);
+    left: calc(var(--left-thumb) + (var(--forward) - 3rem) / 2);
   }
 
   .has-touch .chat-menu {
     top: auto;
-    bottom: calc(var(--above-thumbs) + 3.5rem);
+    bottom: calc(var(--above-left-thumb) + 3.5rem);
   }
 }

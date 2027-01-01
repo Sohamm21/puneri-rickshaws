@@ -72,6 +72,7 @@ export function createRivalStage({
     getBodies: () => rivals?.getBodies() ?? [],
     getPeopleOnRoad: () => rivals?.getPeopleOnRoad() ?? [],
     knock: (id, velocity) => rivals?.knock(id, velocity),
+    getFlashing: () => rivals?.getFlashing() ?? [],
     draw: (...view) => rivals?.draw(...view),
     setNightfall: (amount) => rivals?.setNightfall(amount)
   };

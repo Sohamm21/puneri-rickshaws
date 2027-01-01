@@ -419,6 +419,24 @@
   }
 }
 
+/* The packets of gutka go below the time, or they would lie behind the button for the view. */
+@media (orientation: portrait) and (22rem < width <= 40rem) {
+  .hud-score:has(.hud-gutka:not([hidden])) {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    row-gap: 0.1rem;
+  }
+
+  .hud-gutka {
+    grid-column: 1 / -1;
+  }
+
+  .hud-gutka span {
+    height: 0.8rem;
+  }
+}
+
 /* The narrowest ones have no room for the money beside the time. */
 @media (orientation: portrait) and (width <= 22rem) {
   .hud-score {

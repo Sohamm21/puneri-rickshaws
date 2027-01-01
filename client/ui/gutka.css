@@ -51,10 +51,8 @@
 
 /* Above the thumb that drives, which only has to go up a little. */
 .has-touch .gutka-wipe {
-  bottom: calc(
-    env(safe-area-inset-bottom) + 1.6rem + 2 * clamp(4rem, 20vmin, 5.25rem) + 1.5rem
-  );
-  left: calc(var(--thumb-room) + env(safe-area-inset-left));
+  bottom: var(--above-left-thumb);
+  left: var(--left-thumb);
   padding: 0.8rem 1.2rem;
   transform: none;
 }

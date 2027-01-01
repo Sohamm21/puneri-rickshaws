@@ -264,7 +264,10 @@ export function createBikeModel({ riderDetail = 'close', getGroundHeight = null 
     // Paints a number of shared/numberPlates.js on its plates.
     setPlate: labels.setPlate,
     setLook,
-    setNightfall
+    setNightfall,
+    // Raises the beam on the road, from 0 to 1, and says where its lamp is. See upperBeams.js.
+    setUpperBeam: headlamp.setUpperBeam,
+    getHeadlamps: headlamp.getLamps
   };
 }
 

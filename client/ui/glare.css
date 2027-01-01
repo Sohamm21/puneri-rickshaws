@@ -1,0 +1,59 @@
+/* The upper beam of a rival in the player's eyes, over the street and below all that has to be read. Only its
+   opacity changes, which costs a phone nothing. */
+.glare {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.glare[hidden] {
+  display: none;
+}
+
+/* The two lamps melt into one light near the horizon, and a veil lies over the rest. It is thinner at the bottom
+   corners, where the edges of the road stay just visible. */
+.glare[data-side='front'] {
+  background:
+    radial-gradient(
+      38vmax 30vmax at 50% 46%,
+      rgb(255 253 244 / 100%) 0%,
+      rgb(255 251 236 / 97%) 22%,
+      rgb(255 246 220 / 74%) 42%,
+      rgb(255 240 203 / 34%) 68%,
+      rgb(255 236 194 / 0%) 100%
+    ),
+    radial-gradient(
+      95vmax 9vmax at 50% 46%,
+      rgb(255 248 228 / 60%) 0%,
+      rgb(255 243 214 / 26%) 45%,
+      rgb(255 240 206 / 0%) 100%
+    ),
+    radial-gradient(
+      95vmax 75vmax at 50% 44%,
+      rgb(255 243 214 / 84%) 0%,
+      rgb(255 239 205 / 66%) 45%,
+      rgb(252 231 192 / 44%) 100%
+    );
+}
+
+/* From behind it comes out of the two mirrors and only hazes what is ahead. */
+.glare[data-side='mirrors'] {
+  background:
+    radial-gradient(
+      46vmax 34vmax at 9% 42%,
+      rgb(255 253 244 / 100%) 0%,
+      rgb(255 248 226 / 72%) 24%,
+      rgb(255 240 204 / 28%) 58%,
+      rgb(255 236 194 / 0%) 100%
+    ),
+    radial-gradient(
+      46vmax 34vmax at 91% 42%,
+      rgb(255 253 244 / 100%) 0%,
+      rgb(255 248 226 / 72%) 24%,
+      rgb(255 240 204 / 28%) 58%,
+      rgb(255 236 194 / 0%) 100%
+    ),
+    linear-gradient(rgb(255 236 196 / 26%), rgb(255 232 190 / 18%));
+}

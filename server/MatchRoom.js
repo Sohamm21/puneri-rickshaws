@@ -20,6 +20,7 @@ import {
   ROOM_ERRORS
 } from '../shared/room.js';
 import { countWins, findWinners, startNextSeries } from '../shared/series.js';
+import { createClearDistance } from '../shared/street/outlines.js';
 import { findStartSlots } from '../shared/street/startSlots.js';
 import { createSmokeClouds } from '../shared/smokeClouds.js';
 import { packKnockdown, readKnockdown } from '../shared/people/knockdownMessage.js';
@@ -37,11 +38,13 @@ import { releaseCode, reserveCode } from './roomCodes.js';
 import { LookState, PlayerState, RoomState } from './roomState.js';
 import { createRoomStreet } from './roomStreet.js';
 import { createSeats } from './seats.js';
+import { letBeamsBlind, letFlash } from './upperBeam.js';
 
 const DEFAULT_NAME = 'Rickshawala';
 // Built once, before anybody plays, because it takes a second or two.
 const map = loadMap();
 const startSlots = findStartSlots(map, ROOM.maxPlayers);
+const getClearDistance = createClearDistance(map.buildings);
 
 // Seconds on a clock that never jumps.
 const getNow = () => performance.now() / 1000;
@@ -93,6 +96,7 @@ export class MatchRoom extends Room {
     this.onMessage('bang', (client) => letBang(this.getParts(client), getNow()));
     this.onMessage('spit', (client) => letSpit(this.getParts(client), getNow()));
     this.onMessage('spitHit', (client, id) => this.spitAt(client, id));
+    this.onMessage('flash', (client) => letFlash(this.getParts(client), getNow()));
     this.onMessage('fall', (client, side) =>
       letFall(this.getParts(client), side, getNow())
     );
@@ -139,6 +143,7 @@ export class MatchRoom extends Room {
     player.falls = 0;
     player.smokes = 0;
     player.spits = 0;
+    player.flashes = 0;
     player.wins = 0;
     player.isChampion = false;
     players.set(client.sessionId, player);
@@ -327,6 +332,7 @@ export class MatchRoom extends Room {
         .map(unpackPlayer);
       this.street.advance(now - lastTime, { rickshaws });
       if (this.smoke) letSmokeIn({ smoke: this.smoke, players, match: this.match }, now);
+      this.blindRivals(now);
       this.match.update(now - lastTime, this.getPlaces());
       lastTime = now;
       this.broadcastBytes('street', this.street.pack());
@@ -423,6 +429,16 @@ export class MatchRoom extends Room {
     const other = this.clients.find(({ sessionId }) => sessionId === id);
     if (!other || other === client || !hasTeams(this.state.mode)) return;
     letSpitHit(this.getParts(client), this.getParts(other), getNow());
+  }
+
+  // Lets every upper beam that is on now blind the rivals in it.
+  blindRivals(now) {
+    const { drivers, match, state } = this;
+    const { players, mode } = state;
+    letBeamsBlind(
+      { players, drivers, match, hasTeams: hasTeams(mode), getClearDistance },
+      now
+    );
   }
 
   // Tells a player whose bike lies on the road that somebody drove into it.

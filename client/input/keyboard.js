@@ -10,6 +10,7 @@ const KEY_ACTIONS = {
   Space: 'brake',
   KeyE: 'horn',
   KeyQ: 'trick',
+  KeyF: 'flash',
   KeyR: 'wipe',
   KeyV: 'view',
   KeyM: 'map'
@@ -20,12 +21,13 @@ function getDirection(actions, positive, negative) {
   return Math.sign(actions.lastIndexOf(positive) - actions.lastIndexOf(negative));
 }
 
-// Driving with the keyboard. `onHorn`, `onTrick`, `onWipe`, `onView` and `onMap` are called once per press. It
-// starts switched off, so keys typed into a menu do not drive.
-export function createKeyboard({ onHorn, onTrick, onWipe, onView, onMap }) {
+// Driving with the keyboard. `onHorn`, `onTrick`, `onFlash`, `onWipe`, `onView` and `onMap` are called once per
+// press. It starts switched off, so keys typed into a menu do not drive.
+export function createKeyboard({ onHorn, onTrick, onFlash, onWipe, onView, onMap }) {
   const onPress = {
     horn: onHorn,
     trick: onTrick,
+    flash: onFlash,
     wipe: onWipe,
     view: onView,
     map: onMap
