@@ -1213,16 +1213,16 @@ export const RICKSHAW = {
   wheelRadius: 0.22,
   rearWheelX: 0.55,
 
-  // As fast as it can ever go, 60 km/h, which takes a long clean stretch. `usualSpeed` is reached within
+  // As fast as it can ever go, 60 km/h, which takes a clean stretch. `usualSpeed` is reached within
   // seconds, and steering, tilt, drift and potholes are made for it.
   maxSpeed: 16.7,
   usualSpeed: 14,
   maxReverseSpeed: 4,
   acceleration: 6,
   // Between these speeds it changes into top gear. There the engine only has a little more push than the
-  // air holds back, which grows with the square of the speed: `drag` for each kilogram. Real autos have
-  // about half of that, but everything in the game speeds up about twice as quickly.
-  topGear: { from: 13, to: 14.6, drag: 0.0035 },
+  // air holds back, which grows with the square of the speed: `drag` for each kilogram. It is more than that of a
+  // real auto, so that the speed can be felt growing on a short street: 59 km/h within about 9 seconds.
+  topGear: { from: 13, to: 14.6, drag: 0.01 },
   // What the tyres scrub off in a bend, in metres per second squared: nothing up to `from` of sideways
   // acceleration, and `most` at `full`, which is the hardest turn at speed.
   cornering: { from: 3, full: 12, most: 2.5 },
@@ -1423,7 +1423,7 @@ export const BIKE = {
   acceleration: 8,
   // Share of its acceleration that is left at its usual speed.
   topPull: 0.4,
-  topGear: { from: 16.5, to: 18.2, drag: 0.0035 },
+  topGear: { from: 16.5, to: 18.2, drag: 0.006 },
   cornering: { from: 3, full: 11.5, most: 2.5 },
   braking: 10,
   coasting: 2.5,
