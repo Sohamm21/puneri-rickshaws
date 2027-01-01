@@ -469,15 +469,15 @@
               <p id="phone-outcome" class="phone-outcome"></p>
               <p id="phone-series" class="phone-series"></p>
             </div>
+            <div id="phone-goal" class="phone-bar" aria-hidden="true" hidden>
+              <span></span>
+            </div>
             <ol id="phone-teams" class="phone-teams"></ol>
           </div>
           <div class="phone-side">
             <div class="phone-own">
-              <p class="phone-mine">
-                <span id="phone-place" class="phone-place"></span>
-                <strong id="phone-money"></strong>
-                <strong id="phone-trips"></strong>
-              </p>
+              <p id="phone-place" class="phone-place"></p>
+              <dl id="phone-facts" class="phone-facts"></dl>
               <ol id="phone-best" class="phone-best"></ol>
             </div>
             <p id="phone-award" class="phone-award"></p>
@@ -487,10 +487,10 @@
               <button id="phone-again" class="button is-main" type="button">
                 Play again
               </button>
-              <button id="phone-open-everybody" class="link-button" type="button">
+              <button id="phone-open-everybody" class="button" type="button">
                 All players
               </button>
-              <button id="phone-leave" class="link-button" type="button">Leave</button>
+              <button id="phone-leave" class="button" type="button">Leave</button>
             </div>
           </div>
         </div>
@@ -687,7 +687,11 @@
     </button>
 
     <div id="driving-bar" class="driving-bar" hidden>
-      <button id="leave-street" class="button" type="button">Leave</button>
+      <button id="leave-street" class="button" type="button" aria-label="Leave">
+        <svg viewBox="-1 0 24 24" aria-hidden="true">
+          <path d="M10 4h9v16h-9M14 12H3M7 8l-4 4 4 4" />
+        </svg>
+      </button>
       <p id="ignition" class="ignition" role="status" hidden>Starting the engine…</p>
       <p id="line-note" class="ignition line-note" role="status" hidden></p>
       <div class="keys">
@@ -1036,6 +1040,15 @@
       <div class="popup-answers">
         <button id="consent-no" class="is-outline" type="button">No thanks</button>
         <button id="consent-yes" type="button">Allow</button>
+      </div>
+    </dialog>
+
+    <dialog id="leave-question" class="popup is-dark" aria-labelledby="leave-title">
+      <h2 id="leave-title" tabindex="-1" autofocus>Leave?</h2>
+      <p id="leave-cost"></p>
+      <div class="popup-answers">
+        <button id="leave-go" class="is-outline" type="button">Leave</button>
+        <button id="leave-stay" type="button">Stay</button>
       </div>
     </dialog>
 

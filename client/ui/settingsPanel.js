@@ -1,9 +1,4 @@
-// What leaving costs. Nobody gets back into a room once its match runs.
-function getQuestion(isAlone) {
-  return isAlone
-    ? 'Leave? You lose your trip and your money.'
-    : 'Leave? You lose your trip and cannot come back into this match.';
-}
+import { getLeaveCost } from './leaveQuestion.js';
 
 // The settings button while driving, also Esc, and its panel with the sound, the keys and the way out. The match
 // goes on behind it, so all keys for driving keep working. `isAlone` says whether somebody practises without a
@@ -21,7 +16,9 @@ export function createSettingsPanel({ isAlone, onLeave }) {
   function setAsking(isAsking) {
     leaveButton.hidden = isAsking;
     ask.hidden = !isAsking;
-    if (isAsking) find('settings-question').textContent = getQuestion(isAlone());
+    if (isAsking) {
+      find('settings-question').textContent = `Leave? ${getLeaveCost(isAlone())}`;
+    }
   }
 
   // Opens or closes the panel, always without an old question.

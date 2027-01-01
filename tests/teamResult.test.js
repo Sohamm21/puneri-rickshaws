@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeEvent } from '../client/ui/matchLines.js';
+import { describeEvent, getTone } from '../client/ui/matchLines.js';
 import { describeScore } from '../client/ui/teamNames.js';
 import { describeTeamResult, listTeams } from '../client/ui/teamResult.js';
 
@@ -47,5 +47,13 @@ describe('the words about the teams', () => {
     for (const team of ['auto', 'bike'])
       for (const isOwn of [true, false])
         expect(describeEvent({ type: 'teamClose', team, isOwn })).toMatch(/win/);
+  });
+
+  it('are good, bad or plain for the player', () => {
+    expect(getTone({ type: 'paid' })).toBe('good');
+    expect(getTone({ type: 'cancelled' })).toBe('bad');
+    expect(getTone({ type: 'left' })).toBe('plain');
+    expect(getTone({ type: 'teamClose', isOwn: true })).toBe('good');
+    expect(getTone({ type: 'teamClose', isOwn: false })).toBe('bad');
   });
 });

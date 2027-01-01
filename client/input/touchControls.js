@@ -69,13 +69,20 @@ function createPads(box, onEnter = () => {}) {
   };
 }
 
-// A button that acts once when it is touched, and not when it is let go, as the keys do.
+// A button that acts once when it is touched, and not when it is let go, as the keys do. It is lit while a thumb is
+// on it: `:active` does not work here, because the touch is kept from the browser, see createTouchControls.
 function createTouchButton(id, onPress) {
   const button = document.getElementById(id);
+  const letGo = () => button.classList.remove('is-held');
   button.addEventListener('pointerdown', (event) => {
     event.preventDefault();
+    button.classList.add('is-held');
     onPress();
   });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(name, letGo);
+  }
+  window.addEventListener('blur', letGo);
 }
 
 // Driving with two thumbs: forward and back on the left, and the steering with the horn on the right. `onHorn`,

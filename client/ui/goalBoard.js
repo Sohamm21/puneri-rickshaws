@@ -17,6 +17,6 @@ export function createGoalBoard() {
     setText(find('goal-missing'), race.missing);
     setText(find('goal-words'), race.words);
     find('goal-bar').style.width = `${race.filled * 100}%`;
-    find('goal-pace').style.left = `${race.pace * 100}%`;
+    board.style.setProperty('--pace', `${race.pace * 100}%`);
   };
 }

@@ -84,3 +84,30 @@
   color: #1f1f1f;
   font-weight: 600;
 }
+
+/* Over the street it is dark, like everything else that the driver sees there. */
+.popup.is-dark {
+  background: rgb(22 20 15 / 94%);
+  color: var(--chalk);
+  color-scheme: dark;
+}
+
+.is-dark p {
+  color: rgb(246 241 228 / 75%);
+}
+
+.is-dark .popup-answers button {
+  border-color: var(--hood);
+  background: var(--hood);
+  color: var(--body);
+}
+
+.is-dark .popup-answers .is-outline {
+  border-color: rgb(246 241 228 / 45%);
+  background: none;
+  color: var(--chalk);
+}
+
+.popup.is-dark button:focus-visible {
+  outline-color: var(--chalk);
+}

@@ -160,6 +160,37 @@ const RESULTS = {
   nothing: ['Not one rupee. A true artist refuses everybody.']
 };
 
+// What is good or bad for the player. Everything else is only said.
+const TONES = {
+  good: [
+    'paid',
+    'pickedUp',
+    'goalClose',
+    'rushHour',
+    'refilled',
+    'honkHit',
+    'smokeHit',
+    'spitHit',
+    'blindHit'
+  ],
+  bad: [
+    'cancelled',
+    'walkedOff',
+    'tooSlow',
+    'undercut',
+    'ranOver',
+    'crashed',
+    'pothole',
+    'ownHorn',
+    'honkedAt',
+    'smoked',
+    'spatOn',
+    'blinded',
+    'bulbBlown',
+    'noGutka'
+  ]
+};
+
 const pick = (lines) => lines[Math.floor(Math.random() * lines.length)];
 
 // What is said about smoke, with the `mood` of the passenger, or null without one.
@@ -172,6 +203,12 @@ function describeSmoke(mood) {
 function describeSpit(mood) {
   if (mood === null) return SPAT_ON;
   return SPAT_ON + (mood < NEARLY_OFF ? ` ${LAST_WARNING}` : DISGUSTED);
+}
+
+// Whether an event is 'good' or 'bad' for the player, or 'plain'.
+export function getTone({ type, isOwn }) {
+  if (type === 'teamClose') return isOwn ? 'good' : 'bad';
+  return Object.keys(TONES).find((tone) => TONES[tone].includes(type)) ?? 'plain';
 }
 
 // The words for an event of shared/match/match.js.

@@ -68,3 +68,8 @@ canvas:active {
   text-decoration: none;
   text-shadow: 0 0 3px #000;
 }
+
+/* The licence of the map data asks for the credit, and the home screen is the one place for it. */
+body:not(:has(.landing:not([hidden]))) .map-credit {
+  display: none;
+}

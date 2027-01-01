@@ -496,13 +496,19 @@
   font: 600 1rem/1.4 var(--text-font);
 }
 
+/* Only on touch screens: its size and colours are in touch.css, with the buttons in the other corner. */
 .driving-bar .button {
-  min-height: 2.75rem;
-  background: rgb(22 20 15 / 75%);
+  display: grid;
+  place-content: center;
+  padding: 0;
 }
 
-.driving-bar .button:hover {
-  background: var(--chalk);
+.driving-bar svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 .ignition {

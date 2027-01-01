@@ -252,6 +252,7 @@
 .goal-pace {
   position: absolute;
   top: -0.2rem;
+  left: var(--pace);
   width: 3px;
   height: 0.85rem;
   border-radius: 2px;

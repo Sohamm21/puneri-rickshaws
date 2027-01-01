@@ -25,11 +25,13 @@ export function describeGoalRace({ kind, target, done, pace }) {
   };
 }
 
-// The end of it, as { isReached, title, reason }. `timeLeft` is what the clock still showed.
+// The end of it, as { kind, isReached, filled, title, reason }, where `filled` is the share of the target. `timeLeft` is what the clock still showed.
 export function describeGoalResult({ kind, target, done }, timeLeft) {
   const isReached = done >= target;
   return {
+    kind,
     isReached,
+    filled: clamp(done / target, 0, 1),
     title: isReached ? 'Target reached!' : 'Target missed',
     reason: isReached
       ? `${FORMATS[kind](target)} with ${formatTime(timeLeft)} left`

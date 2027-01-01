@@ -6,8 +6,6 @@ import { formatMoney, TEAM_NAMES } from './teamNames.js';
 const MOST_SHOWN = 3;
 const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 
-const formatTrips = (count) => `${count} ${count === 1 ? 'trip' : 'trips'}`;
-
 // The title without teams, which names the winner. `players` have a `rank` as in shared/match/ranking.js.
 export function describeWinner(players, myId) {
   const winners = players.filter(({ rank }) => rank === 1);
@@ -103,13 +101,29 @@ function summarizeRanking(players, me, myId) {
   };
 }
 
+// What the player made, as [{ label, value }]. Somebody alone also sees the rest of the table of a computer, but not
+// what the goal of this `kind` has already said.
+function listFacts({ money, trips, potholes, refused }, isAlone, kind) {
+  const facts = [];
+  if (kind !== 'money') facts.push({ label: 'Money', value: formatMoney(money) });
+  if (kind !== 'trips') facts.push({ label: 'Trips', value: String(trips) });
+  if (isAlone) {
+    facts.push(
+      { label: 'Refused', value: String(refused) },
+      { label: 'Potholes', value: String(potholes) }
+    );
+  }
+  return facts;
+}
+
 // Sums up a match for the player `myId`: who won and what that means for them, the two `teams` with the winner first,
-// their own `place`, `money` and `trips`, the `best` players, and everybody in `groups`. `players` are in the order
+// their own `place` and `facts`, the `best` players, and everybody in `groups`. `players` are in the order
 // of shared/match/ranking.js and `teams` are those of a view of shared/match/match.js, or null. Somebody alone has a
 // `goalResult` of goalLines.js.
 export function summarizeResult(players, teams, myId, goalResult = null) {
   const me = players.find(({ id }) => id === myId);
-  const own = { money: formatMoney(me?.money ?? 0), trips: formatTrips(me?.trips ?? 0) };
+  const isAlone = players.length === 1 && !teams?.result;
+  const own = { facts: me ? listFacts(me, isAlone, goalResult?.kind) : [] };
   if (teams?.result && me) return { ...summarizeTeams(players, teams, myId), ...own };
   if (players.length > 1) return { ...summarizeRanking(players, me, myId), ...own };
   const nobody = {

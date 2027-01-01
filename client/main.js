@@ -52,6 +52,7 @@ import { showFullScreenTip } from './ui/fullScreenTip.js';
 import { createGlare } from './ui/glare.js';
 import { createHomeScreen } from './ui/homeScreen.js';
 import { createHowToPlay } from './ui/howToPlay.js';
+import { createLeaveQuestion } from './ui/leaveQuestion.js';
 import { createLoadingScreen } from './ui/loadingScreen.js';
 import { createLobbyScreen } from './ui/lobbyScreen.js';
 import { createMiniMap } from './ui/miniMap.js';
@@ -202,6 +203,10 @@ const chatMenu = createChatMenu({
 });
 // Comes after the chat, which uses up the Esc key first.
 const settings = createSettingsPanel({ isAlone: () => room === null, onLeave: goHome });
+const leaveQuestion = createLeaveQuestion({
+  isAlone: () => room === null,
+  onLeave: goHome
+});
 // Practising alone has the rules of the default mode.
 const howToPlay = createHowToPlay({ getMode: () => roomState?.mode ?? DEFAULT_MODE });
 const settingsMenu = createSettingsMenu({ quality });
@@ -234,7 +239,6 @@ const beamButton = createBeamButton({
     match.tell({ type: 'bulbBlown' });
   }
 });
-document.getElementById('leave-street').addEventListener('click', goHome);
 setLoudness(getLoudness(sound));
 // The page opens on the home screen without showScreen.
 homeMusic.setPlaying(true);
@@ -300,6 +304,7 @@ function showLoading(isLoading) {
   drivingBar.hidden = !isOnTheRoad;
   chatMenu.setVisible(isOnTheRoad);
   settings.setVisible(isOnTheRoad);
+  if (!isOnTheRoad) leaveQuestion.close();
   if (isOnTheRoad) return;
   gutkaStain.reset();
   glare.reset();

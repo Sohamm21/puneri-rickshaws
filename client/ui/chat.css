@@ -16,8 +16,11 @@
   cursor: pointer;
 }
 
-.chat-button:hover {
-  color: var(--hood);
+/* A phone would keep this after a tap. */
+@media (hover: hover) {
+  .chat-button:hover {
+    color: var(--hood);
+  }
 }
 
 .chat-button[aria-expanded='true'] {
@@ -105,7 +108,7 @@
 
 /* With a touch screen the speaker and the button for the view stand beside it. */
 .has-touch .chat-button {
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + 7.2rem);
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 2 * var(--corner-step));
 }
 
 .has-touch .chat-menu {
@@ -128,7 +131,7 @@
     top: auto;
     right: auto;
     bottom: var(--above-left-thumb);
-    left: calc(var(--left-thumb) + (var(--forward) - 3rem) / 2);
+    left: calc(var(--left-thumb) + (var(--forward) - var(--corner-size)) / 2);
   }
 
   .has-touch .chat-menu {

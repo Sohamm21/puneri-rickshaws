@@ -23,28 +23,22 @@
     padding: max(1.25rem, env(safe-area-inset-top))
       max(1.5rem, env(safe-area-inset-right)) calc(1.75rem + env(safe-area-inset-bottom))
       max(1.5rem, env(safe-area-inset-left));
-    background: var(--body);
+    background: rgb(22 20 15 / 88%);
     color: var(--chalk);
     color-scheme: dark;
     font: 1rem/1.35 var(--text-font);
     font-variant-numeric: tabular-nums;
   }
-
-  main:has(.phone-result:not([hidden])) ~ .map-credit {
-    top: auto;
-    bottom: calc(0.35rem + env(safe-area-inset-bottom));
-    z-index: 2;
-  }
 }
 
 .phone-result p,
-.phone-result :is(ol, ul) {
+.phone-result :is(ol, ul, dl, dd) {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.phone-result :is(p, ol, ul):empty {
+.phone-result :is(p, ol, ul, dl):empty {
   display: none;
 }
 
@@ -59,6 +53,8 @@
 .phone-everybody h2 {
   margin: 0;
   font: var(--sign-weight) 3.6rem/1 var(--sign-font);
+  /* Some phones have only one weight of these letters, and would smear them to make them bold. */
+  font-synthesis-weight: none;
   letter-spacing: 0.01em;
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -70,6 +66,10 @@
 
 .phone-result[data-winner='bike'] .phone-summary h2 {
   color: var(--bike);
+}
+
+.phone-result.is-missed .phone-summary h2 {
+  color: var(--chalk);
 }
 
 .phone-result .phone-outcome {
@@ -114,12 +114,19 @@
   opacity: 0.75;
 }
 
-.phone-team .phone-bar {
-  grid-column: 1 / -1;
+.phone-bar {
   height: 0.5rem;
   overflow: hidden;
   border-radius: 1rem;
   background: rgb(246 241 228 / 18%);
+}
+
+.phone-team .phone-bar {
+  grid-column: 1 / -1;
+}
+
+#phone-goal {
+  color: var(--hood);
 }
 
 .phone-bar span {
@@ -149,20 +156,26 @@
   gap: 1.25rem;
 }
 
-.phone-mine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 1rem;
-}
-
 .phone-place {
-  flex-basis: 100%;
   color: var(--chalk-dim);
 }
 
-.phone-mine strong {
-  font-size: 1.6rem;
+.phone-facts {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 1rem;
+}
+
+.phone-facts dt {
+  color: var(--chalk-dim);
+  font-size: 0.875rem;
+}
+
+.phone-facts dd {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .phone-best {
@@ -213,12 +226,23 @@
 .phone-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.25rem 1rem;
+  gap: 0.75rem;
   margin-top: auto;
 }
 
-.phone-actions > :is(.button, p) {
+.phone-actions > :is(.is-main, p) {
   grid-column: 1 / -1;
+}
+
+/* Clearly buttons, but weaker than the main one: the thin edge of those for driving. */
+.phone-result .button:not(.is-main) {
+  border: 1.5px solid rgb(246 241 228 / 70%);
+}
+
+.phone-actions .button {
+  min-height: 3rem;
+  padding: 0 0.75rem;
+  font-size: 1rem;
 }
 
 .phone-actions p {
@@ -226,16 +250,28 @@
   color: var(--chalk-dim);
 }
 
-.phone-actions .link-button {
-  justify-self: start;
-  min-width: 4rem;
-  text-align: left;
+/* Somebody alone has nobody to compare with: one column, with both buttons beside each other. */
+.is-alone .phone-summary {
+  justify-content: center;
+  max-width: 34rem;
+  margin-inline: auto;
 }
 
-.phone-actions .link-button:last-child {
-  grid-column: 2;
-  justify-self: end;
-  text-align: right;
+.is-alone .phone-side {
+  gap: 1.25rem;
+}
+
+.is-alone .phone-facts {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.is-alone .phone-actions {
+  grid-template-columns: 2fr 1fr;
+}
+
+.is-alone .phone-actions .is-main {
+  grid-column: auto;
 }
 
 .phone-result :focus-visible {
@@ -370,7 +406,7 @@
 
 /* Held sideways: who won on the left, and the player's own result with the buttons on the right. */
 @media (orientation: landscape) {
-  .phone-summary {
+  .phone-result:not(.is-alone) .phone-summary {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2.5rem;
@@ -427,5 +463,49 @@
     flex: 1;
     flex-direction: column;
     gap: 1.75rem;
+  }
+
+  /* What there is to read stands in the middle, and the buttons stay near the thumb. */
+  .is-alone .phone-win {
+    flex: 1;
+    align-content: end;
+  }
+}
+
+/* Small phones held sideways: all buttons in one row, and each label beside its number. */
+@media (orientation: landscape) and (height <= 24rem) {
+  .phone-result {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+  }
+
+  .phone-facts div {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  .is-alone .phone-summary {
+    gap: 1rem;
+  }
+
+  .phone-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .phone-actions p {
+    flex-basis: 100%;
+  }
+
+  .phone-actions .button {
+    flex: 1 auto;
+    width: auto;
+    min-height: 2.75rem;
+    padding: 0 0.4rem;
+  }
+
+  .phone-actions .is-main {
+    flex-grow: 2;
   }
 }

@@ -1,9 +1,9 @@
-import { MATCH } from '../../shared/config.js';
-import { setText } from './boardParts.js';
+import { MATCH, PASSENGERS } from '../../shared/config.js';
+import { create, setText } from './boardParts.js';
 import { createCountdownOverlay } from './countdownOverlay.js';
 import { formatTime } from './formatTime.js';
 import { createGoalBoard } from './goalBoard.js';
-import { describeEvent } from './matchLines.js';
+import { describeEvent, getTone } from './matchLines.js';
 import { createRankingBoard } from './rankingBoard.js';
 import { describeNews } from './roomNews.js';
 import { createTeamBoard } from './teamBoard.js';
@@ -20,6 +20,19 @@ const FACES = [
 ];
 const find = (id) => document.getElementById(id);
 
+// Shows `text` in the line `box`, and tells its style how wide the lines really are: a box around wrapped text is
+// always as wide as it may be, whatever the text needs.
+function showLine(box, text) {
+  const words = create('span', 'hud-words', text);
+  box.style.removeProperty('--words-width');
+  box.replaceChildren(words);
+  box.hidden = false;
+  const range = document.createRange();
+  range.selectNodeContents(words);
+  const { width } = range.getBoundingClientRect();
+  box.style.setProperty('--words-width', `${Math.ceil(width)}px`);
+}
+
 // What a driver sees of the match: the clock, the money, the passenger on board, who is ahead and
 // short messages. Where to go is on the mini map.
 export function createMatchHud() {
@@ -31,6 +44,7 @@ export function createMatchHud() {
   const showGoal = createGoalBoard();
   const packets = [...find('hud-gutka').children];
   const countdown = createCountdownOverlay();
+  find('hud-mood').style.setProperty('--tip', `${PASSENGERS.tip.above}%`);
   let messageTimer = null;
   let newsTimer = null;
 
@@ -54,6 +68,7 @@ export function createMatchHud() {
     setText(find('hud-fare'), `₹${trip.amount}`);
     const face = FACES.find(({ from }) => trip.mood >= from).name;
     find('hud-mood').dataset.face = face;
+    find('hud-mood').classList.toggle('has-tip', trip.mood > PASSENGERS.tip.above);
     find('hud-mood').setAttribute('aria-label', `Passenger: ${face}`);
     find('hud-mood-bar').style.width = `${trip.mood}%`;
   }
@@ -66,9 +81,9 @@ export function createMatchHud() {
 
   // Shows what has just happened for a few seconds.
   function tell(event) {
-    message.textContent = describeEvent(event);
     message.dataset.type = event.type;
-    message.hidden = false;
+    message.dataset.tone = getTone(event);
+    showLine(message, describeEvent(event));
     clearTimeout(messageTimer);
     messageTimer = setTimeout(() => (message.hidden = true), MESSAGE_TIME);
   }
@@ -77,8 +92,7 @@ export function createMatchHud() {
   function announce(event) {
     const words = describeNews(event);
     if (!words) return;
-    newsLine.textContent = words;
-    newsLine.hidden = false;
+    showLine(newsLine, words);
     clearTimeout(newsTimer);
     newsTimer = setTimeout(() => (newsLine.hidden = true), NEWS_TIME);
   }

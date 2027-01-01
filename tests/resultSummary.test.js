@@ -21,15 +21,16 @@ describe('the result on a phone', () => {
       title: 'Autos win!',
       outcome: 'You won',
       place: 'You were alone in your team',
-      money: '₹320',
-      trips: '4 trips'
+      facts: [
+        { label: 'Money', value: '₹320' },
+        { label: 'Trips', value: '4' }
+      ]
     });
     const lost = summarizeResult(PLAYERS, teams, 'b');
     expect(lost).toMatchObject({
       outcome: 'You lost',
       place: 'You came 2nd of 2 in your team'
     });
-    expect(lost.trips).toBe('1 trip');
     expect(lost.teams.map(({ id, percent }) => [id, percent])).toEqual([
       ['auto', '64%'],
       ['bike', '38%']
@@ -87,7 +88,17 @@ describe('the result on a phone', () => {
     const result = summarizeResult(level, null, 'b');
     expect(result.title).toMatch(/draw/);
     expect(result.outcome).toMatch(/share/);
-    const alone = summarizeResult([PLAYERS[0]], null, 'a');
-    expect(alone).toMatchObject({ title: 'Time is up', money: '₹320', groups: [] });
+    const one = { ...PLAYERS[0], refused: 2, potholes: 5 };
+    expect(summarizeResult([one], null, 'a')).toMatchObject({
+      title: 'Time is up',
+      groups: []
+    });
+    // The goal has already said how many trips.
+    const { facts } = summarizeResult([one], null, 'a', { kind: 'trips' });
+    expect(facts.map(({ label, value }) => [label, value])).toEqual([
+      ['Money', '₹320'],
+      ['Refused', '2'],
+      ['Potholes', '5']
+    ]);
   });
 });

@@ -84,13 +84,14 @@ export const TEAMS = {
   closeLeft: { auto: 90, bike: 1 }
 };
 
-// The random target of somebody who practises alone. A good driver just about gets there: played through by a simple
-// driver, 5 minutes bring an auto about 500 rupees or 5 trips, and a bike 600 or 6.
+// The random target of somebody who practises alone. A simple driver, who asks for the right fare and gets no tips,
+// brings an auto about 500 rupees or 5 trips in 5 minutes, and a bike 600 or 6. Players beat that easily, so these ask
+// for about 30% more: short ways, higher prices and happy passengers.
 export const GOAL = {
   minutes: [3, 4, 5],
-  perMinute: { money: { auto: 95, bike: 115 }, trips: { auto: 1, bike: 1.2 } },
+  perMinute: { money: { auto: 125, bike: 150 }, trips: { auto: 1.3, bike: 1.55 } },
   // The target is this many times what the numbers above come to.
-  difficulty: { from: 0.85, to: 1.1 },
+  difficulty: { from: 0.9, to: 1.1 },
   // Targets are multiples of these.
   steps: { money: 10, trips: 1 },
   // Seconds until the first passenger can have paid. Nobody is behind before that.

@@ -22,8 +22,11 @@
   cursor: pointer;
 }
 
-.mute:hover {
-  color: var(--hood);
+/* A phone would keep this after a tap. */
+@media (hover: hover) {
+  .mute:hover {
+    color: var(--hood);
+  }
 }
 
 .mute svg {

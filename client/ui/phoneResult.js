@@ -28,6 +28,10 @@ function createTeamBar({ id, name, percent, filled, isLeader }) {
   return row;
 }
 
+// What the player made, such as the money, with its label.
+const createFact = ({ label, value }) =>
+  create('div', '', create('dt', '', label), create('dd', '', value));
+
 // One of the best players, with a place or the icon of the team.
 function createBest({ team, rank, name, score, isMe, hasCrown }) {
   return create(
@@ -76,6 +80,7 @@ function createGroup({ team, title, players }, awards) {
 export function createPhoneResult({ onAgain, onLeave }) {
   const screen = find('phone-result');
   const pages = { summary: find('phone-summary'), everybody: find('phone-everybody') };
+  const goalBar = find('phone-goal');
   const againButton = find('phone-again');
   const openButton = find('phone-open-everybody');
   const closeButton = find('phone-close');
@@ -109,12 +114,15 @@ export function createPhoneResult({ onAgain, onLeave }) {
     show(players, myId, { teams = null, goalResult = null, line, awards }) {
       const result = summarizeResult(players, teams, myId, goalResult);
       screen.dataset.winner = result.winner ?? '';
+      screen.classList.toggle('is-alone', result.groups.length === 0);
+      screen.classList.toggle('is-missed', goalResult?.isReached === false);
+      goalBar.hidden = !goalResult;
+      goalBar.firstElementChild.style.width = `${(goalResult?.filled ?? 0) * 100}%`;
       find('phone-title').textContent = result.title;
       find('phone-outcome').textContent = result.outcome;
       find('phone-teams').replaceChildren(...result.teams.map(createTeamBar));
       find('phone-place').textContent = result.place;
-      find('phone-money').textContent = result.money;
-      find('phone-trips').textContent = result.trips;
+      find('phone-facts').replaceChildren(...result.facts.map(createFact));
       find('phone-best').replaceChildren(...result.best.map(createBest));
       const award = awards.get(myId);
       find('phone-award').replaceChildren(

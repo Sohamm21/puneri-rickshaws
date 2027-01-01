@@ -78,16 +78,17 @@
   pointer-events: auto;
 }
 
+/* The line on the map is enough while driving. The full map has the name and the distance. */
+.has-touch .mini-map:not(.is-whole) .mini-map-way {
+  display: none;
+}
+
 /* Held sideways, the bars of the browser leave so little height that the thumb is right below the button to
-   leave. The map stands beside that button and beyond the thumb. */
+   leave. The map stands beside that button, above the thumb. */
 @media (orientation: landscape) and (height <= 34rem) {
   .has-touch .mini-map:not(.is-whole) {
     top: max(0.5rem, env(safe-area-inset-top));
-    left: calc(env(safe-area-inset-left) + max(6rem, var(--thumb-room) + 5.1rem));
-  }
-
-  .has-touch .mini-map:not(.is-whole) .mini-map-way {
-    min-width: 0;
+    left: calc(max(0.75rem, env(safe-area-inset-left)) + 3.75rem);
   }
 }
 
