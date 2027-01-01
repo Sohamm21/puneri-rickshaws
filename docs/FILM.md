@@ -8,6 +8,7 @@
 - **Join:** `node tools/film/join.js --clips <folder> --out reel-silent.mp4` puts the clips together and writes `cues.json` beside the film, with the second of every cut and sound. `--only race,breaker` joins a few. `--captions marathi` or `english` puts the titles on it.
 - **Sound:** `node tools/film/sound.js --captions marathi --film <silent.mp4> --out <film.mp4>` adds the sound of the whole reel.
 - **Action reel:** `node tools/film/action.js --reel <reel-silent.mp4> --clips <folder> --out <film.mp4>` cuts 25 seconds without titles from the finished silent reel and the shots `poster` and `leap`, on the beat of 76 a minute ("Wild Ride").
+- **Advertisement:** `node tools/film/ad.js --clips <folder> --out <film.mp4>` cuts 24 seconds about the high beam from single clips, on 140 beats a minute, with its captions, and writes a second film without sound beside it. `--rate 8` makes a small preview. The new shots are `beamHit`, `beamEyes`, `beamChase` and `beamDrift`.
 - **Wide pictures:** `--size wide` with `--stills`, for LinkedIn and the web.
 
 | File | What it holds |
@@ -18,6 +19,8 @@
 | `captions/` | the titles in each language |
 | `page/sound/` | the sound: `score.js` says what is heard, `desk.js` plays it, `mixing.js` makes the track |
 | `actionPlan.js`, `page/action/` | the cuts of the action reel, and its effects and sound |
+| `adPlan.js`, `page/ad/` | the cuts and captions of the advertisement, its look and sound |
+| `cuttingRoom.js` | the browser in which `action.js` and `ad.js` cut finished clips |
 | `page/shots/` | one file for each shot: places, people, camera, light |
 | `page/effects/` | smoke, dust, sparks, litter |
 | `people/`, `repairs/` | finer people and trees for a camera from close by |

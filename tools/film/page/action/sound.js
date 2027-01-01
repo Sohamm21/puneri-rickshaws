@@ -11,7 +11,7 @@ const FULL_THROTTLE = 39.75;
 const SLOW_ENGINE = 40.7;
 
 // Plays sounds of a `context` into `out`.
-function createPlayer(context, out) {
+export function createPlayer(context, out) {
   const random = createRandom(9);
 
   // A volume that follows `points` [second, level].

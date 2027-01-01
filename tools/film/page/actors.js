@@ -79,7 +79,8 @@ export function createActors(stage, game) {
       const state = track(time);
       const sent = { time: now * 1000 };
       for (const [name, steps] of Object.entries(STEPS)) sent[name] = state[name] * steps;
-      const news = { name: rival.id, colour: '#ffffff', horns: 0, smokes: 0, spits: 0 };
+      const counters = { horns: 0, smokes: 0, spits: 0, flashes: 0 };
+      const news = { name: rival.id, colour: '#ffffff', ...counters };
       return { ...news, ...rival, move: sent };
     });
     game.showRivals(players);
@@ -103,6 +104,8 @@ export function createActors(stage, game) {
     fall: (id, side) => count(id, 'falls', { fallSide: side }),
     bang: (id) => count(id, 'bangs'),
     spit: (id) => count(id, 'spits'),
+    // Lets a rival flash its upper beam.
+    flash: (id) => count(id, 'flashes'),
     // Who waits at the kerb as { id, kind, spot }, and who gets on board of the hero, as { kind, passenger, to }.
     showPassengers: (passengers, trip = null) => game.showMatch({ passengers, trip })
   };

@@ -6,6 +6,7 @@ import { getPush, getVerticalAngle } from '../lens.js';
 import { createTrack } from '../track.js';
 import { OURS, RIVAL } from './cast.js';
 import { createGutkaGlass, drawFlyingDrops } from './gutkaGlass.js';
+import { drawHelmet } from './helmet.js';
 import { spit } from './spit.js';
 import { chooseTraffic, createWay } from './tools.js';
 
@@ -242,18 +243,6 @@ export const visor = {
       const [x, y, tilt, near] = readHand(time);
       const high = getHeight(near);
       arm.pose(x * high, (0.5 - y) * high, -near, (tilt * Math.PI) / 180);
-    }
-
-    // The opening of the helmet, dark and soft because it is so close to the eyes.
-    function drawHelmet(context) {
-      context.save();
-      context.filter = 'blur(38px)';
-      context.fillStyle = 'rgba(8, 8, 10, 0.94)';
-      context.beginPath();
-      context.rect(-200, -200, 1480, 2320);
-      context.roundRect(-20, 70, 1120, 1960, [430, 430, 300, 300]);
-      context.fill('evenodd');
-      context.restore();
     }
 
     // The gutka on the visor, which the hand wipes off.

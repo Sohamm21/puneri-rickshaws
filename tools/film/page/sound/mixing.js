@@ -14,7 +14,8 @@ const PEAK = 0.84;
 const PRESS = { threshold: -14, ratio: 2.5, attack: 0.012, release: 0.14, knee: 8 };
 const DRIVE = 1.3;
 
-async function loadSounds(context) {
+// Loads the recordings of score.js.
+export async function loadSounds(context) {
   const load = async ([name, address]) => {
     const response = await fetch(address);
     if (!response.ok) throw new Error(`${address} is missing`);

@@ -200,8 +200,13 @@ function paintPhrase(context, phrase, time, end) {
   for (const row of hard) paintSparks(context, row, time - row.line.at);
 }
 
-// Writes the titles of the shot `name` in a language of CAPTIONS over its picture, at a second of the shot, which lasts `length` seconds.
-export function paintCaption(context, { language, name, time, length }) {
-  for (const phrase of CAPTIONS[language][name] ?? [])
+// Writes `phrases` in the format of captions/index.js over a picture, at a second of a shot that lasts `length` seconds.
+export function paintPhrases(context, phrases, time, length) {
+  for (const phrase of phrases)
     paintPhrase(context, phrase, time, phrase.until ?? length);
+}
+
+// The same for the titles of the shot `name` in a language of CAPTIONS.
+export function paintCaption(context, { language, name, time, length }) {
+  paintPhrases(context, CAPTIONS[language][name] ?? [], time, length);
 }
