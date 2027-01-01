@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Film camera</title>
+    <link rel="stylesheet" href="/client/ui/styles.css" />
+    <style>
+      @font-face {
+        font-family: 'Khand';
+        font-weight: 700;
+        src: url('/client/ui/fonts/khand-bold.woff2') format('woff2');
+      }
+      /* Teko from Google Fonts, SIL Open Font License 1.1: the words of the film. */
+      @font-face {
+        font-family: 'Teko';
+        font-weight: 300 700;
+        src: url('./fonts/teko.ttf') format('truetype');
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <!-- What client/game.js looks for on its page, and nobody sees. -->
+    <div id="touch" hidden>
+      <div id="touch-steer"></div>
+      <div id="touch-drive"></div>
+      <button id="touch-horn"></button>
+      <button id="touch-trick"></button>
+      <button id="touch-view"></button>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

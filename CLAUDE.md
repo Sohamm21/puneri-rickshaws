@@ -129,7 +129,7 @@ Each part of the game has its own agent in `.claude/agents/`: `buildings`, `vehi
 6. Launch
 
 ## Tone
-Jokes target everyone: drivers, passengers, cops and roads. Original voice lines only; no film clips. Only famous places (Vaishali, Roopali, Goodluck and the like) keep their real names, as plain text; every other shop gets a generic sign (Soham's decision, 27 December 2026); no real logos or copied sign designs. Vaishali, Roopali, Haldiram's and Goodluck are modelled on photos of the real buildings (`client/maps/fcRoad/`). Never joke at a real shop's expense. The five patya on the loading screen are Soham's own choice, word for word, and the only place with brand names (29 December 2026).
+Jokes target everyone: drivers, passengers, cops and roads. Original voice lines only; no film clips. Only famous places (Vaishali, Roopali, Goodluck and the like) keep their real names, as plain text; every other shop gets a generic sign (Soham's decision, 27 December 2026), but the real shops already in `shared/maps/fcRoad/places.js` keep their names (31 December 2026); no real logos or copied sign designs. Vaishali, Roopali, Haldiram's and Goodluck are modelled on photos of the real buildings (`client/maps/fcRoad/`). Never joke at a real shop's expense. The five patya on the loading screen are Soham's own choice, word for word, and the only place with brand names (29 December 2026).
 
 ## Still open
 Language mix, swearing.

@@ -964,7 +964,9 @@ export async function createGame(
       map,
       traffic,
       getRivals: rivals.getStates,
-      onLook: putBack
+      onLook: putBack,
+      // For the film camera of tools/film/.
+      stage: { scene, sun, sky, street, driving, smoke, getRide: () => ride }
     });
   }
 

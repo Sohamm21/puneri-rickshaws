@@ -3,8 +3,17 @@
 
 const RADIANS = Math.PI / 180;
 
-// `onLook` puts the player's vehicle at { x, z, yaw }, because people and detail follow the player.
-export function createInspector({ camera, renderer, map, traffic, getRivals, onLook }) {
+// `onLook` puts the player's vehicle at { x, z, yaw }, because people and detail follow the player. `stage` are the parts
+// of the game that the film camera of tools/film/ moves by itself.
+export function createInspector({
+  camera,
+  renderer,
+  map,
+  traffic,
+  getRivals,
+  onLook,
+  stage
+}) {
   // Returns the { x, y, z, yaw } to look at now, or null while the game has its own camera.
   let findTarget = null;
   let view = null;
@@ -23,6 +32,7 @@ export function createInspector({ camera, renderer, map, traffic, getRivals, onL
 
   // Puts the camera in its place. Called after the game has placed it and before the picture is drawn.
   function update() {
+    window.inspect.onDraw?.();
     const target = findTarget?.();
     // Another player may have left.
     if (!target) return;
@@ -44,6 +54,7 @@ export function createInspector({ camera, renderer, map, traffic, getRivals, onL
 
   window.inspect = {
     map,
+    stage: { ...stage, camera, renderer, traffic },
     // Any place { x, z } with an optional y and yaw.
     place: (place, options) => look(() => place, options),
     parkedCar: (index, options) => look(() => map.layout.parkedCars[index], options),
@@ -62,6 +73,8 @@ export function createInspector({ camera, renderer, map, traffic, getRivals, onL
       ...renderer.info.memory,
       programs: renderer.info.programs.length
     }),
+    // Set by the film camera, which then puts the camera in its place for each picture.
+    onDraw: null,
     // Gives the camera back to the game.
     stop: () => (findTarget = null)
   };

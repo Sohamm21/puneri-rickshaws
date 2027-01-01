@@ -94,6 +94,10 @@ Places on FC Road, in metres along it: Goodluck west 146, Roopali east 384, deep
 2. For each shot draw three single pictures, the start, the peak and the end, and look at them. Repair the frame before you render anything that moves.
 3. Render a small, quick version, and look at a sheet of its pictures in order. Is the move clear? Does anything jump, stick through something or stand frozen?
 4. Only then render it in full. Look at single pictures of the finished file at full size, never just at whether the script ended well.
+   Nothing with a known fault is handed over (Soham's decision, 31 December 2026: a driver's arm came apart in a close shot). For every shot:
+   - A check in the film tool goes through every picture: arms, legs and necks are never pulled longer than they are, hands hold what they hold, nobody is inside a vehicle, a wall or somebody else, the camera is inside nothing and does not tremble.
+   - Enlarge every face, hand and joint within about 4 m of the camera in the finished clip. People from the game look like dolls there: use the finer ones made for the film.
+   - No constant shake of the camera. A short knock only at a real hit.
 5. Put the shots together, watch the whole order as a sheet, and take out the weakest shot.
 6. Ask yourself: would I stop scrolling for this? Fix it, up to three rounds, then stop and say what is still not good enough.
 

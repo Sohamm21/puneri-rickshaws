@@ -51,7 +51,7 @@ function addBand(context, source, output, { pitch, narrowness, share }) {
 }
 
 // Tyres that slide over tar, made of noise that rings at the notes of rubber.
-function createSkidVoice(context, output) {
+export function createSkidVoice(context, output) {
   const source = context.createBufferSource();
   source.buffer = createNoise(context);
   source.loop = true;
