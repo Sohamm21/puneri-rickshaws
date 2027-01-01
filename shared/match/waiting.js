@@ -1,13 +1,14 @@
 import { DUEL, PASSENGER_KINDS, PASSENGERS } from '../config.js';
 import { MAIN_ROAD } from './kerbSpots.js';
+import { lerp } from '../math.js';
 import { isDoneWith } from './talks.js';
 
 const KINDS = Object.keys(PASSENGER_KINDS);
 
 // The passengers who wait at the kerb. `spots` are those of kerbSpots.js, `random` returns numbers from
 // 0 to 1, `getTripMetres` is that of tripMetres.js, and `startDistance` is where on the road everybody starts. With `findFairest` of
-// fairSpots.js it is a duel between two. Each passenger is { id, kind, spot, to, stinginess, talks }, where `spot` and
-// `to` are numbers of spots, and `talks` is for talks.js
+// fairSpots.js it is a duel between two. Each passenger is { id, kind, spot, to, stinginess, patience, talks }, where `spot` and
+// `to` are numbers of spots, `patience` is the seconds until they give up, and `talks` is for talks.js
 // and `bargain` for bargain.js.
 export function createWaiting(
   spots,
@@ -15,6 +16,8 @@ export function createWaiting(
 ) {
   const { shortest, longest } = findFairest ? DUEL.trip : PASSENGERS.trip;
   const passengers = [];
+  // The numbers of the last ones who left on foot.
+  const walkedOff = [];
   let lastId = 0;
   let pause = PASSENGERS.returnDelay;
   const pick = (list) => list[Math.floor(random() * list.length)];
@@ -53,16 +56,23 @@ export function createWaiting(
       spot,
       to: chooseDestination(spots[spot]),
       stinginess: random(),
+      patience: lerp(PASSENGERS.patience.shortest, PASSENGERS.patience.longest, random()),
       talks: new Map(),
       bargain: null
     });
   }
 
-  // Lets somebody wait at the free spot that is nearest to `wanted` metres along the main road.
-  function addNear(wanted) {
+  // Lets somebody wait at any free spot of the main road on the stretch that begins at `from` metres, or at the one
+  // nearest to it if there is none.
+  function addOnStretch(from) {
     const free = findFree([]).filter((i) => spots[i].road === MAIN_ROAD);
-    const awayFrom = (i) => Math.abs(spots[i].distance - wanted);
-    addAt(free.sort((one, other) => awayFrom(one) - awayFrom(other))[0]);
+    const to = from + PASSENGERS.firstStretch;
+    const onStretch = free.filter(
+      (i) => spots[i].distance >= from && spots[i].distance <= to
+    );
+    const awayFrom = (i) => Math.abs(spots[i].distance - from);
+    const nearest = free.sort((one, other) => awayFrom(one) - awayFrom(other))[0];
+    addAt(onStretch.length > 0 ? pick(onStretch) : nearest);
   }
 
   // Whether two still compete. One of them may have left the match.
@@ -82,11 +92,11 @@ export function createWaiting(
   // first of them.
   function fill(playerCount) {
     if (isDuel(playerCount)) {
-      addNear(startDistance + PASSENGERS.firstFrom);
+      addOnStretch(startDistance + PASSENGERS.firstFrom);
       return;
     }
     for (let i = 0; i < playerCount; i++) {
-      addNear(startDistance + PASSENGERS.firstFrom + i * PASSENGERS.firstGap);
+      addOnStretch(startDistance + PASSENGERS.firstFrom + i * PASSENGERS.firstGap);
     }
     for (let i = 0; i < PASSENGERS.extraWaiting; i++) addAnywhere([]);
   }
@@ -95,6 +105,19 @@ export function createWaiting(
   function remove(passenger) {
     passengers.splice(passengers.indexOf(passenger), 1);
     pause = PASSENGERS.returnDelay;
+  }
+
+  // The same for somebody who leaves on foot, because nobody is driving them.
+  function walkOff(passenger) {
+    remove(passenger);
+    walkedOff.push(passenger.id);
+    if (walkedOff.length > PASSENGERS.walkedOffKept) walkedOff.shift();
+  }
+
+  // Lets a passenger whom nobody is coming for wait for another `dt` seconds. They leave when that is too long.
+  function loseTime(passenger, dt) {
+    passenger.patience -= dt;
+    if (passenger.patience <= 0) walkOff(passenger);
   }
 
   // Whether as many wait as should. In a duel only those count whom both can still win, or somebody who was too slow
@@ -116,5 +139,5 @@ export function createWaiting(
     addAnywhere(places);
   }
 
-  return { passengers, fill, remove, update };
+  return { passengers, walkedOff, fill, remove, walkOff, loseTime, update };
 }

@@ -35,6 +35,7 @@ export function createLocalMatch(map, { name, vehicle }, { onNews, onEvent }) {
     move,
     quote: (option) => match.quote(ID, option),
     hitPothole: (index) => match.hitPothole(ID, index),
+    honk: () => match.honk(ID),
     crash: (hardness) => match.crash(ID, hardness),
     knockDown: () => match.knockDown(ID),
     runOver: (passenger) => match.runOver(ID, passenger),

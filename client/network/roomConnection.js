@@ -49,11 +49,15 @@ function describeRoom(room, line) {
     isReconnecting: room.reconnection.isReconnecting,
     line,
     players: [...players.entries()].map(([id, player]) => {
-      const { name, horn, vehicle, isConnected, isReady } = player;
+      const { name, plate, horn, vehicle, isConnected, isReady } = player;
       return {
         id,
         name,
+        plate,
         horn,
+        // An older server counts no wins.
+        wins: player.wins ?? 0,
+        isChampion: player.isChampion ?? false,
         vehicle: cleanVehicle(vehicle),
         look: readLook(player),
         isConnected,

@@ -41,7 +41,10 @@ export const PlayerState = schema({
   // The same for an auto that drove into the smoke of a bike.
   smokes: t.uint8(),
   // How often an auto driver has spat gutka.
-  spits: t.uint8()
+  spits: t.uint8(),
+  // How many matches they have won since somebody last got the title, and whether they have it, as in shared/series.js.
+  wins: t.uint8(),
+  isChampion: t.boolean()
 });
 
 // Colyseus sends changes to this to everybody in the room.

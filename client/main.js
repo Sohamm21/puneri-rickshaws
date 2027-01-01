@@ -274,7 +274,8 @@ function showScreen(name) {
 function showResult(state) {
   results.show(match.getPlayers(), state?.myId ?? 'me', {
     teams: match.getTeams(),
-    goal: match.getGoal()
+    goal: match.getGoal(),
+    awards: match.getAwards()
   });
   results.showRoom(state);
 }
@@ -310,6 +311,12 @@ function getVehicle() {
 function getLook() {
   const me = roomState?.players.find(({ id }) => id === roomState.myId);
   return me?.look ?? player.look;
+}
+
+// The plate on the player's vehicles. In a room the champion gets another one.
+function getPlate() {
+  const me = roomState?.players.find(({ id }) => id === roomState.myId);
+  return me?.plate ?? player.plate;
 }
 
 function isOnBike() {
@@ -396,7 +403,7 @@ function remember(chosen) {
 // Shows the plate and the look of now on the player's vehicles, once there is a street.
 function paintVehicles() {
   clearTimeout(paintTimer);
-  game?.setPlate(player.plate);
+  game?.setPlate(getPlate());
   game?.setLook(getLook());
 }
 
@@ -450,8 +457,9 @@ function goHome() {
 function handleRoomChange(state, ownPlace) {
   const isNewMode = state.mode !== roomState?.mode;
   const hasJustEntered = roomState === null;
+  const lastPlate = getPlate();
   roomState = state;
-  if (hasJustEntered) paintVehicles();
+  if (hasJustEntered || getPlate() !== lastPlate) paintVehicles();
   place = ownPlace;
   match.showRoom(state);
   lobby.show(state);
@@ -530,7 +538,7 @@ async function startStreet(listeners) {
     container,
     {
       timeOfDay,
-      plate: player.plate,
+      plate: getPlate(),
       look: getLook(),
       quality: quality.getNumbers()
     },
@@ -549,6 +557,7 @@ startStreet({
   onHorn() {
     hornSound.play(player.horn);
     room?.honk();
+    match.honk();
   },
   onRivalBang: (distance) => backfireSound.play(0, getFarShare(distance, RIVALS.bang)),
   onMove(state, now) {

@@ -12,7 +12,8 @@ import {
   MOVES,
   PLAYER_CRASH,
   ROOM,
-  TEAMS
+  TEAMS,
+  PASSENGERS
 } from '../shared/config.js';
 import { findKerbSpots } from '../shared/match/kerbSpots.js';
 import { lerp } from '../shared/math.js';
@@ -373,8 +374,11 @@ describe('match room', () => {
 
   it('runs a match with passengers, a result and a way back to the lobby', async () => {
     const usualLength = MATCH.length;
+    const usualStretch = PASSENGERS.firstStretch;
     // With the time that the engines take to start, about nine seconds.
     MATCH.length = 4;
+    // The first passenger waits so near that the server believes somebody who is there after a few seconds.
+    PASSENGERS.firstStretch = 0;
     try {
       const { host, friend } = await startDriving();
       const [own, other] = [follow(host), follow(friend)];
@@ -407,6 +411,9 @@ describe('match room', () => {
       await waitFor(() => expect(friend.state.phase).toBe(PHASES.results), 9000);
       expect(other.view).toMatchObject({ isOver: true, trip: null });
       expect(other.view.players.map(({ money }) => money)).toEqual([0, 0]);
+      expect(other.view.awards).toHaveLength(2);
+      // Nobody wins a match without any money.
+      expect(getPlayers(friend).map(({ wins }) => wins)).toEqual([0, 0]);
       const late = follow(friend);
       await waitFor(() => expect(late.view.isOver).toBe(true));
 
@@ -425,6 +432,7 @@ describe('match room', () => {
       await Promise.all([back.leave(), friend.leave()]);
     } finally {
       MATCH.length = usualLength;
+      PASSENGERS.firstStretch = usualStretch;
     }
   });
 

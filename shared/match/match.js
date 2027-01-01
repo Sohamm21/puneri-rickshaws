@@ -1,9 +1,20 @@
-import { BARGAIN, FARES, GUTKA, IGNITION, MATCH, PASSENGERS, ROOM } from '../config.js';
+import {
+  BARGAIN,
+  FARES,
+  GUTKA,
+  HONKING,
+  IGNITION,
+  MATCH,
+  PASSENGERS,
+  ROOM
+} from '../config.js';
 import { createRandom } from '../random.js';
+import { giveAwards } from './awards.js';
 import { getBids, makeMove, updateBargain } from './bargain.js';
 import { createFairSpots } from './fairSpots.js';
 import { getDemand, getQuotes } from './fares.js';
 import { createGoalScore } from './goal.js';
+import { createHornMemory, isHonkMinded, isHonkNews } from './honks.js';
 import { findKerbSpots } from './kerbSpots.js';
 import { createPotholeCheck } from './potholeHits.js';
 import { rankPlayers } from './ranking.js';
@@ -22,6 +33,7 @@ import {
 } from './talks.js';
 import {
   createTrip,
+  honkAtPassenger,
   isNearlyThere,
   scarePassenger,
   shakePassenger,
@@ -65,6 +77,18 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
         trips: 0,
         refused: 0,
         potholes: 0,
+        // What the awards at the end are for, by the names of AWARDS.
+        counts: {
+          ranOver: 0,
+          crashes: 0,
+          honks: 0,
+          lost: 0,
+          tips: 0,
+          spitHits: 0,
+          smokeHits: 0,
+          falls: 0
+        },
+        horn: createHornMemory(),
         // How often an auto driver can still spit. Only counted with teams.
         spits: GUTKA.spits,
         trip: null,
@@ -88,6 +112,11 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
   // Something to tell the driver `to`, or everybody if that is null.
   const tell = (to, type, details = {}) => events.push({ to, type, ...details });
   if (goal) tell(null, 'goalSet', { goal });
+  // Lets all others read what has happened to a driver. `news` is a reason of `cancel`, or 'ranOver'.
+  function spread(news, { id, name }, by = null) {
+    for (const other of drivers.keys())
+      if (other !== id) tell(other, 'news', { news, name, by });
+  }
 
   // The ids of the drivers whom passengers can still hope for: not those who have been away for a while, unless
   // everybody is.
@@ -123,6 +152,27 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     tell(driver.id, 'pickedUp', { kind: passenger.kind, amount });
   }
 
+  // Whether a free driver within `reach` metres of a passenger can still win them.
+  function isComing({ id, trip, place }, passenger, reach) {
+    return (
+      !trip &&
+      place !== null &&
+      !isDoneWith(passenger, id) &&
+      getApart(place, spots[passenger.spot]) <= reach
+    );
+  }
+
+  // Lets those who wait lose patience, unless somebody talks to them or is nearly there.
+  function losePatience(dt) {
+    const { comingReach } = PASSENGERS.patience;
+    for (const passenger of [...waiting.passengers]) {
+      const hasHope =
+        listOpen(passenger).length > 0 ||
+        [...drivers.values()].some((driver) => isComing(driver, passenger, comingReach));
+      if (!hasHope) waiting.loseTime(passenger, dt);
+    }
+  }
+
   // Whether a passenger who has heard a price still waits, because another free driver is on the way.
   function waitsForRival(passenger, dt) {
     const open = listOpen(passenger);
@@ -130,14 +180,10 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
       passenger.waited = 0;
       return false;
     }
-    const isComing = ({ id, trip, place }) =>
-      id !== open[0][0] &&
-      !trip &&
-      place !== null &&
-      !isDoneWith(passenger, id) &&
-      getApart(place, spots[passenger.spot]) <= BARGAIN.comingReach;
+    const isRival = (driver) =>
+      driver.id !== open[0][0] && isComing(driver, passenger, BARGAIN.comingReach);
     passenger.waited = (passenger.waited ?? 0) + dt;
-    return passenger.waited <= BARGAIN.waitTime && [...drivers.values()].some(isComing);
+    return passenger.waited <= BARGAIN.waitTime && [...drivers.values()].some(isRival);
   }
 
   // Lets the drivers beside a passenger go lower in turns. Returns whether that is still going on.
@@ -172,7 +218,7 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     const { kind } = passenger;
     for (const id of askedAgain) tell(id, 'tooHigh', { kind });
     for (const id of refused) tell(id, 'walkedOff', { kind });
-    if (isLeaving) waiting.remove(passenger);
+    if (isLeaving) waiting.walkOff(passenger);
   }
 
   // Ends the talks of drivers who said nothing in time. Without a driver left to hope for, the passenger
@@ -183,7 +229,7 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
       tell(id, 'tooSlow', { kind: passenger.kind });
     }
     const isHopeless = listExpected().every((id) => isDoneWith(passenger, id));
-    if (isHopeless) waiting.remove(passenger);
+    if (isHopeless) waiting.walkOff(passenger);
     return !isHopeless;
   }
 
@@ -192,14 +238,18 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     const tip = mood > PASSENGERS.tip.above ? PASSENGERS.tip.amount : 0;
     driver.money += amount + tip;
     driver.trips++;
+    if (tip > 0) driver.counts.tips++;
     driver.trip = null;
     tell(driver.id, 'paid', { amount, tip });
   }
 
-  // The passenger gets off without paying.
-  function cancel(driver, reason) {
+  // The passenger gets off without paying. `by` is the name of the rival who is to blame, if there is one.
+  function cancel(driver, reason, by = null) {
     driver.trip = null;
-    tell(driver.id, 'cancelled', { reason });
+    tell(driver.id, 'cancelled', by ? { reason, name: by } : { reason });
+    if (reason === 'time') return;
+    driver.counts.lost++;
+    spread(reason, driver, by);
   }
 
   // Lets an auto driver buy gutka who has run short of it and stops at a paan stall.
@@ -271,6 +321,7 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
       if (!endSilence(passenger, dt) || waitsForRival(passenger, dt)) continue;
       answer(passenger);
     }
+    losePatience(dt);
     waiting.update(dt, [...places.values()], listExpected());
     countTeams();
     countGoal();
@@ -309,6 +360,7 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     const hasEnough = trip !== null && smokePassenger(trip);
     tell(id, 'smoked', { mood: trip && trip.mood });
     tell(by, 'smokeHit', { name: driver.name });
+    if (drivers.has(by)) drivers.get(by).counts.smokeHits++;
     if (hasEnough) cancel(driver, 'smoke');
   }
 
@@ -328,13 +380,51 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     const hasEnough = trip !== null && spitAtPassenger(trip);
     tell(id, 'spatOn', { mood: trip && trip.mood });
     tell(by, 'spitHit', { name: driver.name });
+    if (drivers.has(by)) drivers.get(by).counts.spitHits++;
     if (hasEnough) cancel(driver, 'gutka');
+  }
+
+  // Lets the passenger of a driver hear a horn that is too much for them: that of their own driver, or of the rival `by`.
+  function annoy(driver, by = null) {
+    const { trip } = driver;
+    // The clock of the match, which runs backwards.
+    const now = -timeLeft;
+    if (!isHonkMinded(trip, now)) return;
+    const cost = by ? HONKING.cost.rival : HONKING.cost.own;
+    if (honkAtPassenger(trip, cost)) {
+      cancel(driver, by ? 'rivalHorn' : 'horn', by?.name);
+      return;
+    }
+    if (!isHonkNews(trip, now)) return;
+    if (!by) {
+      tell(driver.id, 'ownHorn', { mood: trip.mood });
+      return;
+    }
+    tell(driver.id, 'honkedAt', { name: by.name, mood: trip.mood });
+    tell(by.id, 'honkHit', { name: driver.name });
+  }
+
+  // A driver sounds the horn. It annoys the passengers of all rivals beside them, and their own one if they do not stop.
+  function honk(id) {
+    const driver = drivers.get(id);
+    if (!driver || isOver()) return;
+    driver.counts.honks++;
+    const isTooMuch = driver.horn.isTooMuch(-timeLeft);
+    if (driver.trip && isTooMuch) annoy(driver);
+    if (!driver.place) return;
+    for (const other of drivers.values()) {
+      if (other === driver || !other.trip || !other.place) continue;
+      if (hasTeams && other.vehicle === driver.vehicle) continue;
+      if (getApart(driver.place, other.place) <= HONKING.reach) annoy(other, driver);
+    }
   }
 
   // A driver crashed with a vehicle, as already judged by somebody else.
   function crash(id, hardness) {
     const driver = drivers.get(id);
-    if (!driver?.trip || isOver()) return;
+    if (!driver || isOver()) return;
+    driver.counts.crashes++;
+    if (!driver.trip) return;
     const { trip } = driver;
     if (scarePassenger(trip, hardness)) cancel(driver, 'crash');
     else tell(id, 'crashed', { mood: trip.mood });
@@ -343,7 +433,10 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
   // A driver ran somebody over, also judged already.
   function knockDown(id) {
     const driver = drivers.get(id);
-    if (driver?.trip && !isOver()) cancel(driver, 'knockdown');
+    if (!driver || isOver()) return;
+    driver.counts.ranOver++;
+    if (driver.trip) cancel(driver, 'knockdown');
+    else spread('ranOver', driver);
   }
 
   // The page of a driver says that he ran over the passenger with this number at the kerb, who then never gets on with
@@ -355,14 +448,20 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     if (getApart(driver.place, spots[passenger.spot]) > PASSENGERS.runOverReach) return;
     const isNew = !isDoneWith(passenger, id);
     if (isNew) refuseForGood(passenger, id);
+    if (driver.trip || isNew) driver.counts.ranOver++;
     if (driver.trip) cancel(driver, 'knockdown');
-    else if (isNew) tell(id, 'ranOver');
+    else if (isNew) {
+      tell(id, 'ranOver');
+      spread('ranOver', driver);
+    }
   }
 
   // The bike of a driver went over. Nobody gets back on after that, unless they are nearly there.
   function fall(id) {
     const driver = drivers.get(id);
-    if (!driver?.trip || isOver()) return;
+    if (!driver || isOver()) return;
+    driver.counts.falls++;
+    if (!driver.trip) return;
     const { trip, place } = driver;
     const staysOn =
       place !== null && isNearlyThere(trip, measureFrom(place)(spots[trip.to]));
@@ -433,13 +532,16 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
           rank
         })
       ),
-      // `isLost` is somebody who only waits for the others now.
+      // `isLost` is somebody who only waits for the others now, and `isLeavingSoon` who is about to give up.
       passengers: waiting.passengers.map((passenger) => ({
         id: passenger.id,
         kind: passenger.kind,
         spot: passenger.spot,
-        isLost: isDoneWith(passenger, id)
+        isLost: isDoneWith(passenger, id),
+        isLeavingSoon: passenger.patience <= PASSENGERS.patience.warning
       })),
+      // The numbers of those who left the kerb on foot, unlike those whom somebody has picked up.
+      walkedOff: [...waiting.walkedOff],
       offer: describeOffer(id),
       trip: trip && {
         passenger: trip.passenger,
@@ -449,6 +551,8 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
         // Never 0 for somebody who is still on board.
         mood: Math.ceil(trip.mood)
       },
+      // One for each player, once it is over.
+      ...(isOver() && drivers.size > 1 && { awards: giveAwards([...drivers.values()]) }),
       ...(teams && { teams: teams.getView() }),
       ...(goalScore && { goal: goalScore.getView(timeLeft) }),
       ...(teams && ownVehicle === 'auto' && { spits })
@@ -459,6 +563,7 @@ export function createMatch(map, { seed, players, hasTeams = false, goal = null 
     update,
     quote,
     hitPothole,
+    honk,
     crash,
     knockDown,
     runOver,

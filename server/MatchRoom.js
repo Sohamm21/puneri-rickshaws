@@ -1,5 +1,5 @@
 import { CloseCode, matchMaker, Room, ServerError } from '@colyseus/core';
-import { ROOM, STREET_SHARING } from '../shared/config.js';
+import { ROOM, SERIES, STREET_SHARING } from '../shared/config.js';
 import { findChatSound } from '../shared/chatSounds.js';
 import { cleanHorn } from '../shared/horns.js';
 import { cleanLook } from '../shared/looks.js';
@@ -19,6 +19,7 @@ import {
   PHASES,
   ROOM_ERRORS
 } from '../shared/room.js';
+import { countWins, findWinners, startNextSeries } from '../shared/series.js';
 import { findStartSlots } from '../shared/street/startSlots.js';
 import { createSmokeClouds } from '../shared/smokeClouds.js';
 import { packKnockdown, readKnockdown } from '../shared/people/knockdownMessage.js';
@@ -56,6 +57,8 @@ export class MatchRoom extends Room {
   maxMessagesPerSecond = ROOM.mostMessagesPerSecond;
   // What only the server knows about each driver, by their id, as from driver.js.
   drivers = new Map();
+  // The plates that the players have chosen, by their id, because the champion drives with another one.
+  plates = new Map();
   // Who may come back after losing the connection.
   seats = createSeats(this, { onGone: (id) => this.removePlayer(id) });
   // The traffic and the people on the road, from the start of the match.
@@ -123,6 +126,7 @@ export class MatchRoom extends Room {
     const player = new PlayerState();
     player.name = makeNameUnique(cleanName(options?.name) || DEFAULT_NAME, takenNames);
     player.plate = cleanPlate(options?.plate) || makePlate();
+    this.plates.set(client.sessionId, player.plate);
     // Pages from before there were looks send none, and get the usual one.
     player.look = new LookState().assign(cleanLook(options?.look));
     player.horn = cleanHorn(options?.horn);
@@ -135,6 +139,8 @@ export class MatchRoom extends Room {
     player.falls = 0;
     player.smokes = 0;
     player.spits = 0;
+    player.wins = 0;
+    player.isChampion = false;
     players.set(client.sessionId, player);
     this.seats.add(client);
     this.updateHost();
@@ -193,6 +199,7 @@ export class MatchRoom extends Room {
     if (!this.state.players.delete(id)) return;
     this.seats.remove(id);
     this.drivers.delete(id);
+    this.plates.delete(id);
     // They stay in the result of a match that is over.
     if (this.state.phase === PHASES.driving) this.match.leave(id);
     this.updateHost();
@@ -338,8 +345,17 @@ export class MatchRoom extends Room {
   endMatch() {
     // Without any step the clock of the room would stand still, and the next match would never begin.
     this.setTimestep(() => {});
+    this.countMatch();
     this.state.phase = PHASES.results;
     this.updateSeats();
+  }
+
+  // Notes who has won the match, and gives the plate of the champion to whoever has the title now.
+  countMatch() {
+    const { players } = this.state;
+    countWins(players, findWinners(this.match.getView(null)));
+    for (const [id, player] of players)
+      player.plate = player.isChampion ? SERIES.plate : this.plates.get(id);
   }
 
   // Sends everything about the match again to a page that has just been loaded or reconnected.
@@ -355,6 +371,7 @@ export class MatchRoom extends Room {
     this.drivers.clear();
     this.street = null;
     this.match = null;
+    startNextSeries(this.state.players);
     this.state.phase = PHASES.lobby;
   }
 
@@ -439,10 +456,11 @@ export class MatchRoom extends Room {
 
   // Lets the others and the street hear a player's horn, but not without end.
   soundHorn(client) {
-    const { driver, player, street } = this.getParts(client);
+    const { driver, player, street, match } = this.getParts(client);
     if (!driver?.canHonk(getNow())) return;
     player.horns = (player.horns + 1) % 256;
     street.honk(unpackPlayer(player));
+    match.honk(client.sessionId);
   }
 
   // Plays a sound of the chat menu for everybody else in the room, and says who it is from.

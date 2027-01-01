@@ -3,11 +3,14 @@ import {
   FARES,
   GOAL,
   GUTKA,
+  HONKING,
   MATCH,
   PASSENGERS,
+  SERIES,
   TEAMS
 } from '../../shared/config.js';
 import { MODES } from '../../shared/modes.js';
+import { CHAMPION } from './seriesLines.js';
 import { countTrips, formatMoney } from './teamNames.js';
 
 // The words of "How to play", with all numbers from the config. Nothing here is drawn. A name in square brackets, such
@@ -19,7 +22,7 @@ const MINUTES = MATCH.length / 60;
 const STEPS = [
   {
     title: 'Stop beside a passenger',
-    text: 'The small map shows who is waiting: [passenger]'
+    text: 'The small map shows who is waiting: [passenger]. A blinking one is about to give up.'
   },
   {
     title: `Choose a price within ${FARES.quoteTime} seconds`,
@@ -38,8 +41,18 @@ const STEPS = [
 // What makes a passenger leave. `troubles` lists what costs mood.
 const describeMood = (troubles) => ({
   title: 'Keep passengers happy',
-  text: `Above ${PASSENGERS.tip.above}% they tip ${formatMoney(PASSENGERS.tip.amount)}. ${troubles} cost mood. At zero they leave without paying, and at once if you run somebody over.`
+  text: `Above ${PASSENGERS.tip.above}% they tip ${formatMoney(PASSENGERS.tip.amount)}. ${troubles} cost mood. At zero, or if you run somebody over, they leave without paying.`
 });
+
+// What the horn does to passengers, and what several matches are for. The same in both modes.
+const HORN = {
+  title: 'Honk them out',
+  text: `Honk beside rivals to annoy their passenger. More than ${HONKING.free} honks in ${HONKING.window} seconds annoy your own.`
+};
+const TITLE = {
+  title: CHAMPION,
+  text: `The first to win ${SERIES.wins} matches in a room gets this title and the number plate ${SERIES.plate}.`
+};
 
 // The rules of each of the MODES: what wins, the steps of a match, and what else to know.
 export const RULES = {
@@ -49,6 +62,7 @@ export const RULES = {
     steps: STEPS,
     notes: [
       describeMood('Potholes, crashes and being late'),
+      HORN,
       {
         title: 'Two autos, one passenger',
         text: `Take turns to go lower, or give up. Say nothing for ${BARGAIN.turnTime} seconds and you are out.`
@@ -56,7 +70,8 @@ export const RULES = {
       {
         title: 'Practice alone',
         text: `You get a target to reach in ${Math.min(...GOAL.minutes)} to ${Math.max(...GOAL.minutes)} minutes.`
-      }
+      },
+      TITLE
     ]
   },
   mafia: {
@@ -66,13 +81,15 @@ export const RULES = {
     notes: [
       {
         title: 'In an auto',
-        text: `Ram bikes to knock them down. Spit gutka at bikes on your right: you have ${GUTKA.spits}, and get more at a paan stall, [stall] on the map.`
+        text: `Ram bikes to knock them down. Spit gutka to your right: you have ${GUTKA.spits}, and get more at a paan stall, [stall].`
       },
       {
         title: 'On a bike',
         text: 'You are faster. Bang to leave black smoke, which slows autos down. Wipe off gutka to see again.'
       },
-      describeMood('Potholes, crashes, delays, smoke and gutka')
+      describeMood('Potholes, crashes, delays, smoke and gutka'),
+      HORN,
+      TITLE
     ]
   }
 };

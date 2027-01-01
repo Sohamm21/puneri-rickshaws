@@ -12,6 +12,24 @@
       content="Race your friends as rickshawalas on FC Road, Pune. Free in the browser, on mobile and PC."
     />
     <title>MH12 | Pune Rickshaw Game</title>
+    <!-- What WhatsApp, Instagram and others show for a link to the game. They need the whole address of the picture.
+         There is no og:url, because some would then open the page without the room code of an invite. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MH12" />
+    <meta property="og:title" content="MH12 | Pune Rickshaw Game" />
+    <meta
+      property="og:description"
+      content="Race your friends as rickshawalas on FC Road, Pune. Free in the browser, on mobile and PC."
+    />
+    <meta property="og:image" content="https://mh12.bhatakgo.com/share.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A bike chased by two autos on a street in Pune"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
@@ -351,7 +369,32 @@
         <div class="board-body lobby-body">
           <div class="lobby-code">
             <output id="lobby-code" class="meter"></output>
-            <button id="copy-link" class="button" type="button">Copy link</button>
+            <button id="copy-link" class="button" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  class="link-icon"
+                  d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"
+                />
+                <path class="done-icon" d="m5 12.5 4.5 4.5L19 7.5" />
+              </svg>
+              <span id="copy-link-text">Copy link</span>
+            </button>
+            <a
+              id="share-whatsapp"
+              class="button"
+              target="_blank"
+              rel="noopener noreferrer"
+              hidden
+              aria-label="Share on WhatsApp"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m2.5 21.5 1.3-4.9a9.5 9.5 0 1 1 3.6 3.6z" />
+                <path
+                  class="is-solid"
+                  d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"
+                />
+              </svg>
+            </a>
           </div>
           <ol id="lobby-players" class="seats"></ol>
           <div class="mode">
@@ -389,13 +432,17 @@
                 <th scope="col">Trips</th>
                 <th scope="col">Refused</th>
                 <th scope="col">Potholes</th>
+                <th id="results-award-head" scope="col">Award</th>
               </tr>
             </thead>
             <tbody id="results-rows"></tbody>
           </table>
           <div class="results-actions">
-            <p id="results-line"></p>
-            <p id="results-status" class="note" role="status"></p>
+            <div class="results-words">
+              <p id="results-series" class="results-series"></p>
+              <p id="results-line"></p>
+              <p id="results-status" class="note" role="status"></p>
+            </div>
             <button id="play-again" class="button is-main" type="button">
               Play again
             </button>
@@ -417,6 +464,7 @@
             <div>
               <h2 id="phone-title"></h2>
               <p id="phone-outcome" class="phone-outcome"></p>
+              <p id="phone-series" class="phone-series"></p>
             </div>
             <ol id="phone-teams" class="phone-teams"></ol>
           </div>
@@ -429,6 +477,7 @@
               </p>
               <ol id="phone-best" class="phone-best"></ol>
             </div>
+            <p id="phone-award" class="phone-award"></p>
             <p id="phone-line" class="phone-line"></p>
             <div class="phone-actions">
               <p id="phone-status" role="status"></p>
@@ -486,6 +535,7 @@
           </span>
         </div>
         <p id="hud-message" class="hud-message" role="status" hidden></p>
+        <p id="hud-news" class="hud-line hud-news" role="status" hidden></p>
         <p id="chat-note" class="hud-line chat-note" role="status" hidden>
           <strong id="chat-note-name"></strong>
           <span id="chat-note-sound"></span>

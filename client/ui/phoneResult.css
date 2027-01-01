@@ -78,6 +78,23 @@
   font-weight: 700;
 }
 
+.phone-result .phone-series {
+  margin-top: 0.4rem;
+  color: var(--chalk-dim);
+}
+
+.phone-award {
+  color: var(--chalk-dim);
+}
+
+.phone-award .award-title {
+  color: var(--chalk);
+}
+
+.phone-award .award-reason {
+  display: block;
+}
+
 .phone-teams {
   display: grid;
   gap: 1rem;
@@ -268,6 +285,14 @@
   text-align: left;
 }
 
+.phone-group :is(th, td):first-child {
+  padding-left: 0.4rem;
+}
+
+.phone-group :is(th, td):last-child {
+  padding-right: 0.4rem;
+}
+
 .phone-group thead th {
   width: 4rem;
   border-bottom: 1px solid var(--line);
@@ -291,6 +316,25 @@
   vertical-align: -0.2rem;
 }
 
+/* The award stands below the name. What it is for is only said where there is room. */
+.phone-who > * {
+  display: block;
+}
+
+.phone-who .award {
+  color: var(--chalk-dim);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.phone-who .award-title {
+  font-weight: inherit;
+}
+
+.phone-who .award-reason {
+  display: none;
+}
+
 .phone-group .is-me {
   background: rgb(246 241 228 / 14%);
 }
@@ -299,6 +343,28 @@
 @media (height <= 46rem) {
   .phone-line {
     display: none;
+  }
+
+  .phone-result :is(.phone-series, .award-reason) {
+    font-size: 0.875rem;
+  }
+}
+
+/* Small phones held upright. */
+@media (orientation: portrait) and (height <= 46rem) {
+  .phone-summary,
+  .phone-side {
+    gap: 0.9rem;
+  }
+
+  .phone-summary h2 {
+    font-size: 2.6rem;
+  }
+
+  .phone-win,
+  .phone-teams,
+  .phone-own {
+    gap: 0.6rem;
   }
 }
 
@@ -311,6 +377,7 @@
   }
 
   .phone-win {
+    gap: 1rem;
     align-content: center;
   }
 
@@ -318,7 +385,11 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 1rem;
+    gap: 0.75rem;
+  }
+
+  .phone-own {
+    gap: 0.75rem;
   }
 
   .phone-actions {
@@ -326,10 +397,10 @@
   }
 
   .phone-summary h2 {
-    font-size: 3.2rem;
+    font-size: 2.8rem;
   }
 
-  .phone-groups:has(:nth-child(2)) {
+  .phone-groups:has(> :nth-child(2)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -337,8 +408,15 @@
     margin-top: 0.5rem;
   }
 
+  /* One list is as wide as the screen, so the award stands beside the name. */
+  .phone-group:only-child .phone-who {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: baseline;
+  }
+
   .phone-group :is(th, td) {
-    padding: 0.2rem 0;
+    padding-block: 0.2rem;
   }
 }
 

@@ -7,6 +7,7 @@ import { createQuotePanel } from '../ui/quotePanel.js';
 import { createCountdown } from './countdown.js';
 import { createLocalMatch } from './localMatch.js';
 import { createWayFinder } from './wayFinder.js';
+import { isSignShown } from './signBlink.js';
 
 // Seconds between two changes of the clock, and between two looks for the way.
 const HUD_PAUSE = 0.1;
@@ -72,6 +73,10 @@ export function createMatchControl({
   }
 
   function tell(event) {
+    if (event.type === 'news') {
+      hud.announce(event);
+      return;
+    }
     onEvent(event);
     // The passenger says it on the board with the fares.
     if (event.type !== 'tooHigh') hud.tell(event);
@@ -125,14 +130,15 @@ export function createMatchControl({
     return false;
   }
 
-  // What the maps show of the match: the places { x, z } of everybody the driver can still pick up, which is nobody
+  // What the maps show of the match: the places { x, z } of everybody the driver can still pick up, blinking for those
+  // who are about to give up, which is nobody
   // while a seat is taken, where the passenger on board gets off, or null, the way of wayFinder.js, or null, and the paan stalls for a driver who has
   // less gutka than he can carry.
   function getPlaces() {
     const passengers = view?.trip ? [] : (view?.passengers ?? []);
     return {
-      passengers: passengers.flatMap(({ spot, isLost }) =>
-        isLost ? [] : (spots[spot] ?? [])
+      passengers: passengers.flatMap(({ spot, isLost, isLeavingSoon }) =>
+        isLost || !isSignShown(isLeavingSoon, getNow()) ? [] : (spots[spot] ?? [])
       ),
       drop: spots[view?.trip?.to] ?? null,
       way,
@@ -181,11 +187,14 @@ export function createMatchControl({
     getPlayers: () => view?.players ?? [],
     // The kind of passenger on board, or null.
     getPassenger: () => view?.trip?.kind ?? null,
+    // The awards of shared/match/awards.js, which are only there once a match in a room is over.
+    getAwards: () => view?.awards ?? [],
     // The score of both teams, or null in a match without them.
     getTeams: () => view?.teams ?? null,
     // How far somebody alone got with their goal and what the clock shows, as { goal, timeLeft }, or null in a room.
     getGoal: () => (view?.goal ? { goal: view.goal, timeLeft: view.timeLeft } : null),
     // What happens to somebody who drives alone. In a room the server knows it by itself.
+    honk: () => local?.honk(),
     crash: (hardness) => local?.crash(hardness),
     knockDown: () => local?.knockDown(),
     fall: () => local?.fall(),

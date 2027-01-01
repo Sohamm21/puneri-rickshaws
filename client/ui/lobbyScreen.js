@@ -1,7 +1,10 @@
 import { ROOM } from '../../shared/config.js';
 import { canStart, countConnected } from '../../shared/room.js';
-import { getInviteLink } from '../network/inviteLink.js';
+import { isPhoneOrTablet } from '../input/touchScreen.js';
+import { getInviteLink, getWhatsAppLink } from '../network/inviteLink.js';
+import { createCrown } from './boardParts.js';
 import { createModeChoice } from './modeChoice.js';
+import { CHAMPION, formatWins } from './seriesLines.js';
 
 const COPIED_TIME = 2000;
 const find = (id) => document.getElementById(id);
@@ -22,15 +25,19 @@ function createSeat(player, number, { hostId, myId }) {
     return seat;
   }
   seat.className = 'seat';
+  const isHere = player.isConnected && player.isReady;
   const notes = [
     player.id === myId && 'You',
     player.id === hostId && 'Host',
+    // Whoever is not here yet has a longer word to read instead.
+    isHere && player.wins > 0 && formatWins(player.wins),
     !player.isConnected && 'Reconnecting',
     player.isConnected && !player.isReady && 'Loading'
   ].filter(Boolean);
   seat.append(
     createText('seat-number', number),
     createText('seat-name', player.name),
+    ...(player.isChampion ? [createCrown(CHAMPION)] : []),
     createText('seat-notes', notes.join(', '))
   );
   return seat;
@@ -55,18 +62,27 @@ function describeWait({ players, hostId, myId, isReconnecting }) {
 export function createLobbyScreen({ onStart, onLeave, onMode }) {
   const screen = find('lobby');
   const copyButton = find('copy-link');
+  const copyText = find('copy-link-text');
+  const whatsAppLink = find('share-whatsapp');
   const startButton = find('start-match');
   const modeChoice = createModeChoice({ onChoice: onMode });
   let code = '';
 
+  // The button says for a moment that the link is copied, with a tick instead of its icon.
+  function showCopied(isCopied) {
+    copyButton.classList.toggle('is-copied', isCopied);
+    copyText.textContent = isCopied ? 'Copied' : 'Copy link';
+  }
+
+  whatsAppLink.hidden = !isPhoneOrTablet();
   find('leave-room').addEventListener('click', onLeave);
   startButton.addEventListener('click', onStart);
   copyButton.addEventListener('click', async () => {
     const link = getInviteLink(code);
     try {
       await navigator.clipboard.writeText(link);
-      copyButton.textContent = 'Link copied';
-      setTimeout(() => (copyButton.textContent = 'Copy link'), COPIED_TIME);
+      showCopied(true);
+      setTimeout(() => showCopied(false), COPIED_TIME);
     } catch {
       // Copying is only allowed on secure pages, so the link is shown instead.
       window.prompt('Copy this link and send it to your friends:', link);
@@ -77,6 +93,7 @@ export function createLobbyScreen({ onStart, onLeave, onMode }) {
     setVisible: (isVisible) => (screen.hidden = !isVisible),
     show(room) {
       code = room.code;
+      whatsAppLink.href = getWhatsAppLink(code);
       find('lobby-code').textContent = code;
       find('lobby-count').textContent =
         `${room.players.length} of ${ROOM.maxPlayers} players`;

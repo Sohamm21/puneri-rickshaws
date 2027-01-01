@@ -4,6 +4,7 @@ import {
   DUEL,
   FARES,
   GUTKA,
+  HONKING,
   IGNITION,
   MATCH,
   PASSENGERS,
@@ -161,7 +162,19 @@ describe('the passengers', () => {
         )
       );
       expect(Math.max(...nearest) - Math.min(...nearest)).toBeLessThan(15);
-      expect(Math.max(...nearest)).toBeLessThan(80);
+      expect(Math.max(...nearest)).toBeLessThan(
+        PASSENGERS.firstFrom + PASSENGERS.firstStretch + 20
+      );
+    }
+  });
+
+  it('do not begin at the same places in every match', () => {
+    for (const ids of [['a'], ['a', 'b'], ['a', 'b', 'c', 'd']]) {
+      const firstSpots = Array.from(
+        { length: 40 },
+        (_, seed) => start(ids, seed + 1).view().passengers[0].spot
+      );
+      expect(new Set(firstSpots).size).toBeGreaterThan(8);
     }
   });
 
@@ -176,6 +189,159 @@ describe('the passengers', () => {
     expect(passengers.map(({ id }) => id)).not.toContain(first.id);
     const gap = getTripMetres(spots[passengers.at(-1).spot], spots[first.spot]);
     expect(gap).toBeGreaterThan(20);
+  });
+});
+
+describe('the patience of a passenger', () => {
+  const { shortest, longest, comingReach, warning } = PASSENGERS.patience;
+  const isThere = ({ view }, id) =>
+    view().passengers.some((passenger) => passenger.id === id);
+
+  it('ends when nobody comes, after a warning, and somebody else waits then', () => {
+    const game = start();
+    const before = game.view().passengers.map(({ id }) => id);
+    expect(game.view().passengers.some(({ isLeavingSoon }) => isLeavingSoon)).toBe(false);
+    game.wait(shortest - 1);
+    for (const id of before) expect(isThere(game, id)).toBe(true);
+    let hasWarned = false;
+    for (let time = 0; time < longest - shortest + 2; time++) {
+      game.wait(1);
+      hasWarned ||= game.view().passengers.some(({ isLeavingSoon }) => isLeavingSoon);
+    }
+    expect(hasWarned).toBe(true);
+    for (const id of before) {
+      expect(isThere(game, id)).toBe(false);
+      expect(game.view().walkedOff).toContain(id);
+    }
+    game.wait(warning);
+    expect(game.view().passengers).toHaveLength(1 + PASSENGERS.extraWaiting);
+  });
+
+  it('is not what a passenger leaves for whom somebody picks up', () => {
+    const game = startWith(isEasy);
+    pickUp(game);
+    expect(game.view().walkedOff).toEqual([]);
+  });
+
+  it('lasts while a free driver is nearly there, but not for somebody who has lost them', () => {
+    const game = start(['a', 'b', 'c']);
+    const [{ id, spot }] = game.view().passengers;
+    const { x, z } = spots[spot];
+    game.go('a', { x: x + comingReach - 5, z });
+    game.wait(longest + 5);
+    expect(isThere(game, id)).toBe(true);
+    // Beside them without a word, so the talk runs out.
+    game.go('a', spots[spot]);
+    game.wait(FARES.quoteTime + longest + 1);
+    expect(isThere(game, id)).toBe(false);
+  });
+});
+
+describe('the horn', () => {
+  const { cost, free, pause, reach } = HONKING;
+  const beside = (place, metres) => ({ x: place.x + metres, z: place.z });
+  // Sounds the horn of a driver, and lets enough time go by for the next one.
+  const honk = (game, id, times = 1) => {
+    for (let i = 0; i < times; i++) {
+      game.match.honk(id);
+      game.wait(pause + STEP);
+    }
+  };
+  const getMood = (game, id = 'a') => game.view(id).trip?.mood ?? null;
+
+  it('annoys the passenger of a rival who is near, and tells both', () => {
+    const game = startWith(isEasy, ['a', 'b']);
+    pickUp(game);
+    const place = game.places.get('a');
+    game.places.set('b', beside(place, reach + 2));
+    game.wait(STEP);
+    honk(game, 'b');
+    expect(getMood(game)).toBe(100);
+    game.places.set('b', beside(place, reach - 2));
+    game.wait(STEP);
+    honk(game, 'b');
+    expect(getMood(game)).toBe(100 - cost.rival);
+    expect(game.getTypes('a')).toContain('honkedAt');
+    expect(game.getTypes('b')).toContain('honkHit');
+    // Twice at once is heard as one.
+    game.match.honk('b');
+    game.match.honk('b');
+    game.wait(pause + STEP);
+    expect(getMood(game)).toBe(100 - 2 * cost.rival);
+  });
+
+  it('annoys the own passenger only when it does not stop', () => {
+    const game = startWith(isEasy);
+    pickUp(game);
+    honk(game, 'a', free);
+    expect(getMood(game)).toBe(100);
+    honk(game, 'a', 2);
+    expect(getMood(game)).toBe(100 - 2 * cost.own);
+    expect(game.getTypes('a')).toContain('ownHorn');
+    game.wait(HONKING.window);
+    const calm = getMood(game);
+    honk(game, 'a');
+    expect(getMood(game)).toBe(calm);
+  });
+
+  it('drives a passenger out in the end, and everybody else hears whose horn it was', () => {
+    const game = startWith(isEasy, ['a', 'b', 'c']);
+    pickUp(game);
+    game.places.set('b', beside(game.places.get('a'), 3));
+    game.wait(STEP);
+    honk(game, 'b', Math.ceil(100 / cost.rival));
+    expect(game.view('a').trip).toBeNull();
+    expect(game.events).toContainEqual({
+      to: 'a',
+      type: 'cancelled',
+      reason: 'rivalHorn',
+      name: 'b'
+    });
+    const news = game.events.filter(({ type }) => type === 'news');
+    expect(news.map(({ to, name, by }) => [to, name, by])).toEqual([
+      ['b', 'a', 'b'],
+      ['c', 'a', 'b']
+    ]);
+  });
+
+  it('spares the passengers of the own team', () => {
+    const game = startWith(isEasy, ['a', 'b', 'c'], ['auto', 'auto', 'bike']);
+    pickUp(game);
+    for (const id of ['b', 'c']) game.places.set(id, beside(game.places.get('a'), 3));
+    game.wait(STEP);
+    honk(game, 'b');
+    expect(getMood(game)).toBe(100);
+    honk(game, 'c');
+    expect(getMood(game)).toBe(100 - cost.rival);
+  });
+});
+
+describe('the news and the awards', () => {
+  it('tell the others, but not the driver, who ran somebody over', () => {
+    const game = start(['a', 'b', 'c']);
+    game.match.knockDown('a');
+    game.wait(STEP);
+    const news = game.events.filter(({ type }) => type === 'news');
+    expect(news.map(({ to, news: what }) => [to, what])).toEqual([
+      ['b', 'ranOver'],
+      ['c', 'ranOver']
+    ]);
+  });
+
+  it('give everybody in a room one award at the end, and nobody alone', () => {
+    const game = start(['a', 'b', 'c']);
+    for (let i = 0; i < 3; i++) game.match.crash('a', 1);
+    game.match.knockDown('b');
+    expect(game.view()).not.toHaveProperty('awards');
+    game.wait(WHOLE_MATCH + 1);
+    expect(game.view('b').awards).toEqual([
+      { id: 'a', award: 'crashes', count: 3 },
+      { id: 'b', award: 'ranOver', count: 1 },
+      { id: 'c', award: 'noTrips', count: 0 }
+    ]);
+    const alone = start();
+    alone.wait(WHOLE_MATCH + 1);
+    expect(alone.view()).not.toHaveProperty('awards');
   });
 });
 
@@ -322,7 +488,8 @@ describe('open bargaining', () => {
   });
 
   it('is won by the last one left, for their price', () => {
-    const { match, view, wait, getTypes } = meet();
+    // Somebody who agrees to the first price also agrees to the lower one.
+    const { match, view, wait, getTypes } = meet(['a', 'b'], 1, (answers) => answers[1]);
     match.quote('b', 'lower');
     wait(STEP);
     const { amount } = view('a').offer.bargain;
@@ -421,9 +588,9 @@ describe('talking about the fare', () => {
     expect(view().offer.quotes).toHaveLength(4);
     const { metres, quotes } = view().offer;
     expect(metres).toBeGreaterThanOrEqual(PASSENGERS.trip.shortest);
-    expect(quotes[0]).toBe(
-      Math.round(FARES.base + (metres / FARES.metresPerKilometre) * FARES.perKilometre)
-    );
+    const fare = FARES.base + (metres / FARES.metresPerKilometre) * FARES.perKilometre;
+    // The metres on show are rounded, so the price can be a rupee off.
+    expect(Math.abs(quotes[0] - fare)).toBeLessThanOrEqual(1);
   });
 
   it('loses a passenger for good when the time runs out, and they walk off', () => {
@@ -779,8 +946,18 @@ describe('a match of autos against bikes', () => {
     game.wait(STEP);
     const smoked = game.events.filter(({ type }) => type === 'smoked');
     expect(smoked.map(({ mood }) => mood)).toEqual([null, 70, 40, 10, 0]);
-    expect(game.getTypes('b')).toEqual(Array(5).fill('smokeHit'));
-    expect(game.events.at(-1)).toMatchObject({ to: 'a', reason: 'smoke' });
+    const toOther = game.getTypes('b').filter((type) => type !== 'news');
+    expect(toOther).toEqual(Array(5).fill('smokeHit'));
+    expect(game.events).toContainEqual(
+      expect.objectContaining({ to: 'a', reason: 'smoke' })
+    );
+    expect(game.events.at(-1)).toEqual({
+      to: 'b',
+      type: 'news',
+      news: 'smoke',
+      name: 'a',
+      by: null
+    });
   });
 
   it('counts the gutka of an auto, and fills it up at a paan stall', () => {
@@ -811,8 +988,12 @@ describe('a match of autos against bikes', () => {
     for (let i = 0; i < 3; i++) game.match.spitAt('a', 'b');
     expect(game.view().trip).toBeNull();
     game.wait(STEP);
-    expect(game.getTypes('b')).toEqual(Array(4).fill('spitHit'));
-    expect(game.events.at(-1)).toMatchObject({ to: 'a', reason: 'gutka' });
+    expect(game.getTypes('b').filter((type) => type !== 'news')).toEqual(
+      Array(4).fill('spitHit')
+    );
+    expect(game.events).toContainEqual(
+      expect.objectContaining({ to: 'a', reason: 'gutka' })
+    );
   });
 });
 

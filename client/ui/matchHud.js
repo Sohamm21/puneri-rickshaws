@@ -5,10 +5,13 @@ import { formatTime } from './formatTime.js';
 import { createGoalBoard } from './goalBoard.js';
 import { describeEvent } from './matchLines.js';
 import { createRankingBoard } from './rankingBoard.js';
+import { describeNews } from './roomNews.js';
 import { createTeamBoard } from './teamBoard.js';
 import { describeOwnPart } from './teamNames.js';
 
 const MESSAGE_TIME = 4000;
+// Nobody waits for these, so they stay a little longer.
+const NEWS_TIME = 5000;
 // Moods from which on the face looks happy, or at least calm.
 const FACES = [
   { from: 70, name: 'happy' },
@@ -22,12 +25,14 @@ const find = (id) => document.getElementById(id);
 export function createMatchHud() {
   const hud = find('hud');
   const message = find('hud-message');
+  const newsLine = find('hud-news');
   const showTeams = createTeamBoard();
   const showRanking = createRankingBoard();
   const showGoal = createGoalBoard();
   const packets = [...find('hud-gutka').children];
   const countdown = createCountdownOverlay();
   let messageTimer = null;
+  let newsTimer = null;
 
   // Shows a view of shared/match/match.js to the player `myId`.
   function show(view, myId) {
@@ -68,13 +73,24 @@ export function createMatchHud() {
     messageTimer = setTimeout(() => (message.hidden = true), MESSAGE_TIME);
   }
 
+  // Shows for a few seconds what has happened to somebody else in the room.
+  function announce(event) {
+    const words = describeNews(event);
+    if (!words) return;
+    newsLine.textContent = words;
+    newsLine.hidden = false;
+    clearTimeout(newsTimer);
+    newsTimer = setTimeout(() => (newsLine.hidden = true), NEWS_TIME);
+  }
+
   function setVisible(isVisible) {
     hud.hidden = !isVisible;
     if (isVisible) return;
     countdown.hide();
-    message.hidden = true;
+    message.hidden = newsLine.hidden = true;
     clearTimeout(messageTimer);
+    clearTimeout(newsTimer);
   }
 
-  return { show, update, tell, count: countdown.show, setVisible };
+  return { show, update, tell, announce, count: countdown.show, setVisible };
 }

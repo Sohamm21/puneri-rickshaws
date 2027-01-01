@@ -148,6 +148,18 @@ export const PASSENGERS = {
   extraWaiting: 2,
   // The next one comes this long after somebody was picked up or walked off.
   returnDelay: 2,
+  // Pages hear about so many of those who left on foot last.
+  walkedOffKept: 6,
+  // Each one waits between `shortest` and `longest` seconds and then gives up, if nobody has come. The clock stands still
+  // while a free driver is within `comingReach` metres. Their signs blink for the last `warning` seconds,
+  // once `every` so many, and can be seen for `shownShare` of that.
+  patience: {
+    shortest: 45,
+    longest: 75,
+    comingReach: 30,
+    warning: 10,
+    blink: { every: 0.7, shownShare: 0.6 }
+  },
   // How near a rickshaw has to stop, and how far it has to go before the talking is over.
   pickupReach: 5,
   leaveReach: 7,
@@ -161,9 +173,11 @@ export const PASSENGERS = {
   // Between two who wait, and between a new one and all rickshaws.
   spacing: 24,
   rickshawRoom: 35,
-  // How far from the start the first ones wait, one for each player.
+  // The first ones, one for each player, wait anywhere on a stretch of `firstStretch` metres. That of the first one
+  // begins `firstFrom` metres from the start, and that of each other one `firstGap` farther on.
   firstFrom: 50,
   firstGap: 40,
+  firstStretch: 150,
   trip: { shortest: 250, longest: 420 },
   // Share of the trips that go to a place with a name, if there is one.
   namedShare: 0.6,
@@ -196,7 +210,10 @@ export const PASSENGERS = {
     lane: 0.7,
     along: 7,
     fading: 5,
-    goneDistance: 70
+    goneDistance: 70,
+    // Somebody who gives up waiting goes this far along the footpath, but no nearer than `endRoom` to its end. Beside a
+    // hedge they first follow it to a gap, which they look for in steps of `gapStep`.
+    fromKerb: { along: 30, endRoom: 2, gapStep: 0.5 }
   },
 
   // Getting on and off, in seconds, metres and metres a second. The way to the vehicle takes `least` to
@@ -305,6 +322,35 @@ export const PASSENGERS = {
     limitTime: 4
   }
 };
+
+// Horns beside a taken seat. A rival's horn within `reach` metres costs the passenger mood each time, and the driver's own
+// one from the one after `free` within `window` seconds on. They mind one every `pause` seconds at most, and the drivers
+// hear of it every `tellPause`.
+export const HONKING = {
+  reach: 8,
+  free: 3,
+  window: 6,
+  pause: 1,
+  cost: { own: 5, rival: 6 },
+  tellPause: 4
+};
+
+// The awards after a match in a room, and how often somebody has to have done it at least. See shared/match/awards.js.
+export const AWARDS = {
+  ranOver: 1,
+  potholes: 4,
+  crashes: 3,
+  honks: 20,
+  lost: 2,
+  refused: 3,
+  tips: 2,
+  spitHits: 2,
+  smokeHits: 2,
+  falls: 2
+};
+
+// Whoever is the first to win so many matches in a room gets the title, and drives with this on their number plate.
+export const SERIES = { wins: 2, plate: 'RAJA' };
 
 // Where each player begins, in metres: rows of rickshaws, the first one at the start of the map.
 export const START_GRID = {
