@@ -177,17 +177,25 @@ describe('people crossing the road', () => {
     expect(crosser.pace).toBe(0);
   });
 
-  it('walk round a rickshaw that has stopped in front of them', () => {
+  it.each([0, 0.5, Math.PI / 2])('walk round a stopped rickshaw turned by %f', (turn) => {
     const { crossers, update, getPlacement } = create();
     const [crosser] = crossers;
     startCrossing(crosser, -4);
-    const rickshaw = { ...road.at(crosser.distance, 0), speed: 0 };
+    const place = road.at(crosser.distance, 0);
+    const rickshaw = { ...place, yaw: place.yaw + turn, speed: 0 };
     let closest = Infinity;
+    let fastest = 0;
+    let before = getPlacement(crosser);
     for (let time = 0; time < 14 && !crosser.isWaiting; time += FRAME) {
       update([rickshaw], FRAME);
-      closest = Math.min(closest, measureGap(rickshaw, getPlacement(crosser)));
+      const now = getPlacement(crosser);
+      closest = Math.min(closest, measureGap(rickshaw, now));
+      fastest = Math.max(fastest, Math.hypot(now.x - before.x, now.z - before.z) / FRAME);
+      before = now;
     }
     expect(crosser.offset).toBeCloseTo(waitOffset, 1);
+    // Nobody is moved round it with a jump.
+    expect(fastest).toBeLessThan(4);
     expect(closest).toBeGreaterThan(0.25);
   });
 

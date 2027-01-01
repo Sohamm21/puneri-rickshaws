@@ -1,8 +1,15 @@
 import { PASSENGERS, PEOPLE } from '../../../shared/config.js';
 import { clamp, moveTowards } from '../../../shared/math.js';
 import { turnTowards } from '../../../shared/people/bodyMotion.js';
+import { shoveOut } from '../../../shared/people/shoveOut.js';
 import { findRoadAt } from '../../../shared/street/roadAt.js';
 import { HEDGE_LENGTH } from '../../../shared/street/streetLayout.js';
+import {
+  findClearPlace,
+  getFootprint,
+  isThrough,
+  planWay
+} from '../../bike/walkRound.js';
 
 const { walkAway: WALK, spots: SPOTS } = PASSENGERS;
 
@@ -129,25 +136,44 @@ export function findWayHome(map, from, random = Math.random) {
 }
 
 // Walks along `points` from `place` { x, z, yaw }. `update` returns where they are now, how fast they
-// go, and whether they `isLeaving`: on the footpath and far enough to fade away.
+// go, and whether they `isLeaving`: on the footpath and far enough to fade away. They keep out of the `vehicles` of
+// players near by, each { x, z, yaw, speed, halfWidth, halfLength }.
 export function createWalkAway(points, place) {
   let { x, z, yaw } = place;
   let speed = 0;
   let next = 0;
 
-  function update(dt) {
+  // Whether a vehicle that drives is right in front of them, on the way to `stop`.
+  function hasToStop(stop, driving) {
+    const away = Math.hypot(stop.x - x, stop.z - z);
+    const share = Math.min(1, WALK.vehicles.lookAhead / Math.max(away, 0.001));
+    const ahead = { x: x + (stop.x - x) * share, z: z + (stop.z - z) * share };
+    return driving.some((box) => isThrough({ x, z }, ahead, box));
+  }
+
+  function update(dt, vehicles = []) {
+    const isStanding = (vehicle) => Math.abs(vehicle.speed) < WALK.vehicles.standing;
+    const standing = vehicles.filter(isStanding);
+    const driving = vehicles.filter((vehicle) => !isStanding(vehicle));
     const isAt = ({ x: pointX, z: pointZ }) =>
       Math.hypot(pointX - x, pointZ - z) < WALK.closeEnough;
-    while (next < points.length && isAt(points[next])) next++;
-    const target = points[next];
+    while (next < points.length && isAt(findClearPlace(points[next], standing))) next++;
+    const target =
+      next < points.length
+        ? planWay({ x, z }, findClearPlace(points[next], standing), standing).stop
+        : null;
     const wantedYaw = target ? Math.atan2(x - target.x, z - target.z) : yaw;
     yaw = turnTowards(yaw, wantedYaw, WALK.turnRate, dt);
     // Turns round on the spot first instead of walking in a circle.
     const facing = Math.max(0, Math.cos(wantedYaw - yaw));
-    const wanted = target ? WALK.speed * facing ** 2 : 0;
+    const canWalk = target && !hasToStop(target, driving);
+    const wanted = canWalk ? WALK.speed * facing ** 2 : 0;
     speed = moveTowards(speed, wanted, PEOPLE.acceleration * dt);
     x -= Math.sin(yaw) * speed * dt;
     z -= Math.cos(yaw) * speed * dt;
+    const place = { x, z };
+    shoveOut(place, vehicles, { getFootprint, speed: WALK.vehicles.asideSpeed }, dt);
+    ({ x, z } = place);
     return { x, z, yaw, speed, isLeaving: next >= points.length - 1 };
   }
 

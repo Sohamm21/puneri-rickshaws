@@ -205,6 +205,9 @@ export const PASSENGERS = {
     search: 12,
     enoughRoom: 0.35,
     parkedReach: { scooter: 0.4, car: 2.2 },
+    // They go round a vehicle slower than `standing`, and stop if a faster one is less than `lookAhead` in front of them.
+    // One that touches them moves them aside this fast.
+    vehicles: { standing: 1.5, lookAhead: 1.3, asideSpeed: 4 },
     beforeParked: 1.7,
     footpathFrom: 1.2,
     lane: 0.7,
@@ -242,10 +245,9 @@ export const PASSENGERS = {
     hurriedRate: 2.6,
     hurryRate: 12,
     cancelledRate: 1.25,
-    // Nobody gets off a faster vehicle, unless it does not stop for `longestWait`. Then they run out
-    // their speed by `slowing`.
-    offBelow: 2.5,
-    longestWait: 4,
+    // Nobody gets off a faster vehicle, however long it goes on. If something pushes it on when their feet are on the
+    // road already, they run out their speed by `slowing`.
+    offBelow: 0.6,
     slowing: 14,
     // How high they pick up their feet when it drives off with them.
     hopHeight: 0.2,

@@ -29,7 +29,7 @@ const TURN_RATE = 13;
 const SAME_YAW = 0.05;
 
 const measure = (from, to) => Math.hypot(to.x - from.x, to.z - from.z);
-const getFootprint = ({ x, z }) => ({ x, z, yaw: 0, ...STANDING_FOOTPRINT });
+export const getFootprint = ({ x, z }) => ({ x, z, yaw: 0, ...STANDING_FOOTPRINT });
 const widen = (box, gap) => ({
   ...box,
   halfWidth: box.halfWidth + gap,
@@ -37,7 +37,7 @@ const widen = (box, gap) => ({
 });
 
 // Whether the straight way between two places leads through a vehicle.
-function isThrough(from, to, box) {
+export function isThrough(from, to, box) {
   const count = Math.ceil(measure(from, to) / LOOK_STEP);
   for (let i = 1; i < count; i++) {
     const share = i / count;
@@ -66,8 +66,21 @@ function findWay(at, goal, wide, corners) {
   return best;
 }
 
-// Where to go first on the way to `goal`, round the first vehicle in the way, and how long all of it is.
-function planWay(at, goal, boxes) {
+// The place nearest to `goal` where somebody can stand beside the vehicles `boxes`.
+export function findClearPlace({ x, z }, boxes) {
+  const place = { x, z };
+  for (const box of boxes) {
+    const out = getPushOut(getFootprint(place), box);
+    if (!out) continue;
+    place.x += out.x * out.depth;
+    place.z += out.z * out.depth;
+  }
+  return place;
+}
+
+// Where to go first on the way from `at` to `goal`, round the first of the vehicles `boxes` in the way, as `stop`, and the
+// `length` of all of it.
+export function planWay(at, goal, boxes) {
   const straight = { stop: goal, length: measure(at, goal) };
   const box = boxes.find((one) => isThrough(at, goal, widen(one, PASSING_GAP)));
   if (!box) return straight;
@@ -112,13 +125,7 @@ export function createWalkRound({ getFreeWay, room }) {
       return { place: at, speed, off: measure(at, place) };
     }
     const before = at ?? place;
-    const goal = { x: place.x, z: place.z };
-    for (const box of boxes) {
-      const out = getPushOut(getFootprint(goal), box);
-      if (!out) continue;
-      goal.x += out.x * out.depth;
-      goal.z += out.z * out.depth;
-    }
+    const goal = findClearPlace(place, boxes);
     const standing = boxes.filter((box) =>
       boxesBefore.some((earlier) => measure(earlier, box) < STANDING_SPEED * dt)
     );

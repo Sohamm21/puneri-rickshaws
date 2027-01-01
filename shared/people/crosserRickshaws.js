@@ -37,6 +37,14 @@ export function isTouching(
   return Math.abs(ahead) < halfLength + room && Math.abs(across) < halfWidth + room;
 }
 
+// How many metres something seen from the rickshaw is away from its sides, and 0 inside.
+export function getGap({ ahead, across }, { halfWidth, halfLength }) {
+  return Math.hypot(
+    Math.max(0, Math.abs(ahead) - halfLength),
+    Math.max(0, Math.abs(across) - halfWidth)
+  );
+}
+
 // Whether two rickshaws stand so close that nobody fits between them.
 function isNoWayBetween(rickshaw, other, bodyRoom) {
   return (

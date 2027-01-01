@@ -4,8 +4,9 @@ import {
   findWayHome,
   findWayOff
 } from '../client/world/passengers/walkAway.js';
-import { PASSENGERS, PEOPLE } from '../shared/config.js';
+import { PASSENGERS, PEOPLE, RICKSHAW } from '../shared/config.js';
 import { loadMap } from '../shared/maps/index.js';
+import { isInside } from '../shared/street/footprint.js';
 import { findKerbSpots, MAIN_ROAD } from '../shared/match/kerbSpots.js';
 
 const map = loadMap();
@@ -39,6 +40,46 @@ describe('a passenger who walks away after a fall', () => {
     expect(Math.abs(end.distance - distance)).toBeGreaterThan(
       PASSENGERS.walkAway.along - 1
     );
+  });
+
+  // The way from `from` with a vehicle that `getVehicle(time)` places. Returns where they
+  // end, after how long, and for how many frames they were `inside` the vehicle.
+  function walkWith(points, from, getVehicle) {
+    const walk = createWalkAway(points, from);
+    let state = { ...from, isLeaving: false };
+    let time = 0;
+    let inside = 0;
+    for (; time < 60 && !state.isLeaving; time += dt) {
+      const vehicle = { ...RICKSHAW, ...getVehicle(time) };
+      state = walk.update(dt, [vehicle]);
+      if (isInside(state, vehicle)) inside++;
+    }
+    return { state, time, inside };
+  }
+
+  it.each([0, 0.6, Math.PI / 2])('goes round an auto turned by %f', (turn) => {
+    const from = { x: 0, z: 0, yaw: 0 };
+    const auto = { x: 0.1, z: -4, yaw: turn, speed: 0 };
+    const points = [
+      { x: 0, z: -8 },
+      { x: 0, z: -12 }
+    ];
+    const { state, time, inside } = walkWith(points, from, () => auto);
+    expect(state.isLeaving).toBe(true);
+    expect(time).toBeLessThan(15);
+    expect(inside).toBe(0);
+  });
+
+  it('lets an auto pass that drives across their way', () => {
+    const from = { x: 0, z: 0, yaw: 0 };
+    const points = [
+      { x: 0, z: -8 },
+      { x: 0, z: -12 }
+    ];
+    const getAuto = (time) => ({ x: 9 - 3 * time, z: -4, yaw: Math.PI / 2, speed: 3 });
+    const { state, inside } = walkWith(points, from, getAuto);
+    expect(state.isLeaving).toBe(true);
+    expect(inside).toBe(0);
   });
 
   it('stays on the footpath of a smaller road', () => {

@@ -75,6 +75,7 @@ import { setSurfaceSharpness } from './world/surfaceSharpness.js';
 import { prepareShaders, warmUp, warmUpSlowly } from './world/warmUp.js';
 
 const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
+const STAND_STILL = { throttle: 0, brake: 1, steer: 0 };
 
 // Builds the street and keeps it running. Until somebody drives, it is the moving picture behind
 // the menus. `onHorn` is called each time the driver presses the horn, `onSpit` when he spits,
@@ -833,8 +834,10 @@ export async function createGame(
     crossers.receive(bytes.subarray(end));
   }
 
-  // What the driver does now. Nothing while the engine is being started or a bike lies on its side.
+  // What the driver does now. Nothing while the engine is being started or a bike lies on its side, and they wait until
+  // a passenger has got off.
   function readControls() {
+    if (transfer.isHolding()) return ride.fall.getControls(STAND_STILL);
     const canSlide = currentState.speed > ride.numbers.drift.sliding.from;
     return ride.fall.getControls(
       ride.ignition.isCranking()
@@ -949,7 +952,10 @@ export async function createGame(
     rivals.draw(camera, window.innerHeight, frameTime);
     showUpperBeams(drawnState, frameTime);
     if (isDriving) passengers.meet(visibleState, frameTime);
-    passengers.update(camera, window.innerHeight, frameTime);
+    passengers.update(camera, window.innerHeight, frameTime, [
+      ...(isDriving ? [visibleState] : []),
+      ...rivals.getStates()
+    ]);
     // Nobody calls an auto that has somebody on board.
     if (isDriving && ride.isCalled && !shownTrip)
       passengerCalls.update(passengers.getWaiting(), visibleState, frameTime);
