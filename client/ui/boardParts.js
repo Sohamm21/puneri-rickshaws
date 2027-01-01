@@ -17,12 +17,12 @@ export function setText(element, text) {
   if (element.textContent !== String(text)) element.textContent = text;
 }
 
-// A crown for the best driver, with a word for those who cannot see it.
-export function createCrown() {
+// A crown for the best driver, with a `label` for those who cannot see it.
+export function createCrown(label = 'Best') {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 21');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Best');
+  svg.setAttribute('aria-label', label);
   svg.classList.add('board-crown');
   const path = document.createElementNS(svg.namespaceURI, 'path');
   path.setAttribute('d', CROWN);

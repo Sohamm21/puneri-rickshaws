@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createPassengerVoiceSound,
-  findVoiceLine,
+  findVoiceLines,
   VOICE_LINES
 } from '../client/audio/passengerVoiceSound.js';
 import { createPassengerVoices } from '../client/match/passengerVoices.js';
@@ -43,12 +43,14 @@ describe('what passengers shout', () => {
     voices.tell({ type: 'crashed', mood: 60 });
     voices.tell({ type: 'smoked', mood: 30 });
     voices.tell({ type: 'spatOn', mood: 30 });
+    voices.tell({ type: 'blinded', mood: 30 });
     voices.tell({ type: 'cancelled', reason: 'crash' });
     voices.tell({ type: 'paid', amount: 40, tip: 20 });
     expect(getMoments()).toEqual([
       ['crash', true],
       ['cough', true],
       ['disgust', true],
+      ['dazzled', true],
       ['crash', true],
       ['happy', true]
     ]);
@@ -57,6 +59,7 @@ describe('what passengers shout', () => {
   it('stays quiet about smoke and gutka without a passenger, and about a fare without a tip', () => {
     voices.tell({ type: 'smoked', mood: null });
     voices.tell({ type: 'spatOn', mood: null });
+    voices.tell({ type: 'blinded', mood: null });
     voices.tell({ type: 'paid', amount: 40, tip: 0 });
     voices.tell({ type: 'rushHour' });
     expect(shouts).toEqual([]);
@@ -91,9 +94,34 @@ describe('what passengers shout', () => {
     voices.tell({ type: 'pothole', mood: 50 });
     voices.hitBreaker(1);
     expect(getMoments()).toEqual([['bump', true]]);
-    now = VOICES.bumpRepeat;
+    now = VOICES.repeat.bump;
     voices.tell({ type: 'cancelled', reason: 'potholes' });
     expect(shouts).toHaveLength(2);
+  });
+});
+
+describe('a passenger who hears horns', () => {
+  it('complains now and then, and gets off with a last word', () => {
+    let now = 0;
+    const shouts = [];
+    const voices = createPassengerVoices({
+      getPassenger: () => 'kaku',
+      isWoman: isWomanKind,
+      isOnBike: () => false,
+      getNow: () => now,
+      play: ({ moment, isInterrupting }) => shouts.push([moment, isInterrupting])
+    });
+    voices.tell({ type: 'ownHorn', mood: 90 });
+    now = 4;
+    voices.tell({ type: 'honkedAt', name: 'Asha', mood: 84 });
+    now = VOICES.repeat.horn;
+    voices.tell({ type: 'honkedAt', name: 'Asha', mood: 78 });
+    voices.tell({ type: 'cancelled', reason: 'rivalHorn', name: 'Asha' });
+    expect(shouts).toEqual([
+      ['ownHorn', false],
+      ['rivalHorn', false],
+      ['getOff', true]
+    ]);
   });
 });
 
@@ -107,17 +135,23 @@ describe('the voices', () => {
     'disgust',
     'tooMuch',
     'decline',
-    'happy'
+    'happy',
+    'ownHorn',
+    'rivalHorn',
+    'getOff',
+    'dazzled'
   ];
 
   it('have a line for every moment, in a file that exists', () => {
     for (const isWoman of [true, false]) {
       for (const isOnBike of [true, false]) {
         for (const moment of moments) {
-          const { file, from, to } =
-            VOICE_LINES[findVoiceLine({ moment, isWoman, isOnBike })];
-          expect(existsSync(`public/sounds/voices/${file}.mp3`)).toBe(true);
-          expect(to).toBeGreaterThan(from);
+          const names = findVoiceLines({ moment, isWoman, isOnBike });
+          expect(names.length).toBeGreaterThan(0);
+          for (const { file, from, to } of names.map((name) => VOICE_LINES[name])) {
+            expect(existsSync(`public/sounds/voices/${file}.mp3`)).toBe(true);
+            expect(to).toBeGreaterThan(from);
+          }
         }
       }
     }
@@ -125,10 +159,23 @@ describe('the voices', () => {
 
   it('say nothing about an auto on a bike', () => {
     const shout = { moment: 'runOver', isWoman: false };
-    const inAuto = VOICE_LINES[findVoiceLine({ ...shout, isOnBike: false })];
-    const onBike = VOICE_LINES[findVoiceLine({ ...shout, isOnBike: true })];
+    const inAuto = VOICE_LINES[findVoiceLines({ ...shout, isOnBike: false })[0]];
+    const onBike = VOICE_LINES[findVoiceLines({ ...shout, isOnBike: true })[0]];
     expect(onBike.from).toBe(inAuto.from);
     expect(onBike.to).toBeLessThan(inAuto.to);
+  });
+
+  it('say any of their lines about horns, but never the same twice in a row', async () => {
+    let now = 0;
+    const recordings = { play: vi.fn(async () => () => {}) };
+    const { play } = createPassengerVoiceSound(recordings, () => now);
+    for (let i = 0; i < 200; i++) {
+      await play({ moment: 'ownHorn', isWoman: i % 3 > 0 });
+      now += 10;
+    }
+    const numbers = recordings.play.mock.calls.map(([name]) => name.at(-1));
+    expect([...new Set(numbers)].sort()).toEqual(['1', '2', '3', '4']);
+    expect(numbers.some((number, i) => number === numbers[i - 1])).toBe(false);
   });
 
   it('speak one at a time, unless something worse happens', async () => {

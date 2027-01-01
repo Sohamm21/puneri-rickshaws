@@ -171,6 +171,7 @@ export function createTransfer({ getGroundHeight, onOff }) {
         outAt: seat.place.outAt,
         pace: seat.place.pace
       }),
+      isCancelled,
       keys: null,
       frame: null,
       matrix: null
@@ -259,6 +260,13 @@ export function createTransfer({ getGroundHeight, onOff }) {
     return true;
   }
 
+  // Whether the vehicle has to stand now, until somebody who gets off has a foot on the road. Whoever does not want to
+  // go on with the driver gets off at the next stop, and does not stop them.
+  function isHolding() {
+    if (!alighting || alighting.frame) return false;
+    return alighting.keys !== null || !alighting.isCancelled;
+  }
+
   // Call when the vehicle goes over, before its people are thrown off. Whoever is not on it stays there.
   function fallOver() {
     if (boarding && boarding.climbed === 0) stepBack();
@@ -288,5 +296,5 @@ export function createTransfer({ getGroundHeight, onOff }) {
     }
   }
 
-  return { group, show, getBackOn, fallOver, reset, update };
+  return { group, show, getBackOn, isHolding, fallOver, reset, update };
 }

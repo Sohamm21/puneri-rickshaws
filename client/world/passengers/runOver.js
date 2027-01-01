@@ -33,7 +33,7 @@ function stepAside({ placement, home }, vehicle, { across }, dt) {
 }
 
 // Lets a `stander` of passengers/index.js meet the player's vehicle, given as a driving state. A slow one only makes
-// them step aside. Returns whether they were run over, and then lie down with `fallOn`.
+// them step aside, and whoever walks goes round it by themselves. Returns whether they were run over, and then lie down with `fallOn`.
 export function meetVehicle(map, stander, state, dt) {
   const { placement } = stander;
   if (Math.hypot(placement.x - state.x, placement.z - state.z) > NEAR) return false;
@@ -41,12 +41,14 @@ export function meetVehicle(map, stander, state, dt) {
   const seen = seenFrom(vehicle, placement);
   if (!isTouching(seen, BODY_ROOM, vehicle)) return false;
   if (vehicle.speed <= ACCIDENT.knockdownSpeed) {
-    stepAside(stander, vehicle, seen, dt);
+    if (!stander.walk) stepAside(stander, vehicle, seen, dt);
     return false;
   }
   const velocity = throwOver(vehicle, seen);
   const fall = startFall({ velocity, yaw: placement.yaw, pose: Math.random() });
-  Object.assign(stander, createStride(0), { hand: 0 });
+  // Whoever walked lies where they were hit, and not where they once waited.
+  const home = stander.walk ? { x: placement.x, z: placement.z } : stander.home;
+  Object.assign(stander, createStride(0), { hand: 0, walk: null, home });
   Object.assign(placement, { fall, visibility: 1 });
   return true;
 }

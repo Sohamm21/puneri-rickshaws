@@ -7,6 +7,7 @@ import {
   PHYSICS,
   LYING_BIKE,
   PARKED_CAR,
+  ROOM,
   TRAFFIC
 } from '../shared/config.js';
 import { getLyingFootprint, isFlat } from '../shared/lyingBike.js';
@@ -62,6 +63,7 @@ import { createSpitTargets } from './world/spitTargets.js';
 import { createSkidMarks, getSkidWheels } from './world/skidMarks.js';
 import { createStreet } from './world/street/index.js';
 import { addStreetColliders } from './world/streetColliders.js';
+import { createUpperBeams } from './world/upperBeams.js';
 import { createStreetShadows } from './world/streetShadows.js';
 import { createStreetSmoke } from './world/streetSmoke.js';
 import { createAccidents } from './world/traffic/accidents.js';
@@ -73,6 +75,7 @@ import { setSurfaceSharpness } from './world/surfaceSharpness.js';
 import { prepareShaders, warmUp, warmUpSlowly } from './world/warmUp.js';
 
 const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
+const STAND_STILL = { throttle: 0, brake: 1, steer: 0 };
 
 // Builds the street and keeps it running. Until somebody drives, it is the moving picture behind
 // the menus. `onHorn` is called each time the driver presses the horn, `onSpit` when he spits,
@@ -97,9 +100,10 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0 };
 // who drives alone, `onOwnCrash` gets how hard each of these accidents was, and `onOwnKnockdown` is
 // called for each person. `onFall` gets the side that the player's bike goes over to, 1 for right and -1 for
 // left, and `onRivalBang` how many metres away the silencer of another one bangs.
-// `canSpit` says whether an auto driver has gutka left, `onRivalSpit` gets how many metres away another one spits, and
-// `onSpitRival` the id of a player on whom the gutka landed. `onWipe` is called when a biker wants to wipe the view, and
-// `onFrame` with the seconds since the last frame.
+// `canSpit` says whether an auto driver has gutka left, `onRivalSpit` gets how many metres away another one spits,
+// `onRivalFlash` how many metres away another player flashes their upper beam, and
+// `onSpitRival` the id of a player on whom the gutka landed. `onWipe` is called when a biker wants to wipe the view,
+// `onFlash` when the player asks for the upper beam, and `onFrame` with the seconds since the last frame.
 // `onSoot` gets every frame how much soot is on the picture, from 0 to 1. `onPothole` gets the number of a pothole that was hit hard, and `onRunOver` that of a passenger at the kerb who was run over. `timeOfDay` is one of shared/timeOfDay.js,
 // and `mapId` one of shared/maps/index.js, or nothing for the default map. `plate` is the number of the
 // player, as in shared/numberPlates.js, `look` how their vehicles look, as in shared/looks.js, and
@@ -137,8 +141,10 @@ export async function createGame(
     onSoot,
     canSpit,
     onRivalSpit,
+    onRivalFlash,
     onSpitRival,
     onWipe,
+    onFlash,
     onFrame,
     onLoading
   }
@@ -225,7 +231,9 @@ export async function createGame(
   // What the smoke of a bike does to the player's auto.
   const smother = createSmother();
   const skidMarks = createSkidMarks({ getGroundHeight });
-  scene.add(smoke.group, skidMarks.mesh);
+  // Those of everybody, and here from the start, so that no flash has to wait for a shader.
+  const upperBeams = createUpperBeams(ROOM.maxPlayers);
+  scene.add(smoke.group, skidMarks.mesh, upperBeams.group);
   // The graphics card can begin with these while the page builds the street. The shaders depend on the light of the
   // sun, on the surroundings and on the head lamp, so all of those have to be there.
   sky.setTimeOfDay(timeOfDay, firstSky);
@@ -259,12 +267,14 @@ export async function createGame(
     onHorn: honk,
     onTrick: doTrick,
     onWipe,
+    onFlash,
     onView: changeView,
     onMap
   });
   const touch = createTouchControls({
     onHorn: honk,
     onTrick: doTrick,
+    onFlash,
     onView: changeView
   });
   const cameraDrag = createCameraDrag(renderer.domElement);
@@ -323,7 +333,8 @@ export async function createGame(
     onSpit({ getState, distance }) {
       onRivalSpit(distance);
       gutka.addForeign(getState);
-    }
+    },
+    onFlash: ({ distance }) => onRivalFlash(distance)
   });
 
   // What the player drives, as in shared/vehicles.js.
@@ -369,6 +380,7 @@ export async function createGame(
     const { nightfall } = DAYLIGHT[name];
     for (const lit of [street, trafficView, ...getModels()]) lit.setNightfall(nightfall);
     rivals.setNightfall(nightfall);
+    upperBeams.setNightfall(nightfall);
   }
   showTimeOfDay(timeOfDay, firstSky);
   shaders.add(scene);
@@ -605,6 +617,19 @@ export async function createGame(
       backfire();
   }
 
+  // Flashes the upper beam of the player. Returns whether it did: not before the engine runs, nor from a fallen bike.
+  const flashUpperBeam = () =>
+    isDriving && !ride.ignition.isCranking() && ride.flashUpperBeam();
+
+  // Shows the upper beams of the player and of everybody else, once they and the camera are in their places.
+  function showUpperBeams(state, dt) {
+    const strength = ride.updateUpperBeam(dt);
+    const lamps = ride.model.getHeadlamps();
+    const own = { ...lamps, roadHeight: state.y, strength, isOwn: true };
+    const flashing = [...(strength > 0 ? [own] : []), ...rivals.getFlashing()];
+    upperBeams.show(flashing, camera.position);
+  }
+
   // The bang itself, and what it does to everybody near.
   function backfire() {
     ride.model.bang();
@@ -809,8 +834,10 @@ export async function createGame(
     crossers.receive(bytes.subarray(end));
   }
 
-  // What the driver does now. Nothing while the engine is being started or a bike lies on its side.
+  // What the driver does now. Nothing while the engine is being started or a bike lies on its side, and they wait until
+  // a passenger has got off.
   function readControls() {
+    if (transfer.isHolding()) return ride.fall.getControls(STAND_STILL);
     const canSlide = currentState.speed > ride.numbers.drift.sliding.from;
     return ride.fall.getControls(
       ride.ignition.isCranking()
@@ -923,8 +950,12 @@ export async function createGame(
     // Before anything looks at how far away the camera is.
     inspector?.update();
     rivals.draw(camera, window.innerHeight, frameTime);
+    showUpperBeams(drawnState, frameTime);
     if (isDriving) passengers.meet(visibleState, frameTime);
-    passengers.update(camera, window.innerHeight, frameTime);
+    passengers.update(camera, window.innerHeight, frameTime, [
+      ...(isDriving ? [visibleState] : []),
+      ...rivals.getStates()
+    ]);
     // Nobody calls an auto that has somebody on board.
     if (isDriving && ride.isCalled && !shownTrip)
       passengerCalls.update(passengers.getWaiting(), visibleState, frameTime);
@@ -1032,6 +1063,7 @@ export async function createGame(
     // Whether some of that only shows after the match.
     isQualityWaiting: qualitySwitch.isWaiting,
     showMatch,
+    flashUpperBeam,
     setPlate,
     setLook,
     setDriving,

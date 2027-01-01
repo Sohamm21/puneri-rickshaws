@@ -1,17 +1,19 @@
 import * as THREE from 'three';
 import { PASSENGER_KINDS, PASSENGERS, ROOM } from '../../../shared/config.js';
 import { lerp, moveTowards, smoothingFactor } from '../../../shared/math.js';
+import { getPlayerSize } from '../../../shared/playerSize.js';
 import { findKerbSpots } from '../../../shared/match/kerbSpots.js';
 import { createStride, takeSteps } from '../../../shared/people/bodyMotion.js';
 import { getVisibility, isLying } from '../../../shared/people/fallenPerson.js';
 import { createLook } from '../../../shared/people/personLook.js';
+import { isSignShown } from '../../match/signBlink.js';
 import { createCrowd } from '../street/people.js';
 import { enableShadows } from '../sun.js';
 import { createDestinationMarker } from './destinationMarker.js';
 import { createFareMarkers } from './fareMarkers.js';
 import { getPassengerLook, PASSENGER_LOOKS } from './looks.js';
 import { fallOn, meetVehicle } from './runOver.js';
-import { createWalkAway, findWayOff } from './walkAway.js';
+import { createWalkAway, findWayHome, findWayOff } from './walkAway.js';
 
 // Enough for everybody who waits, with some who are just fading away.
 const MOST = ROOM.maxPlayers + PASSENGERS.extraWaiting + 4;
@@ -26,6 +28,10 @@ const WAVE = { least: 0.72, most: 1, perSecond: 0.7 };
 
 // The ground of somebody who walks, for the traffic to steer round.
 const FOOTPRINT = { halfWidth: 0.3, halfLength: 0.3 };
+// Whoever walks away looks at vehicles up to so many metres away.
+const VEHICLE_REACH = 15;
+// How quickly a raised hand goes down, as a share of the way in a second.
+const LOWER_RATE = 2;
 // How quickly feet follow a kerb.
 const GROUND_RATE = 14;
 
@@ -37,12 +43,20 @@ function createStander() {
     isLeaving: false,
     // Whether they are still there, but not for this driver.
     isLost: false,
+    // Whether they give up in a few seconds.
+    isLeavingSoon: false,
     walk: null,
     placement: { x: 0, y: 0, z: 0, yaw: 0, visibility: 0 },
     ...createStride(0),
     ...createLook(Math.random)
   };
 }
+
+// The vehicles that somebody at `place` has to look out for, with their size.
+const findNear = (vehicles, place) =>
+  vehicles
+    .filter(({ x, z }) => Math.hypot(x - place.x, z - place.z) < VEHICLE_REACH)
+    .map((vehicle) => ({ ...vehicle, ...getPlayerSize(vehicle) }));
 
 // Whether somebody stands at the kerb and would still come along.
 function isWaiting({ passenger, isLeaving, isLost, walk, placement }) {
@@ -88,12 +102,13 @@ export function createPassengerView(map, { onRunOver = () => {} } = {}) {
   }
 
   // Lets somebody stand at their spot, always looking the same for the same passenger.
-  function place(stander, { id, spot, isLost }) {
+  function place(stander, { id, spot, isLost, isLeavingSoon }) {
     const { x, z, yaw, side } = spots[spot];
     Object.assign(stander, getPassengerLook(id), createStride(0), {
       passenger: id,
       isLeaving: false,
       isLost,
+      isLeavingSoon,
       walk: null,
       // The arm on the side that the traffic comes from.
       arm: side === 'west' ? 1 : -1,
@@ -139,14 +154,23 @@ export function createPassengerView(map, { onRunOver = () => {} } = {}) {
     });
   }
 
-  // Moves on somebody who walks away. They are gone once they are on the footpath or far away.
-  function walkOn(stander, camera, dt) {
+  // Lets somebody who has waited at the kerb for too long walk off along the footpath.
+  function giveUp(stander) {
     const { placement } = stander;
-    const { x, z, yaw, speed, isLeaving } = stander.walk.update(dt);
+    stander.walk = createWalkAway(findWayHome(map, placement), placement);
+  }
+
+  // Moves on somebody who walks away, round the `vehicles` of the players. They are gone once they are on the footpath
+  // or far away.
+  function walkOn(stander, camera, dt, vehicles) {
+    const { placement } = stander;
+    const near = findNear(vehicles, placement);
+    const { x, z, yaw, speed, isLeaving } = stander.walk.update(dt, near);
     const ground = map.surfaceHeightAt(x, z);
     const y = lerp(placement.y, ground, smoothingFactor(GROUND_RATE, dt));
     Object.assign(placement, { x, y, z, yaw });
     takeSteps(stander, speed, dt);
+    stander.hand = moveTowards(stander.hand ?? 0, 0, LOWER_RATE * dt);
     const away = Math.hypot(x - camera.position.x, z - camera.position.z);
     if (isLeaving || away > PASSENGERS.walkAway.goneDistance) stander.isLeaving = true;
   }
@@ -164,12 +188,12 @@ export function createPassengerView(map, { onRunOver = () => {} } = {}) {
       .filter(({ passenger }) => passenger !== null)
       .map((person) => ({ person, place: person.placement }));
 
-  // Lets everybody at the kerb meet the player's vehicle, given as a driving state.
+  // Lets everybody at the kerb, or on their way from it, meet the player's vehicle, given as a driving state.
   function meet(state, dt) {
     if (dt <= 0) return;
     for (const stander of everyone) {
-      const { passenger, isLeaving, walk, placement } = stander;
-      if (passenger === null || isLeaving || walk || placement.fall) continue;
+      const { passenger, isLeaving, placement } = stander;
+      if (passenger === null || isLeaving || placement.fall) continue;
       if (!meetVehicle(map, stander, state, dt)) continue;
       runOver.add(passenger);
       onRunOver(passenger);
@@ -192,12 +216,16 @@ export function createPassengerView(map, { onRunOver = () => {} } = {}) {
     for (const stander of everyone) {
       // Whoever walks away does so by themselves, unless the player leaves.
       if ((stander.walk || stander.placement.fall) && view) continue;
-      stander.isLeaving = !waiting.some(({ id }) => id === stander.passenger);
+      const isGone = !waiting.some(({ id }) => id === stander.passenger);
+      const isOnFoot = isGone && Boolean(view?.walkedOff?.includes(stander.passenger));
+      if (isOnFoot && !stander.isLeaving) giveUp(stander);
+      else stander.isLeaving = isGone;
     }
     for (const passenger of waiting) {
       const known = everyone.find((stander) => stander.passenger === passenger.id);
       if (known) {
         known.isLost = passenger.isLost;
+        known.isLeavingSoon = passenger.isLeavingSoon;
         continue;
       }
       const free = standers[passenger.kind].find((stander) => stander.passenger === null);
@@ -208,8 +236,10 @@ export function createPassengerView(map, { onRunOver = () => {} } = {}) {
     markers.setVisible(!view?.trip);
   }
 
-  // Call once per frame, when the camera is in its place. `screenHeight` is in pixels of the page.
-  function update(camera, screenHeight, dt) {
+  // Call once per frame, when the camera is in its place. `screenHeight` is in pixels of the page, and
+  // `vehicles` are the driving states of all players.
+  function update(camera, screenHeight, dt, vehicles = []) {
+    const now = performance.now() / 1000;
     waveTime += dt;
     const swing = (1 + Math.sin(waveTime * WAVE.perSecond * Math.PI * 2)) / 2;
     for (const stander of everyone) {
@@ -218,7 +248,7 @@ export function createPassengerView(map, { onRunOver = () => {} } = {}) {
         if (fallOn(map, stander, dt)) stander.passenger = null;
         continue;
       }
-      if (stander.walk) walkOn(stander, camera, dt);
+      if (stander.walk) walkOn(stander, camera, dt, vehicles);
       const { placement, isLeaving, arm } = stander;
       const wanted = isLeaving ? 0 : 1;
       placement.visibility = moveTowards(placement.visibility, wanted, FADE_RATE * dt);
@@ -229,7 +259,10 @@ export function createPassengerView(map, { onRunOver = () => {} } = {}) {
     }
     for (const crowd of crowds) crowd.update(camera.position);
     markers.update(
-      everyone.filter(isWaiting).map(({ placement }) => placement),
+      everyone
+        .filter(isWaiting)
+        .filter(({ isLeavingSoon }) => isSignShown(isLeavingSoon, now))
+        .map(({ placement }) => placement),
       camera,
       screenHeight
     );

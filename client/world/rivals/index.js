@@ -10,6 +10,7 @@ import { createMoveTimeline } from '../../network/moveTimeline.js';
 import { createBackText } from '../../rickshaw/backText.js';
 import { createNumberPlates } from '../../rickshaw/numberPlates.js';
 import { createRideHeight } from '../../rickshaw/rideHeight.js';
+import { createUpperBeamFlash } from '../upperBeamFlash.js';
 import { createLead } from './lead.js';
 import { createNameLabel } from './nameLabel.js';
 import { createRivalBikes } from './rivalBikes.js';
@@ -20,13 +21,15 @@ import { createRivalModel } from './rivalModel.js';
 // called with { id, horn, distance } when one of them sounds theirs. `onBang` gets the { state, pipeEnd,
 // distance } of a bike whose silencer bangs, and `onSmoking` the driving state of an auto that drove into the smoke of
 // one, with the seconds since the last frame, for as long as it suffers. `onSpit` gets { getState, distance } when the
-// driver of an auto spits, where the first returns how the auto is drawn. The rest is for riders who fall, as for thrownRiders.js.
+// driver of an auto spits, where the first returns how the auto is drawn, and `onFlash` the
+// { distance } of one who flashes their upper beam. The rest is for riders who fall, as for thrownRiders.js.
 export function createRivals({
   getRoadHeight,
   onHorn,
   onBang,
   onSmoking,
   onSpit,
+  onFlash,
   getGroundHeight,
   getFreeWay
 }) {
@@ -37,6 +40,8 @@ export function createRivals({
   let bikes = null;
   // The player's own vehicle, as a driving state.
   let ownVehicle = null;
+  // Whose upper beam is on in this picture, as for upperBeams.js.
+  let flashing = [];
 
   // Builds the bikes. `prepare` gets their group, to show it once it can be drawn.
   async function addBikes(prepare) {
@@ -89,7 +94,9 @@ export function createRivals({
     return bikes?.prepare(chosen) || isNewAuto;
   }
 
-  function add(id, { name, colour, plate, vehicle, horns, bangs, falls, smokes, spits }) {
+  function add(id, player) {
+    const { name, colour, plate, vehicle } = player;
+    const { horns, bangs, falls, smokes, spits, flashes } = player;
     const label = createNameLabel({ name, colour, vehicle });
     group.add(label.sprite);
     rivals.set(id, {
@@ -106,6 +113,8 @@ export function createRivals({
       falls,
       smokes,
       spits,
+      flashes,
+      upperBeam: createUpperBeamFlash(),
       // Seconds that smoke still comes out of it.
       smokingFor: 0,
       // Seconds since their bike fell over.
@@ -170,6 +179,16 @@ export function createRivals({
     onSpit({ getState, distance: Math.hypot(state.x - viewer.x, state.z - viewer.z) });
   }
 
+  // Lets a rival flash their upper beam, if the counter has moved on.
+  function showFlash(rival, { flashes }, viewer) {
+    if (flashes === rival.flashes) return;
+    rival.flashes = flashes;
+    rival.upperBeam.start();
+    const { state } = rival;
+    if (!state) return;
+    onFlash({ distance: Math.hypot(state.x - viewer.x, state.z - viewer.z) });
+  }
+
   // Takes the latest news about everybody else, as listed by roomConnection.js and with the
   // colours of rivalColours.js. Whoever is not in
   // the list any more disappears. `now` is in seconds, and `viewer` is where the horns are heard.
@@ -185,6 +204,7 @@ export function createRivals({
       rival.timeline.add(state, now);
       showBikeNews(rival, player, viewer);
       showSpit(rival, player, viewer);
+      showFlash(rival, player, viewer);
       if (player.smokes !== rival.smokes) rival.smokingFor = SMOKE.victim.time;
       rival.smokes = player.smokes;
       if (horns === rival.horns) continue;
@@ -226,6 +246,8 @@ export function createRivals({
       rival.state.bump = isDown ? null : bump;
       rival.state.isBraking = rival.readBrake(heard.speed, dt) && !isDown;
       showFall(id, rival, dt);
+      rival.upperBeam.update(dt);
+      if (isDown) rival.upperBeam.stop();
       if (rival.smokingFor <= 0) continue;
       rival.smokingFor -= dt;
       onSmoking(rival.state, dt);
@@ -272,20 +294,30 @@ export function createRivals({
     const { x, z } = camera.position;
     const shownAutos = [];
     const shownSigns = [];
+    const flashingAutos = [];
+    flashing = [];
     for (const [id, rival] of rivals) {
       const { label, signs, vehicle, state, look } = rival;
       if (!state) continue;
       label.update(state, camera, screenHeight);
       const distance = Math.hypot(state.x - x, state.z - z);
-      if (vehicle === 'bike')
-        bikes?.get(id, rival)?.update(state, distance, dt, getBoxes(id));
+      const strength = rival.upperBeam.getStrength();
+      const flash = { yaw: state.yaw, roadHeight: state.y, strength };
+      if (vehicle === 'bike') {
+        const bike = bikes?.get(id, rival);
+        bike?.update(state, distance, dt, getBoxes(id));
+        if (bike && strength > 0) flashing.push({ ...flash, ...bike.getHeadlamps() });
+      }
       if (!signs) continue;
       signs.root.visible = distance < RIVALS.viewDistance;
       if (!signs.root.visible) continue;
+      if (strength > 0) flashingAutos.push({ ...flash, index: shownAutos.length });
       shownAutos.push({ ...state, look: look.auto });
       shownSigns.push(signs.root);
     }
     autos.show(shownAutos, shownSigns);
+    for (const { index, ...flash } of flashingAutos)
+      flashing.push({ ...flash, lamps: autos.getHeadlamps(index) });
   }
 
   function setNightfall(amount) {
@@ -304,6 +336,8 @@ export function createRivals({
     getPeopleOnRoad,
     knock,
     draw,
+    // After draw.
+    getFlashing: () => flashing,
     setNightfall
   };
 }

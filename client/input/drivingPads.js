@@ -5,7 +5,9 @@ const PADS = {
   forward: { throttle: 1 },
   back: { throttle: -1 },
   left: { steer: 1 },
-  right: { steer: -1 }
+  right: { steer: -1 },
+  // It sounds once when a thumb comes onto it, see touchControls.js.
+  horn: {}
 };
 
 // The number of the pad nearest to a thumb at { x, y }. `middles` are { x, y } too. A thumb that slides from
@@ -13,6 +15,18 @@ const PADS = {
 export function findNearestPad({ x, y }, middles) {
   const distances = middles.map((middle) => Math.hypot(middle.x - x, middle.y - y));
   return distances.indexOf(Math.min(...distances));
+}
+
+// The name of the one of `pads` that a thumb at { x, y } works, each as { name, x, y, radius }. Only a thumb right on
+// the horn sounds it, and one that leaves it steers once it is on a steering button. `held` is the pad it had before.
+export function findPad(thumb, pads, held) {
+  const touched = pads.find(
+    ({ x, y, radius }) => Math.hypot(x - thumb.x, y - thumb.y) <= radius
+  );
+  if (touched) return touched.name;
+  if (held === 'horn') return held;
+  const others = pads.filter(({ name }) => name !== 'horn');
+  return others[findNearestPad(thumb, others)].name;
 }
 
 // What the pads with these names ask for together, as { throttle, brake, steer } like keyboard.js. There is

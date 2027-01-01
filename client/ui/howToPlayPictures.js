@@ -26,6 +26,7 @@ const BUTTONS = {
   horn: '#touch-horn svg',
   spit: '#touch-trick .is-spit',
   bang: '#touch-trick .is-bang',
+  beam: '#touch-beam .is-beam',
   view: '#touch-view svg',
   chat: '#chat-button svg'
 };

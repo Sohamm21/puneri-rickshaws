@@ -1,3 +1,4 @@
+import { createAward } from './awardList.js';
 import { create, createCrown } from './boardParts.js';
 import { summarizeResult } from './resultSummary.js';
 
@@ -39,8 +40,8 @@ function createBest({ team, rank, name, score, isMe, hasCrown }) {
   );
 }
 
-// Everybody of a team, or of the match.
-function createGroup({ team, title, players }) {
+// Everybody of a team, or of the match, each with their award of awardList.js.
+function createGroup({ team, title, players }, awards) {
   const table = create('table', 'phone-group');
   const head = table.createTHead().insertRow();
   for (const text of [title, 'Money', 'Trips']) {
@@ -53,8 +54,10 @@ function createGroup({ team, title, players }) {
     head.firstChild.prepend(createIcon(team));
   }
   const body = table.createTBody();
-  for (const { name, money, trips, isMe } of players) {
-    const cell = create('th', '', name);
+  for (const { id, name, money, trips, isMe } of players) {
+    const who = create('div', 'phone-who', create('span', 'phone-name', name));
+    if (awards.has(id)) who.append(createAward(awards.get(id)));
+    const cell = create('th', '', who);
     cell.scope = 'row';
     body.append(
       create(
@@ -101,8 +104,9 @@ export function createPhoneResult({ onAgain, onLeave }) {
       if (isVisible && screen.hidden) showPage('summary');
       screen.hidden = !isVisible;
     },
-    // Shows the same as the result screen, with its joke as `line`. `goalResult` is that of goalLines.js.
-    show(players, myId, { teams = null, goalResult = null, line }) {
+    // Shows the same as the result screen, with its joke as `line`. `goalResult` is that of goalLines.js, and `awards`
+    // are those of awardList.js.
+    show(players, myId, { teams = null, goalResult = null, line, awards }) {
       const result = summarizeResult(players, teams, myId, goalResult);
       screen.dataset.winner = result.winner ?? '';
       find('phone-title').textContent = result.title;
@@ -112,8 +116,14 @@ export function createPhoneResult({ onAgain, onLeave }) {
       find('phone-money').textContent = result.money;
       find('phone-trips').textContent = result.trips;
       find('phone-best').replaceChildren(...result.best.map(createBest));
+      const award = awards.get(myId);
+      find('phone-award').replaceChildren(
+        ...(award ? ['Your award: ', createAward(award)] : [])
+      );
       find('phone-line').textContent = line;
-      find('phone-groups').replaceChildren(...result.groups.map(createGroup));
+      find('phone-groups').replaceChildren(
+        ...result.groups.map((group) => createGroup(group, awards))
+      );
       openButton.hidden = result.groups.length === 0;
     },
     // Says who can go on. `room` is as in roomConnection.js, or null alone, and `host` is the player who can.

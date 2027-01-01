@@ -49,11 +49,15 @@ function describeRoom(room, line) {
     isReconnecting: room.reconnection.isReconnecting,
     line,
     players: [...players.entries()].map(([id, player]) => {
-      const { name, horn, vehicle, isConnected, isReady } = player;
+      const { name, plate, horn, vehicle, isConnected, isReady } = player;
       return {
         id,
         name,
+        plate,
         horn,
+        // An older server counts no wins.
+        wins: player.wins ?? 0,
+        isChampion: player.isChampion ?? false,
         vehicle: cleanVehicle(vehicle),
         look: readLook(player),
         isConnected,
@@ -78,7 +82,7 @@ function listRivals({ state, sessionId }) {
     .filter(([id]) => id !== sessionId)
     .map(([id, player]) => {
       const { name, plate, horn, horns, bangs, falls, fallSide, smokes, spits } = player;
-      const { isOnStreet } = player;
+      const { isOnStreet, flashes } = player;
       const { time, x, z, yaw, speed, steer, tilt } = player;
       return {
         id,
@@ -94,6 +98,7 @@ function listRivals({ state, sessionId }) {
         fallSide,
         smokes,
         spits,
+        flashes,
         move: { time, x, z, yaw, speed, steer, tilt }
       };
     });
@@ -287,6 +292,10 @@ function wrapRoom(
     // Says that the gutka landed on the player with this `id`.
     spitAt(id) {
       if (isOpen()) room.send('spitHit', id);
+    },
+    // Lets the others see the upper beam of this player, and the server judge whom it blinds.
+    flash() {
+      if (isOpen()) room.send('flash');
     },
     // Says that this player's bike fell to a `side`, 1 for right and -1 for left.
     fall(side) {

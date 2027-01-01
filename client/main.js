@@ -17,6 +17,7 @@ import { createHomeMusic } from './audio/homeMusic.js';
 import { createHornSound } from './audio/hornSound.js';
 import { createPotholeSound } from './audio/potholeSound.js';
 import { createRivalHorns } from './audio/rivalHorns.js';
+import { bulbSound, switchSound } from './audio/lampSound.js';
 import { playSpitSound } from './audio/spitSound.js';
 import { playWipeSound } from './audio/wipeSound.js';
 import { createStartSound } from './audio/startSound.js';
@@ -42,11 +43,13 @@ import { loadPlayer, savePlayer } from './playerSettings.js';
 import { createQuality } from './quality.js';
 import { getLoudness, loadSound, saveSound } from './soundSettings.js';
 import { getNextTime, loadTimes, saveTimes } from './timeSettings.js';
+import { createBeamButton } from './ui/beamButton.js';
 import { createChatMenu } from './ui/chatMenu.js';
 import { createChatNote } from './ui/chatNote.js';
 import { createRivalColours } from './rivalColours.js';
 import { createConsentPopup } from './ui/consentPopup.js';
 import { showFullScreenTip } from './ui/fullScreenTip.js';
+import { createGlare } from './ui/glare.js';
 import { createHomeScreen } from './ui/homeScreen.js';
 import { createHowToPlay } from './ui/howToPlay.js';
 import { createLoadingScreen } from './ui/loadingScreen.js';
@@ -204,6 +207,7 @@ const howToPlay = createHowToPlay({ getMode: () => roomState?.mode ?? DEFAULT_MO
 const settingsMenu = createSettingsMenu({ quality });
 const soot = createSoot();
 const gutkaStain = createGutkaStain({ onWipe: playWipeSound });
+const glare = createGlare();
 const match = createMatchControl({
   onQuote: (option) => room?.quote(option),
   onView(view) {
@@ -214,6 +218,7 @@ const match = createMatchControl({
   onAloneOver: () => showScreen('results'),
   onSmoked: () => game?.feelSmoke(),
   onSpatOn: () => gutkaStain.start(isEvening(timeOfDay)),
+  onBlinded: (side) => glare.start(side, isEvening(timeOfDay)),
   onEvent: (event) => voices.tell(event)
 });
 const voices = createPassengerVoices({
@@ -222,6 +227,12 @@ const voices = createPassengerVoices({
   isOnBike,
   getNow: () => performance.now() / 1000,
   play: passengerVoiceSound.play
+});
+const beamButton = createBeamButton({
+  onBlown() {
+    bulbSound.play(0);
+    match.tell({ type: 'bulbBlown' });
+  }
 });
 document.getElementById('leave-street').addEventListener('click', goHome);
 setLoudness(getLoudness(sound));
@@ -274,7 +285,8 @@ function showScreen(name) {
 function showResult(state) {
   results.show(match.getPlayers(), state?.myId ?? 'me', {
     teams: match.getTeams(),
-    goal: match.getGoal()
+    goal: match.getGoal(),
+    awards: match.getAwards()
   });
   results.showRoom(state);
 }
@@ -290,6 +302,8 @@ function showLoading(isLoading) {
   settings.setVisible(isOnTheRoad);
   if (isOnTheRoad) return;
   gutkaStain.reset();
+  glare.reset();
+  beamButton.reset();
   chatSound.stop();
   chatNote.hide();
 }
@@ -310,6 +324,12 @@ function getVehicle() {
 function getLook() {
   const me = roomState?.players.find(({ id }) => id === roomState.myId);
   return me?.look ?? player.look;
+}
+
+// The plate on the player's vehicles. In a room the champion gets another one.
+function getPlate() {
+  const me = roomState?.players.find(({ id }) => id === roomState.myId);
+  return me?.plate ?? player.plate;
 }
 
 function isOnBike() {
@@ -377,6 +397,8 @@ function startGame() {
     potholeSound.prepare();
     carAlarmSound.prepare();
     backfireSound.prepare();
+    switchSound.prepare();
+    bulbSound.prepare();
   } else startSound.stop();
   game.shareStreet(isDriving && place !== null);
   game.setDriving(isDriving, place);
@@ -396,7 +418,7 @@ function remember(chosen) {
 // Shows the plate and the look of now on the player's vehicles, once there is a street.
 function paintVehicles() {
   clearTimeout(paintTimer);
-  game?.setPlate(player.plate);
+  game?.setPlate(getPlate());
   game?.setLook(getLook());
 }
 
@@ -450,8 +472,9 @@ function goHome() {
 function handleRoomChange(state, ownPlace) {
   const isNewMode = state.mode !== roomState?.mode;
   const hasJustEntered = roomState === null;
+  const lastPlate = getPlate();
   roomState = state;
-  if (hasJustEntered) paintVehicles();
+  if (hasJustEntered || getPlate() !== lastPlate) paintVehicles();
   place = ownPlace;
   match.showRoom(state);
   lobby.show(state);
@@ -530,7 +553,7 @@ async function startStreet(listeners) {
     container,
     {
       timeOfDay,
-      plate: player.plate,
+      plate: getPlate(),
       look: getLook(),
       quality: quality.getNumbers()
     },
@@ -549,6 +572,7 @@ startStreet({
   onHorn() {
     hornSound.play(player.horn);
     room?.honk();
+    match.honk();
   },
   onRivalBang: (distance) => backfireSound.play(0, getFarShare(distance, RIVALS.bang)),
   onMove(state, now) {
@@ -564,7 +588,16 @@ startStreet({
     playSpitSound();
     room?.spit();
   },
+  onFlash() {
+    const now = performance.now() / 1000;
+    // Not before the engine runs, nor from a bike on the road.
+    if (!beamButton.isReady(now) || !game.flashUpperBeam()) return;
+    beamButton.use(now);
+    switchSound.play(0);
+    room?.flash();
+  },
   onRivalSpit: (distance) => playSpitSound(getFarShare(distance, RIVALS.spit)),
+  onRivalFlash: (distance) => switchSound.play(0, getFarShare(distance, RIVALS.flash)),
   onSpitRival: (id) => room?.spitAt(id),
   onWipe: gutkaStain.wipe,
   onFrame(frameTime) {

@@ -24,6 +24,7 @@ function describeOutcome(players, me) {
 
 // A line of the page with everybody.
 const describePlayer = ({ id, name, money, trips }, myId) => ({
+  id,
   name,
   money: formatMoney(money),
   trips: String(trips),

@@ -7,10 +7,12 @@ import {
   LYING_BIKE,
   MOVES,
   PLAYER_CRASH,
-  TRAFFIC_SHARING
+  TRAFFIC_SHARING,
+  UPPER_BEAM
 } from '../shared/config.js';
 import { createTravelCheck } from '../shared/moveRules.js';
 import { createAccidentLimit } from '../shared/traffic/crashRules.js';
+import { createBeamLamp } from '../shared/upperBeam.js';
 
 // Whoever keeps pressing gets a few bangs while the silencer heats up, and as many again while it cools.
 const BANGS = { mostInLimitTime: 2 * BACKFIRE.bangs, limitTime: BACKFIRE.coolingTime };
@@ -47,6 +49,10 @@ export function createDriver(map, vehicle, now) {
     // When this driver last spat, until that has hit somebody, and until when gutka cannot hit him again.
     spatAt: -Infinity,
     cleanUntil: -Infinity,
+    beam: createBeamLamp({ slack: UPPER_BEAM.slack }),
+    // When this driver last flashed the upper beam, and until when nobody can blind him again.
+    flashedAt: -Infinity,
+    unblindedUntil: -Infinity,
     canFall: isBike ? createAccidentLimit(FALLS) : never
   };
 }

@@ -275,6 +275,9 @@ export function createRivalModel(most) {
     return true;
   }
 
+  // Where the lamps are in the world of the rickshaw that was shown as number `i`.
+  const getHeadlamps = (i) => lamps.slice(i * GLOW.count, (i + 1) * GLOW.count);
+
   setNightfall(0);
-  return { group, show, setNightfall, prepare };
+  return { group, show, setNightfall, prepare, getHeadlamps };
 }

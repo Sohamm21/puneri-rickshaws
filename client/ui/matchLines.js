@@ -76,6 +76,14 @@ const CANCELLED = {
   knockdown: ['You ran somebody over! Passenger gone, no pay.'],
   smoke: ['One cloud too many! “I will smell like a silencer for a week.” No pay.'],
   gutka: ['Gutka again! “This shirt was new. I’m getting off.” No pay.'],
+  horn: [
+    'Too much horn! “My ears got off already. I’m going with them.” No pay.',
+    'Too much horn! “Marry that horn.” No pay.'
+  ],
+  rivalHorn: [
+    ({ name }) => `${name} honked your passenger away! No pay.`,
+    ({ name }) => `“I can’t take ${name}’s horn any more!” Passenger gone, no pay.`
+  ],
   fall: ['Down you go! “I’ll walk, thanks.” No pay.'],
   time: ['Time’s up. The passenger on board pays nothing.']
 };
@@ -83,6 +91,19 @@ const POTHOLE = ['“Was that a road or a well?”', '“My back remembers that 
 // Below this mood the next thing that goes wrong could be the last one.
 const NEARLY_OFF = 35;
 const LAST_WARNING = '“One more thing and I get off!”';
+const OWN_HORN = [
+  '“Bas! It’s a horn, not a tabla.”',
+  '“The signal is red. It can’t hear you.”',
+  '“Kaka, leave the horn alone!”'
+];
+const HONKED_AT = [
+  (name) => `${name}’s horn is driving your passenger mad. Get away!`,
+  (name) => `“Tell ${name} to stop that horn!”`
+];
+const HONK_HITS = [
+  (name) => `${name}’s passenger hates your horn. Keep going!`,
+  (name) => `${name}’s passenger is holding both ears.`
+];
 const SMOKED = 'Smoke! You can’t see a thing.';
 const COUGHING = ' Your passenger is coughing.';
 const SMOKE_HITS = [
@@ -94,6 +115,22 @@ const DISGUSTED = ' Your passenger is disgusted.';
 const SPIT_HITS = [
   (name) => `Got ${name}! Right in the face.`,
   (name) => `${name} is brown now. Sundar!`
+];
+const BLINDED = {
+  front: [
+    (name) => `${name}’s upper beam! You can’t see a thing.`,
+    (name) => `Upper beam from ${name}! Dipper, bhau, dipper!`
+  ],
+  mirrors: [(name) => `${name}’s upper beam is in your mirrors.`]
+};
+const BLIND_HITS = [
+  (names) => `${names} can’t see a thing now.`,
+  (names) => `Upper beam on ${names}. Good evening!`
+];
+const BULB_BLOWN = [
+  'Phut! The bulb has blown. It wasn’t a disco light.',
+  'Bulb gone! Too much upper beam, too little brain.',
+  'The bulb has blown. A new one is coming, on Pune time.'
 ];
 const REFILLED = ['“Regular customer! Three more, bhau.”', 'Pocket full of gutka again.'];
 const NO_GUTKA = 'No gutka left! Stop at a paan stall, the green leaf on the map.';
@@ -148,22 +185,33 @@ export function describeEvent({
   name,
   team,
   isOwn,
-  goal
+  goal,
+  side,
+  names
 }) {
   if (type === 'goalSet') return `Your target: ${describeGoal(goal)}. Chala!`;
   if (type === 'goalClose') return GOAL_CLOSE[goal.kind];
   if (type === 'paid' && tip > 0) return `₹${amount} and a ₹${tip} tip! ${pick(TIPPED)}`;
   if (type === 'paid') return `₹${amount}. ${pick(NO_CHANGE)}`;
-  if (type === 'cancelled') return pick(CANCELLED[reason]);
+  if (type === 'cancelled') {
+    const why = pick(CANCELLED[reason]);
+    return typeof why === 'function' ? why({ name }) : why;
+  }
+  if (type === 'honkHit') return pick(HONK_HITS)(name);
+  if (type === 'honkedAt') return pick(HONKED_AT)(name);
   if (type === 'smoked') return describeSmoke(mood);
   if (type === 'spatOn') return describeSpit(mood);
   if (type === 'spitHit') return pick(SPIT_HITS)(name);
+  if (type === 'blinded') return pick(BLINDED[side])(name);
+  if (type === 'blindHit') return pick(BLIND_HITS)(names.join(' and '));
+  if (type === 'bulbBlown') return pick(BULB_BLOWN);
   if (type === 'refilled') return pick(REFILLED);
   if (type === 'noGutka') return NO_GUTKA;
   if (type === 'left') return `${name} left the match.`;
   if (type === 'smokeHit') return pick(SMOKE_HITS)(name);
   if (type === 'teamClose') return TEAM_CLOSE[isOwn ? 'own' : 'other'][team];
   if (mood < NEARLY_OFF) return LAST_WARNING;
+  if (type === 'ownHorn') return pick(OWN_HORN);
   if (type === 'pothole') return pick(POTHOLE);
   const line = pick(LINES[type][kind] ?? LINES[type]);
   return typeof line === 'function' ? line({ name, amount }) : line;

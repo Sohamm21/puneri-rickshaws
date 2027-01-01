@@ -7,6 +7,7 @@ import { createQuotePanel } from '../ui/quotePanel.js';
 import { createCountdown } from './countdown.js';
 import { createLocalMatch } from './localMatch.js';
 import { createWayFinder } from './wayFinder.js';
+import { isSignShown } from './signBlink.js';
 
 // Seconds between two changes of the clock, and between two looks for the way.
 const HUD_PAUSE = 0.1;
@@ -16,14 +17,15 @@ const getNow = () => performance.now() / 1000;
 // Joins a match with what the player sees of it, whether the room server runs it or, for somebody
 // alone, this page. `onView` gets every new view, or null when there is no match any more, `onQuote`
 // the quote that a player in a room asks for, `onAloneOver` is called at the end of a match
-// alone, `onSmoked` when the player's auto drives into the smoke of a bike, `onSpatOn` when gutka lands on their bike, and
-// `onEvent` gets every event of the match.
+// alone, `onSmoked` when the player's auto drives into the smoke of a bike, `onSpatOn` when gutka lands on their bike,
+// `onBlinded` when the upper beam of a rival dazzles them, with its side of shared/upperBeam.js, and `onEvent` gets every event of the match.
 export function createMatchControl({
   onView,
   onQuote,
   onAloneOver,
   onSmoked,
   onSpatOn,
+  onBlinded,
   onEvent = () => {}
 }) {
   const hud = createMatchHud();
@@ -72,12 +74,17 @@ export function createMatchControl({
   }
 
   function tell(event) {
+    if (event.type === 'news') {
+      hud.announce(event);
+      return;
+    }
     onEvent(event);
     // The passenger says it on the board with the fares.
     if (event.type !== 'tooHigh') hud.tell(event);
     if (event.type === 'paid') playMoneySound();
     if (event.type === 'smoked') onSmoked();
     if (event.type === 'spatOn') onSpatOn();
+    if (event.type === 'blinded') onBlinded(event.side);
   }
 
   // Starts a match for somebody who drives alone, a `player` with { name, vehicle }.
@@ -125,14 +132,15 @@ export function createMatchControl({
     return false;
   }
 
-  // What the maps show of the match: the places { x, z } of everybody the driver can still pick up, which is nobody
+  // What the maps show of the match: the places { x, z } of everybody the driver can still pick up, blinking for those
+  // who are about to give up, which is nobody
   // while a seat is taken, where the passenger on board gets off, or null, the way of wayFinder.js, or null, and the paan stalls for a driver who has
   // less gutka than he can carry.
   function getPlaces() {
     const passengers = view?.trip ? [] : (view?.passengers ?? []);
     return {
-      passengers: passengers.flatMap(({ spot, isLost }) =>
-        isLost ? [] : (spots[spot] ?? [])
+      passengers: passengers.flatMap(({ spot, isLost, isLeavingSoon }) =>
+        isLost || !isSignShown(isLeavingSoon, getNow()) ? [] : (spots[spot] ?? [])
       ),
       drop: spots[view?.trip?.to] ?? null,
       way,
@@ -181,11 +189,14 @@ export function createMatchControl({
     getPlayers: () => view?.players ?? [],
     // The kind of passenger on board, or null.
     getPassenger: () => view?.trip?.kind ?? null,
+    // The awards of shared/match/awards.js, which are only there once a match in a room is over.
+    getAwards: () => view?.awards ?? [],
     // The score of both teams, or null in a match without them.
     getTeams: () => view?.teams ?? null,
     // How far somebody alone got with their goal and what the clock shows, as { goal, timeLeft }, or null in a room.
     getGoal: () => (view?.goal ? { goal: view.goal, timeLeft: view.timeLeft } : null),
     // What happens to somebody who drives alone. In a room the server knows it by itself.
+    honk: () => local?.honk(),
     crash: (hardness) => local?.crash(hardness),
     knockDown: () => local?.knockDown(),
     fall: () => local?.fall(),

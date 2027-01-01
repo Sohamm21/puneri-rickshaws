@@ -272,7 +272,7 @@
   color: var(--goal);
 }
 
-/* Phones have no room for the whole team, so only the player's own line stays. */
+/* Phones show only what fits above the thumb: two lines of the ranking, or the two teams. The result has the rest. */
 @media ((orientation: portrait) and (width <= 40rem)) or ((orientation: landscape) and (height <= 34rem)) {
   .hud-board {
     width: 10.75rem;
@@ -305,12 +305,18 @@
     font-size: 1.15rem;
   }
 
-  .board-team .board-player:not(.is-me) {
+  .board-players,
+  :is(#hud-teams, #hud-ranking) .board-headline {
+    display: none;
+  }
+
+  /* The leader and the player, or whoever is second while the player leads. */
+  .hud-ranking .board-player:not(.is-me, :first-child, .is-me:first-child + *) {
     display: none;
   }
 
   .hud-ranking ol {
-    padding: 0.15rem 0.5rem;
+    padding: 0.25rem 0.5rem;
   }
 
   .hud-ranking .board-player {
@@ -322,18 +328,6 @@
 @media (orientation: landscape) and (height <= 34rem) {
   .hud-board {
     top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.6rem);
-  }
-
-  /* The fares need the height for a few seconds, so only the headline stays. */
-  body:has(.quote:not([hidden])) .hud-board ol {
-    display: none;
-  }
-}
-
-/* With the bars of a browser on top there is no room for the list above the thumb either. */
-@media (orientation: landscape) and (height <= 20rem) {
-  .has-touch .hud-board ol {
-    display: none;
   }
 }
 

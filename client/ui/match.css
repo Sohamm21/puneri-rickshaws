@@ -117,6 +117,20 @@
   background: var(--problem);
 }
 
+/* What has happened to somebody else in the room. */
+.hud-news {
+  max-width: min(34rem, 90vw);
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+
+/* The countdown of the last seconds needs the place. */
+.hud:has(.countdown:not([hidden])) .hud-news {
+  display: none;
+}
+
 /* The last seconds of a match in a room, above the vehicle and in front of the sky and the far road. */
 .countdown {
   position: fixed;
@@ -163,7 +177,7 @@
 }
 
 .results-table th:nth-child(2) {
-  max-width: 8rem;
+  max-width: 9rem;
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
@@ -198,12 +212,116 @@
   white-space: normal;
 }
 
+/* Somebody alone has only the numbers. */
+#results {
+  width: min(29rem, 92vw);
+}
+
+/* In a room everybody has an award at the end of their own row, so the board is wide and never scrolls. */
+#results:has(.award) {
+  width: min(58rem, 92vw);
+}
+
+/* The awards begin away from the numbers. */
+.results-table :is(th, td):nth-child(7) {
+  padding-left: 1.5rem;
+  text-align: left;
+}
+
+.results-table .award {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.award-title {
+  font-weight: 600;
+}
+
+.award-reason {
+  color: var(--chalk-dim);
+  font-size: 0.875rem;
+}
+
+/* What is said about the match, and the buttons beside it if there is room. */
+.results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+}
+
+.results-words {
+  flex: 1 1 20rem;
+}
+
+.results-actions .button {
+  width: auto;
+  min-width: 11rem;
+}
+
+.results-actions .results-series {
+  font-weight: 700;
+}
+
 .results-actions p {
-  margin: 0 0 0.6rem;
+  margin: 0;
 }
 
 .results-actions p:empty {
   display: none;
+}
+
+/* Narrow screens have the reason below the title, and low ones leave it out. */
+@media (width < 60rem) {
+  .results-table .award {
+    display: block;
+  }
+
+  .results-table .award-reason {
+    display: block;
+  }
+}
+
+@media (width < 60rem) and (height <= 46rem) {
+  .results-table .award-reason {
+    display: none;
+  }
+
+  .results-table :is(th, td) {
+    padding-block: 0.25rem;
+  }
+}
+
+/* A low window on a computer. */
+@media (height <= 39rem) {
+  #results:has(.award) {
+    .board-top {
+      display: flex;
+      gap: 1rem;
+      align-items: baseline;
+    }
+
+    .board-body {
+      gap: 0.6rem;
+      padding-block: 0.5rem 0.6rem;
+    }
+
+    .results-table :is(th, td) {
+      padding-block: 0.1rem;
+      line-height: 1.3;
+    }
+  }
+}
+
+/* Small tablets held upright only have room for what decides the match. */
+@media (width < 48rem) {
+  #results:has(.award)
+    .results-table
+    tr:not(.team-row)
+    > :is(:nth-child(5), :nth-child(6)) {
+    display: none;
+  }
 }
 
 .hidden-text {
@@ -278,6 +396,15 @@
     white-space: nowrap;
   }
 
+  /* What the driver has to know comes first. There is no room for both above the road. */
+  .hud-news {
+    font-size: 0.8125rem;
+  }
+
+  .hud-message:not([hidden]) ~ .hud-news {
+    display: none;
+  }
+
   /* It can stay for a while, so it leaves the road clear. */
   .line-note {
     top: auto;
@@ -289,6 +416,24 @@
 @media (orientation: portrait) and (width <= 40rem) {
   .line-note {
     bottom: calc(17rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* The packets of gutka go below the time, or they would lie behind the button for the view. */
+@media (orientation: portrait) and (22rem < width <= 40rem) {
+  .hud-score:has(.hud-gutka:not([hidden])) {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    row-gap: 0.1rem;
+  }
+
+  .hud-gutka {
+    grid-column: 1 / -1;
+  }
+
+  .hud-gutka span {
+    height: 0.8rem;
   }
 }
 

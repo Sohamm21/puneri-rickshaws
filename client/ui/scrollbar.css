@@ -1,0 +1,23 @@
+/* The thin scrollbar of the boxes that may scroll: "How to play" and the settings while driving. */
+.how-parts,
+.settings-body {
+  scrollbar-color: var(--dim) transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+/* Older ones of Safari know only this, and newer browsers ignore it when they know the lines above. */
+@supports not (scrollbar-color: auto) {
+  :is(.how-parts, .settings-body)::-webkit-scrollbar {
+    width: 0.375rem;
+  }
+
+  :is(.how-parts, .settings-body)::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  :is(.how-parts, .settings-body)::-webkit-scrollbar-thumb {
+    border-radius: 1rem;
+    background: var(--dim);
+  }
+}

@@ -131,7 +131,7 @@ html:not(.has-touch) :is(#leave-street, body:has(.settings:not([hidden])) .volum
 .settings-keys {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(7, auto);
+  grid-template-rows: repeat(8, auto);
   grid-template-columns: auto 1fr;
   gap: 0.35rem 1rem;
   margin: 0;
@@ -150,7 +150,7 @@ html:not(.has-touch) :is(#leave-street, body:has(.settings:not([hidden])) .volum
 }
 
 /* The right column has only single keys. */
-.settings-keys div:nth-child(n + 8) {
+.settings-keys div:nth-child(n + 9) {
   grid-template-columns: 2.3rem 1fr;
 }
 

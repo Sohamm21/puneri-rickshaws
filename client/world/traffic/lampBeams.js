@@ -21,49 +21,49 @@ varying vec4 vShine;
 
 // The light on the road. The card lies flat, and counts as a little nearer than it is, because the tar is
 // higher in the middle.
-const POOL_VERTEX = /* glsl */ `
+const createPoolVertex = (pool) => /* glsl */ `
 ${VERTEX_PARS}
 void main() {
-  vSpot = vec2(position.x * ${toFloat(POOL.halfWidth)}, position.y * ${toFloat(POOL.reach)});
+  vSpot = vec2(position.x * ${toFloat(pool.halfWidth)}, position.y * ${toFloat(pool.reach)});
   vShine = shine;
   vec2 ahead = vec2(-sin(start.w), -cos(start.w));
   vec2 across = vec2(-ahead.y, ahead.x);
   vec2 spot = start.xz + ahead * vSpot.y + across * vSpot.x;
   vec4 seen = viewMatrix * vec4(spot.x, start.y, spot.y, 1.0);
   gl_Position = projectionMatrix * seen;
-  vec4 nearer = projectionMatrix * vec4(seen.xyz * ${toFloat(1 - POOL.nearerShare)}, 1.0);
+  vec4 nearer = projectionMatrix * vec4(seen.xyz * ${toFloat(1 - pool.nearerShare)}, 1.0);
   gl_Position.z = nearer.z / nearer.w * gl_Position.w;
 }
 `;
 
-const POOL_FRAGMENT = /* glsl */ `
+const createPoolFragment = (pool) => /* glsl */ `
 varying vec2 vSpot;
 varying vec4 vShine;
 void main() {
   float width = 0.7 + 0.19 * vSpot.y;
   vec2 away = (vSpot.x + vec2(-vShine.w, vShine.w)) / width;
   vec2 lobes = exp(-away * away);
-  float along = vSpot.y / ${toFloat(POOL.reach)};
+  float along = vSpot.y / ${toFloat(pool.reach)};
   float light = max(lobes.x, lobes.y) * smoothstep(0.02, 0.25, along);
   light *= (1.0 - smoothstep(0.3, 1.0, along));
-  light *= 1.0 - smoothstep(0.7, 1.0, abs(vSpot.x) / ${toFloat(POOL.halfWidth)});
+  light *= 1.0 - smoothstep(0.7, 1.0, abs(vSpot.x) / ${toFloat(pool.halfWidth)});
   gl_FragColor = vec4(vShine.rgb * light, 1.0);
 }
 `;
 
 // The light in the dusty air. The card turns round its middle line to face the camera.
-const BEAM_VERTEX = /* glsl */ `
+const createBeamVertex = (beam) => /* glsl */ `
 ${VERTEX_PARS}
 void main() {
   vSpot = position.xy;
-  vec3 ahead = vec3(-sin(start.w), ${toFloat(-BEAM.drop)}, -cos(start.w));
-  vec3 middle = start.xyz + ahead * position.y * ${toFloat(BEAM.reach)};
+  vec3 ahead = vec3(-sin(start.w), ${toFloat(-beam.drop)}, -cos(start.w));
+  vec3 middle = start.xyz + ahead * position.y * ${toFloat(beam.reach)};
   vec3 toCamera = normalize(cameraPosition - middle);
   vec3 across = cross(ahead, toCamera);
   float sideways = length(across);
   // Somebody who looks into the beam would see that it is flat.
   vShine = shine * smoothstep(0.1, 0.7, sideways);
-  float width = mix(${BEAM.halfWidths.map(toFloat).join(', ')}, position.y);
+  float width = mix(${beam.halfWidths.map(toFloat).join(', ')}, position.y);
   vec3 spot = middle + across / max(sideways, 0.01) * position.x * width;
   gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
 }
@@ -124,12 +124,12 @@ const SHARED = {
 };
 
 // The light of up to `count` vehicles on the road. It makes what is there brighter instead of covering it, so
-// the tar and the painted lines stay visible in it.
-export function createLightPools(count) {
+// the tar and the painted lines stay visible in it. `numbers` are like those of VEHICLE_LIGHTS.pool.
+export function createLightPools(count, numbers = POOL) {
   const material = new THREE.ShaderMaterial({
     ...SHARED,
-    vertexShader: POOL_VERTEX,
-    fragmentShader: POOL_FRAGMENT,
+    vertexShader: createPoolVertex(numbers),
+    fragmentShader: createPoolFragment(numbers),
     blending: THREE.CustomBlending,
     blendSrc: THREE.DstColorFactor,
     blendDst: THREE.OneFactor
@@ -137,11 +137,11 @@ export function createLightPools(count) {
   return createCards(count, material);
 }
 
-// The faint light of up to `count` head lamps in the air.
-export function createLightBeams(count) {
+// The faint light of up to `count` head lamps in the air. `numbers` are like those of VEHICLE_LIGHTS.beam.
+export function createLightBeams(count, numbers = BEAM) {
   const material = new THREE.ShaderMaterial({
     ...SHARED,
-    vertexShader: BEAM_VERTEX,
+    vertexShader: createBeamVertex(numbers),
     fragmentShader: BEAM_FRAGMENT,
     blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor,

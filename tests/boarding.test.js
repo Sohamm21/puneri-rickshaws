@@ -105,13 +105,13 @@ describe('the way of somebody who gets off', () => {
     expect(frames.at(-1)).toEqual(frames[0]);
   });
 
-  it('waits on the seat of a fast vehicle, but not for ever', () => {
+  it('stays on the seat until the vehicle stands', () => {
     const alighting = createAlighting({ isCancelled: true, outAt: 0.5 });
-    const fast = { x: 0, z: 0, yaw: 0, speed: 9 };
-    expect(alighting.update(fast, dt).phase).toBe('wait');
-    for (let time = 0; time < BOARDING.longestWait; time += dt)
-      alighting.update(fast, dt);
-    expect(alighting.update(fast, dt).phase).toBe('leave');
+    const vehicle = { x: 0, z: 0, yaw: 0 };
+    for (const speed of [9, 2, -2])
+      for (let time = 0; time < 10; time += dt)
+        expect(alighting.update({ ...vehicle, speed }, dt).phase).toBe('wait');
+    expect(alighting.update({ ...vehicle, speed: 0 }, dt).phase).toBe('leave');
   });
 });
 
@@ -192,6 +192,28 @@ describe.each(['auto', 'bike'])('a passenger of the %s', (vehicleKind) => {
     expect(off[0].x).toBeLessThan(model.passenger.place.door.right);
     expect(model.passenger.getSitting()).toBe(null);
   });
+
+  it.each([
+    [false, 9, true],
+    [false, 0, true],
+    [true, 9, false],
+    [true, 0, true]
+  ])(
+    'holds it until they are off (cancelled %s at %i m/s: %s)',
+    (isCancelled, speed, holds) => {
+      const transfer = createTransfer({ getGroundHeight: () => 0, onOff() {} });
+      const how = { takeFromKerb: () => null, isCancelled };
+      transfer.show(model, { kind: 'tourist', id: 7 }, how);
+      expect(transfer.isHolding()).toBe(false);
+      transfer.show(model, null, how);
+      drawVehicle(getVehicle(0));
+      transfer.update({ ...getVehicle(0), speed }, dt);
+      expect(transfer.isHolding()).toBe(holds);
+      for (let time = 0; time < 1; time += dt) transfer.update(getVehicle(0), dt);
+      expect(transfer.isHolding()).toBe(false);
+      transfer.reset();
+    }
+  );
 
   it('takes them along when it drives off in the middle', () => {
     const transfer = createTransfer({ getGroundHeight: () => 0, onOff() {} });

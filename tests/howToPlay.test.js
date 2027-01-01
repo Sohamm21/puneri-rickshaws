@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KEY_GROUPS, RULES, TOUCHES } from '../client/ui/howToPlayTexts.js';
-import { BARGAIN, FARES, GUTKA, MATCH, TEAMS } from '../shared/config.js';
+import { BARGAIN, FARES, GUTKA, MATCH, TEAMS, UPPER_BEAM } from '../shared/config.js';
 import { MODES } from '../shared/modes.js';
 
 // All words of a mode in one line.
@@ -25,6 +25,7 @@ describe('how to play', () => {
       expect(words).toContain(`${FARES.mostRefusals} refusals`);
       expect(words).toContain(`Last ${MATCH.rushLength} seconds`);
       expect(words).toContain(`${MATCH.rushDemand} times`);
+      expect(words).toContain(`${UPPER_BEAM.bulb.flashes} flashes within`);
     }
   });
 

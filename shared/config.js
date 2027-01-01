@@ -148,6 +148,18 @@ export const PASSENGERS = {
   extraWaiting: 2,
   // The next one comes this long after somebody was picked up or walked off.
   returnDelay: 2,
+  // Pages hear about so many of those who left on foot last.
+  walkedOffKept: 6,
+  // Each one waits between `shortest` and `longest` seconds and then gives up, if nobody has come. The clock stands still
+  // while a free driver is within `comingReach` metres. Their signs blink for the last `warning` seconds,
+  // once `every` so many, and can be seen for `shownShare` of that.
+  patience: {
+    shortest: 45,
+    longest: 75,
+    comingReach: 30,
+    warning: 10,
+    blink: { every: 0.7, shownShare: 0.6 }
+  },
   // How near a rickshaw has to stop, and how far it has to go before the talking is over.
   pickupReach: 5,
   leaveReach: 7,
@@ -161,9 +173,11 @@ export const PASSENGERS = {
   // Between two who wait, and between a new one and all rickshaws.
   spacing: 24,
   rickshawRoom: 35,
-  // How far from the start the first ones wait, one for each player.
+  // The first ones, one for each player, wait anywhere on a stretch of `firstStretch` metres. That of the first one
+  // begins `firstFrom` metres from the start, and that of each other one `firstGap` farther on.
   firstFrom: 50,
   firstGap: 40,
+  firstStretch: 150,
   trip: { shortest: 250, longest: 420 },
   // Share of the trips that go to a place with a name, if there is one.
   namedShare: 0.6,
@@ -191,12 +205,18 @@ export const PASSENGERS = {
     search: 12,
     enoughRoom: 0.35,
     parkedReach: { scooter: 0.4, car: 2.2 },
+    // They go round a vehicle slower than `standing`, and stop if a faster one is less than `lookAhead` in front of them.
+    // One that touches them moves them aside this fast.
+    vehicles: { standing: 1.5, lookAhead: 1.3, asideSpeed: 4 },
     beforeParked: 1.7,
     footpathFrom: 1.2,
     lane: 0.7,
     along: 7,
     fading: 5,
-    goneDistance: 70
+    goneDistance: 70,
+    // Somebody who gives up waiting goes this far along the footpath, but no nearer than `endRoom` to its end. Beside a
+    // hedge they first follow it to a gap, which they look for in steps of `gapStep`.
+    fromKerb: { along: 30, endRoom: 2, gapStep: 0.5 }
   },
 
   // Getting on and off, in seconds, metres and metres a second. The way to the vehicle takes `least` to
@@ -225,10 +245,9 @@ export const PASSENGERS = {
     hurriedRate: 2.6,
     hurryRate: 12,
     cancelledRate: 1.25,
-    // Nobody gets off a faster vehicle, unless it does not stop for `longestWait`. Then they run out
-    // their speed by `slowing`.
-    offBelow: 2.5,
-    longestWait: 4,
+    // Nobody gets off a faster vehicle, however long it goes on. If something pushes it on when their feet are on the
+    // road already, they run out their speed by `slowing`.
+    offBelow: 0.6,
     slowing: 14,
     // How high they pick up their feet when it drives off with them.
     hopHeight: 0.2,
@@ -305,6 +324,35 @@ export const PASSENGERS = {
     limitTime: 4
   }
 };
+
+// Horns beside a taken seat. A rival's horn within `reach` metres costs the passenger mood each time, and the driver's own
+// one from the one after `free` within `window` seconds on. They mind one every `pause` seconds at most, and the drivers
+// hear of it every `tellPause`.
+export const HONKING = {
+  reach: 8,
+  free: 3,
+  window: 6,
+  pause: 1,
+  cost: { own: 5, rival: 6 },
+  tellPause: 4
+};
+
+// The awards after a match in a room, and how often somebody has to have done it at least. See shared/match/awards.js.
+export const AWARDS = {
+  ranOver: 1,
+  potholes: 4,
+  crashes: 3,
+  honks: 20,
+  lost: 2,
+  refused: 3,
+  tips: 2,
+  spitHits: 2,
+  smokeHits: 2,
+  falls: 2
+};
+
+// Whoever is the first to win so many matches in a room gets the title, and drives with this on their number plate.
+export const SERIES = { wins: 2, plate: 'RAJA' };
 
 // Where each player begins, in metres: rows of rickshaws, the first one at the start of the map.
 export const START_GRID = {
@@ -431,6 +479,7 @@ export const RIVALS = {
   horn: { halfVolumeDistance: 14, reach: 120 },
   bang: { halfVolumeDistance: 16, reach: 150 },
   spit: { halfVolumeDistance: 6, reach: 30 },
+  flash: { halfVolumeDistance: 5, reach: 25 },
   // The clatter of a scooter that one of them has knocked over.
   crash: { halfVolumeDistance: 10, reach: 45 }
 };
@@ -581,9 +630,13 @@ export const POTHOLES = {
 };
 
 // What passengers shout. `pause` is how many seconds it stays quiet after one, `breakerHardness` how hard a speed
-// breaker has to be hit, as in suspension.js, and `bumpRepeat` how long they put up with the next potholes and speed
-// breakers without a word.
-export const VOICES = { pause: 0.8, breakerHardness: 0.3, bumpRepeat: 12 };
+// breaker has to be hit, as in suspension.js, and `repeat` how long they put up with the next potholes and speed
+// breakers, or horns, without a word.
+export const VOICES = {
+  pause: 0.8,
+  breakerHardness: 0.3,
+  repeat: { bump: 12, horn: 8 }
+};
 
 // Metres. A bump is as long as `bumpLength` and `height` high in its middle, and rumble strips are
 // several of them, `spacing` apart.
@@ -1967,6 +2020,29 @@ export const GUTKA = {
   stain: { time: 7, fadeTime: 2, wipes: 4, wipeTime: 0.16 },
   // Where the mouth of a driver who leans out is, to the right, up and to the front of the middle of his auto.
   mouth: { right: 0.9, up: 1.2, front: 0.4 }
+};
+
+// The upper beam, which blinds rivals in a room. Times are in seconds, distances in metres and angles in radians.
+export const UPPER_BEAM = {
+  // How long one flash lasts, and the least time from its start to the start of the next one.
+  time: 0.8,
+  pause: 10,
+  // So many flashes within `window` blow the bulb, and then it takes `wait` until the next one.
+  bulb: { flashes: 3, window: 45, wait: 30 },
+  // Whom the light reaches: how far away, and how far to either side of straight ahead.
+  reach: 25,
+  halfAngle: Math.PI / 12,
+  // How far the front, or for the mirrors the back, of a rival may be turned away from the light to still dazzle them.
+  facing: Math.PI / 3,
+  // How long a rival is blinded and how strongly, from 0 to 1, by where they see the light.
+  front: { time: 2, strength: 1 },
+  mirrors: { time: 1, strength: 0.8 },
+  // After a flash in the eyes nobody can blind the same rival for so long.
+  safeTime: 8,
+  // The server allows this much less than the waits and the window, because messages do not take equally long.
+  slack: 0.5,
+  // The glare on the view: how long it takes to fade, and how much weaker it is by day.
+  glare: { fadeTime: 0.5, dayShare: 0.65 }
 };
 
 // Pixels for each point of the screen. How many there are at first is in QUALITY. When the usual

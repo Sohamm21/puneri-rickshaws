@@ -12,6 +12,12 @@ export function getInviteLink(code) {
   return link.href;
 }
 
+// The link that opens WhatsApp with an invitation to a room, where the player picks who gets it.
+export function getWhatsAppLink(code, inviteLink = getInviteLink(code)) {
+  const message = `Race me in MH12! Room code ${code}\n${inviteLink}`;
+  return `https://wa.me/?text=${encodeURIComponent(message)}`;
+}
+
 // The code in the link that opened this page. It may be incomplete, and is null without an invite.
 export function getInvitedCode() {
   const invite = new URLSearchParams(window.location.search).get(CODE_PARAMETER);

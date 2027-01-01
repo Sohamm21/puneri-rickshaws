@@ -15,6 +15,7 @@ import { BODY_ROOM, placeCrossers } from './crosserPlaces.js';
 import {
   describeRickshaw,
   findRowMiddle,
+  getGap,
   isTouching,
   seenFrom
 } from './crosserRickshaws.js';
@@ -207,13 +208,15 @@ export function createRoadCrossers(
     if (isSafe) Object.assign(crosser, { isWaiting: false, plan: PLANS.go, planLeft: 0 });
   }
 
-  // Whether they are about to walk into the side of this rickshaw.
+  // Whether they are about to walk into this rickshaw, also one that stands across the road.
   function isBlockedByRickshaw(crosser, rickshaw, across, dt) {
     const next = road.at(crosser.distance, getNextOffset(crosser, across, dt));
     const now = seenFrom(rickshaw, road.at(crosser.distance, crosser.offset));
     const then = seenFrom(rickshaw, next);
-    const isCloser = Math.abs(then.across) < Math.abs(now.across);
-    return isCloser && isTouching(then, BODY_ROOM + 0.15);
+    const isCloser =
+      Math.abs(then.across) < Math.abs(now.across) ||
+      getGap(then, rickshaw) < getGap(now, rickshaw);
+    return isCloser && isTouching(then, BODY_ROOM + 0.15, rickshaw);
   }
 
   // Goes to the nearer end of a vehicle that has stopped, or waits for a moving one to pass.

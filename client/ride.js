@@ -11,6 +11,7 @@ import { createSilencer } from './bike/silencer.js';
 import { createRickshawModel } from './rickshaw/model.js';
 import { createRideHeight } from './rickshaw/rideHeight.js';
 import { createSuspension } from './rickshaw/suspension.js';
+import { createUpperBeamFlash } from './world/upperBeamFlash.js';
 import { enableShadows } from './world/sun.js';
 
 // A rickshaw stays on its wheels, whatever hits it.
@@ -102,7 +103,24 @@ export function createRide(
   const { numbers, model, fall, thrown, silencer } = parts;
   const suspension = createSuspension({ ...ground, onHit }, numbers);
   const handlebarShake = createHandlebarShake(numbers);
+  const upperBeam = createUpperBeamFlash();
   enableShadows(model.root);
+
+  // Flashes the upper beam, unless the bike lies on the road. Returns whether it did.
+  function flashUpperBeam() {
+    if (fall.isDown()) return false;
+    upperBeam.start();
+    return true;
+  }
+
+  // Lights the road with it. Returns how bright it is, from 0 to 1. Call once per frame.
+  function updateUpperBeam(dt) {
+    if (fall.isDown()) upperBeam.stop();
+    upperBeam.update(dt);
+    const strength = upperBeam.getStrength();
+    model.setUpperBeam(strength);
+    return strength;
+  }
 
   // Stands upright and still, for a new game or another place.
   function reset() {
@@ -111,6 +129,7 @@ export function createRide(
     fall.reset();
     thrown.reset();
     silencer?.reset();
+    upperBeam.stop();
   }
 
   return {
@@ -120,6 +139,8 @@ export function createRide(
     applyRideHeight: createRideHeight(surfaceHeightAt, numbers),
     engine: createEngine(numbers, engine),
     ignition: createIgnition(onEngineStarted, ignition),
+    flashUpperBeam,
+    updateUpperBeam,
     reset
   };
 }

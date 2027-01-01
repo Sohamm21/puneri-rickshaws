@@ -110,7 +110,7 @@ export function createBoarding(from, door, facing, pace = BOARDING) {
   return { update };
 }
 
-// Somebody who gets off. They stay seated while the vehicle is too fast, but not for ever. `update`
+// Somebody who gets off. They stay seated until the vehicle stands. `update`
 // returns their `phase`, 'wait', 'leave' or 'done', how far they have `left` the seat from 0 to 1, how
 // much they `hurry`, and once their feet are on the ground the `frame` { x, z, yaw } where they go on,
 // whatever the vehicle does. Before that `frame` is null, and they move along with it. `outAt` is the
@@ -118,17 +118,13 @@ export function createBoarding(from, door, facing, pace = BOARDING) {
 export function createAlighting({ isCancelled, outAt, pace = BOARDING }) {
   const hurrying = createHurry();
   const rate = isCancelled ? BOARDING.cancelledRate : 1;
-  let waited = 0;
   let left = 0;
   let frame = null;
   let gliding = 0;
 
   function update(vehicle, dt) {
     const isTooFast = Math.abs(vehicle.speed) > BOARDING.offBelow;
-    if (left === 0 && isTooFast && waited < BOARDING.longestWait) {
-      waited += dt;
-      return { phase: 'wait', left, hurry: 0, frame };
-    }
+    if (left === 0 && isTooFast) return { phase: 'wait', left, hurry: 0, frame };
     const hurry = hurrying.update(vehicle, dt);
     left = Math.min(
       1,
